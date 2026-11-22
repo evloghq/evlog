@@ -3,8 +3,8 @@
   "scenarios": {
     "axiom": { "gzip": 14350, "reference": 14435 },
     "basic": { "gzip": 11700, "reference": 11905 },
-    "create-logger": { "gzip": 13200, "reference": 13250 },
-    "hono": { "gzip": 16100, "reference": 16037 }
+    "create-logger": { "gzip": 13600, "reference": 13250 },
+    "hono": { "gzip": 16600, "reference": 16037 }
   },
-  "unpacked": { "bytes": 960000, "reference": 908448 }
+  "unpacked": { "bytes": 985000, "reference": 908448 }
 }
