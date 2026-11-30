@@ -340,6 +340,40 @@ describe('otlp adapter', () => {
         expect(attributes['gen_ai.usage.input_tokens']).toEqual({ intValue: '1200' })
       })
 
+      const mcpEvent = createTestEvent({
+        mcp: { method: { name: 'tools/call' }, session: { id: 'sess_1' }, protocol: { version: '2025-06-18' }, resource: { uri: 'file:///README.md' } },
+        gen_ai: { operation: { name: 'execute_tool' }, tool: { name: 'get-weather' }, prompt: { name: 'analyze-code' } },
+        jsonrpc: { request: { id: '7' } },
+        rpc: { status_code: '-32602' },
+        error: { type: 'tool_error', message: 'Invalid params' },
+      })
+      const mcpAttributes = {
+        'mcp.method.name': { stringValue: 'tools/call' },
+        'mcp.session.id': { stringValue: 'sess_1' },
+        'mcp.protocol.version': { stringValue: '2025-06-18' },
+        'mcp.resource.uri': { stringValue: 'file:///README.md' },
+        'gen_ai.operation.name': { stringValue: 'execute_tool' },
+        'gen_ai.tool.name': { stringValue: 'get-weather' },
+        'gen_ai.prompt.name': { stringValue: 'analyze-code' },
+        'jsonrpc.request.id': { stringValue: '7' },
+        'rpc.status_code': { stringValue: '-32602' },
+        'error.type': { stringValue: 'tool_error' },
+      }
+
+      it('adds the MCP attributes as dotted keys in the json shape', () => {
+        const attributes = attributeMap(toOTLPLogRecord(mcpEvent, 'json', { semanticConventions: true }))
+
+        expect(attributes).toMatchObject(mcpAttributes)
+        expect(attributes.mcp).toHaveProperty('kvlistValue')
+      })
+
+      it('writes each MCP attribute once in the compact shape', () => {
+        const record = toOTLPLogRecord(mcpEvent, 'compact', { semanticConventions: true })
+
+        const mcpKeys = record.attributes.map(a => a.key).filter(key => key in mcpAttributes)
+        expect(mcpKeys.toSorted()).toEqual(Object.keys(mcpAttributes).toSorted())
+      })
+
       it('adds none of them by default', () => {
         const attributes = attributeMap(toOTLPLogRecord(requestEvent, 'compact'))
 
