@@ -1,5 +1,5 @@
 export { default } from './module'
-export { useLogger } from './useLogger'
+export { getLogger, useLogger } from './useLogger'
 export type { NitroRequestLogger } from '../nitro'
 export { evlogErrorHandler } from './middleware'
 export { EvlogError, createError, createEvlogError } from '../error'

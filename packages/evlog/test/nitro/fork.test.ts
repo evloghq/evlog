@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRequestLogger, initLogger, noopLogger } from '../../src/logger'
-import { useLogger } from '../../src/runtime/server/useLogger'
-import { useLogger as useLoggerV3 } from '../../src/nitro-v3/useLogger'
+import { getLogger, useLogger } from '../../src/runtime/server/useLogger'
+import { getLogger as getLoggerV3, useLogger as useLoggerV3 } from '../../src/nitro-v3/useLogger'
 import { setNitroRequestLoggerResolver } from '../../src/shared/globalRegistry'
 import type { MiddlewareLoggerOptions } from '../../src/shared/middleware'
 import { attachNitroFork } from '../../src/shared/nitroFork'
@@ -86,5 +86,16 @@ describe('Nitro useLogger() without an event', () => {
 
     expect(() => useLogger()).toThrow('experimental: { asyncContext: true }')
     expect(() => useLoggerV3()).toThrow('experimental: { asyncContext: true }')
+  })
+
+  it('getLogger returns undefined where useLogger throws', () => {
+    const log = attachNitroFork(requestLogger(), () => ({ method: 'GET', path: '/' }), true)
+    setNitroRequestLoggerResolver(() => log)
+    expect(getLogger()).toBe(log)
+    expect(getLoggerV3()).toBe(log)
+
+    setNitroRequestLoggerResolver(() => undefined)
+    expect(getLogger()).toBeUndefined()
+    expect(getLoggerV3()).toBeUndefined()
   })
 })

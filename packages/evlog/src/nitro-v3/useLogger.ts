@@ -23,7 +23,7 @@ import type { FieldContext } from '../types'
  * })
  */
 export function useLogger<T extends object = Record<string, unknown>>(event?: HTTPEvent, service?: string): NitroRequestLogger<T> {
-  const log = (event ? event.req.context?.log : resolveNitroRequestLogger()) as NitroRequestLogger<T> | undefined
+  const log = getLogger<T>(event)
 
   if (!log) {
     throw new Error(event
@@ -38,4 +38,19 @@ export function useLogger<T extends object = Record<string, unknown>>(event?: HT
   }
 
   return log
+}
+
+/**
+ * Returns the request logger of the current Nitro v3 request, or `undefined` when the evlog
+ * Nitro module is not registered or, without `event`, when Nitro's async context holds no
+ * request. Unlike {@link useLogger} it does not throw.
+ *
+ * @example
+ * import { getLogger } from 'evlog/nitro'
+ *
+ * const log = getLogger(event)
+ * log?.set({ cache: { hit: true } })
+ */
+export function getLogger<T extends object = Record<string, unknown>>(event?: HTTPEvent): NitroRequestLogger<T> | undefined {
+  return (event ? event.req.context?.log : resolveNitroRequestLogger()) as NitroRequestLogger<T> | undefined
 }

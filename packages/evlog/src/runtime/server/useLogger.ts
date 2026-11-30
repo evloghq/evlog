@@ -39,7 +39,7 @@ import type { FieldContext, ServerEvent } from '../../types'
  * log.set({ foo: 'bar' })                        // TS error
  */
 export function useLogger<T extends object = Record<string, unknown>>(event?: ServerEvent, service?: string): NitroRequestLogger<T> {
-  const log = (event ? event.context.log : resolveNitroRequestLogger()) as NitroRequestLogger<T> | undefined
+  const log = getLogger<T>(event)
 
   if (!log) {
     throw new Error(event
@@ -54,4 +54,19 @@ export function useLogger<T extends object = Record<string, unknown>>(event?: Se
   }
 
   return log
+}
+
+/**
+ * Returns the request logger of the current Nitro or Nuxt request, or `undefined` when evlog
+ * is not installed on the server or, without `event`, when Nitro's async context holds no
+ * request. Unlike {@link useLogger} it does not throw, for code that runs with or without evlog,
+ * such as a library that enriches the request's wide event when one exists and creates its
+ * own logger otherwise.
+ *
+ * @example
+ * const log = getLogger(event)
+ * log?.set({ cache: { hit: true } })
+ */
+export function getLogger<T extends object = Record<string, unknown>>(event?: ServerEvent): NitroRequestLogger<T> | undefined {
+  return (event ? event.context.log : resolveNitroRequestLogger()) as NitroRequestLogger<T> | undefined
 }

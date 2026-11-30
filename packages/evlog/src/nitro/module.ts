@@ -67,4 +67,4 @@ export default function evlog(options?: NitroModuleOptions) {
   }
 }
 
-export { useLogger } from '../runtime/server/useLogger'
+export { getLogger, useLogger } from '../runtime/server/useLogger'
