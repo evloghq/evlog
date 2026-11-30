@@ -444,7 +444,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "mutate": "stryker run",
-    "typecheck": "echo 'Typecheck handled by build'"
+    "typecheck": "tsc --noEmit -p tsconfig.src.json"
   },
   "devDependencies": {
     "@codspeed/vitest-plugin": "^5.7.1",
