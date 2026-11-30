@@ -1,5 +1,19 @@
 # evlog
 
+## 2.37.2
+
+### Patch Changes
+
+- [#1224](https://github.com/evloghq/evlog/pull/1224) [`a4380ca`](https://github.com/evloghq/evlog/commit/a4380ca42211de6aa14916c0422b9d70fdab2001) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `log.audit()` and `log.audit.deny()` on a route left out by `include` or `exclude` now reach your drains. The filters only skip the request event: with the framework middleware each audit call drains as its own event with the request's method, path and `requestId`, and on Nuxt and Nitro the request event is emitted because it carries an audit. Before, these audits were dropped, and on most frameworks `useLogger()` threw on a filtered route.
+
+- [#1240](https://github.com/evloghq/evlog/pull/1240) [`31a2e9a`](https://github.com/evloghq/evlog/commit/31a2e9ab08c8e42e04195fed42ffda723a5152ad) Thanks [@evlogai](https://github.com/apps/evlogai)! - Fixes a type error in the Nitro v3 plugin's streamed-response path, where the response hook's event was typed as `HTTPEvent` instead of h3's `H3Event`. No runtime change: a streamed response still emits once, when its body ends.
+
+- [#1224](https://github.com/evloghq/evlog/pull/1224) [`a4380ca`](https://github.com/evloghq/evlog/commit/a4380ca42211de6aa14916c0422b9d70fdab2001) Thanks [@HugoRCD](https://github.com/HugoRCD)! - On Vercel, Nuxt and Nitro 2 apps now keep the function alive with Vercel's `waitUntil` while request events drain after the response. The Nitro 2 Vercel preset passes no `waitUntil` of its own, so a drain could be cut off when the function froze.
+
+- [#1241](https://github.com/evloghq/evlog/pull/1241) [`73497ac`](https://github.com/evloghq/evlog/commit/73497ac874e296d5c5c13ca97850eabd5304ee7e) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `useLogger(event)` now accepts the event a Nuxt `nuxt/server` handler (`defineHandler`) receives. It only reads `event.context`, but its type asked for an h3 event's `method` and `path`, so those handlers had to cast.
+
+- [#1238](https://github.com/evloghq/evlog/pull/1238) [`9d60084`](https://github.com/evloghq/evlog/commit/9d60084c079a36243a61a82abb8cc336996f1936) Thanks [@mastermakrela](https://github.com/mastermakrela)! - `evlog/sveltekit` now logs a `redirect()` or 4xx `error()` thrown by a hook after `evlog()` with its own status (303, 403, ...) and no error, instead of as a 500 with `[object Object]`, and still rethrows it for SvelteKit to build the response.
+
 ## 2.37.1
 
 ### Patch Changes
