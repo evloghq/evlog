@@ -1,5 +1,15 @@
 # evlog
 
+## 2.38.0
+
+### Minor Changes
+
+- [#1242](https://github.com/evloghq/evlog/pull/1242) [`250bb0c`](https://github.com/evloghq/evlog/commit/250bb0cb784f8385319f6186cad7d70e59311adc) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds `getLogger(event)`, which returns the request logger attached to a Nitro, Nuxt or h3 event, or `undefined` when evlog is not installed, where `useLogger(event)` throws. Import it from `evlog`, `evlog/nitro` or `evlog/nitro/v3`. Libraries use it to enrich the request's wide event when one exists and fall back to their own logger otherwise.
+
+- [#1242](https://github.com/evloghq/evlog/pull/1242) [`250bb0c`](https://github.com/evloghq/evlog/commit/250bb0cb784f8385319f6186cad7d70e59311adc) Thanks [@HugoRCD](https://github.com/HugoRCD)! - With `semanticConventions: true`, the OTLP adapter also emits the MCP attributes from the OpenTelemetry GenAI conventions when the wide event carries them as nested fields: `mcp.method.name`, `mcp.session.id`, `mcp.protocol.version`, `mcp.resource.uri`, `gen_ai.operation.name`, `gen_ai.tool.name`, `gen_ai.prompt.name`, `jsonrpc.request.id`, `rpc.status_code` and `error.type`. A field set as `{ mcp: { method: { name: 'tools/call' } } }` now reaches the `'json'` record shape as `mcp.method.name` too.
+
+- [#1242](https://github.com/evloghq/evlog/pull/1242) [`250bb0c`](https://github.com/evloghq/evlog/commit/250bb0cb784f8385319f6186cad7d70e59311adc) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog/toolkit` now exports `getRedactConfig()`, the redaction policy `initLogger()` resolved, together with `redactEvent()` and `resolveRedactConfig()`. An integration that captures values before setting them, such as a tool's arguments it truncates, redacts them with the app's rules. `getRedactConfig()` returns only the global policy, and `undefined` when `initLogger()` has redaction off. A `redact` option given to one middleware, such as Hono's `evlog({ redact })`, is not included. Guard it: `const config = getRedactConfig()`, then `config ? redactEvent(fields, config) : fields`.
+
 ## 2.37.2
 
 ### Patch Changes
