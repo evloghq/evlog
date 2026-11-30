@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { colors, elapsedMs, formatDuration, formatMessage, getLevelColor, hasMessageSpecifiers, isBrowser, isClient, isDev, isLevelEnabled, isServer, isoNow, matchesPattern, trimTrailingSlashes } from '../../src/utils'
-import { shouldLog } from '../../src/shared/routes'
+import { getServiceForPath, shouldLog } from '../../src/shared/routes'
 
 describe('elapsedMs', () => {
   afterEach(() => {
@@ -261,6 +261,23 @@ describe('matchesPattern', () => {
       expect(matchesPattern('/v1/api/users', '/**/users')).toBe(true)
       expect(matchesPattern('/api/v2/users', '/**/users')).toBe(true)
     })
+
+    it('matches the base path of a trailing /**', () => {
+      expect(matchesPattern('/mcp', '/mcp/**')).toBe(true)
+      expect(matchesPattern('/mcp/', '/mcp/**')).toBe(true)
+      expect(matchesPattern('/api/v1/users', '/api/*/users/**')).toBe(true)
+    })
+
+    it('does not match a sibling that shares the base prefix', () => {
+      expect(matchesPattern('/mcpx', '/mcp/**')).toBe(false)
+      expect(matchesPattern('/mcpx/tools', '/mcp/**')).toBe(false)
+      expect(matchesPattern('/api/v1/usersx', '/api/*/users/**')).toBe(false)
+    })
+
+    it('does not match the base path of /* or a mid-pattern **', () => {
+      expect(matchesPattern('/mcp', '/mcp/*')).toBe(false)
+      expect(matchesPattern('/users', '/**/users')).toBe(false)
+    })
   })
 
   describe('question mark (?)', () => {
@@ -447,6 +464,26 @@ describe('shouldLog', () => {
       expect(shouldLog('/api/_content/query', include, exclude)).toBe(false)
       expect(shouldLog('/api/_nuxt_icon/foo', include, exclude)).toBe(false)
     })
+
+    it('applies include and exclude globs to their base path', () => {
+      expect(shouldLog('/api', ['/api/**'])).toBe(true)
+      expect(shouldLog('/api/_content', ['/api/**'], ['/api/_content/**'])).toBe(false)
+    })
+  })
+})
+
+describe('getServiceForPath', () => {
+  const routes = {
+    '/mcp/admin/**': { service: 'admin' },
+    '/mcp/**': { service: 'mcp' },
+  }
+
+  it('assigns a trailing /** route to its base path, first match wins', () => {
+    expect(getServiceForPath('/mcp', routes)).toBe('mcp')
+    expect(getServiceForPath('/mcp/admin', routes)).toBe('admin')
+    expect(getServiceForPath('/mcp/admin/x', routes)).toBe('admin')
+    expect(getServiceForPath('/mcp/tools', routes)).toBe('mcp')
+    expect(getServiceForPath('/mcpx', routes)).toBeUndefined()
   })
 })
 

@@ -127,7 +127,8 @@ export interface ModuleOptions {
   /**
    * Route-specific service configuration.
    * Allows setting different service names for different routes.
-   * Patterns are matched using glob syntax.
+   * Patterns are matched using glob syntax; a trailing `/**` also matches
+   * the base path. The first matching pattern wins.
    *
    * @example
    * ```ts
