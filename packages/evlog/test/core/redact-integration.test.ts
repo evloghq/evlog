@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { builtinPatterns, redactEvent, resolveRedactConfig } from '../../src/redact'
+import { builtinPatterns } from '../../src/redact'
 import type { BuiltinPatternName } from '../../src/redact'
+import { getRedactConfig, redactEvent, resolveRedactConfig } from '../../src/shared'
 import type { RedactConfig } from '../../src/types'
 import { createLogger, initLogger, log } from '../../src/logger'
 import { createPipelineSpies, waitForDrainCalls } from '../helpers/framework'
@@ -41,6 +42,17 @@ describe('initLogger + redact integration', () => {
     const user = event.user as Record<string, unknown>
     expect(user.email).toBe('[REDACTED]')
     expect(user.id).toBe('123')
+  })
+
+  it('exposes the global policy through the toolkit so captured values match the emitted event', () => {
+    initLogger({ pretty: false, redact: { paths: ['**.apiToken'] } })
+
+    const redact = defined(getRedactConfig(), 'global redact config')
+    const captured = redactEvent({ tool: { arguments: { city: 'Paris', apiToken: 'abc', contact: 'alice@example.com' } } }, redact)
+    expect(captured).toEqual({ tool: { arguments: { city: 'Paris', apiToken: '[REDACTED]', contact: 'a***@***.com' } } })
+
+    initLogger({ pretty: false, redact: false })
+    expect(getRedactConfig()).toBeUndefined()
   })
 
   it('redacts custom patterns with flat replacement', () => {

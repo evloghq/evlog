@@ -1,5 +1,5 @@
 import type { AuditableLogger, AuditInput, AuditMethod, ForkableLogger } from './audit'
-import type { DrainContext, EnvironmentContext, FieldContext, Log, LogLevel, LoggerConfig, RequestLogEntry, RequestLogger, RequestLoggerOptions, TailSamplingContext, WideEvent } from './types'
+import type { DrainContext, EnvironmentContext, FieldContext, Log, LogLevel, LoggerConfig, RedactConfig, RequestLogEntry, RequestLogger, RequestLoggerOptions, TailSamplingContext, WideEvent } from './types'
 import { buildAuditFields, consumeAuditForceKeep, finalizeAudit } from './shared/audit-fields'
 import { markGloballyRedacted, redactEvent, resolveRedactConfig } from './redact'
 import type { PluginRunner } from './shared/plugin'
@@ -378,6 +378,27 @@ function emitWideEvent(
   }
 
   return formatted
+}
+
+/**
+ * The redaction policy `initLogger()` resolved, which every emitted wide event goes through:
+ * the app's `redact` option, or the built-in patterns in production when it is unset.
+ * `undefined` when redaction is off or `initLogger()` has not run.
+ *
+ * For integrations that capture values outside the wide event and need them redacted before
+ * reshaping them, such as truncating a tool result: pass the config to `redactEvent()`.
+ * A `redact` option given to one framework middleware (`evlog({ redact })` in Hono or Express)
+ * is not global and is not returned here.
+ *
+ * @example
+ * import { getRedactConfig, redactEvent } from 'evlog/toolkit'
+ *
+ * const redact = getRedactConfig()
+ * const fields = { tool: { arguments: args } }
+ * log.set(redact ? redactEvent(fields, redact) : fields)
+ */
+export function getRedactConfig(): Readonly<RedactConfig> | undefined {
+  return state.redact
 }
 
 /**
