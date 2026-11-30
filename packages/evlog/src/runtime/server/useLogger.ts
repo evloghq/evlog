@@ -2,7 +2,8 @@ import type { AuditableLogger } from '../../audit'
 import type { FieldContext, ServerEvent } from '../../types'
 
 /**
- * Returns the request logger attached to the given server event.
+ * Returns the request logger attached to the given server event: an h3 event, or a Nuxt `nuxt/server` event
+ * from `defineHandler`. Only `event.context` is read.
  *
  * @param service - Optional service name to override the default service.
  * @throws Error if the logger is not initialized on the event context.
@@ -31,7 +32,7 @@ import type { FieldContext, ServerEvent } from '../../types'
  * log.set({ user: { id: '123', plan: 'pro' } }) // OK
  * log.set({ foo: 'bar' })                        // TS error
  */
-export function useLogger<T extends object = Record<string, unknown>>(event: ServerEvent, service?: string): AuditableLogger<T> {
+export function useLogger<T extends object = Record<string, unknown>>(event: Pick<ServerEvent, 'context'>, service?: string): AuditableLogger<T> {
   const log = event.context.log as AuditableLogger<T> | undefined
 
   if (!log) {
