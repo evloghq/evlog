@@ -1,6 +1,6 @@
 import { definePlugin } from 'nitro'
 import type { CaptureError } from 'nitro/types'
-import type { HTTPEvent } from 'nitro/h3'
+import type { H3Event, HTTPEvent } from 'nitro/h3'
 import * as h3 from 'nitro/h3'
 import { parseURL } from 'ufo'
 import { createRequestLogger, getGlobalDrain, getGlobalPluginRunner, initLogger, isEnabled, outputWideEvent } from '../logger'
@@ -24,7 +24,7 @@ interface NitroV3Hooks {
   close: () => void
   error: CaptureError
   request: (event: HTTPEvent) => void | Promise<void>
-  response: (res: Response, event: HTTPEvent) => void | Promise<void>
+  response: (res: Response, event: H3Event) => void | Promise<void>
   'evlog:emit:keep': (ctx: TailSamplingContext) => void | Promise<void>
   'evlog:enrich': (ctx: EnrichContext) => void | Promise<void>
   'evlog:drain': (ctx: { event: WideEvent; request?: { method?: string; path: string; requestId?: string }; headers?: Record<string, string> }) => void | Promise<void>
@@ -104,6 +104,11 @@ function getSafeResponseHeaders(res: SentResponse): Record<string, string> | und
   })
   if (Object.keys(headers).length === 0) return undefined
   return filterSafeHeaders(headers)
+}
+
+// srvx types the request context as unknown, so Nitro's captured errors need a local shape.
+function nitroErrors(ctx: object): { error?: Error }[] | undefined {
+  return (ctx as { nitro?: { errors?: { error?: Error }[] } }).nitro?.errors
 }
 
 function buildHookContext(
@@ -310,7 +315,7 @@ export default definePlugin(async (nitroApp) => {
     const log = ctx.log as RequestLogger | undefined
     if (!log || !shouldEmitRequest(ctx, log)) return
 
-    const captured = ctx.nitro?.errors?.at(-1)?.error
+    const captured = nitroErrors(ctx)?.at(-1)?.error
     if (captured) recordError(log, captured)
 
     // Nitro does not await error hooks, so an earlier async hook can delay ours.
@@ -330,6 +335,7 @@ export default definePlugin(async (nitroApp) => {
     if ('onDispose' in h3 && shouldDeferEmitForResponse(res)) {
       // srvx's Node response drops its status and headers once sent: copy them now.
       const sent = { status: res.status, headers: new Headers(res.headers) }
+      // Nitro passes the H3Event h3 created for this request, the instance onDispose reads from.
       h3.onDispose(event, () => emit(sent))
       return
     }
@@ -346,7 +352,7 @@ export default definePlugin(async (nitroApp) => {
     if (!ctx || !log || ctx._evlogEmitted || !shouldEmitRequest(ctx, log)) return
 
     // A delayed hook must not replace a newer error already captured for this request.
-    const errors = ctx.nitro?.errors
+    const errors = nitroErrors(ctx)
     if (ctx._evlogEmitting && errors?.some(entry => entry.error === error) && errors.at(-1)?.error !== error) return
 
     const actualError = recordError(log, error)
