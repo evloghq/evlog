@@ -17,8 +17,7 @@ import type { FieldContext } from '../types'
  * })
  */
 export function useLogger<T extends object = Record<string, unknown>>(event: HTTPEvent, service?: string): AuditableLogger<T> {
-  const ctx = event.req.context as Record<string, unknown> | undefined
-  const log = ctx?.log as AuditableLogger<T> | undefined
+  const log = getLogger<T>(event)
 
   if (!log) {
     throw new Error(
@@ -32,4 +31,19 @@ export function useLogger<T extends object = Record<string, unknown>>(event: HTT
   }
 
   return log
+}
+
+/**
+ * Returns the request logger attached to the given Nitro v3 HTTP event, or `undefined` when
+ * the evlog Nitro module is not registered. Unlike {@link useLogger} it does not throw.
+ *
+ * @example
+ * import { getLogger } from 'evlog/nitro/v3'
+ *
+ * const log = getLogger(event)
+ * log?.set({ cache: { hit: true } })
+ */
+export function getLogger<T extends object = Record<string, unknown>>(event: HTTPEvent): AuditableLogger<T> | undefined {
+  const ctx = event.req.context as Record<string, unknown> | undefined
+  return ctx?.log as AuditableLogger<T> | undefined
 }

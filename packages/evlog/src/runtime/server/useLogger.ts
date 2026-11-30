@@ -33,7 +33,7 @@ import type { FieldContext, ServerEvent } from '../../types'
  * log.set({ foo: 'bar' })                        // TS error
  */
 export function useLogger<T extends object = Record<string, unknown>>(event: Pick<ServerEvent, 'context'>, service?: string): AuditableLogger<T> {
-  const log = event.context.log as AuditableLogger<T> | undefined
+  const log = getLogger<T>(event)
 
   if (!log) {
     throw new Error(
@@ -47,4 +47,18 @@ export function useLogger<T extends object = Record<string, unknown>>(event: Pic
   }
 
   return log
+}
+
+/**
+ * Returns the request logger attached to the given server event, or `undefined` when evlog
+ * is not installed on the server. Unlike {@link useLogger} it does not throw, for code that
+ * runs with or without evlog, such as a library that enriches the request's wide event when
+ * one exists and creates its own logger otherwise.
+ *
+ * @example
+ * const log = getLogger(event)
+ * log?.set({ cache: { hit: true } })
+ */
+export function getLogger<T extends object = Record<string, unknown>>(event: Pick<ServerEvent, 'context'>): AuditableLogger<T> | undefined {
+  return event.context.log as AuditableLogger<T> | undefined
 }

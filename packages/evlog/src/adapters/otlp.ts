@@ -193,6 +193,16 @@ const SEMANTIC_CONVENTIONS: ReadonlyArray<readonly [string, readonly string[], S
   ['gen_ai.usage.cache_read.input_tokens', ['ai', 'cacheReadTokens'], 'integer'],
   ['gen_ai.usage.cache_creation.input_tokens', ['ai', 'cacheWriteTokens'], 'integer'],
   ['gen_ai.response.finish_reasons', ['ai', 'finishReason'], 'string[]'],
+  ['gen_ai.operation.name', ['gen_ai', 'operation', 'name'], 'string'],
+  ['gen_ai.tool.name', ['gen_ai', 'tool', 'name'], 'string'],
+  ['gen_ai.prompt.name', ['gen_ai', 'prompt', 'name'], 'string'],
+  ['mcp.method.name', ['mcp', 'method', 'name'], 'string'],
+  ['mcp.session.id', ['mcp', 'session', 'id'], 'string'],
+  ['mcp.protocol.version', ['mcp', 'protocol', 'version'], 'string'],
+  ['mcp.resource.uri', ['mcp', 'resource', 'uri'], 'string'],
+  ['jsonrpc.request.id', ['jsonrpc', 'request', 'id'], 'string'],
+  ['rpc.status_code', ['rpc', 'status_code'], 'string'],
+  ['error.type', ['error', 'type'], 'string'],
 ]
 
 function readPath(event: Record<string, unknown>, path: readonly string[]): unknown {
