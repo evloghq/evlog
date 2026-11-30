@@ -1,5 +1,11 @@
 # evlog
 
+## 2.38.1
+
+### Patch Changes
+
+- [#1249](https://github.com/evloghq/evlog/pull/1249) [`c824a84`](https://github.com/evloghq/evlog/commit/c824a8409efba097c3502875a941ce82b023ed96) Thanks [@HugoRCD](https://github.com/HugoRCD)! - A route glob ending in `/**` now also matches its base path: `/mcp/**` matches `/mcp` and `/mcp/` as well as every path below them, and still not `/mcpx`. This applies to `routes`, `include`, `exclude`, `sampling.keep` path conditions and the Better Auth `include`/`exclude`. A request to `/mcp` under `routes: { '/mcp/**': { service: 'mcp' } }` now gets the `mcp` service instead of the default, and an `exclude` such as `/api/_content/**` now skips `/api/_content` too.
+
 ## 2.38.0
 
 ### Minor Changes
