@@ -1,5 +1,15 @@
 # evlog
 
+## 3.0.0-beta.5
+
+### Minor Changes
+
+- [#1243](https://github.com/evloghq/evlog/pull/1243) [`a5a4e05`](https://github.com/evloghq/evlog/commit/a5a4e056f582a7ed6a38f8c4dc725249ac13eda9) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds `getLogger(event?)`, which returns the request logger of a Nitro or Nuxt request, or `undefined` where `useLogger()` throws: evlog is not installed, or, without `event`, Nitro's async context holds no request. Import it from `evlog`, `evlog/nitro` or `evlog/nitro/v2`. Libraries use it to enrich the request's wide event when one exists and fall back to their own logger otherwise.
+
+- [#1243](https://github.com/evloghq/evlog/pull/1243) [`a5a4e05`](https://github.com/evloghq/evlog/commit/a5a4e056f582a7ed6a38f8c4dc725249ac13eda9) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The OTLP adapter's semantic convention attributes now include the MCP attributes from the OpenTelemetry GenAI conventions when the wide event carries them as nested fields: `mcp.method.name`, `mcp.session.id`, `mcp.protocol.version`, `mcp.resource.uri`, `gen_ai.operation.name`, `gen_ai.tool.name`, `gen_ai.prompt.name`, `jsonrpc.request.id`, `rpc.status_code` and `error.type`. A field set as `{ mcp: { method: { name: 'tools/call' } } }` now reaches the `'json'` record shape as `mcp.method.name` too.
+
+- [#1243](https://github.com/evloghq/evlog/pull/1243) [`a5a4e05`](https://github.com/evloghq/evlog/commit/a5a4e056f582a7ed6a38f8c4dc725249ac13eda9) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog/toolkit` now exports `getRedactConfig()`, the redaction policy `initLogger()` resolved. An integration that captures values before setting them, such as a tool's arguments it truncates, redacts them with the app's rules. `getRedactConfig()` returns only the global policy, and `undefined` when `initLogger()` has redaction off. A `redact` option given to one middleware, such as Hono's `evlog({ redact })`, is not included. Guard it: `const config = getRedactConfig()`, then `config ? redactEvent(fields, config) : fields`.
+
 ## 3.0.0-beta.4
 
 ### Minor Changes
