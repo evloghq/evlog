@@ -144,8 +144,17 @@ describe('datadog adapter', () => {
         spanId: '00f067aa0ba902b7',
       }))).toEqual({
         trace_id: '4bf92f3577b34da6a3ce929d0e0e4736',
-        span_id: '00f067aa0ba902b7',
+        span_id: '67667974448284343',
       })
+    })
+
+    it('sends a W3C hex span id as its decimal 64-bit value, the form Datadog correlates on', () => {
+      expect(resolveDatadogTraceContext(createTestEvent({ spanId: 'ffffffffffffffff' }))).toEqual({ span_id: '18446744073709551615' })
+      expect(resolveDatadogTraceContext(createTestEvent({ spanId: '0000000000000001' }))).toEqual({ span_id: '1' })
+    })
+
+    it('passes a span id that is already decimal through unchanged', () => {
+      expect(resolveDatadogTraceContext(createTestEvent({ spanId: '67667974448284343' }))).toEqual({ span_id: '67667974448284343' })
     })
 
     it('keeps whichever id is present on its own', () => {
@@ -210,7 +219,7 @@ describe('datadog adapter', () => {
 
       expect(row.dd).toEqual({
         trace_id: '4bf92f3577b34da6a3ce929d0e0e4736',
-        span_id: '00f067aa0ba902b7',
+        span_id: '67667974448284343',
       })
       expect(row.evlog).toMatchObject({
         traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
