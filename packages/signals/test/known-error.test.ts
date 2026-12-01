@@ -37,6 +37,17 @@ describe('knownError', () => {
     expect((ctx.event.signals as Record<string, unknown>)['known-error']).toEqual({ value: 'billing.PAYMENT_DECLINED', confidence: 0.97 })
   })
 
+  it('offers every registered catalog entry when called without an argument', async () => {
+    const { evaluate, calls } = scriptedEvaluate((_name, question) => answers.first(question))
+    const plugin = createSignals({ signals: [knownError()], evaluate })
+
+    await plugin.enrich(failed({ name: 'Error', message: 'jwt expired' }))
+
+    expect(Object.keys((calls[0]!.questions['known-error'] as { criteria: Record<string, string> }).criteria)).toEqual(
+      expect.arrayContaining(['billing.PAYMENT_DECLINED', 'billing.INSUFFICIENT_FUNDS', 'auth.SESSION_EXPIRED', 'new']),
+    )
+  })
+
   it('skips errors thrown through the catalog and events without an error', async () => {
     const evaluate = vi.fn(scriptedEvaluate((_name, question) => question.type === 'choice' ? answers.choice(question, 'new', 0.99) : answers.first(question)).evaluate)
     const plugin = createSignals({ signals: [knownError([billingErrors, sessionExpired])], evaluate })

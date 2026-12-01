@@ -1,3 +1,4 @@
+import { listErrorDefinitions } from 'evlog/catalog'
 import type { Signal, SignalInput } from './define'
 import { defineSignal } from './define'
 
@@ -32,15 +33,20 @@ function describe(entry: KnownErrorEntry): string {
  *
  * `new` is the column to alert on: a failure the catalog does not describe.
  *
+ * Without an argument it offers every catalog and `defineError` factory
+ * registered when it is called, the app's and its libraries', so call it after
+ * the catalogs' modules are imported.
+ *
  * @example
  * ```ts
  * import { billingErrors, authErrors } from './errors'
  *
  * createSignals({ signals: [knownError([billingErrors, authErrors])] })
+ * createSignals({ signals: [knownError()] }) // every registered catalog
  * // event.signals['known-error'] → { value: 'billing.PAYMENT_DECLINED', confidence: 1 }
  * ```
  */
-export function knownError(errors: ReadonlyArray<KnownErrors>): Signal {
+export function knownError(errors: ReadonlyArray<KnownErrors> = listErrorDefinitions()): Signal {
   const options = new Map<string, string>()
   for (const entry of errors.flatMap(entriesOf)) {
     if (entry.code === NEW) throw new Error(`[evlog/signals] knownError: the code "${NEW}" is reserved for errors the catalog does not describe`)
