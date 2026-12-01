@@ -119,8 +119,12 @@ export type DefinedError<TCode extends string, TEntry extends ErrorCatalogEntry>
     readonly is: (error: unknown) => error is CatalogError<TCode, TEntry>
   }
 
-/** Shared by every copy of evlog of this major, like the error-created listeners. */
-const REGISTRY_KEY = Symbol.for('evlog.error-registry.v3')
+/**
+ * Shared by every copy of evlog, across majors: a library on one major and an app on
+ * another must find each other's errors. The entries are self-describing factories,
+ * so keep this shape (code to factory, prefix to keys) stable between majors.
+ */
+const REGISTRY_KEY = Symbol.for('evlog.error-registry')
 
 interface ErrorRegistry {
   /** Every factory by its `code`, from catalogs and from standalone `defineError`. */
@@ -154,7 +158,7 @@ export type AnyDefinedError =
 
 /**
  * The factory registered for `code`, from any catalog or `defineError` whose
- * module has been evaluated, including in a library or another copy of evlog 3.
+ * module has been evaluated, including in a library or another copy of evlog.
  * Its `status`, `why`, `fix`, `link`, `tags` and `meta` describe the error.
  *
  * @example
