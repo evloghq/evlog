@@ -89,6 +89,9 @@ export interface CatalogError<TCode extends string = string, TEntry extends Erro
   readonly definition: DefinedError<TCode, TEntry>
 }
 
+/** @internal An entry field, or `undefined` when the entry does not set it. */
+type EntryField<TEntry, TKey extends string> = TKey extends keyof TEntry ? TEntry[TKey] : undefined
+
 /**
  * A factory produced by {@link defineError} or each entry of
  * {@link defineErrorCatalog}. Calling it returns a fully-formed
@@ -102,13 +105,13 @@ export type DefinedError<TCode extends string, TEntry extends ErrorCatalogEntry>
     readonly code: TCode
     readonly status: number | undefined
     readonly message: TEntry['message']
-    readonly why: TEntry['why']
-    readonly fix: TEntry['fix']
+    readonly why: EntryField<TEntry, 'why'>
+    readonly fix: EntryField<TEntry, 'fix'>
     readonly link: string | undefined
-    readonly tags: TEntry['tags']
-    readonly data: TEntry['data']
-    readonly meta: TEntry['meta']
-    readonly internal: TEntry['internal']
+    readonly tags: EntryField<TEntry, 'tags'>
+    readonly data: EntryField<TEntry, 'data'>
+    readonly meta: EntryField<TEntry, 'meta'>
+    readonly internal: EntryField<TEntry, 'internal'>
     /**
      * Whether `error` was built by this factory, including through a
      * different copy of evlog. Narrows it to a {@link CatalogError}.
@@ -133,7 +136,21 @@ function registry(): ErrorRegistry {
 }
 
 /** Any factory from {@link defineError} or a {@link defineErrorCatalog} entry. */
-export type AnyDefinedError = DefinedError<string, ErrorCatalogEntry>
+export type AnyDefinedError =
+  & ((...args: never[]) => EvlogError)
+  & {
+    readonly code: string
+    readonly status: number | undefined
+    readonly message: ErrorCatalogEntry['message']
+    readonly why: string | undefined
+    readonly fix: string | undefined
+    readonly link: string | undefined
+    readonly tags: readonly string[] | undefined
+    readonly data: Record<string, unknown> | undefined
+    readonly meta: Record<string, unknown> | undefined
+    readonly internal: Record<string, unknown> | undefined
+    readonly is: (error: unknown) => boolean
+  }
 
 /**
  * The factory registered for `code`, from any catalog or `defineError` whose
@@ -382,6 +399,9 @@ export function defineErrorCatalog<
   const out: Record<string, unknown> = {}
   const codes: string[] = []
   const keys = Object.keys(map)
+  for (const reserved of ['is', '_prefix', '_codes']) {
+    if (keys.includes(reserved)) throw new Error(`[evlog] defineErrorCatalog('${prefix}'): "${reserved}" is reserved and cannot name an entry`)
+  }
 
   // Re-evaluating the same module (HMR, test isolation) registers the same
   // keys again and replaces them silently; another key set means two catalogs

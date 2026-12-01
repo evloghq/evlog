@@ -334,6 +334,11 @@ describe('catalogs in a library', () => {
     expect(caught.definition.meta.jsonrpc).toBe(-32603)
   })
 
+  it('refuses entry keys that would shadow the catalog metadata', () => {
+    expect(() => defineErrorCatalog('reserved', { is: { message: 'x' } })).toThrow('"is" is reserved')
+    expect(() => defineErrorCatalog('reserved', { _codes: { message: 'x' } })).toThrow('"_codes" is reserved')
+  })
+
   it('does not add the definition to enumerable keys', () => {
     expect(Object.keys(mcpErrors.INSUFFICIENT_SCOPE({ missing: ['a'] }))).not.toContain('definition')
     expect(Object.keys(mcpErrors)).toEqual(['INSUFFICIENT_SCOPE', 'OUTPUT_SCHEMA_MISMATCH'])
