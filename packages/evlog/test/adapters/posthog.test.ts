@@ -414,6 +414,24 @@ describe('posthog adapter', () => {
   })
 
   describe('toPostHogEvent', () => {
+    it('sends sessionId as the $session_id property so the event links to a session replay', () => {
+      const result = toPostHogEvent(createTestEvent({ sessionId: 'sess_abc' }), { apiKey: 'phc_test' })
+
+      expect(result.properties.$session_id).toBe('sess_abc')
+    })
+
+    it('reads the session id from sessionIdField', () => {
+      const result = toPostHogEvent(createTestEvent({ session: { id: 'sess_nested' } }), { apiKey: 'phc_test', sessionIdField: 'session.id' })
+
+      expect(result.properties.$session_id).toBe('sess_nested')
+    })
+
+    it('omits $session_id when the event carries no session', () => {
+      const result = toPostHogEvent(createTestEvent(), { apiKey: 'phc_test' })
+
+      expect(result.properties).not.toHaveProperty('$session_id')
+    })
+
     it('uses default event name', () => {
       const event = createTestEvent()
       const result = toPostHogEvent(event, { apiKey: 'phc_test' })
