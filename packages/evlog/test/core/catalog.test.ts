@@ -334,6 +334,16 @@ describe('catalogs in a library', () => {
     expect(caught.definition.meta.jsonrpc).toBe(-32603)
   })
 
+  it('passes call-site data to a templated message as well as the payload', () => {
+    const missing = defineError('app.MISSING', {
+      message: ({ data }: { data: { id: string } }) => `Missing ${data.id}`,
+    })
+    const err = missing({ data: { id: '42' } })
+
+    expect(err.message).toBe('Missing 42')
+    expect(err.payload).toEqual({ id: '42' })
+  })
+
   it('refuses entry keys that would shadow the catalog metadata', () => {
     expect(() => defineErrorCatalog('reserved', { is: { message: 'x' } })).toThrow('"is" is reserved')
     expect(() => defineErrorCatalog('reserved', { _codes: { message: 'x' } })).toThrow('"_codes" is reserved')

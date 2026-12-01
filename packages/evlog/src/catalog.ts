@@ -231,7 +231,9 @@ function buildEvlogError(
   if (typeof messageOverride === 'string') {
     message = messageOverride
   } else if (typeof entry.message === 'function') {
-    message = (entry.message as (p: unknown) => string)(maybeParams)
+    // A message parameter named `data` predates the entry payload; it receives the call-site value too.
+    const params = callData === undefined ? maybeParams : { ...maybeParams, data: callData }
+    message = (entry.message as (p: unknown) => string)(params)
   } else {
     ({ message } = entry as { message: string })
   }

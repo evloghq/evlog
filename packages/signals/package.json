@@ -66,7 +66,7 @@
   },
   "peerDependencies": {
     "ai": ">=7.0.130 <8.0.0",
-    "evlog": "^3.0.0-beta.0"
+    "evlog": "^3.0.0-beta.6"
   },
   "publishConfig": {
     "access": "public"
