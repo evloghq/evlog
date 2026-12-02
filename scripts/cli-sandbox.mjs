@@ -517,6 +517,7 @@ function smokeAppInChild(app) {
     /* The apps run in parallel and `init` installs the skills globally, so a
        shared home lets one app's install land between another app's two runs. */
     const home = join(SANDBOX, '.home', app.name)
+    rmSync(home, { recursive: true, force: true })
     mkdirSync(home, { recursive: true })
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--smoke-app', app.name], {
       stdio: ['ignore', 'inherit', 'pipe'],
