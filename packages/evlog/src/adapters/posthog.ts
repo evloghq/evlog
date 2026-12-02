@@ -166,6 +166,7 @@ export function toPostHogEvent(event: WideEvent, config: PostHogConfig): PostHog
   const { timestamp, level, service, ...rest } = event
   const distinctId = resolveDistinctId(event, config)
   const fields = config.recordShape === 'compact' ? flattenRecord(rest) : rest
+  const sessionId = resolveSessionId(event, config)
   return {
     event: config.eventName ?? 'evlog_wide_event',
     distinct_id: distinctId ?? service,
@@ -174,6 +175,7 @@ export function toPostHogEvent(event: WideEvent, config: PostHogConfig): PostHog
       level,
       service,
       ...fields,
+      ...(sessionId !== undefined ? { $session_id: sessionId } : {}),
       ...(distinctId === undefined ? { $process_person_profile: false } : {}),
     },
   }
