@@ -467,6 +467,18 @@ describe('runAgents', () => {
     expect(await readFile(join(root, 'AGENTS.md'), 'utf8')).toBe(contents)
   })
 
+  it('reports the pointer it adds when a later install succeeds', async () => {
+    skills.spawnResult = { ok: false, error: 'network unreachable' }
+    const root = await project({ 'package.json': '{"name":"shop"}' })
+    await runAgents(fakeContext(root), undefined, {})
+
+    skills.spawnResult = { ok: true }
+    const result = await runAgents(fakeContext(root), undefined, {})
+
+    expect(result.written).toEqual([expect.objectContaining({ relative: 'AGENTS.md', kind: 'patch', contents: expect.stringContaining('review-logging-patterns') })])
+    expect(result.already).not.toContain('AGENTS.md is up to date')
+  })
+
   it('records the command it ran, for a run nobody watched', async () => {
     /* Non-interactively the command never goes by on screen, so the report is
        the only record of what was spawned — which the trust model promises. */

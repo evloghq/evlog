@@ -689,6 +689,18 @@ describe('runInit — agent guidelines', () => {
     expect(await readFile(join(cwd, 'AGENTS.md'), 'utf8')).toBe(contents)
   })
 
+  it('reports the pointer it adds when a later install succeeds', async () => {
+    skills.spawnResult = { ok: false, error: 'npx: command not found' }
+    const cwd = await nuxtProject()
+    await runInit(fakeContext(cwd), undefined, { agentGuide: true, install: false, yes: true })
+
+    skills.spawnResult = { ok: true }
+    const result = await runInit(fakeContext(cwd), undefined, { agentGuide: true, install: false, yes: true })
+
+    expect(result.written).toEqual([expect.objectContaining({ relative: 'AGENTS.md', kind: 'patch', contents: expect.stringContaining('review-logging-patterns') })])
+    expect(result.already).not.toContain('AGENTS.md is up to date')
+  })
+
   it('exits 1 when the skills install fails, with the outcome in the JSON', async () => {
     skills.spawnResult = { ok: false, error: 'npx: command not found' }
     const cwd = await nuxtProject()
