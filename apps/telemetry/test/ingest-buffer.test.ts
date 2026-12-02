@@ -78,12 +78,25 @@ function createFakeUpstashFetch(initialList: string[] = [], initialLock: string 
     } else if (cmd === 'LLEN') {
       result = state.list.length
     } else if (cmd === 'EVAL') {
-      const expectedToken = String(rest[3])
-      if (state.lock === expectedToken) {
-        state.lock = null
-        result = 1
+      const script = String(rest[0])
+      const numKeys = Number(rest[1])
+      if (numKeys === 2 && script.includes('ltrim')) {
+        const expectedToken = String(rest[4])
+        const trimStart = Number(rest[5])
+        if (state.lock === expectedToken) {
+          state.list = state.list.slice(trimStart)
+          result = state.list.length
+        } else {
+          result = -1
+        }
       } else {
-        result = 0
+        const expectedToken = String(rest[3])
+        if (state.lock === expectedToken) {
+          state.lock = null
+          result = 1
+        } else {
+          result = 0
+        }
       }
     }
 
@@ -255,11 +268,51 @@ describe('flushIngestBuffer', () => {
       store: () => Promise.reject(new Error('neon connection timeout')),
     })).rejects.toThrow('neon connection timeout')
 
-    // Events remain intact for the next retry and LTRIM never ran.
+    // Events remain intact for the next retry and atomic trim never ran.
     expect(state.list).toEqual(initial)
-    expect(state.commands.some(c => c[0] === 'LTRIM')).toBe(false)
+    expect(state.commands.some(c => c[0] === 'EVAL' && Number(c[2]) === 2)).toBe(false)
     expect(state.commands.some(c => c[0] === 'EVAL' && c[3] === INGEST_LOCK_KEY)).toBe(true)
     expect(state.lock).toBeNull()
+  })
+
+  it('refuses to trim newly appended events if the lock lease expired mid-flush', async () => {
+    const initial = [JSON.stringify({ event: makeEvent('1'), receivedAt: '2026-12-02T10:00:00.000Z' })]
+    const newer = JSON.stringify({ event: makeEvent('2'), receivedAt: '2026-12-02T10:05:00.000Z' })
+    const { state, fetchMock } = createFakeUpstashFetch(initial)
+
+    await expect(flushIngestBuffer({
+      env: REDIS_ENV,
+      fetch: fetchMock,
+      store: () => {
+        // Simulate lease expiry: another worker takes over, drains key-1, and ingest pushes key-2.
+        state.lock = 'second-worker-token'
+        state.list = [newer]
+        return Promise.resolve()
+      },
+    })).rejects.toThrow('Ingest flush lock expired before queue trim')
+
+    // The first worker must not trim key-2 or release the second worker's lock.
+    expect(state.list).toEqual([newer])
+    expect(state.lock).toBe('second-worker-token')
+  })
+
+  it('reports remaining events appended between LRANGE and trim', async () => {
+    const initial = [JSON.stringify({ event: makeEvent('1'), receivedAt: '2026-12-02T10:00:00.000Z' })]
+    const arrivedMidFlush = JSON.stringify({ event: makeEvent('2'), receivedAt: '2026-12-02T10:00:01.000Z' })
+    const { state, fetchMock } = createFakeUpstashFetch(initial)
+
+    const result = await flushIngestBuffer({
+      env: REDIS_ENV,
+      fetch: fetchMock,
+      batchSize: 500,
+      store: () => {
+        state.list.push(arrivedMidFlush)
+        return Promise.resolve()
+      },
+    })
+
+    expect(result).toEqual({ configured: true, flushed: 1, dropped: 0, remaining: 1, locked: false })
+    expect(state.list).toEqual([arrivedMidFlush])
   })
 
   it('drains across multiple batches and reports remaining items when maxBatches is reached', async () => {

@@ -9,6 +9,15 @@ const LOCK_TTL_SECONDS = 120
 const DEFAULT_BATCH_SIZE = 500
 const DEFAULT_MAX_BATCHES = 20
 
+const TRIM_IF_LOCKED_SCRIPT = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  redis.call("ltrim", KEYS[2], tonumber(ARGV[2]), -1)
+  return redis.call("llen", KEYS[2])
+else
+  return -1
+end
+`
+
 const RELEASE_LOCK_SCRIPT = `
 if redis.call("get", KEYS[1]) == ARGV[1] then
   return redis.call("del", KEYS[1])
@@ -171,8 +180,6 @@ export async function flushIngestBuffer(options: FlushOptions = {}): Promise<Flu
   let flushError: unknown
 
   try {
-    let exhausted = false
-
     for (let batch = 0; batch < maxBatches; batch++) {
       const raw = await upstashCommand<string[]>(
         config,
@@ -181,7 +188,7 @@ export async function flushIngestBuffer(options: FlushOptions = {}): Promise<Flu
       )
 
       if (!Array.isArray(raw) || raw.length === 0) {
-        exhausted = true
+        remaining = 0
         break
       }
 
@@ -203,23 +210,25 @@ export async function flushIngestBuffer(options: FlushOptions = {}): Promise<Flu
         await store(validEvents, receivedAt)
       }
 
-      await upstashCommand<string>(
+      // Check lock ownership and trim atomically so a flush whose lease expired
+      // cannot trim newly appended events; returns post-trim LLEN, or -1 if lost.
+      const postTrimLen = await upstashCommand<number>(
         config,
-        ['LTRIM', INGEST_QUEUE_KEY, raw.length, -1],
+        ['EVAL', TRIM_IF_LOCKED_SCRIPT, 2, INGEST_LOCK_KEY, INGEST_QUEUE_KEY, lockToken, raw.length],
         fetchImpl,
       )
 
+      if (postTrimLen < 0) {
+        throw new Error('Ingest flush lock expired before queue trim')
+      }
+
       flushed += validEvents.length
       dropped += batchDropped
+      remaining = postTrimLen
 
-      if (raw.length < batchSize) {
-        exhausted = true
+      if (raw.length < batchSize || remaining === 0) {
         break
       }
-    }
-
-    if (!exhausted) {
-      remaining = await upstashCommand<number>(config, ['LLEN', INGEST_QUEUE_KEY], fetchImpl) ?? 0
     }
   } catch (err) {
     flushError = err

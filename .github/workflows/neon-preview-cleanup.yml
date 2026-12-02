@@ -35,8 +35,9 @@ jobs:
       - name: Delete the Neon preview branch
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          # pull_request, delete, and workflow_dispatch carry the branch name in different fields
-          GIT_BRANCH: ${{ github.event.pull_request.head.ref || github.event.ref || inputs.branch }}
+          # pull_request, workflow_dispatch, and delete carry the branch name in different fields;
+          # workflow_dispatch also populates github.event.ref with the full refs/heads/* ref.
+          GIT_BRANCH: ${{ github.event.pull_request.head.ref || inputs.branch || github.event.ref }}
           PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         run: |
           set -euo pipefail
@@ -171,7 +172,12 @@ jobs:
               reason="archived (idle >14d)"
             fi
 
-            if [ -z "$reason" ] && ! in_list "$ref" "$open_heads"; then
+            is_open_pr=0
+            if in_list "$ref" "$open_heads"; then
+              is_open_pr=1
+            fi
+
+            if [ -z "$reason" ] && [ "$is_open_pr" -eq 0 ]; then
               if ! in_list "$ref" "$git_branches"; then
                 reason="git branch gone"
               else
@@ -192,7 +198,9 @@ jobs:
               continue
             fi
 
-            if [ -z "$expires_at" ]; then
+            # Refresh the 7-day rolling TTL on every sweep for open PRs so active previews
+            # never expire mid-review; non-PR branches get a one-time 7-day TTL if unset.
+            if [ "$is_open_pr" -eq 1 ] || [ -z "$expires_at" ]; then
               patch_body=$(jq -nc --arg exp "$ttl_expires_at" '{branch: {expires_at: $exp}}')
               if curl -sf -X PATCH -H "$auth" -H "Content-Type: application/json" -d "$patch_body" "$api/$id" > /dev/null; then
                 echo "Keep $name ($id): set expires_at=$ttl_expires_at"
