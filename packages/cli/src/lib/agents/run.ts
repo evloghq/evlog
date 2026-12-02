@@ -126,7 +126,7 @@ export async function runAgents(
       root: project.packageDir,
       projectName: project.packageName ?? 'This project',
       framework,
-      hasSkills: installed.names.length > 0 || installing,
+      hasSkills: installed.names.length > 0,
     }),
     p => ({ writes: p.actions.length, already: p.already.length }),
   )
@@ -184,12 +184,12 @@ export async function runAgents(
       : { status: 'failed', command: command.display, found: [], dirs: [], error: outcome.error }
   }
 
-  if (skills.status === 'failed' && !dryRun) {
-    await log.step('rewriteBlock', () => dropSkillsPointer({
+  if (skills.status === 'installed') {
+    await log.step('rewriteBlock', () => addSkillsPointer({
       root: project.packageDir,
       projectName: project.packageName ?? 'This project',
       framework,
-    }))
+    }, plan))
   }
 
   if (interactive) {
@@ -213,15 +213,27 @@ export async function runAgents(
 }
 
 /**
- * Rewrite the block after a failed skills install.
+ * Rewrite the block after a successful skills install.
  *
  * The block is written before the install so it stands whatever the
- * subprocess does, which means on failure it points at a skill that is known
- * not to exist.
+ * subprocess does, and it names the skills only once they are on disk: a
+ * pointer written ahead of a failed install would be taken out again, and the
+ * next run would put it back.
  */
-export async function dropSkillsPointer(input: Omit<AgentsPlanInput, 'hasSkills'>): Promise<number> {
-  const corrected = planAgents({ ...input, hasSkills: false })
+export async function addSkillsPointer(
+  input: Omit<AgentsPlanInput, 'hasSkills'>,
+  reported: { actions: FileAction[], already: string[] },
+): Promise<number> {
+  const corrected = planAgents({ ...input, hasSkills: true })
   await writeActions(corrected.actions)
+  /* The run reports the file as it ends up, not as it stood before the install. */
+  for (const action of corrected.actions) {
+    const index = reported.actions.findIndex(planned => planned.path === action.path)
+    if (index === -1) reported.actions.push(action)
+    else reported.actions[index] = { ...action, kind: reported.actions[index]!.kind }
+    const stale = reported.already.indexOf(`${action.relative} is up to date`)
+    if (stale !== -1) reported.already.splice(stale, 1)
+  }
   return corrected.actions.length
 }
 
