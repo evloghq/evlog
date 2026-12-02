@@ -23,7 +23,7 @@ export async function pullRequestHead(gh: GitHubCommand, repository: Repository,
     workingDirectory,
   })
   if (result.exitCode !== 0) {
-    throw eviErrors.GIT_COMMAND_FAILED({ command: 'gh api', exitCode: result.exitCode, message: `Reading ${slug}#${number} failed: ${runOutput(result)}` })
+    throw eviErrors.GIT_COMMAND_FAILED({ command: 'gh api', exitCode: result.exitCode, message: `Reading ${slug}#${number} from GitHub failed.`, internal: { output: runOutput(result) } })
   }
   const [state = '', headSlug = '', branch = ''] = result.stdout.trim().split(' ')
   if (state !== 'open') {

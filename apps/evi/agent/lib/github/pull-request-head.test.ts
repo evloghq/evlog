@@ -36,6 +36,8 @@ describe('pullRequestHead', () => {
 
   it('fails when GitHub cannot read the pull request', async () => {
     const { gh } = github('', 1)
-    await expect(pullRequestHead(gh, BASE, 7, '/workspace/repo')).rejects.toThrow('HTTP 404')
+    const error = await pullRequestHead(gh, BASE, 7, '/workspace/repo').catch((e: unknown) => e)
+    expect(error).toMatchObject({ message: 'Reading evloghq/evlog#7 from GitHub failed.', internal: { output: 'HTTP 404' } })
+    expect(JSON.stringify(error)).not.toContain('HTTP 404')
   })
 })
