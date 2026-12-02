@@ -514,9 +514,14 @@ function smokeApp(app) {
    runs sharing a cache race on its install directory. */
 function smokeAppInChild(app) {
   return new Promise((done) => {
+    /* The apps run in parallel and `init` installs the skills globally, so a
+       shared home lets one app's install land between another app's two runs. */
+    const home = join(SANDBOX, '.home', app.name)
+    rmSync(home, { recursive: true, force: true })
+    mkdirSync(home, { recursive: true })
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--smoke-app', app.name], {
       stdio: ['ignore', 'inherit', 'pipe'],
-      env: { ...process.env, npm_config_cache: join(SANDBOX, '.npm', app.name) },
+      env: { ...process.env, npm_config_cache: join(SANDBOX, '.npm', app.name), HOME: home, USERPROFILE: home },
     })
     let output = ''
     child.stderr.setEncoding('utf8').on('data', (chunk) => { output += chunk })
