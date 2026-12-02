@@ -143,6 +143,18 @@ clones and fetches for the same sessions; its `authorize`
 (`agent/lib/github/gh.ts`) refuses `git push`, so no unsigned commit leaves the
 sandbox.
 
+### Pushing to another person's pull request branch
+
+`git__push` reaches another person's pull request branch through
+`pullRequest`: it reads the head repository and branch from the pull request
+on GitHub, so the model never names a fork, and the push runs on a token
+Connect mints for the installation on the head repository's owner. Evi's reach
+on a fork is therefore what that owner granted the evlogai App when they
+installed it, never a maintainer's own access. "Allow edits from maintainers"
+grants nothing here: it covers people with push access, not an App token for
+the base repository. It only adds commits, refuses merge commits, and refuses
+the fork's `main` and `master` too.
+
 Release writes are not on the list at all: `AGENTS.md` forbids an agent from
 creating one, so the tool set stops at reading them.
 
