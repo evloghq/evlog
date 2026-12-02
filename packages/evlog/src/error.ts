@@ -96,7 +96,7 @@ export class EvlogError extends Error {
    * payload passed as `createError({ data })`.
    */
   get data(): EvlogErrorData | undefined {
-    const extra = (this as EvlogError & { [evlogErrorDataKey]?: Record<string, unknown> })[evlogErrorDataKey]
+    const extra = this.payload
     if (!extra && !this.code && !this.why && !this.fix && !this.link) return undefined
     return {
       ...extra,
@@ -105,6 +105,14 @@ export class EvlogError extends Error {
       ...(this.fix !== undefined && { fix: this.fix }),
       ...(this.link !== undefined && { link: this.link }),
     }
+  }
+
+  /**
+   * The payload passed as `createError({ data })` or a catalog entry's `data`,
+   * without the guidance fields {@link EvlogError#data} merges over it.
+   */
+  get payload(): Record<string, unknown> | undefined {
+    return (this as EvlogError & { [evlogErrorDataKey]?: Record<string, unknown> })[evlogErrorDataKey]
   }
 
   override toString(): string {

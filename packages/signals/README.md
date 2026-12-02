@@ -141,7 +141,7 @@ Returns an evlog plugin.
 
 `plugin.stats()` returns `{ calls, skipped, errors, refused, cached, inputTokens }`.
 
-### `knownError(errors)`
+### `knownError(errors?)`
 
 A ready-made choice signal, `known-error`, for errors that reach the event without a catalog `code`: a raw Stripe exception, a library's `jwt expired`. It offers one option per entry of your `defineErrorCatalog` catalogs and `defineError` factories, described by the entry's string `message` and its `why`, plus `new` for a failure none of them describes. Errors that already carry a catalog `code` are skipped, and errors sharing a name and message share one verdict.
 
@@ -152,6 +152,8 @@ import { authErrors, billingErrors } from './errors'
 createSignals({ signals: [knownError([billingErrors, authErrors])] })
 // event.signals['known-error'] → { value: 'billing.PAYMENT_DECLINED', confidence: 1 }
 ```
+
+Called without an argument, `knownError()` offers every catalog and `defineError` factory registered when it runs, the app's and its libraries'. Call it after the catalogs' modules are imported.
 
 ### Verdict types
 

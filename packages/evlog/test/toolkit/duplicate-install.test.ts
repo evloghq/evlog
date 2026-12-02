@@ -42,6 +42,16 @@ describe('duplicate installs (#462)', () => {
     expect(seen).toBe(logger)
   })
 
+  it('shares the error catalog registry across copies', async () => {
+    const copyA = await loadCopy(() => import('../../src/catalog'))
+    const copyB = await loadCopy(() => import('../../src/catalog'))
+
+    expect(copyA).not.toBe(copyB)
+    const errors = copyA.defineErrorCatalog('dup-install', { BROKEN: { message: 'Broken' } })
+    expect(copyB.findErrorDefinition('dup-install.BROKEN')).toBe(errors.BROKEN)
+    expect(errors.BROKEN.is(errors.BROKEN())).toBe(true)
+  })
+
   it('shares request scope for storages created through createLoggerStorage', async () => {
     const copyA = await loadCopy(() => import('../../src/shared/storage'))
     const copyB = await loadCopy(() => import('../../src/shared/storage'))
