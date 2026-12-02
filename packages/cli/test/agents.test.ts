@@ -461,6 +461,10 @@ describe('runAgents', () => {
     const contents = await readFile(join(root, 'AGENTS.md'), 'utf8')
     expect(contents).not.toContain('review-logging-patterns')
     expect(contents).toContain('https://evlog.dev/learn/wide-events')
+
+    const again = await runAgents(fakeContext(root), undefined, {})
+    expect(again.written).toEqual([])
+    expect(await readFile(join(root, 'AGENTS.md'), 'utf8')).toBe(contents)
   })
 
   it('records the command it ran, for a run nobody watched', async () => {
