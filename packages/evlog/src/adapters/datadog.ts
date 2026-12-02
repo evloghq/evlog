@@ -107,9 +107,17 @@ export function resolveDatadogTraceContext(event: WideEvent): Record<string, str
     dd.trace_id = event.traceId
   }
   if (typeof event.spanId === 'string' && event.spanId.length > 0) {
-    dd.span_id = event.spanId
+    dd.span_id = toDatadogSpanId(event.spanId)
   }
   return Object.keys(dd).length > 0 ? dd : undefined
+}
+
+/**
+ * A W3C span id is 16 hex digits. Datadog correlates on the decimal form of the same
+ * 64-bit value, which is what its own tracers write, so convert it. Any other shape passes through.
+ */
+function toDatadogSpanId(spanId: string): string {
+  return /^[\da-f]{16}$/i.test(spanId) ? BigInt(`0x${spanId}`).toString() : spanId
 }
 
 /**
