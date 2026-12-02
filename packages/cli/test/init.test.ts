@@ -683,6 +683,10 @@ describe('runInit — agent guidelines', () => {
     const contents = await readFile(join(cwd, 'AGENTS.md'), 'utf8')
     expect(contents).not.toContain('review-logging-patterns')
     expect(contents).toContain('https://evlog.dev/learn/wide-events')
+
+    const again = await runInit(fakeContext(cwd), undefined, { agentGuide: true, install: false, yes: true })
+    expect(again.written).toEqual([])
+    expect(await readFile(join(cwd, 'AGENTS.md'), 'utf8')).toBe(contents)
   })
 
   it('exits 1 when the skills install fails, with the outcome in the JSON', async () => {

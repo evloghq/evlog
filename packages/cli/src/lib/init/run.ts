@@ -3,7 +3,7 @@ import { EvlogError } from 'evlog'
 import { runDoctor } from '../../commands/doctor'
 import type { CliContext } from '../../core/context'
 import { planAgents } from '../agents/plan'
-import { dropSkillsPointer } from '../agents/run'
+import { addSkillsPointer } from '../agents/run'
 import { findInstalledSkills, runSkills, skillsCommand } from '../agents/skills'
 import type { CliDebug } from '../debug'
 import { createNoopCliDebug } from '../debug'
@@ -422,7 +422,7 @@ export async function runInit(
         root: project.packageDir,
         projectName: project.packageName ?? 'This project',
         framework: answers.framework,
-        hasSkills: true,
+        hasSkills: found.names.length > 0,
       })
       plan.actions.push(...guide.actions)
       plan.already.push(...guide.already)
@@ -548,13 +548,14 @@ export async function runInit(
         r => ({ installed: r.ok }),
       )
       agentGuide.status = outcome.ok ? 'installed' : 'failed'
-      if (!outcome.ok) {
-        agentGuide.error = outcome.error
-        await log.step('rewriteBlock', () => dropSkillsPointer({
+      if (outcome.ok) {
+        await log.step('rewriteBlock', () => addSkillsPointer({
           root: project.packageDir,
           projectName: project.packageName ?? 'This project',
           framework: answers.framework,
         }))
+      } else {
+        agentGuide.error = outcome.error
       }
     }
   }
