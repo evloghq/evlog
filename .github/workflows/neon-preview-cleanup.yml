@@ -8,8 +8,9 @@ name: neon preview branches
 on:
   pull_request:
     types: [closed]
+  delete:
   schedule:
-    - cron: '17 8 * * *'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
     inputs:
       branch:
@@ -27,44 +28,76 @@ jobs:
     if: >
       (github.event_name == 'workflow_dispatch' && inputs.branch != '')
       || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event_name == 'delete' && github.event.ref_type == 'branch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Delete the Neon preview branch
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          # workflow_dispatch carries no pull_request payload
-          GIT_BRANCH: ${{ github.event.pull_request.head.ref || inputs.branch }}
+          # pull_request, delete, and workflow_dispatch carry the branch name in different fields
+          GIT_BRANCH: ${{ github.event.pull_request.head.ref || github.event.ref || inputs.branch }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         run: |
           set -euo pipefail
           : "${NEON_API_KEY:?NEON_API_KEY secret is not set}"
 
-          name="preview/$GIT_BRANCH"
           api="https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches"
           auth="Authorization: Bearer $NEON_API_KEY"
 
-          id=""
-          cursor=""
-          while :; do
-            set -- --data-urlencode "search=$name" --data-urlencode "limit=100"
-            if [ -n "$cursor" ]; then
-              set -- "$@" --data-urlencode "cursor=$cursor"
-            fi
-            page=$(curl -sf -H "$auth" --get "$@" "$api")
-            id=$(jq -r --arg name "$name" '[.branches[] | select(.name == $name) | .id][0] // empty' <<< "$page")
-            cursor=$(jq -r '.pagination.next // empty' <<< "$page")
-            if [ -n "$id" ] || [ -z "$cursor" ]; then
-              break
-            fi
-          done
+          delete_exact() {
+            local target="$1"
+            local id="" cursor="" page
+            while :; do
+              set -- --data-urlencode "search=$target" --data-urlencode "limit=100"
+              if [ -n "$cursor" ]; then
+                set -- "$@" --data-urlencode "cursor=$cursor"
+              fi
+              page=$(curl -sf -H "$auth" --get "$@" "$api")
+              id=$(jq -r --arg name "$target" '[.branches[] | select(.name == $name) | select(.default != true and .primary != true and .protected != true) | .id][0] // empty' <<< "$page")
+              cursor=$(jq -r '.pagination.next // empty' <<< "$page")
+              if [ -n "$id" ] || [ -z "$cursor" ]; then
+                break
+              fi
+            done
 
-          if [ -z "$id" ]; then
-            echo "No Neon branch named $name"
-            exit 0
+            if [ -z "$id" ]; then
+              echo "No Neon branch named $target"
+              return 0
+            fi
+
+            curl -sf -X DELETE -H "$auth" "$api/$id" > /dev/null
+            echo "Deleted $target ($id)"
+          }
+
+          delete_exact "preview/$GIT_BRANCH"
+
+          # Merge-queue previews are named preview/gh-readonly-queue/<base>/pr-<N>-<sha>,
+          # which does not match pull_request.head.ref. Clean any left behind for this PR.
+          if [ -n "$PR_NUMBER" ]; then
+            cursor=""
+            while :; do
+              set -- --data-urlencode "search=preview/gh-readonly-queue/" --data-urlencode "limit=100"
+              if [ -n "$cursor" ]; then
+                set -- "$@" --data-urlencode "cursor=$cursor"
+              fi
+              page=$(curl -sf -H "$auth" --get "$@" "$api")
+              while IFS= read -r row; do
+                [ -z "$row" ] && continue
+                mq_id=$(jq -r '.id' <<< "$row")
+                mq_name=$(jq -r '.name' <<< "$row")
+                curl -sf -X DELETE -H "$auth" "$api/$mq_id" > /dev/null
+                echo "Deleted merge-queue branch $mq_name ($mq_id)"
+              done < <(jq -c --arg needle "/pr-${PR_NUMBER}-" '
+                .branches[]
+                | select(.name | startswith("preview/gh-readonly-queue/"))
+                | select(.name | contains($needle))
+                | select(.default != true and .primary != true and .protected != true)
+              ' <<< "$page")
+              cursor=$(jq -r '.pagination.next // empty' <<< "$page")
+              [ -z "$cursor" ] && break
+            done
           fi
-
-          curl -sf -X DELETE -H "$auth" "$api/$id" > /dev/null
-          echo "Deleted $name ($id)"
 
   sweep:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.branch == '')
@@ -85,6 +118,7 @@ jobs:
 
           api="https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches"
           auth="Authorization: Bearer $NEON_API_KEY"
+          ttl_expires_at=$(date -u -d '+7 days' '+%Y-%m-%dT%H:%M:%SZ')
 
           neon='[]'
           cursor=""
@@ -111,27 +145,63 @@ jobs:
           }
 
           deleted=0
+          ttl_set=0
           while IFS= read -r row; do
             [ -z "$row" ] && continue
             name=$(jq -r '.name' <<< "$row")
             id=$(jq -r '.id' <<< "$row")
+            state=$(jq -r '.current_state // ""' <<< "$row")
+            expires_at=$(jq -r '.expires_at // ""' <<< "$row")
             ref="${name#preview/}"
 
-            if in_list "$ref" "$open_heads"; then
-              echo "Keep $name ($id): open PR"
+            reason=""
+            case "$ref" in
+              renovate/*|changeset-release/*|changesets-ghcommit-temp/*)
+                reason="bot preview branch"
+                ;;
+              gh-readonly-queue/*)
+                if ! in_list "$ref" "$git_branches"; then
+                  reason="merge-queue branch gone"
+                fi
+                ;;
+            esac
+
+            if [ -z "$reason" ] && [ "$state" = "archived" ]; then
+              # Archived branches still count toward Neon's 10-branch allowance.
+              reason="archived (idle >14d)"
+            fi
+
+            if [ -z "$reason" ] && ! in_list "$ref" "$open_heads"; then
+              if ! in_list "$ref" "$git_branches"; then
+                reason="git branch gone"
+              else
+                closed_count=$(gh pr list --repo "$REPO" --head "$ref" --state closed --limit 1 --json number --jq 'length')
+                if [ "$closed_count" -gt 0 ]; then
+                  reason="PR closed or merged"
+                fi
+              fi
+            fi
+
+            if [ -n "$reason" ]; then
+              if curl -sf -X DELETE -H "$auth" "$api/$id" > /dev/null; then
+                echo "Deleted $name ($id): $reason"
+                deleted=$((deleted + 1))
+              else
+                echo "Failed to delete $name ($id)"
+              fi
               continue
             fi
 
-            if in_list "$ref" "$git_branches"; then
-              echo "Keep $name ($id): git branch exists"
-              continue
-            fi
-
-            if curl -sf -X DELETE -H "$auth" "$api/$id" > /dev/null; then
-              echo "Deleted $name ($id): git branch gone"
-              deleted=$((deleted + 1))
+            if [ -z "$expires_at" ]; then
+              patch_body=$(jq -nc --arg exp "$ttl_expires_at" '{branch: {expires_at: $exp}}')
+              if curl -sf -X PATCH -H "$auth" -H "Content-Type: application/json" -d "$patch_body" "$api/$id" > /dev/null; then
+                echo "Keep $name ($id): set expires_at=$ttl_expires_at"
+                ttl_set=$((ttl_set + 1))
+              else
+                echo "Keep $name ($id): failed to set expires_at"
+              fi
             else
-              echo "Failed to delete $name ($id)"
+              echo "Keep $name ($id): expires_at=$expires_at"
             fi
           done < <(jq -c '
             .[]
@@ -142,4 +212,4 @@ jobs:
             | select(.protected != true)
           ' <<< "$neon")
 
-          echo "Deleted $deleted stale preview branch(es)"
+          echo "Deleted $deleted stale preview branch(es), set TTL on $ttl_set"
