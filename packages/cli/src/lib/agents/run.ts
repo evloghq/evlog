@@ -189,7 +189,7 @@ export async function runAgents(
       root: project.packageDir,
       projectName: project.packageName ?? 'This project',
       framework,
-    }))
+    }, plan))
   }
 
   if (interactive) {
@@ -220,9 +220,20 @@ export async function runAgents(
  * pointer written ahead of a failed install would be taken out again, and the
  * next run would put it back.
  */
-export async function addSkillsPointer(input: Omit<AgentsPlanInput, 'hasSkills'>): Promise<number> {
+export async function addSkillsPointer(
+  input: Omit<AgentsPlanInput, 'hasSkills'>,
+  reported: { actions: FileAction[], already: string[] },
+): Promise<number> {
   const corrected = planAgents({ ...input, hasSkills: true })
   await writeActions(corrected.actions)
+  /* The run reports the file as it ends up, not as it stood before the install. */
+  for (const action of corrected.actions) {
+    const index = reported.actions.findIndex(planned => planned.path === action.path)
+    if (index === -1) reported.actions.push(action)
+    else reported.actions[index] = { ...action, kind: reported.actions[index]!.kind }
+    const stale = reported.already.indexOf(`${action.relative} is up to date`)
+    if (stale !== -1) reported.already.splice(stale, 1)
+  }
   return corrected.actions.length
 }
 

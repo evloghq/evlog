@@ -409,7 +409,7 @@ export async function runInit(
           root: project.packageDir,
           projectName: project.packageName ?? 'This project',
           framework: answers.framework,
-        }))
+        }, plan))
       } else {
         agentGuide.error = outcome.error
       }
