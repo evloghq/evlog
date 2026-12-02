@@ -20,10 +20,12 @@ describe('shared/http evlog identity', () => {
     fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(null, { status: 200 }),
     )
+    vi.stubEnv('EVLOG_DRAIN_ERROR_BODY', '')
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
   })
 
   describe('EVLOG_VERSION / EVLOG_USER_AGENT', () => {
@@ -186,8 +188,18 @@ describe('shared/http evlog identity', () => {
 
       expect(error).toBeInstanceOf(DrainDeliveryError)
       expect(error).toMatchObject({ status: 503, retryable: true, retryAfterMs: 60_000 })
-      expect(error.message).toBe('test API error: 503  - slow down')
+      expect(error.message).toBe('test API error: 503')
       expect(fetchSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('adds the response body to the error only when EVLOG_DRAIN_ERROR_BODY is set', async () => {
+      const send = () => httpPost({ url: 'https://example.com/ingest', headers: {}, body: '[]', timeout: 5000, label: 'test' }).catch(e => e)
+      fetchSpy.mockImplementation(() => Promise.resolve(new Response(`unknown column ${'x'.repeat(250)}`, { status: 400, statusText: 'Bad Request' })))
+
+      expect((await send()).message).toBe('test API error: 400 Bad Request')
+
+      vi.stubEnv('EVLOG_DRAIN_ERROR_BODY', '1')
+      expect((await send()).message).toBe(`test API error: 400 Bad Request - unknown column ${'x'.repeat(185)}...[truncated]`)
     })
 
     it('parses Retry-After as seconds or an HTTP date', () => {

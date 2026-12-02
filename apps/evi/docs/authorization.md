@@ -143,17 +143,40 @@ clones and fetches for the same sessions; its `authorize`
 (`agent/lib/github/gh.ts`) refuses `git push`, so no unsigned commit leaves the
 sandbox.
 
-### Pushing to another person's pull request branch
+### What `git__push` may do to a branch
 
-`git__push` reaches another person's pull request branch through
-`pullRequest`: it reads the head repository and branch from the pull request
-on GitHub, so the model never names a fork, and the push runs on a token
-Connect mints for the installation on the head repository's owner. Evi's reach
-on a fork is therefore what that owner granted the evlogai App when they
+`git__push` sorts actions by what they do to the repository, not by the request
+that triggered them, so no prompt has to name a case for it to be allowed:
+
+| Effect | Example | Policy |
+|---|---|---|
+| Adds commits to a feature branch | a fix, a merge of the base branch to clear a conflict | Allowed, no approval |
+| Rewrites a feature branch | a rebase and a force-push | Not available: `git__push` only fast-forwards |
+| Touches `main`, tags, releases or settings | | Never, enforced in code |
+
+The same rules hold on another person's pull request branch, reached with
+`pullRequest`: `git__push` reads the head repository and branch from the pull
+request on GitHub, so the model never names a fork, and the push runs on a
+token Connect mints for the installation on the head repository's owner. Evi's
+reach on a fork is therefore what that owner granted the evlogai App when they
 installed it, never a maintainer's own access. "Allow edits from maintainers"
 grants nothing here: it covers people with push access, not an App token for
-the base repository. It only adds commits, refuses merge commits, and refuses
-the fork's `main` and `master` too.
+the base repository. The protected-branch refusal applies to the fork's `main`
+too.
+
+A merge is the one commit a signed replay cannot carry, so `publishMerge` in
+`agent/lib/github/signed-push.ts` builds it through the Git database API instead.
+GitHub signs a commit an App creates there without a custom author. The second
+parent has to be on GitHub already, on the default branch or on the base branch
+of an open pull request from the pushed branch, so the merge brings in reviewed
+code and nothing from another branch or a fork. The base only counts when
+GitHub reports it as protected: a pull request can name any branch as its base,
+so the base alone proves nothing. The only blobs it
+uploads are the files neither parent has: the conflict resolutions, which must
+be regular files like any other commit's. The ref moves with `force: false`. That
+adds no authority, because these sessions can already write any file to a
+feature branch, and the pull request diff against `main` still shows every line
+the merge resolved.
 
 Release writes are not on the list at all: `AGENTS.md` forbids an agent from
 creating one, so the tool set stops at reading them.
