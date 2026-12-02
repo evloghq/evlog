@@ -370,7 +370,7 @@ check('init is idempotent', (dir) => {
   const first = json(cli(dir, initArgs('--json', '--yes', '--no-install')))
   expect(first.written.length > 0, 'nothing was written')
   const second = json(cli(dir, initArgs('--json', '--yes', '--no-install')))
-  expect(second.written.length === 0, `the second run wrote ${second.written.length} file(s)`)
+  expect(second.written.length === 0, `the second run wrote ${second.written.map(file => `${file.file} (${file.kind})`).join(', ')}`)
   expect(second.already.length > 0, 'the second run reported nothing as already wired')
 })
 
