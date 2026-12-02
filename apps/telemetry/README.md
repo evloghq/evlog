@@ -25,7 +25,8 @@ Click the button above. During setup:
 
 1. Pick a Postgres provider from the Vercel Marketplace (Neon, Supabase, ...) — this auto-injects the connection string. NuxtHub picks up `DATABASE_URL`, `POSTGRES_URL`, or `POSTGRESQL_URL` automatically, so whichever name the integration creates just works.
 2. Set `ANALYTICS_PASSWORD` (the dashboard login — whatever you want to type in) and `NUXT_APP_SECRET` (32+ *random* chars from `openssl rand -base64 32` — this is a cookie-encryption secret, not a password you type in, and must not be the same value as `ANALYTICS_PASSWORD`).
-3. Point each tool's telemetry `endpoint` at `https://<your-deployment>/api/telemetry/ingest`. Anything using `@evlog/telemetry` reports the same event shape, so CLIs, CI jobs and scripts all land in the same dashboard.
+3. *(Optional, recommended on scale-to-zero Postgres like Neon)* Attach an Upstash Redis store (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` + `KV_REST_API_TOKEN`) and set `CRON_SECRET`. When configured, `POST /api/telemetry/ingest` appends to a Redis list and the hourly Vercel Cron (`GET /api/telemetry/flush`) drains batches into Postgres instead of waking compute on every ping.
+4. Point each tool's telemetry `endpoint` at `https://<your-deployment>/api/telemetry/ingest`. Anything using `@evlog/telemetry` reports the same event shape, so CLIs, CI jobs and scripts all land in the same dashboard.
 
 Table migrations (`server/db/migrations/postgresql/`) apply automatically during `nuxi build`/deploy — nothing to run by hand.
 

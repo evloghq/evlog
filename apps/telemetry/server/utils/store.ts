@@ -4,10 +4,10 @@ import type { RunEvent } from '@evlog/telemetry'
  * Insert validated run events, deduping on `idempotencyKey` so outbox
  * retries and backlog drains never double-count a run.
  */
-export async function storeRunEvents(events: RunEvent[]): Promise<void> {
+export async function storeRunEvents(events: RunEvent[], receivedAtByIndex?: Array<Date | undefined>): Promise<void> {
   if (events.length === 0) return
 
-  await db.insert(schema.runs).values(events.map(run => ({
+  await db.insert(schema.runs).values(events.map((run, index) => ({
     idempotencyKey: run.idempotencyKey,
     toolName: run.tool.name,
     toolVersion: run.tool.version,
@@ -27,6 +27,7 @@ export async function storeRunEvents(events: RunEvent[]): Promise<void> {
     environment: run.env.environment,
     machineId: run.machineId ?? null,
     eventTimestamp: new Date(run.timestamp),
+    ...(receivedAtByIndex?.[index] ? { receivedAt: receivedAtByIndex[index] } : {}),
   }))).onConflictDoNothing({ target: schema.runs.idempotencyKey })
 }
 
