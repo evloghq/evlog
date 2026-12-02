@@ -1,7 +1,7 @@
 /**
  * Minimal HTTP transport for drain adapters: abort-based timeouts, jittered
- * exponential backoff on transient failures, `Retry-After`, response bodies
- * truncated in error messages.
+ * exponential backoff on transient failures, `Retry-After`, and errors that
+ * carry the status, plus the response body only when `EVLOG_DRAIN_ERROR_BODY=1`.
  *
  * Identifies every outgoing request as coming from evlog via:
  * - `User-Agent: evlog/<version>` (Node / server runtimes only — browsers strip this)
@@ -179,8 +179,20 @@ async function gzip(body: string | Uint8Array<ArrayBuffer>): Promise<Uint8Array<
 }
 
 /**
- * POST a body with timeout + retry. Throws label-prefixed errors with a
- * truncated response body. Safe to call from any drain `send()`.
+ * Some backends echo the credential they rejected in the response body, so it
+ * stays out of errors unless `EVLOG_DRAIN_ERROR_BODY` is `1` or `true`.
+ */
+function isErrorBodyIncluded(): boolean {
+  if (typeof process === 'undefined') return false
+  const value = process.env.EVLOG_DRAIN_ERROR_BODY
+  return value === '1' || value === 'true'
+}
+
+/**
+ * POST a body with timeout + retry. Throws label-prefixed errors with the
+ * response status and status text. The response body, truncated to 200
+ * characters, is added only when `EVLOG_DRAIN_ERROR_BODY=1`, because it can
+ * echo a rejected credential. Safe to call from any drain `send()`.
  */
 export async function httpPost({ url, headers, body, compression, timeout, label, retries = 2, retryStatuses, userAgent, source, onResponse, onErrorResponse, beforeRetry }: HttpPostOptions): Promise<void> {
   const normalizedRetries = Number.isFinite(retries) && retries >= 0 ? Math.floor(retries) : 2
@@ -203,9 +215,14 @@ export async function httpPost({ url, headers, body, compression, timeout, label
       })
 
       if (!response.ok) {
-        const text = await response.text().catch(() => 'Unknown error')
-        const safeText = text.length > 200 ? `${text.slice(0, 200)}...[truncated]` : text
-        const error = new DrainDeliveryError(`${label} API error: ${response.status} ${response.statusText} - ${safeText}`, {
+        let message = `${label} API error: ${`${response.status} ${response.statusText}`.trimEnd()}`
+        if (isErrorBodyIncluded()) {
+          const text = await response.text().catch(() => 'Unknown error')
+          message += ` - ${text.length > 200 ? `${text.slice(0, 200)}...[truncated]` : text}`
+        } else {
+          await response.body?.cancel()
+        }
+        const error = new DrainDeliveryError(message, {
           status: response.status,
           retryable: RETRYABLE_STATUSES.includes(response.status) || (retryStatuses?.includes(response.status) ?? false),
           retryAfterMs: parseRetryAfter(response.headers.get('retry-after')),
