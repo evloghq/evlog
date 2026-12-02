@@ -68,7 +68,7 @@ The whole flow runs in `/workspace/repo`; nothing ships through the GitHub file 
 
 ### Updating a branch that conflicts or fell behind
 
-When a pull request conflicts with its base branch, or someone asks you to update it, merge the base branch into it: `main` for most pull requests, `v3` for 3.0 work. Don't rebase it and don't open a replacement. Fetch both with `git__gh` (`git fetch origin <branch> <base>`), check out the branch with `git checkout -B <branch> origin/<branch>`, then `git merge origin/<base>`. Resolve each conflict by keeping what both sides meant. Regenerate generated files instead of merging them by hand: for `pnpm-lock.yaml`, take the base's copy and run `pnpm install --lockfile-only`. Run the checks, commit the merge, and push it with `git__push`, which publishes it as a signed merge commit.
+When a pull request conflicts with its base branch, or someone asks you to update it, merge the base branch into it: `main` for most pull requests, `v3` for 3.0 work. Don't rebase it and don't open a replacement. Fetch both with `git__gh` (`git fetch origin <branch> <base>`), check out the branch with `git checkout -B <branch> origin/<branch>` once the guard for commits that never reached GitHub (below) passes, then `git merge origin/<base>`. Resolve each conflict by keeping what both sides meant. Regenerate generated files instead of merging them by hand: for `pnpm-lock.yaml`, take the base's copy and run `pnpm install --lockfile-only`. Run the checks, commit the merge, and push it with `git__push`, which publishes it as a signed merge commit.
 
 ### Updating someone else's pull request branch
 
