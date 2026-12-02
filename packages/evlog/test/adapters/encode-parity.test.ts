@@ -87,10 +87,12 @@ describe('adapter encode parity', () => {
   beforeEach(() => {
     fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }))
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubEnv('EVLOG_DRAIN_ERROR_BODY', '')
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
   })
 
   it.each(ADAPTERS)('$name: drain and sendBatch issue the same request', async (adapter) => {

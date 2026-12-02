@@ -220,7 +220,8 @@ export async function httpPost({ url, headers, body, compression, timeout, label
           const text = await response.text().catch(() => 'Unknown error')
           message += ` - ${text.length > 200 ? `${text.slice(0, 200)}...[truncated]` : text}`
         } else {
-          await response.body?.cancel()
+          // An errored body rejects cancel(); the status error below must still be thrown.
+          await response.body?.cancel().catch(() => {})
         }
         const error = new DrainDeliveryError(message, {
           status: response.status,
