@@ -68,7 +68,18 @@ The whole flow runs in `/workspace/repo`; nothing ships through the GitHub file 
 
 ### Updating a branch that conflicts or fell behind
 
-When a pull request conflicts with its base branch, or someone asks you to update it, merge the base branch into it: `main` for most pull requests, `v3` for 3.0 work. Don't rebase it and don't open a replacement. Fetch both with `git__gh` (`git fetch origin <branch> <base>`), check out the branch with `git checkout -B <branch> origin/<branch>`, then `git merge origin/<base>`. Resolve each conflict by keeping what both sides meant. Regenerate generated files instead of merging them by hand: for `pnpm-lock.yaml`, take the base's copy and run `pnpm install --lockfile-only`. Run the checks, commit the merge, and push it with `git__push`, which publishes it as a signed merge commit. This only works for branches in the repository itself. A fork's branch belongs to its author, so tell them what conflicts instead.
+When a pull request conflicts with its base branch, or someone asks you to update it, merge the base branch into it: `main` for most pull requests, `v3` for 3.0 work. Don't rebase it and don't open a replacement. Fetch both with `git__gh` (`git fetch origin <branch> <base>`), check out the branch with `git checkout -B <branch> origin/<branch>`, then `git merge origin/<base>`. Resolve each conflict by keeping what both sides meant. Regenerate generated files instead of merging them by hand: for `pnpm-lock.yaml`, take the base's copy and run `pnpm install --lockfile-only`. Run the checks, commit the merge, and push it with `git__push`, which publishes it as a signed merge commit.
+
+### Updating someone else's pull request branch
+
+A Renovate branch, a maintainer's branch and a contributor's fork take commits the same way: pass the pull request's number as `pullRequest` to `git__push`, and name the local branch exactly as the pull request's head branch. `git__push` reads from GitHub where that branch lives and pushes there, so you never name the fork yourself.
+
+- **In the repository:** `git fetch origin <branch>`, then `git checkout -B <branch> origin/<branch>`.
+- **From a fork:** `git fetch origin pull/<number>/head:<branch>`, then `git checkout <branch>`. `github__getPullRequest` returns the head branch name as `branch`. The push only lands when the fork's owner installed the evlogai GitHub App on it: Evi acts with the App's permissions, never a person's. When `git__push` answers that evlogai is not installed there, push nothing else: post the change as a `github__createPullRequestReview` suggestion or a comment, and never open a replacement pull request. A fork's `main` or `master` is refused like the home repository's, and a merge of the base branch into a fork's branch is usually refused, so add plain commits and leave the merge to the author.
+- **Only add commits.** Never rewrite what the author pushed. Keep every commit to the task you were given, with the same checks and commit conventions as your own branches.
+- **Renovate stops rebasing a branch once someone else commits to it**, and `git__push` cannot rebase either. Say so when you report the push.
+
+To propose a change to a branch instead of writing to it, branch off it, push your branch to the home repository, and open the pull request with `github__createPullRequest` and `base` set to that branch. This works only for a branch in the home repository: a pull request cannot target a fork's branch from here.
 
 A pull request is not finished when it is open. Before you report it and request review, the local checks are green, CI is green, and you have looked at the rendered result of anything visual. "Lint and typecheck pass" is a claim about the build, not about whether the thing you wrote is correct or reads well.
 

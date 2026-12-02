@@ -154,6 +154,16 @@ that triggered them, so no prompt has to name a case for it to be allowed:
 | Rewrites a feature branch | a rebase and a force-push | Not available: `git__push` only fast-forwards |
 | Touches `main`, tags, releases or settings | | Never, enforced in code |
 
+The same rules hold on another person's pull request branch, reached with
+`pullRequest`: `git__push` reads the head repository and branch from the pull
+request on GitHub, so the model never names a fork, and the push runs on a
+token Connect mints for the installation on the head repository's owner. Evi's
+reach on a fork is therefore what that owner granted the evlogai App when they
+installed it, never a maintainer's own access. "Allow edits from maintainers"
+grants nothing here: it covers people with push access, not an App token for
+the base repository. The protected-branch refusal applies to the fork's `main`
+too.
+
 A merge is the one commit a signed replay cannot carry, so `publishMerge` in
 `agent/lib/github/signed-push.ts` builds it through the Git database API instead.
 GitHub signs a commit an App creates there without a custom author. The second
