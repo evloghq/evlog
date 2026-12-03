@@ -265,6 +265,25 @@ describe('sveltekit adapter', () => {
     ])
   })
 
+  it('names an action under a string-literal computed key and stands one entry in for any other computed key', async () => {
+    const root = await project({
+      'src/routes/orders/+page.server.ts': [
+        'const key = \'refund\'',
+        'export const actions = {',
+        '  [\'cancel\']: async () => {},',
+        '  [key]: async () => {},',
+        '}',
+      ].join('\n'),
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.method} ${route.path} (${route.kind}) line ${route.handler?.line}`).sort()).toEqual([
+      'POST /orders (server-action) line 2',
+      'POST /orders?/cancel (server-action) line 3',
+    ])
+  })
+
   it('lists universal loads as page entry points, since they also run in the browser', async () => {
     const root = await project({
       'src/routes/blog/+layout.ts': 'export const load = async ({ fetch }) => ({ tags: await fetch(\'/api/tags\') })',
