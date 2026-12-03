@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import type { BindingPattern, Expression, Program, TSModuleDeclaration } from 'oxc-parser'
+import type { BindingPattern, Expression, Node, Program, TSModuleDeclaration, TSPropertySignature, TSSignature } from 'oxc-parser'
 import type { ConfigFile, Splice } from '../../init/edit'
 import { addImport, applySplices, importsEnd, indentUnit, readConfig } from '../../init/edit'
 import type { ManualStep, WiringInput, WiringPlan } from '../../init/wiring'
@@ -55,6 +55,22 @@ function appNamespace(program: Program): TSModuleDeclaration | null {
   return null
 }
 
+function isLog(member: TSSignature): member is TSPropertySignature {
+  if (member.type !== 'TSPropertySignature') return false
+  return member.key.type === 'Identifier' ? member.key.name === 'log' : member.key.type === 'Literal' && member.key.value === 'log'
+}
+
+/** Whether `App.Locals` declares `log` as a `ForkableLogger`. */
+function localsTyped(program: Program): boolean {
+  const members = appNamespace(program)?.body?.body.flatMap((statement) => {
+    if (statement.type === 'TSInterfaceDeclaration' && statement.id.name === 'Locals') return statement.body.body
+    if (statement.type === 'TSTypeAliasDeclaration' && statement.id.name === 'Locals' && statement.typeAnnotation.type === 'TSTypeLiteral') return statement.typeAnnotation.members
+    return []
+  }) ?? []
+  const log = members.find(isLog)
+  return !!log?.typeAnnotation && identifierCount(log.typeAnnotation, 'ForkableLogger') > 0
+}
+
 /** Adds `log` to `App.Locals`; `null` when there is no `namespace App`, or `Locals` is typed in a way it cannot be added to. */
 function localsPatch(source: string, program: Program): string | null {
   const app = appNamespace(program)
@@ -69,7 +85,7 @@ function localsPatch(source: string, program: Program): string | null {
   if (locals) {
     if (locals.type !== 'TSInterfaceDeclaration') return null
     const { body } = locals
-    if (body.body.some(member => member.type === 'TSPropertySignature' && member.key.type === 'Identifier' && member.key.name === 'log')) return null
+    if (body.body.some(isLog)) return null
     const last = body.body.at(-1)
     if (!last) return applySplices(source, [{ at: body.start, end: body.end, text: members(lineIndent(source, locals.start)) }])
     const separator = [';', ','].find(char => source[last.end - 1] === char) ?? ''
@@ -199,10 +215,10 @@ function readHooks(program: Program): HooksShape | null {
   return shape
 }
 
-function identifierCount(program: Program, name: string): number {
+function identifierCount(node: Node, name: string): number {
   let count = 0
-  walkAst(program, (node) => {
-    if (node.type === 'Identifier' && node.name === name) count++
+  walkAst(node, (child) => {
+    if (child.type === 'Identifier' && child.name === name) count++
   })
   return count
 }
@@ -339,7 +355,8 @@ export default function planSvelteKit(input: WiringInput): WiringPlan {
     plan.actions.push({ path: join(input.root, hooksRelative), relative: hooksRelative, kind: 'create', contents: hooksTemplate(configImport) })
   } else {
     const source = readFileSync(hooks, 'utf8')
-    if (source.includes('evlog/sveltekit')) {
+    const file = readConfig(hooks)
+    if (file?.program.body.some(statement => statement.type === 'ImportDeclaration' && statement.source.value === 'evlog/sveltekit')) {
       plan.already.push(`${hooksRelative} already exists`)
       if (!source.includes('evlog.config')) {
         plan.manual.push({
@@ -356,7 +373,6 @@ initLogger(toLoggerConfig(config))
       // A file `init` spliced earlier, whose own handleError still bypasses evlog.
       if (source.includes('evlogHooks') && !source.includes('evlogHooks.handleError')) plan.manual.push(handleErrorStep(hooksRelative))
     } else {
-      const file = readConfig(hooks)
       const shape = file ? readHooks(file.program) : null
       const taken = shape ? SPLICED_NAMES.filter(name => shape.bindings.has(name)) : []
       if ((shape?.handle || shape?.handleFunction) && !shape.kitSequence && shape.bindings.has('sequence')) taken.push('sequence')
@@ -380,12 +396,13 @@ initLogger(toLoggerConfig(config))
   const appTypes = firstExisting(input.root, ['src/app.d.ts'])
   const appTypesRelative = join('src', 'app.d.ts')
   const types = appTypes ? readConfig(appTypes) : null
-  const typesPatch = types && !types.source.includes('ForkableLogger') ? localsPatch(types.source, types.program) : null
+  const typed = types ? localsTyped(types.program) : false
+  const typesPatch = types && !typed ? localsPatch(types.source, types.program) : null
   if (!appTypes) {
     plan.actions.push({ path: join(input.root, appTypesRelative), relative: appTypesRelative, kind: 'create', contents: APP_TYPES })
   } else if (typesPatch) {
     plan.actions.push({ path: appTypes, relative: appTypesRelative, kind: 'patch', contents: typesPatch })
-  } else if (!readFileSync(appTypes, 'utf8').includes('ForkableLogger')) {
+  } else if (!typed) {
     plan.manual.push({
       title: 'Type event.locals.log',
       file: appTypesRelative,

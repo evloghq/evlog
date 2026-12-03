@@ -428,7 +428,7 @@ export const handleError = withEvlogErrors(appHandleError);
   it('wraps a handleError function declaration without moving its body', async () => {
     const root = await project({
       'package.json': '{"name":"web"}',
-      'src/app.d.ts': 'interface Locals { log: import(\'evlog\').ForkableLogger }\n',
+      'src/app.d.ts': `declare global {\n  namespace App {\n    interface Locals { log: import('evlog').ForkableLogger }\n  }\n}\n\nexport {}\n`,
       'src/hooks.server.js': `export async function handleError({ error }) {
   return { message: 'Whoops!' }
 }
@@ -612,6 +612,18 @@ export const handleError = withEvlogErrors(appHandleError)
     expect(steps[0]?.snippet).not.toContain('export const handleError')
   })
 
+  it('wires a hooks file that only mentions evlog/sveltekit in a comment', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `// TODO: wire evlog/sveltekit using evlog.config\nexport const handle = ({ event, resolve }) => resolve(event)\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, hooks).contents).toContain('export const handle = sequence(evlogHooks.handle, ({ event, resolve }) => resolve(event))')
+    expect(plan.already).not.toContain(`${hooks} already exists`)
+  })
+
   it('asks evlog hooks that ignore the config to read it', async () => {
     const root = await project({
       'package.json': '{"name":"web"}',
@@ -675,6 +687,11 @@ export const handleError = withEvlogErrors(appHandleError)
       `declare global {\n  namespace App {\n    interface Locals {\n      user: string | null // the signed-in user\n      log: import('evlog').ForkableLogger\n    }\n  }\n}\n\nexport {}\n`,
     ],
     [
+      'a Locals that types another member as a ForkableLogger',
+      `declare global {\n  namespace App {\n    interface Locals {\n      otherLogger: import('evlog').ForkableLogger\n    }\n  }\n}\n\nexport {}\n`,
+      `declare global {\n  namespace App {\n    interface Locals {\n      otherLogger: import('evlog').ForkableLogger\n      log: import('evlog').ForkableLogger\n    }\n  }\n}\n\nexport {}\n`,
+    ],
+    [
       'an empty Locals',
       `declare global {\n  namespace App {\n    interface Locals {}\n  }\n}\n\nexport {}\n`,
       `declare global {\n  namespace App {\n    interface Locals {\n      log: import('evlog').ForkableLogger\n    }\n  }\n}\n\nexport {}\n`,
@@ -696,6 +713,8 @@ export const handleError = withEvlogErrors(appHandleError)
 
   it.each([
     ['Locals already types log', `declare global {\n  namespace App {\n    interface Locals { log: unknown }\n  }\n}\n\nexport {}\n`],
+    ['Locals already types log under a quoted key', `declare global {\n  namespace App {\n    interface Locals { 'log': string }\n  }\n}\n\nexport {}\n`],
+    ['the file only imports ForkableLogger', `import type { ForkableLogger } from 'evlog'\n\nexport {}\n`],
     ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`],
     ['the file declares no App namespace', `export {}\n`],
   ])('prints the Locals entry to paste when %s', async (_, source) => {
@@ -707,16 +726,32 @@ export const handleError = withEvlogErrors(appHandleError)
     expect(plan.manual.map(step => step.title)).toEqual(['Type event.locals.log'])
   })
 
-  it('reports nothing left to do once the hooks read the config and Locals is typed', async () => {
+  it('leaves an app.d.ts alone when a Locals type alias already types log', async () => {
     const root = await project({
       'package.json': '{"name":"web"}',
-      'evlog.config.ts': `${DEFINE}export default defineEvlog({ service: 'web' })\n`,
-      'src/hooks.server.ts': `import { createEvlogHooks } from 'evlog/sveltekit'\nimport config from '../evlog.config'\n`,
-      'src/app.d.ts': `import type { ForkableLogger } from 'evlog'\n`,
+      'src/app.d.ts': `import type { ForkableLogger } from 'evlog'\n\ndeclare global {\n  namespace App {\n    type Locals = { log: ForkableLogger }\n  }\n}\n\nexport {}\n`,
     })
 
     const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
 
+    expect(plan.actions.map(a => a.relative)).not.toContain(appTypes)
+    expect(plan.manual).toEqual([])
+  })
+
+  it.each([
+    ['without an app.d.ts', {}],
+    ['with the app.d.ts sv create ships', { 'src/app.d.ts': `declare global {\n\tnamespace App {\n\t\t// interface Error {}\n\t\t// interface Locals {}\n\t}\n}\n\nexport {};\n` }],
+  ])('reports nothing left to do on a second run in a fresh project %s', async (_, files) => {
+    const root = await project({ 'package.json': '{"name":"web"}', ...files })
+    const first = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+    for (const { path, contents } of first.actions) {
+      await mkdir(join(path, '..'), { recursive: true })
+      await writeFile(path, contents, 'utf8')
+    }
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(first.actions.map(a => a.relative)).toEqual(expect.arrayContaining([hooks, appTypes]))
     expect(plan.actions).toEqual([])
     expect(plan.manual).toEqual([])
   })
