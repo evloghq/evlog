@@ -143,7 +143,6 @@ class Reader {
     if (cached) return cached
     const source = readFileSync(file, 'utf8')
     const parsed = parseSource(file, source)
-    if (!parsed) throw cliErrors.CONFIG_NO_EXPORT({ file: this.label(file), name: 'default' })
     if (parsed.errors.length > 0) throw cliErrors.CONFIG_PARSE_FAILED({ file: this.label(file), reason: parsed.errors[0] ?? 'unknown error' })
     const module: Module = { file, source, program: parsed.program, lines: parsed.lines, ...indexModule(parsed.program) }
     this.modules.set(file, module)

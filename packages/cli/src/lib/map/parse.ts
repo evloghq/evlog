@@ -53,7 +53,7 @@ export function createLineIndex(source: string): LineIndex {
 }
 
 /**
- * Parse a route file (Vue `<script>` extracted first) into an oxc AST + source.
+ * Parse a route file (a Vue or Svelte `<script>` extracted first) into an oxc AST + source.
  * `null` when there is no file at `filePath`; one that cannot be read comes
  * back empty, with the reason in `errors`.
  */
@@ -107,15 +107,11 @@ const JAVASCRIPT = new Set(['js', 'jsx', 'mjs', 'cjs'])
  * without touching the filesystem — `filePath` is only used to pick the
  * dialect and to label parse errors.
  */
-export function parseSource(filePath: string, source: string): ParseResult | null {
+export function parseSource(filePath: string, source: string): ParseResult {
   const ext = filePath.split('.').pop()?.toLowerCase()
-  let code = source
-
-  if (ext === 'vue') {
-    const extracted = extractVueScript(source)
-    if (!extracted) return null
-    code = extracted
-  }
+  const code = ext === 'vue' || ext === 'svelte'
+    ? extractScript(source, ext === 'vue' ? matchVueScript : matchSvelteScript) ?? ''
+    : source
 
   const result = parseSync(filePath, code, {
     sourceType: 'module',
@@ -134,13 +130,13 @@ export function parseSource(filePath: string, source: string): ParseResult | nul
 }
 
 /**
- * Extract a Vue `<script>` block, padded with the newlines that preceded it.
+ * Extract a component's `<script>` block, padded with the newlines that preceded it.
  *
- * The padding keeps every reported line number aligned with the `.vue` file the
- * user will open, instead of being relative to the script block.
+ * The padding keeps every reported line number aligned with the component file
+ * the user will open, instead of being relative to the script block.
  */
-function extractVueScript(source: string): string | null {
-  const block = matchVueScript(source)
+function extractScript(source: string, match: (source: string) => { code: string, index: number } | null): string | null {
+  const block = match(source)
   if (!block) return null
   const before = source.slice(0, block.index).split('\n').length - 1
   return '\n'.repeat(before) + block.code
@@ -154,6 +150,18 @@ function matchVueScript(source: string): { code: string, index: number } | null 
   const plain = source.match(/<script[^>]*>([\s\S]*?)<\/script[^>]*>/i)
   if (plain?.[1] !== undefined && plain.index !== undefined) {
     return { code: plain[1], index: plain.index + plain[0].indexOf('>') + 1 }
+  }
+  return null
+}
+
+/** The instance `<script>`: a `<script module>` runs once per module, not per render. */
+function matchSvelteScript(source: string): { code: string, index: number } | null {
+  for (const match of source.matchAll(/<script((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/script[^>]*>/gi)) {
+    const attributes = match[1]!
+    if (/\bmodule\b/.test(attributes)) continue
+    const type = /\btype\s*=\s*["']([^"']*)["']/.exec(attributes)?.[1]
+    if (type && !/^(?:text\/(?:java|type)script|module)$/i.test(type)) continue
+    return { code: match[2]!, index: match.index + match[0].indexOf('>') + 1 }
   }
   return null
 }

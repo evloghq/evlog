@@ -55,7 +55,7 @@ function bindingNames(pattern: BindingPattern, names: Set<string>): void {
  */
 function missingHooks(lib: string): string[] {
   const parsed = parseSource(lib, readFileSync(lib, 'utf8'))
-  if (!parsed || parsed.errors.length > 0) return []
+  if (parsed.errors.length > 0) return []
   const exported = new Set<string>()
   for (const statement of parsed.program.body) {
     if (statement.type === 'ExportAllDeclaration' && !statement.exported) return []
