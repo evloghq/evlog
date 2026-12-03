@@ -260,13 +260,13 @@ export const sveltekitAdapter: MapAdapter = {
           route({ kind: 'api', method: 'GET', path: loadPath(rel), file: rel, handler: { line: exp.line, column: 0 }, scope: exp.scope })
         }
         if (exp.name !== 'actions') continue
-        /* Actions built by a call or imported from elsewhere cannot be told apart:
+        const object = exp.value?.type === 'ObjectExpression' ? exp.value : null
+        /* Actions built by a call, imported or spread in from elsewhere cannot be told apart:
            one entry point stands for all of them rather than none. */
-        if (exp.value?.type !== 'ObjectExpression') {
+        if (!object || (object as { properties: Node[] }).properties.some(property => property.type === 'SpreadElement')) {
           route({ kind: 'server-action', method: 'POST', path, file: rel, handler: { line: exp.line, column: 0 }, scope: exp.scope })
-          continue
         }
-        for (const action of actionProperties(exp.value)) {
+        for (const action of object ? actionProperties(object) : []) {
           route({
             kind: 'server-action',
             method: 'POST',
