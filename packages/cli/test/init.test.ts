@@ -566,6 +566,9 @@ export const handleError = withEvlogErrors(appHandleError)
     { shape: 'a handle function the file uses by name', source: `export function handle({ event, resolve }) {\n  return resolve(event)\n}\n\nhandle.label = 'app'\n` },
     { shape: 'a handle function next to an appHandle of its own', source: `const appHandle = 'app'\n\nexport function handle({ event, resolve }) {\n  return resolve(event)\n}\n` },
     { shape: 'an overloaded handle function', source: `export function handle(input: unknown): Promise<Response>\nexport function handle(input: any) {\n  return input.resolve(input.event)\n}\n` },
+    { shape: 'a handle declared with let', source: `export let handle = ({ event, resolve }) => resolve(event)\n` },
+    { shape: 'a handle declared with var', source: `export var handle = ({ event, resolve }) => resolve(event)\n` },
+    { shape: 'a handle next to an enum named config', source: `enum config { strict }\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
   ])('hands back a sequence() to paste for $shape', async ({ source }) => {
     const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.ts': source })
 
@@ -622,6 +625,17 @@ export const handleError = withEvlogErrors(appHandleError)
 
     expect(action(plan, hooks).contents).toContain('export const handle = sequence(evlogHooks.handle, ({ event, resolve }) => resolve(event))')
     expect(plan.already).not.toContain(`${hooks} already exists`)
+  })
+
+  it('wires a hooks file that imports only useLogger from evlog/sveltekit', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `import { useLogger } from 'evlog/sveltekit'\n\nexport const handle = ({ event, resolve }) => resolve(event)\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, hooks).contents).toContain('export const handle = sequence(evlogHooks.handle, ({ event, resolve }) => resolve(event))')
   })
 
   it('asks evlog hooks that ignore the config to read it', async () => {
@@ -711,19 +725,24 @@ export const handleError = withEvlogErrors(appHandleError)
     expect(plan.manual).toEqual([])
   })
 
+  const LOCALS = `interface Locals {\n  log: import('evlog').ForkableLogger\n}`
+  const GLOBAL_LOCALS = `declare global {\n  namespace App {\n    interface Locals {\n      log: import('evlog').ForkableLogger\n    }\n  }\n}`
+
   it.each([
-    ['Locals already types log', `declare global {\n  namespace App {\n    interface Locals { log: unknown }\n  }\n}\n\nexport {}\n`],
-    ['Locals already types log under a quoted key', `declare global {\n  namespace App {\n    interface Locals { 'log': string }\n  }\n}\n\nexport {}\n`],
-    ['the file only imports ForkableLogger', `import type { ForkableLogger } from 'evlog'\n\nexport {}\n`],
-    ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`],
-    ['the file declares no App namespace', `export {}\n`],
-  ])('prints the Locals entry to paste when %s', async (_, source) => {
+    ['Locals already types log', `declare global {\n  namespace App {\n    interface Locals { log: unknown }\n  }\n}\n\nexport {}\n`, LOCALS],
+    ['Locals already types log under a quoted key', `declare global {\n  namespace App {\n    interface Locals { 'log': string }\n  }\n}\n\nexport {}\n`, LOCALS],
+    ['the file only imports ForkableLogger', `import type { ForkableLogger } from 'evlog'\n\nexport {}\n`, GLOBAL_LOCALS],
+    ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`, LOCALS],
+    ['the file declares no App namespace', `export {}\n`, GLOBAL_LOCALS],
+    ['the file is a script with no App namespace', `interface Session { id: string }\n`, `${GLOBAL_LOCALS}\n\nexport {}`],
+  ])('prints the Locals entry to paste when %s', async (_, source, snippet) => {
     const root = await project({ 'package.json': '{"name":"web"}', 'src/app.d.ts': source })
 
     const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
 
     expect(plan.actions.map(a => a.relative)).not.toContain(appTypes)
     expect(plan.manual.map(step => step.title)).toEqual(['Type event.locals.log'])
+    expect(plan.manual[0]?.snippet).toBe(snippet)
   })
 
   it('leaves an app.d.ts alone when a Locals type alias already types log', async () => {

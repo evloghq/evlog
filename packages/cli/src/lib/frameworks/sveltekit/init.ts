@@ -190,6 +190,7 @@ function readHooks(program: Program): HooksShape | null {
       }
       if (exported && name === 'handleError') shape.handleError = !shape.handleError && single ? single : 'manual'
     }
+    if (declaration?.type === 'TSEnumDeclaration') shape.bindings.add(declaration.id.name)
     if (declaration?.type === 'VariableDeclaration') {
       for (const declarator of declaration.declarations) {
         const names = new Set<string>()
@@ -203,7 +204,8 @@ function readHooks(program: Program): HooksShape | null {
             : 'manual'
         }
         if (!names.has('handle')) continue
-        if (declarator.id.type !== 'Identifier' || !declarator.init) return null
+        // A `let` reassigned later would drop evlog's handle.
+        if (declaration.kind !== 'const' || declarator.id.type !== 'Identifier' || !declarator.init) return null
         shape.handle = declarator.init
       }
     }
@@ -356,7 +358,9 @@ export default function planSvelteKit(input: WiringInput): WiringPlan {
   } else {
     const source = readFileSync(hooks, 'utf8')
     const file = readConfig(hooks)
-    if (file?.program.body.some(statement => statement.type === 'ImportDeclaration' && statement.source.value === 'evlog/sveltekit')) {
+    const wired = file?.program.body.some(statement => statement.type === 'ImportDeclaration' && statement.source.value === 'evlog/sveltekit'
+      && statement.specifiers.some(specifier => specifier.type === 'ImportSpecifier' && ['evlog', 'createEvlogHooks'].includes(specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value)))
+    if (wired) {
       plan.already.push(`${hooksRelative} already exists`)
       if (!source.includes('evlog.config')) {
         plan.manual.push({
@@ -403,12 +407,14 @@ initLogger(toLoggerConfig(config))
   } else if (typesPatch) {
     plan.actions.push({ path: appTypes, relative: appTypesRelative, kind: 'patch', contents: typesPatch })
   } else if (!typed) {
+    const locals = `interface Locals {\n  ${LOCALS_LOG}\n}`
+    const module = types?.program.body.some(statement => statement.type === 'ImportDeclaration' || statement.type.startsWith('Export'))
     plan.manual.push({
       title: 'Type event.locals.log',
       file: appTypesRelative,
-      snippet: `interface Locals {
-  ${LOCALS_LOG}
-}`,
+      snippet: types && appNamespace(types.program)
+        ? locals
+        : `declare global {\n  namespace App {\n${locals.replace(/^/gm, '    ')}\n  }\n}${module ? '' : '\n\nexport {}'}`,
       reason: 'SvelteKit types event.locals from App.Locals, so without this entry every event.locals.log is a type error',
     })
   }
