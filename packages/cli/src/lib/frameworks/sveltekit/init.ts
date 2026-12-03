@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import type { BindingPattern, Expression, Program } from 'oxc-parser'
-import type { Splice } from '../../init/edit'
-import { addImport, applySplices, importsEnd, readConfig } from '../../init/edit'
+import type { ConfigFile, Splice } from '../../init/edit'
+import { addImport, applySplices, importsEnd, indentUnit, readConfig } from '../../init/edit'
 import type { ManualStep, WiringInput, WiringPlan } from '../../init/wiring'
 import { addVitePluginStep, evlogConfigImport, firstExisting } from '../../init/wiring'
 
 const KIT_HOOKS = '@sveltejs/kit/hooks'
 
 /** Names the spliced code declares or imports at the top level of the hooks file. */
-const SPLICED_NAMES = ['initLogger', 'toLoggerConfig', 'toMiddlewareOptions', 'createEvlogHooks', 'config', 'evlogHooks']
+const SPLICED_NAMES = ['initLogger', 'toLoggerConfig', 'toMiddlewareOptions', 'createEvlogHooks', 'config', 'evlogHooks', 'withEvlogErrors', 'appHandleError']
 
 const SETUP = `import { initLogger, toLoggerConfig, toMiddlewareOptions } from 'evlog'
 import { createEvlogHooks } from 'evlog/sveltekit'`
@@ -37,10 +37,18 @@ declare global {
 export {}
 `
 
+/** Offsets in `export const handleError = …` or `export function handleError() {}`. */
+interface HandleErrorDeclaration {
+  exportStart: number
+  declarationStart: number
+  nameStart: number
+}
+
 interface HooksShape {
   /** The value of `export const handle = …`, or `null` when the file exports no handle. */
   handle: Expression | null
-  hasHandleError: boolean
+  /** `manual` for a shape that cannot be renamed in place. */
+  handleError: HandleErrorDeclaration | 'manual' | null
   /** Whether `sequence` is bound to Kit's. */
   kitSequence: boolean
   bindings: Set<string>
@@ -62,8 +70,8 @@ function bindingNames(pattern: BindingPattern, names: Set<string>): void {
  * cannot wrap: a function declaration, an `export { handle }`, a re-export,
  * an import below other code.
  */
-function readHooks(program: Program): HooksShape | null {
-  const shape: HooksShape = { handle: null, hasHandleError: false, kitSequence: false, bindings: new Set() }
+function readHooks(source: string, program: Program): HooksShape | null {
+  const shape: HooksShape = { handle: null, handleError: null, kitSequence: false, bindings: new Set() }
   let pastImports = false
 
   for (const statement of program.body) {
@@ -88,16 +96,21 @@ function readHooks(program: Program): HooksShape | null {
       for (const specifier of statement.specifiers) {
         const name = specifier.exported.type === 'Literal' ? specifier.exported.value : specifier.exported.name
         if (name === 'handle') return null
-        if (name === 'handleError') shape.hasHandleError = true
+        if (name === 'handleError') shape.handleError = 'manual'
       }
     }
 
-    if (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration') {
+    if (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'TSDeclareFunction' || declaration?.type === 'ClassDeclaration') {
       const name = declaration.id?.name
       if (!name) continue
       shape.bindings.add(name)
       if (exported && name === 'handle') return null
-      if (exported && name === 'handleError') shape.hasHandleError = true
+      // An overload signature or a second declaration leaves nothing single to rename.
+      if (exported && name === 'handleError') {
+        shape.handleError = !shape.handleError && declaration.type === 'FunctionDeclaration' && declaration.id
+          ? { exportStart: statement.start, declarationStart: declaration.start, nameStart: declaration.id.start }
+          : 'manual'
+      }
     }
     if (declaration?.type === 'VariableDeclaration') {
       for (const declarator of declaration.declarations) {
@@ -105,7 +118,12 @@ function readHooks(program: Program): HooksShape | null {
         bindingNames(declarator.id, names)
         names.forEach(name => shape.bindings.add(name))
         if (!exported) continue
-        if (names.has('handleError')) shape.hasHandleError = true
+        if (names.has('handleError')) {
+          // Un-exporting a declaration with more than one declarator would un-export the others too.
+          shape.handleError = !shape.handleError && declaration.kind === 'const' && declaration.declarations.length === 1 && declarator.id.type === 'Identifier'
+            ? { exportStart: statement.start, declarationStart: declaration.start, nameStart: declarator.id.start }
+            : 'manual'
+        }
         if (!names.has('handle')) continue
         if (declarator.id.type !== 'Identifier' || !declarator.init) return null
         shape.handle = declarator.init
@@ -113,7 +131,36 @@ function readHooks(program: Program): HooksShape | null {
     }
   }
 
+  // Yours is renamed, so a use of it by name elsewhere would point at nothing.
+  if (typeof shape.handleError === 'object' && (source.match(/\bhandleError\b/g) ?? []).length > 1) shape.handleError = 'manual'
   return shape
+}
+
+/** Yours stays where it is as `appHandleError`, no longer exported, so it is typed on its own as before. */
+function handleErrorSplices({ exportStart, declarationStart, nameStart }: HandleErrorDeclaration): Splice[] {
+  return [
+    { at: exportStart, end: declarationStart, text: '' },
+    { at: nameStart, end: nameStart + 'handleError'.length, text: 'appHandleError' },
+  ]
+}
+
+/** Kit 2 and 3 export `HandleServerError` from different modules, so the types come from evlog's own hook. */
+function withEvlogErrors(typed: boolean, semi: string, indent: string): string {
+  const signature = typed
+    ? 'function withEvlogErrors<Input, Output>(appHandleError: (input: Input) => Output | Promise<Output>) {'
+    : `/**
+ * @template Input, Output
+ * @param {(input: Input) => Output | Promise<Output>} appHandleError
+ * @returns {(input: Input & Parameters<typeof evlogHooks.handleError>[0]) => Promise<Output>}
+ */
+function withEvlogErrors(appHandleError) {`
+  return `// SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
+${signature}
+${indent}return async (input${typed ? ': Input & Parameters<typeof evlogHooks.handleError>[0]): Promise<Output> =>' : ') =>'} {
+${indent}${indent}await evlogHooks.handleError(input)${semi}
+${indent}${indent}return appHandleError(input)${semi}
+${indent}}${semi}
+}`
 }
 
 /** Puts evlog's handle first, so every handle after it sees `event.locals.log`. */
@@ -134,7 +181,7 @@ function handleSplices(source: string, handle: Expression, kitSequence: boolean)
   ]
 }
 
-function hooksPatch(source: string, program: Program, shape: HooksShape, configImport: string): string {
+function hooksPatch({ path, source, program }: ConfigFile, shape: HooksShape, configImport: string): string {
   const semi = /;\r?\n/.test(source) ? ';' : ''
   const imports = [
     `import { initLogger, toLoggerConfig, toMiddlewareOptions } from 'evlog'`,
@@ -150,9 +197,14 @@ function hooksPatch(source: string, program: Program, shape: HooksShape, configI
   } else {
     exports.push(`export const handle = evlogHooks.handle${semi}`)
   }
-  if (!shape.hasHandleError) exports.push(`export const handleError = evlogHooks.handleError${semi}`)
+  if (!shape.handleError) exports.push(`export const handleError = evlogHooks.handleError${semi}`)
 
-  const setup = `initLogger(toLoggerConfig(config))${semi}\n\nconst evlogHooks = createEvlogHooks(toMiddlewareOptions(config))${semi}`
+  let setup = `initLogger(toLoggerConfig(config))${semi}\n\nconst evlogHooks = createEvlogHooks(toMiddlewareOptions(config))${semi}`
+  if (shape.handleError && shape.handleError !== 'manual') {
+    splices.push(...handleErrorSplices(shape.handleError))
+    setup += `\n\n${withEvlogErrors(path.endsWith('.ts'), semi, indentUnit(source))}`
+    exports.push(`export const handleError = withEvlogErrors(appHandleError)${semi}`)
+  }
   const end = importsEnd(source, program)
   splices.unshift(
     ...imports.map(statement => addImport(source, program, `${statement}${semi}`)),
@@ -165,7 +217,8 @@ function hooksPatch(source: string, program: Program, shape: HooksShape, configI
   return applySplices(source, splices)
 }
 
-function sequenceStep(hooksRelative: string, configImport: string, reason: string): ManualStep {
+/** `hasHandleError` leaves evlog's out, since the file's own gets the wrapper step instead. */
+function sequenceStep(hooksRelative: string, configImport: string, reason: string, hasHandleError: boolean): ManualStep {
   return {
     title: `Add the evlog hooks to ${hooksRelative}`,
     file: hooksRelative,
@@ -177,24 +230,21 @@ initLogger(toLoggerConfig(config))
 
 const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
 
-export const handle = sequence(evlogHooks.handle, yourHandle)
-export const handleError = evlogHooks.handleError`,
+export const handle = sequence(evlogHooks.handle, yourHandle)${hasHandleError ? '' : '\nexport const handleError = evlogHooks.handleError'}`,
     reason: `${reason}. Put evlog's handle first so the handles after it see event.locals.log`,
   }
 }
 
 function handleErrorStep(hooksRelative: string): ManualStep {
-  const typed = hooksRelative.endsWith('.ts')
   return {
     title: `Send your handleError through evlog in ${hooksRelative}`,
     file: hooksRelative,
-    snippet: `const appHandleError = yourHandleError // no longer exported
+    snippet: `${withEvlogErrors(hooksRelative.endsWith('.ts'), '', '  ')}
 
-export const handleError${typed ? ': typeof appHandleError' : ''} = async (input) => {
-  const logged = await evlogHooks.handleError(input)
-  return (await appHandleError(input)) ?? logged
-}`,
-    reason: 'SvelteKit takes a single handleError, so it cannot be sequenced like handle. evlog\'s records the error on the request\'s wide event. Yours still decides the error the user sees, and evlog\'s answer is used when yours returns nothing',
+const appHandleError = yourHandleError // renamed, no longer exported
+
+export const handleError = withEvlogErrors(appHandleError)`,
+    reason: 'SvelteKit takes a single handleError, so it cannot be sequenced like handle. evlog\'s records the error on the request\'s wide event. Yours still decides the error the user sees',
   }
 }
 
@@ -232,19 +282,21 @@ initLogger(toLoggerConfig(config))
       if (source.includes('evlogHooks') && !source.includes('evlogHooks.handleError')) plan.manual.push(handleErrorStep(hooksRelative))
     } else {
       const file = readConfig(hooks)
-      const shape = file ? readHooks(file.program) : null
+      const shape = file ? readHooks(file.source, file.program) : null
       const taken = shape ? SPLICED_NAMES.filter(name => shape.bindings.has(name)) : []
       if (shape?.handle && !shape.kitSequence && shape.bindings.has('sequence')) taken.push('sequence')
 
-      if (!file || !shape) {
+      if (!file || !shape || taken.length > 0) {
+        const reason = !file
+          ? `${hooksRelative} could not be parsed`
+          : shape ? `${hooksRelative} already declares ${taken.join(', ')}` : `${hooksRelative} exports handle in a shape that cannot be wrapped in place`
+        const hasHandleError = /\bhandleError\b/.test(source)
         plan.already.push(`${hooksRelative} already exists`)
-        plan.manual.push(sequenceStep(hooksRelative, configImport, file ? `${hooksRelative} exports handle in a shape that cannot be wrapped in place` : `${hooksRelative} could not be parsed`))
-      } else if (taken.length > 0) {
-        plan.already.push(`${hooksRelative} already exists`)
-        plan.manual.push(sequenceStep(hooksRelative, configImport, `${hooksRelative} already declares ${taken.join(', ')}`))
+        plan.manual.push(sequenceStep(hooksRelative, configImport, reason, hasHandleError))
+        if (hasHandleError) plan.manual.push(handleErrorStep(hooksRelative))
       } else {
-        plan.actions.push({ path: hooks, relative: hooksRelative, kind: 'patch', contents: hooksPatch(file.source, file.program, shape, configImport) })
-        if (shape.hasHandleError) plan.manual.push(handleErrorStep(hooksRelative))
+        plan.actions.push({ path: hooks, relative: hooksRelative, kind: 'patch', contents: hooksPatch(file, shape, configImport) })
+        if (shape.handleError === 'manual') plan.manual.push(handleErrorStep(hooksRelative))
       }
     }
   }

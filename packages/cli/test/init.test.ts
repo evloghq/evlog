@@ -366,7 +366,7 @@ export const handleError = evlogHooks.handleError
     expect(plan.manual.map(step => step.title)).toEqual(['Type event.locals.log'])
   })
 
-  it('puts evlog first in an existing sequence() and hands back a wrapper for an existing handleError', async () => {
+  it('puts evlog first in an existing sequence() and wraps an existing handleError', async () => {
     const root = await project({
       'package.json': '{"name":"web"}',
       'src/hooks.server.ts': `import { sequence } from '@sveltejs/kit/hooks';
@@ -396,6 +396,14 @@ initLogger(toLoggerConfig(config));
 
 const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
 
+// SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
+function withEvlogErrors<Input, Output>(appHandleError: (input: Input) => Output | Promise<Output>) {
+\treturn async (input: Input & Parameters<typeof evlogHooks.handleError>[0]): Promise<Output> => {
+\t\tawait evlogHooks.handleError(input);
+\t\treturn appHandleError(input);
+\t};
+}
+
 const appHandle = async ({ event, resolve }) => resolve(event);
 
 export const handle = sequence(
@@ -405,17 +413,75 @@ export const handle = sequence(
 \tappHandle
 );
 
-export const handleError = handleErrorWithSentry();
+const appHandleError = handleErrorWithSentry();
+
+export const handleError = withEvlogErrors(appHandleError);
 `)
-    const step = plan.manual.find(entry => entry.file === hooks)
-    expect(step?.title).toBe(`Send your handleError through evlog in ${hooks}`)
-    expect(step?.snippet).toContain('const logged = await evlogHooks.handleError(input)')
-    expect(step?.snippet).toContain('return (await appHandleError(input)) ?? logged')
+    expect(plan.manual).toEqual([])
 
     await writeFile(join(root, hooks), action(plan, hooks).contents)
     const second = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
     expect(second.actions.map(a => a.relative)).not.toContain(hooks)
-    expect(second.manual.map(entry => entry.title)).toContain(`Send your handleError through evlog in ${hooks}`)
+    expect(second.manual).toEqual([])
+  })
+
+  it('wraps a handleError function declaration without moving its body', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/app.d.ts': 'interface Locals { log: import(\'evlog\').ForkableLogger }\n',
+      'src/hooks.server.js': `export async function handleError({ error }) {
+  return { message: 'Whoops!' }
+}
+`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    const file = join('src', 'hooks.server.js')
+    expect(action(plan, file).contents).toBe(`import { initLogger, toLoggerConfig, toMiddlewareOptions } from 'evlog'
+import { createEvlogHooks } from 'evlog/sveltekit'
+import config from '../evlog.config'
+
+initLogger(toLoggerConfig(config))
+
+const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
+
+// SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
+/**
+ * @template Input, Output
+ * @param {(input: Input) => Output | Promise<Output>} appHandleError
+ * @returns {(input: Input & Parameters<typeof evlogHooks.handleError>[0]) => Promise<Output>}
+ */
+function withEvlogErrors(appHandleError) {
+  return async (input) => {
+    await evlogHooks.handleError(input)
+    return appHandleError(input)
+  }
+}
+
+async function appHandleError({ error }) {
+  return { message: 'Whoops!' }
+}
+
+export const handle = evlogHooks.handle
+export const handleError = withEvlogErrors(appHandleError)
+`)
+    expect(plan.manual).toEqual([])
+  })
+
+  it.each([
+    { shape: 'an export list', source: `function handleError() {}\n\nexport { handleError }\n` },
+    { shape: 'a let', source: `export let handleError = () => undefined\n` },
+    { shape: 'a const with a second declarator', source: `export const handleError = () => undefined, label = 'app'\n` },
+    { shape: 'a function the file calls by name', source: `export function handleError() {}\n\nhandleError.label = 'app'\n` },
+  ])('hands back the handleError wrapper to paste for $shape', async ({ source }) => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.ts': source })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, hooks).contents).not.toContain('withEvlogErrors')
+    expect(action(plan, hooks).contents).not.toContain('evlogHooks.handleError')
+    expect(plan.manual.map(step => step.title)).toContain(`Send your handleError through evlog in ${hooks}`)
   })
 
   it('changes nothing in patched hooks on a second run', async () => {
@@ -458,6 +524,19 @@ export const handleError = handleErrorWithSentry();
     expect(plan.actions.map(a => a.relative)).not.toContain(hooks)
     expect(plan.already).toContain(`${hooks} already exists`)
     expect(plan.manual.find(step => step.file === hooks)?.snippet).toContain('export const handle = sequence(evlogHooks.handle, yourHandle)')
+  })
+
+  it('hands back the handleError wrapper, not a second handleError, next to a handle it cannot wrap', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `export async function handle({ event, resolve }) {\n  return resolve(event)\n}\n\nexport async function handleError() {\n  return { message: 'Whoops!' }\n}\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    const steps = plan.manual.filter(step => step.file === hooks)
+    expect(steps.map(step => step.title)).toEqual([`Add the evlog hooks to ${hooks}`, `Send your handleError through evlog in ${hooks}`])
+    expect(steps[0]?.snippet).not.toContain('export const handleError')
   })
 
   it('asks evlog hooks that ignore the config to read it', async () => {
