@@ -615,21 +615,25 @@ export function formatMapMatrix(ctx: CliContext, result: ScanResult): string {
   /* Root-level entry points (Next's `middleware.ts`) group under `./` rather
      than becoming a directory of their own with a nameless row in it. */
   const groupOf = (route: RouteEntry): string => route.file.includes('/') ? route.file.split('/')[0]! : '.'
-  const perFile = new Map<string, number>()
-  for (const route of map.routes) perFile.set(route.file, (perFile.get(route.file) ?? 0) + 1)
-  /* A routes file holds one row per entry point, each with its own verdict:
-     the file name alone would print the same label on all of them. */
-  const labelOf = (route: RouteEntry): string => {
-    const file = route.file.includes('/') ? route.file.split('/').slice(1).join('/') : route.file
-    return perFile.get(route.file)! > 1 ? `${file} · ${entryQuery(route)}` : file
-  }
+  const fileOf = (route: RouteEntry): string => route.file.includes('/') ? route.file.split('/').slice(1).join('/') : route.file
 
-  const byDirectory = new Map<string, RouteEntry[]>()
-  for (const route of map.routes) {
-    const group = byDirectory.get(groupOf(route))
-    if (group) group.push(route)
-    else byDirectory.set(groupOf(route), [route])
+  /* directory → file → entry points, worst first at both levels */
+  const byDirectory = new Map<string, Map<string, RouteEntry[]>>()
+  for (const route of [...map.routes].sort((a, b) => a.score - b.score)) {
+    const files = byDirectory.get(groupOf(route)) ?? new Map<string, RouteEntry[]>()
+    byDirectory.set(groupOf(route), files)
+    files.set(route.file, [...files.get(route.file) ?? [], route])
   }
+  /* A routes file holds one row per entry point, each with its own verdict.
+     The file gets a line of its own above them, so the label column only has to
+     fit the method and path. */
+  const sharesFile = (route: RouteEntry): boolean => byDirectory.get(groupOf(route))!.get(route.file)!.length > 1
+  const labelOf = (route: RouteEntry): string => sharesFile(route) ? entryQuery(route) : fileOf(route)
+  /* The method stays readable when the path has to give way. */
+  const clipLabel = (route: RouteEntry, width: number): string => sharesFile(route) && route.method
+    ? `${route.method} ${clipStart(route.path, width - route.method.length - 1)}`
+    : clipStart(labelOf(route), width)
+
   /* branch + space + label + bar + space + score + space + badge + space */
   const fixedWidth = 2 + 1 + 10 + 1 + 3 + 1 + 2 + 1 + columns.length * MATRIX_CELL
   const longest = Math.max(...map.routes.map(route => labelOf(route).length)) + 2
@@ -638,34 +642,43 @@ export function formatMapMatrix(ctx: CliContext, result: ScanResult): string {
 
   lines.push(`${' '.repeat(prefixWidth)}${columns.map(col => pad(paint('dim', col.label), MATRIX_CELL)).join('')}`)
 
+  const row = (branch: string, route: RouteEntry): string => {
+    const label = clipLabel(route, labelWidth - 2)
+
+    if (classifyRouteObservability(route) === 'exempt') {
+      const why = isInfrastructureRoute(route) ? 'evlog internals' : 'nothing to instrument'
+      return `${branch} ${pad(paint('dim', label), labelWidth)}${paint('dim', `exempt — ${why}`)}`
+    }
+
+    const cells = columns.map((column) => {
+      const check = route.checks[column.id]
+      if (check?.suppressed) return pad(paint('dim', '○'), MATRIX_CELL)
+      if (!check || check.status === 'n/a') return pad(paint('dim', '·'), MATRIX_CELL)
+      return pad(check.status === 'pass' ? paint('green', '●') : paint('red', '●'), MATRIX_CELL)
+    }).join('')
+
+    const prefix = [
+      branch,
+      pad(label, labelWidth - 1),
+      miniBar(style, route.score),
+      padStart(paint(scoreColor(route.score), String(route.score)), 3),
+      pad(sensitivityBadges(style, route), 2),
+    ].join(' ')
+    return `${prefix} ${cells}`
+  }
+
   for (const directory of [...byDirectory.keys()].sort()) {
     lines.push(paint('blue', `${directory}/`))
-    const routes = byDirectory.get(directory)!.sort((a, b) => a.score - b.score)
-    routes.forEach((route, index) => {
-      const branch = paint('dim', index === routes.length - 1 ? '└─' : '├─')
-      const label = clipStart(labelOf(route), labelWidth - 2)
-
-      if (classifyRouteObservability(route) === 'exempt') {
-        const why = isInfrastructureRoute(route) ? 'evlog internals' : 'nothing to instrument'
-        lines.push(`${branch} ${pad(paint('dim', label), labelWidth)}${paint('dim', `exempt — ${why}`)}`)
+    const files = [...byDirectory.get(directory)!.values()]
+    files.forEach((routes, index) => {
+      const last = index === files.length - 1
+      const branch = paint('dim', last ? '└─' : '├─')
+      if (routes.length === 1) {
+        lines.push(row(branch, routes[0]!))
         return
       }
-
-      const cells = columns.map((column) => {
-        const check = route.checks[column.id]
-        if (check?.suppressed) return pad(paint('dim', '○'), MATRIX_CELL)
-        if (!check || check.status === 'n/a') return pad(paint('dim', '·'), MATRIX_CELL)
-        return pad(check.status === 'pass' ? paint('green', '●') : paint('red', '●'), MATRIX_CELL)
-      }).join('')
-
-      const prefix = [
-        branch,
-        pad(label, labelWidth - 1),
-        miniBar(style, route.score),
-        padStart(paint(scoreColor(route.score), String(route.score)), 3),
-        pad(sensitivityBadges(style, route), 2),
-      ].join(' ')
-      lines.push(`${prefix} ${cells}`)
+      lines.push(`${branch} ${clipStart(fileOf(routes[0]!), style.width - 3)}`)
+      for (const route of routes) lines.push(row(paint('dim', last ? '  ' : '│ '), route))
     })
   }
 
