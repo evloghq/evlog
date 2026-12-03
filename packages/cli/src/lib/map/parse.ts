@@ -156,14 +156,16 @@ function matchVueScript(source: string): { code: string, index: number } | null 
 
 /** The instance `<script>`: a `<script module>` runs once per module, not per render. */
 function matchSvelteScript(source: string): { code: string, index: number } | null {
-  for (const match of source.matchAll(/<script((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/script[^>]*>/gi)) {
-    const attributes = match[1]!
+  /* Comments are matched in the same pass, so a commented-out tag is consumed and a `<!--` inside a script is not one. */
+  for (const match of source.matchAll(/<!--[\s\S]*?-->|<script((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/script[^>]*>/gi)) {
+    const [, attributes, code] = match
+    if (attributes === undefined) continue
     /* Svelte 5's bare `module`, or Svelte 4's `context="module"`; a quoted value of any other attribute is not one. */
     const names = attributes.replace(/"[^"]*"|'[^']*'/g, '')
     if (/\bmodule\b/.test(names) || /\bcontext\s*=\s*(["'])module\1/.test(attributes)) continue
     const type = /\btype\s*=\s*["']([^"']*)["']/.exec(attributes)?.[1]
     if (type && !/^(?:text\/(?:java|type)script|module)$/i.test(type)) continue
-    return { code: match[2]!, index: match.index + '<script'.length + attributes.length + 1 }
+    return { code: code!, index: match.index + '<script'.length + attributes.length + 1 }
   }
   return null
 }
