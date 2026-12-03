@@ -158,10 +158,12 @@ function matchVueScript(source: string): { code: string, index: number } | null 
 function matchSvelteScript(source: string): { code: string, index: number } | null {
   for (const match of source.matchAll(/<script((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/script[^>]*>/gi)) {
     const attributes = match[1]!
-    if (/\bmodule\b/.test(attributes)) continue
+    /* Svelte 5's bare `module`, or Svelte 4's `context="module"`; a quoted value of any other attribute is not one. */
+    const names = attributes.replace(/"[^"]*"|'[^']*'/g, '')
+    if (/\bmodule\b/.test(names) || /\bcontext\s*=\s*(["'])module\1/.test(attributes)) continue
     const type = /\btype\s*=\s*["']([^"']*)["']/.exec(attributes)?.[1]
     if (type && !/^(?:text\/(?:java|type)script|module)$/i.test(type)) continue
-    return { code: match[2]!, index: match.index + match[0].indexOf('>') + 1 }
+    return { code: match[2]!, index: match.index + '<script'.length + attributes.length + 1 }
   }
   return null
 }
