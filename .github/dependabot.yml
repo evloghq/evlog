@@ -1,0 +1,13 @@
+# Renovate owns version updates (renovate.json). This file only shapes
+# Dependabot security updates, which read the npm entry below.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    # Fixtures declare `evlog: workspace:*` outside the pnpm workspace, so pnpm
+    # cannot install them and every security update run fails.
+    exclude-paths:
+      - packages/cli/test/map/fixtures/**
