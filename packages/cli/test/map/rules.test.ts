@@ -294,6 +294,16 @@ const CASES: Record<CheckId, RuleCases> = {
         code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { const { locals } = getRequestEvent()\nlocals.log.set({ a: 1 }) })',
       },
       {
+        name: 'the logger destructured off getRequestEvent().locals',
+        framework: 'sveltekit',
+        code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { const { log } = getRequestEvent().locals\nlog.set({ a: 1 }) })',
+      },
+      {
+        name: 'the logger bound off getRequestEvent().locals.log',
+        framework: 'sveltekit',
+        code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { const log = getRequestEvent().locals.log\nlog.set({ a: 1 }) })',
+      },
+      {
         name: 'the event from getRequestEvent() bound, then its logger',
         framework: 'sveltekit',
         code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { const event = getRequestEvent()\nconst log = event.locals.log\nlog.set({ a: 1 }) })',

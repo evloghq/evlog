@@ -354,17 +354,17 @@ function hasContextLoggerPath(chain: readonly string[]): boolean {
  * Whether a member path is the logger the integration parks on the request
  * object: `req.log` for Express, `request.evlog` for Fastify. The request is
  * whatever the framework handed the handler, so the root has to be a function
- * parameter: `fastify.log` on the instance built at module level is Fastify's
- * own logger, not evlog's, and must not count.
+ * parameter or a request accessor: `fastify.log` on the instance built at module
+ * level is Fastify's own logger, not evlog's, and must not count.
  */
 function isRequestLogger(
-  root: string | null,
+  node: Node,
   path: readonly string[],
   members: readonly string[],
   parameters: ReadonlySet<string>,
 ): boolean {
   const member = path.at(-1)
-  return member !== undefined && root !== null && parameters.has(root) && members.includes(member)
+  return member !== undefined && members.includes(member) && hangsOnRequest(node, parameters)
 }
 
 /**
@@ -432,11 +432,12 @@ function memberPath(node: Node): string[] {
   return path
 }
 
-/** The identifier a member chain hangs on — `req` in `req.context.log` — or `null` when it is not one. */
-function memberRoot(node: Node): string | null {
+/** Whether a member chain hangs on the request: a handler parameter, or a request accessor's result such as `getRequestEvent()`. */
+function hangsOnRequest(node: Node, parameters: ReadonlySet<string>): boolean {
   let current = unwrapChain(node)
   while (current.type === 'MemberExpression') current = unwrapChain((current as { object: Node }).object)
-  return current.type === 'Identifier' ? current.name : null
+  if (current.type === 'Identifier') return parameters.has(current.name)
+  return current.type === 'CallExpression' && REQUEST_ACCESSORS.includes(describeCallee((current as { callee: Node }).callee)?.member ?? '')
 }
 
 /** Names a function's parameters bind, defaults and destructuring included. */
@@ -774,7 +775,7 @@ export function buildFileFacts(
         }
 
         /* `const { log } = locals` and `const { log } = event.locals`: the logger destructured off the request. */
-        if ((init.type === 'Identifier' || init.type === 'MemberExpression') && parameters.has(memberRoot(init) ?? '')) {
+        if ((init.type === 'Identifier' || init.type === 'MemberExpression') && hangsOnRequest(init, parameters)) {
           const line = lines.lineAt((init as unknown as { start: number }).start)
           for (const member of requestLoggerMembers) {
             const binding = destructuredAs(declarator.id, member)
@@ -788,7 +789,7 @@ export function buildFileFacts(
           const path = memberPath(init)
           const line = lines.lineAt((init as unknown as { start: number }).start)
           const onContext = hasContextLoggerPath(path)
-          if (onContext || isRequestLogger(memberRoot(init), path, requestLoggerMembers, parameters)) {
+          if (onContext || isRequestLogger(init, path, requestLoggerMembers, parameters)) {
             for (const name of patternNames(declarator.id)) {
               contextLoggers.push({ binding: name, line, unconfirmed: !onContext && !middlewareRegistered })
             }
