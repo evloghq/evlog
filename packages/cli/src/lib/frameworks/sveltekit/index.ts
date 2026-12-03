@@ -16,7 +16,10 @@ export const sveltekit = defineFramework({
       const inner = body.map(line => indent(1, line))
       const remote = route.path.startsWith('remote:') ? route.path.split('#')[1] : undefined
       if (remote) return [`export const ${remote} = ${route.method === 'GET' ? 'query' : 'command'}(async () => {`, ...inner, '})']
-      if (route.kind === 'server-action') return [`${route.path.split('?/')[1] ?? 'default'}: async (event) => {`, ...inner, '},']
+      if (route.kind === 'server-action') {
+        const action = route.path.split('?/')[1] ?? 'default'
+        return [`${/^[A-Z_$][\w$]*$/i.test(action) ? action : `'${action}'`}: async (event) => {`, ...inner, '},']
+      }
       if (route.kind === 'middleware') return ['export const handle: Handle = async ({ event, resolve }) => {', ...inner, indent(1, 'return resolve(event)'), '}']
       if (/\+(?:page|layout)\.server\.[jt]s$/.test(route.file)) return ['export const load = async (event) => {', ...inner, '}']
       return [`export const ${route.method ?? 'POST'}: RequestHandler = async (event) => {`, ...inner, '}']
