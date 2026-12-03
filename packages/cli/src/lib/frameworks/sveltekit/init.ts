@@ -4,6 +4,7 @@ import type { BindingPattern, Expression, Program, TSModuleDeclaration } from 'o
 import type { ConfigFile, Splice } from '../../init/edit'
 import { addImport, applySplices, importsEnd, indentUnit, readConfig } from '../../init/edit'
 import type { ManualStep, WiringInput, WiringPlan } from '../../init/wiring'
+import { walkAst } from '../../map/parse'
 import { addVitePluginStep, evlogConfigImport, firstExisting } from '../../init/wiring'
 
 const KIT_HOOKS = '@sveltejs/kit/hooks'
@@ -94,8 +95,8 @@ function localsPatch(source: string, program: Program): string | null {
   return applySplices(source, [{ at: app.body.start + 1, text: `\n${outer}${unit}interface Locals ${members(outer + unit)}${inline ? `\n${outer}` : ''}` }])
 }
 
-/** Offsets in `export const handleError = …` or `export function handleError() {}`. */
-interface HandleErrorDeclaration {
+/** Offsets in `export const handleError = …` or `export function handle() {}`. */
+interface RenamableExport {
   exportStart: number
   declarationStart: number
   nameStart: number
@@ -104,8 +105,10 @@ interface HandleErrorDeclaration {
 interface HooksShape {
   /** The value of `export const handle = …`, or `null` when the file exports no handle. */
   handle: Expression | null
+  /** `export function handle() {}`, renamed in place since a declaration cannot be wrapped. */
+  handleFunction: RenamableExport | null
   /** `manual` for a shape that cannot be renamed in place. */
-  handleError: HandleErrorDeclaration | 'manual' | null
+  handleError: RenamableExport | 'manual' | null
   /** Whether `sequence` is bound to Kit's. */
   kitSequence: boolean
   bindings: Set<string>
@@ -124,11 +127,11 @@ function bindingNames(pattern: BindingPattern, names: Set<string>): void {
 
 /**
  * What a hooks file exports, or `null` when its `handle` is a shape a splice
- * cannot wrap: a function declaration, an `export { handle }`, a re-export,
+ * cannot wrap: an overloaded function, an `export { handle }`, a re-export,
  * an import below other code.
  */
-function readHooks(source: string, program: Program): HooksShape | null {
-  const shape: HooksShape = { handle: null, handleError: null, kitSequence: false, bindings: new Set() }
+function readHooks(program: Program): HooksShape | null {
+  const shape: HooksShape = { handle: null, handleFunction: null, handleError: null, kitSequence: false, bindings: new Set() }
   let pastImports = false
 
   for (const statement of program.body) {
@@ -161,13 +164,15 @@ function readHooks(source: string, program: Program): HooksShape | null {
       const name = declaration.id?.name
       if (!name) continue
       shape.bindings.add(name)
-      if (exported && name === 'handle') return null
       // An overload signature or a second declaration leaves nothing single to rename.
-      if (exported && name === 'handleError') {
-        shape.handleError = !shape.handleError && declaration.type === 'FunctionDeclaration' && declaration.id
-          ? { exportStart: statement.start, declarationStart: declaration.start, nameStart: declaration.id.start }
-          : 'manual'
+      const single = declaration.type === 'FunctionDeclaration' && declaration.id
+        ? { exportStart: statement.start, declarationStart: declaration.start, nameStart: declaration.id.start }
+        : null
+      if (exported && name === 'handle') {
+        if (shape.handleFunction || !single) return null
+        shape.handleFunction = single
       }
+      if (exported && name === 'handleError') shape.handleError = !shape.handleError && single ? single : 'manual'
     }
     if (declaration?.type === 'VariableDeclaration') {
       for (const declarator of declaration.declarations) {
@@ -189,15 +194,24 @@ function readHooks(source: string, program: Program): HooksShape | null {
   }
 
   // Yours is renamed, so a use of it by name elsewhere would point at nothing.
-  if (typeof shape.handleError === 'object' && (source.match(/\bhandleError\b/g) ?? []).length > 1) shape.handleError = 'manual'
+  if (shape.handleFunction && identifierCount(program, 'handle') > 1) return null
+  if (typeof shape.handleError === 'object' && identifierCount(program, 'handleError') > 1) shape.handleError = 'manual'
   return shape
 }
 
-/** Yours stays where it is as `appHandleError`, no longer exported, so it is typed on its own as before. */
-function handleErrorSplices({ exportStart, declarationStart, nameStart }: HandleErrorDeclaration): Splice[] {
+function identifierCount(program: Program, name: string): number {
+  let count = 0
+  walkAst(program, (node) => {
+    if (node.type === 'Identifier' && node.name === name) count++
+  })
+  return count
+}
+
+/** Yours stays where it is under the new name, no longer exported, so it is typed on its own as before. */
+function renameSplices({ exportStart, declarationStart, nameStart }: RenamableExport, name: string, rename: string): Splice[] {
   return [
     { at: exportStart, end: declarationStart, text: '' },
-    { at: nameStart, end: nameStart + 'handleError'.length, text: 'appHandleError' },
+    { at: nameStart, end: nameStart + name.length, text: rename },
   ]
 }
 
@@ -251,6 +265,10 @@ function hooksPatch({ path, source, program }: ConfigFile, shape: HooksShape, co
   if (shape.handle) {
     splices.push(...handleSplices(source, shape.handle, shape.kitSequence))
     if (!shape.kitSequence) imports.unshift(`import { sequence } from '${KIT_HOOKS}'`)
+  } else if (shape.handleFunction) {
+    splices.push(...renameSplices(shape.handleFunction, 'handle', 'appHandle'))
+    if (!shape.kitSequence) imports.unshift(`import { sequence } from '${KIT_HOOKS}'`)
+    exports.push(`export const handle = sequence(evlogHooks.handle, appHandle)${semi}`)
   } else {
     exports.push(`export const handle = evlogHooks.handle${semi}`)
   }
@@ -258,14 +276,14 @@ function hooksPatch({ path, source, program }: ConfigFile, shape: HooksShape, co
 
   let setup = `initLogger(toLoggerConfig(config))${semi}\n\nconst evlogHooks = createEvlogHooks(toMiddlewareOptions(config))${semi}`
   if (shape.handleError && shape.handleError !== 'manual') {
-    splices.push(...handleErrorSplices(shape.handleError))
+    splices.push(...renameSplices(shape.handleError, 'handleError', 'appHandleError'))
     setup += `\n\n${withEvlogErrors(path.endsWith('.ts'), semi, indentUnit(source))}`
     exports.push(`export const handleError = withEvlogErrors(appHandleError)${semi}`)
   }
   const end = importsEnd(source, program)
   splices.unshift(
     ...imports.map(statement => addImport(source, program, `${statement}${semi}`)),
-    { at: end, text: end > 0 ? `\n\n${setup}` : `\n${setup}\n\n` },
+    { at: end, text: end > 0 ? `\n\n${setup}${/^\r?\n[\t ]*\r?\n/.test(source.slice(end)) ? '' : '\n'}` : `\n${setup}\n\n` },
   )
   if (exports.length > 0) {
     splices.push({ at: source.length, text: `${source.endsWith('\n') ? '\n' : '\n\n'}${exports.join('\n')}\n` })
@@ -339,9 +357,10 @@ initLogger(toLoggerConfig(config))
       if (source.includes('evlogHooks') && !source.includes('evlogHooks.handleError')) plan.manual.push(handleErrorStep(hooksRelative))
     } else {
       const file = readConfig(hooks)
-      const shape = file ? readHooks(file.source, file.program) : null
+      const shape = file ? readHooks(file.program) : null
       const taken = shape ? SPLICED_NAMES.filter(name => shape.bindings.has(name)) : []
-      if (shape?.handle && !shape.kitSequence && shape.bindings.has('sequence')) taken.push('sequence')
+      if ((shape?.handle || shape?.handleFunction) && !shape.kitSequence && shape.bindings.has('sequence')) taken.push('sequence')
+      if (shape?.handleFunction && shape.bindings.has('appHandle')) taken.push('appHandle')
 
       if (!file || !shape || taken.length > 0) {
         const reason = !file

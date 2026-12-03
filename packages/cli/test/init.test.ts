@@ -513,11 +513,61 @@ export const handleError = withEvlogErrors(appHandleError)
     expect(plan.manual.find(step => step.file === hooks)?.title).toBe(`Add the evlog hooks to ${hooks}`)
   })
 
-  it('hands back a sequence() to paste when handle is a function declaration', async () => {
+  it('wraps a handle function declaration in sequence() under a new name', async () => {
     const root = await project({
       'package.json': '{"name":"web"}',
-      'src/hooks.server.ts': `export async function handle({ event, resolve }) {\n  return resolve(event)\n}\n`,
+      'src/hooks.server.ts': `import type { HandleServerError } from '@sveltejs/kit'
+
+export async function handle({ event, resolve }) {
+  return resolve(event)
+}
+
+export const handleError: HandleServerError = ({ error }) => {
+  return { message: 'oops' }
+}
+`,
     })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, hooks).contents).toBe(`import type { HandleServerError } from '@sveltejs/kit'
+import { sequence } from '@sveltejs/kit/hooks'
+import { initLogger, toLoggerConfig, toMiddlewareOptions } from 'evlog'
+import { createEvlogHooks } from 'evlog/sveltekit'
+import config from '../evlog.config'
+
+initLogger(toLoggerConfig(config))
+
+const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
+
+// SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
+function withEvlogErrors<Input, Output>(appHandleError: (input: Input) => Output | Promise<Output>) {
+  return async (input: Input & Parameters<typeof evlogHooks.handleError>[0]): Promise<Output> => {
+    await evlogHooks.handleError(input)
+    return appHandleError(input)
+  }
+}
+
+async function appHandle({ event, resolve }) {
+  return resolve(event)
+}
+
+const appHandleError: HandleServerError = ({ error }) => {
+  return { message: 'oops' }
+}
+
+export const handle = sequence(evlogHooks.handle, appHandle)
+export const handleError = withEvlogErrors(appHandleError)
+`)
+    expect(plan.manual).toEqual([])
+  })
+
+  it.each([
+    { shape: 'a handle function the file uses by name', source: `export function handle({ event, resolve }) {\n  return resolve(event)\n}\n\nhandle.label = 'app'\n` },
+    { shape: 'a handle function next to an appHandle of its own', source: `const appHandle = 'app'\n\nexport function handle({ event, resolve }) {\n  return resolve(event)\n}\n` },
+    { shape: 'an overloaded handle function', source: `export function handle(input: unknown): Promise<Response>\nexport function handle(input: any) {\n  return input.resolve(input.event)\n}\n` },
+  ])('hands back a sequence() to paste for $shape', async ({ source }) => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.ts': source })
 
     const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
 
@@ -526,10 +576,33 @@ export const handleError = withEvlogErrors(appHandleError)
     expect(plan.manual.find(step => step.file === hooks)?.snippet).toContain('export const handle = sequence(evlogHooks.handle, yourHandle)')
   })
 
+  it('wraps a handleError that a comment mentions by name', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `// handleError is important: do not remove handleError\nexport const handleError = () => ({ message: 'x' })\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, hooks).contents).toContain('export const handleError = withEvlogErrors(appHandleError)')
+    expect(plan.manual).toEqual([])
+  })
+
+  it('leaves a blank line between the setup and code right below the imports', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `import type { Handle } from '@sveltejs/kit'\nexport const handle: Handle = ({ event, resolve }) => resolve(event)\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, hooks).contents).toContain(`const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))\n\nexport const handle: Handle = sequence(`)
+  })
+
   it('hands back the handleError wrapper, not a second handleError, next to a handle it cannot wrap', async () => {
     const root = await project({
       'package.json': '{"name":"web"}',
-      'src/hooks.server.ts': `export async function handle({ event, resolve }) {\n  return resolve(event)\n}\n\nexport async function handleError() {\n  return { message: 'Whoops!' }\n}\n`,
+      'src/hooks.server.ts': `async function handle({ event, resolve }) {\n  return resolve(event)\n}\n\nexport { handle }\n\nexport async function handleError() {\n  return { message: 'Whoops!' }\n}\n`,
     })
 
     const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
