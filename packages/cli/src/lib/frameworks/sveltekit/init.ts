@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import type { BindingPattern, Expression, Program } from 'oxc-parser'
+import type { BindingPattern, Expression, Program, TSModuleDeclaration } from 'oxc-parser'
 import type { ConfigFile, Splice } from '../../init/edit'
 import { addImport, applySplices, importsEnd, indentUnit, readConfig } from '../../init/edit'
 import type { ManualStep, WiringInput, WiringPlan } from '../../init/wiring'
@@ -36,6 +36,63 @@ declare global {
 
 export {}
 `
+
+const LOCALS_LOG = `log: import('evlog').ForkableLogger`
+
+function lineIndent(source: string, at: number): string {
+  return source.slice(source.lastIndexOf('\n', at - 1) + 1).match(/^[\t ]*/)?.[0] ?? ''
+}
+
+/** `namespace App`, inside `declare global` or at the top level. */
+function appNamespace(program: Program): TSModuleDeclaration | null {
+  for (const statement of program.body) {
+    if (statement.type !== 'TSModuleDeclaration') continue
+    for (const candidate of statement.global ? statement.body.body : [statement]) {
+      if (candidate.type === 'TSModuleDeclaration' && !candidate.global && candidate.id.type === 'Identifier' && candidate.id.name === 'App') return candidate
+    }
+  }
+  return null
+}
+
+/** Adds `log` to `App.Locals`; `null` when there is no `namespace App`, or `Locals` is typed in a way it cannot be added to. */
+function localsPatch(source: string, program: Program): string | null {
+  const app = appNamespace(program)
+  if (!app?.body) return null
+  const semi = /;\r?\n/.test(source) ? ';' : ''
+  const unit = indentUnit(source)
+  const members = (indent: string) => `{\n${indent}${unit}${LOCALS_LOG}${semi}\n${indent}}`
+
+  const declared = app.body.body.filter(statement => (statement.type === 'TSInterfaceDeclaration' || statement.type === 'TSTypeAliasDeclaration') && statement.id.name === 'Locals')
+  if (declared.length > 1) return null
+  const [locals] = declared
+  if (locals) {
+    if (locals.type !== 'TSInterfaceDeclaration') return null
+    const { body } = locals
+    if (body.body.some(member => member.type === 'TSPropertySignature' && member.key.type === 'Identifier' && member.key.name === 'log')) return null
+    const last = body.body.at(-1)
+    if (!last) return applySplices(source, [{ at: body.start, end: body.end, text: members(lineIndent(source, locals.start)) }])
+    const separator = [';', ','].find(char => source[last.end - 1] === char) ?? ''
+    if (!source.slice(body.start, body.end).includes('\n')) {
+      return applySplices(source, [{ at: last.end, text: `${separator ? '' : ';'} ${LOCALS_LOG}${separator}` }])
+    }
+    // After a trailing comment, which belongs to the member it follows.
+    const rest = /^[\t ]*(?:\/\/[^\r\n]*|\/\*[^\r\n]*?\*\/[\t ]*)?(?=\r?\n)/.exec(source.slice(last.end, body.end))
+    const at = last.end + (rest?.[0].length ?? 0)
+    return applySplices(source, [{ at, text: `\n${lineIndent(source, last.start)}${LOCALS_LOG}${separator}` }])
+  }
+
+  // `sv create` ships every App interface commented out.
+  const commented = /^([\t ]*)\/\/ *interface Locals \{\}[\t ]*$/m.exec(source.slice(app.body.start, app.body.end))
+  if (commented) {
+    const at = app.body.start + commented.index
+    const [line, indent = ''] = commented
+    return applySplices(source, [{ at, end: at + line.length, text: `${indent}interface Locals ${members(indent)}` }])
+  }
+
+  const outer = lineIndent(source, app.start)
+  const inline = !source.slice(app.body.start, app.body.end).includes('\n')
+  return applySplices(source, [{ at: app.body.start + 1, text: `\n${outer}${unit}interface Locals ${members(outer + unit)}${inline ? `\n${outer}` : ''}` }])
+}
 
 /** Offsets in `export const handleError = …` or `export function handleError() {}`. */
 interface HandleErrorDeclaration {
@@ -302,14 +359,19 @@ initLogger(toLoggerConfig(config))
   }
 
   const appTypes = firstExisting(input.root, ['src/app.d.ts'])
+  const appTypesRelative = join('src', 'app.d.ts')
+  const types = appTypes ? readConfig(appTypes) : null
+  const typesPatch = types && !types.source.includes('ForkableLogger') ? localsPatch(types.source, types.program) : null
   if (!appTypes) {
-    plan.actions.push({ path: join(input.root, 'src', 'app.d.ts'), relative: join('src', 'app.d.ts'), kind: 'create', contents: APP_TYPES })
+    plan.actions.push({ path: join(input.root, appTypesRelative), relative: appTypesRelative, kind: 'create', contents: APP_TYPES })
+  } else if (typesPatch) {
+    plan.actions.push({ path: appTypes, relative: appTypesRelative, kind: 'patch', contents: typesPatch })
   } else if (!readFileSync(appTypes, 'utf8').includes('ForkableLogger')) {
     plan.manual.push({
       title: 'Type event.locals.log',
-      file: join('src', 'app.d.ts'),
+      file: appTypesRelative,
       snippet: `interface Locals {
-  log: import('evlog').ForkableLogger
+  ${LOCALS_LOG}
 }`,
       reason: 'SvelteKit types event.locals from App.Locals, so without this entry every event.locals.log is a type error',
     })

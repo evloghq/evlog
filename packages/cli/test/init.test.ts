@@ -363,7 +363,7 @@ export const handle: Handle = sequence(evlogHooks.handle, ({ event, resolve }) =
 
 export const handleError = evlogHooks.handleError
 `)
-    expect(plan.manual.map(step => step.title)).toEqual(['Type event.locals.log'])
+    expect(plan.manual).toEqual([])
   })
 
   it('puts evlog first in an existing sequence() and wraps an existing handleError', async () => {
@@ -573,6 +573,65 @@ export const handleError = withEvlogErrors(appHandleError)
     const step = plan.manual.find(entry => entry.title === 'Add the evlog Vite plugin')
     expect(step?.file).toBe('vite.config.ts')
     expect(step?.snippet).toContain(`import evlog from 'evlog/vite'`)
+  })
+
+  it.each([
+    [
+      'the commented-out Locals that sv create ships',
+      `// See https://svelte.dev/docs/kit/types#app.d.ts\n// for information about these interfaces\ndeclare global {\n\tnamespace App {\n\t\t// interface Error {}\n\t\t// interface Locals {}\n\t\t// interface PageData {}\n\t}\n}\n\nexport {};\n`,
+      `// See https://svelte.dev/docs/kit/types#app.d.ts\n// for information about these interfaces\ndeclare global {\n\tnamespace App {\n\t\t// interface Error {}\n\t\tinterface Locals {\n\t\t\tlog: import('evlog').ForkableLogger;\n\t\t}\n\t\t// interface PageData {}\n\t}\n}\n\nexport {};\n`,
+    ],
+    [
+      'a Locals with members of its own',
+      `declare global {\n  namespace App {\n    interface Locals {\n      user: string | null\n    }\n  }\n}\n\nexport {}\n`,
+      `declare global {\n  namespace App {\n    interface Locals {\n      user: string | null\n      log: import('evlog').ForkableLogger\n    }\n  }\n}\n\nexport {}\n`,
+    ],
+    [
+      'a one-line Locals',
+      `declare global {\n  namespace App {\n    interface Locals { user: string; }\n  }\n}\n\nexport {};\n`,
+      `declare global {\n  namespace App {\n    interface Locals { user: string; log: import('evlog').ForkableLogger; }\n  }\n}\n\nexport {};\n`,
+    ],
+    [
+      'a Locals whose last member has a trailing block comment',
+      `declare global {\n  namespace App {\n    interface Locals {\n      user: string; /* signed in */\n    }\n  }\n}\n\nexport {};\n`,
+      `declare global {\n  namespace App {\n    interface Locals {\n      user: string; /* signed in */\n      log: import('evlog').ForkableLogger;\n    }\n  }\n}\n\nexport {};\n`,
+    ],
+    [
+      'a Locals whose last member has a trailing comment',
+      `declare global {\n  namespace App {\n    interface Locals {\n      user: string | null // the signed-in user\n    }\n  }\n}\n\nexport {}\n`,
+      `declare global {\n  namespace App {\n    interface Locals {\n      user: string | null // the signed-in user\n      log: import('evlog').ForkableLogger\n    }\n  }\n}\n\nexport {}\n`,
+    ],
+    [
+      'an empty Locals',
+      `declare global {\n  namespace App {\n    interface Locals {}\n  }\n}\n\nexport {}\n`,
+      `declare global {\n  namespace App {\n    interface Locals {\n      log: import('evlog').ForkableLogger\n    }\n  }\n}\n\nexport {}\n`,
+    ],
+    [
+      'an App namespace without Locals',
+      `declare global {\n  namespace App {\n    interface Error { code: string }\n  }\n}\n\nexport {}\n`,
+      `declare global {\n  namespace App {\n    interface Locals {\n      log: import('evlog').ForkableLogger\n    }\n    interface Error { code: string }\n  }\n}\n\nexport {}\n`,
+    ],
+  ])('adds log to App.Locals in %s', async (_, before, after) => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/app.d.ts': before })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, appTypes)).toMatchObject({ kind: 'patch', contents: after })
+    expect(parseSource('app.d.ts', after)?.errors).toEqual([])
+    expect(plan.manual).toEqual([])
+  })
+
+  it.each([
+    ['Locals already types log', `declare global {\n  namespace App {\n    interface Locals { log: unknown }\n  }\n}\n\nexport {}\n`],
+    ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`],
+    ['the file declares no App namespace', `export {}\n`],
+  ])('prints the Locals entry to paste when %s', async (_, source) => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/app.d.ts': source })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.actions.map(a => a.relative)).not.toContain(appTypes)
+    expect(plan.manual.map(step => step.title)).toEqual(['Type event.locals.log'])
   })
 
   it('reports nothing left to do once the hooks read the config and Locals is typed', async () => {
