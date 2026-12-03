@@ -340,6 +340,9 @@ function unwrapChain(node: Node): Node {
  */
 const CONTEXT_LOGGER_PATH = ['context', 'log'] as const
 
+/** SvelteKit's `getRequestEvent()`: how a remote function, which takes no event, reaches the request. */
+const REQUEST_ACCESSORS = ['getRequestEvent']
+
 /** Whether `chain` contains `context.log` as consecutive members. */
 function hasContextLoggerPath(chain: readonly string[]): boolean {
   return chain.some(
@@ -385,12 +388,13 @@ function isEvlogOnlyCall(chain: readonly string[]): boolean {
  * only a call evlog alone answers counts.
  */
 function callsRequestLogger(
-  call: Pick<CallFact, 'root' | 'chain'>,
+  call: Pick<CallFact, 'root' | 'chain' | 'factory'>,
   members: readonly string[],
   parameters: ReadonlySet<string>,
   registered: boolean,
 ): boolean {
-  if (call.root === null || !parameters.has(call.root)) return false
+  const onRequest = call.root === null ? REQUEST_ACCESSORS.includes(call.factory ?? '') : parameters.has(call.root)
+  if (!onRequest) return false
   const index = call.chain.findIndex(name => members.includes(name))
   if (index === -1 || index === call.chain.length - 1) return false
   return registered || isEvlogOnlyCall(call.chain.slice(index + 1))
@@ -472,6 +476,28 @@ function destructuredAs(id: Node, key: string): string | null {
     if (value.type === 'Identifier') return value.name
   }
   return null
+}
+
+/**
+ * Request-logger members destructured in a signature: `({ log })` off the
+ * request itself, `({ locals: { log } })` one level down.
+ */
+function signatureLoggers(node: Node, members: readonly string[]): string[] {
+  const bindings: string[] = []
+  for (const param of (node as { params: Node[] }).params) {
+    const pattern = param.type === 'AssignmentPattern' ? (param as { left: Node }).left : param
+    if (pattern.type !== 'ObjectPattern') continue
+    const nested = (pattern as { properties: Node[] }).properties
+      .filter(property => property.type === 'Property')
+      .map(property => (property as { value: Node }).value)
+    for (const candidate of [pattern, ...nested]) {
+      for (const member of members) {
+        const binding = destructuredAs(candidate, member)
+        if (binding) bindings.push(binding)
+      }
+    }
+  }
+  return bindings
 }
 
 /**
@@ -635,6 +661,14 @@ export function buildFileFacts(
   /** Source spans in which a failure is caught, handled or surfaced. */
   const guards: SourceRange[] = []
 
+  const readSignature = (node: Node): void => {
+    for (const name of parameterNames(node)) parameters.add(name)
+    const line = lines.lineAt((node as unknown as { start: number }).start)
+    for (const binding of signatureLoggers(node, requestLoggerMembers)) {
+      contextLoggers.push({ binding, line, unconfirmed: !middlewareRegistered })
+    }
+  }
+
   walkAst(parsed.program, (node) => {
     const reached = !reach || reach.covers(node)
     switch (node.type) {
@@ -711,15 +745,13 @@ export function buildFileFacts(
       case 'ClassDeclaration': {
         const { id } = (node as { id?: { name: string } })
         if (id?.name) localDeclarations.add(id.name)
-        if (reached && node.type === 'FunctionDeclaration') {
-          for (const name of parameterNames(node)) parameters.add(name)
-        }
+        if (reached && node.type === 'FunctionDeclaration') readSignature(node)
         break
       }
 
       case 'FunctionExpression':
       case 'ArrowFunctionExpression': {
-        if (reached) for (const name of parameterNames(node)) parameters.add(name)
+        if (reached) readSignature(node)
         break
       }
 
@@ -735,6 +767,20 @@ export function buildFileFacts(
 
         let init = unwrapChain(declarator.init)
         if (init.type === 'AwaitExpression') init = unwrapChain((init as { argument: Node }).argument)
+
+        /* `const event = getRequestEvent()` binds the request just as a handler parameter does. */
+        if (init.type === 'CallExpression' && REQUEST_ACCESSORS.includes(describeCallee((init as { callee: Node }).callee)?.member ?? '')) {
+          for (const name of patternNames(declarator.id)) parameters.add(name)
+        }
+
+        /* `const { log } = locals` and `const { log } = event.locals`: the logger destructured off the request. */
+        if ((init.type === 'Identifier' || init.type === 'MemberExpression') && parameters.has(memberRoot(init) ?? '')) {
+          const line = lines.lineAt((init as unknown as { start: number }).start)
+          for (const member of requestLoggerMembers) {
+            const binding = destructuredAs(declarator.id, member)
+            if (binding) contextLoggers.push({ binding, line, unconfirmed: !middlewareRegistered })
+          }
+        }
 
         /* `const log = req.context.log` and `const { log } = req.context`: the
            logger comes off the request, not out of a factory. */

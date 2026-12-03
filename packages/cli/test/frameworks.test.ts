@@ -20,7 +20,7 @@ describe('framework registry', () => {
     expect(new Set(FRAMEWORKS.map(f => f.label)).size).toBe(FRAMEWORKS.length)
   })
 
-  it.each(FRAMEWORK_IDS.filter(id => id !== 'sveltekit'))('loads a map adapter for %s', async (id) => {
+  it.each(FRAMEWORK_IDS)('loads a map adapter for %s', async (id) => {
     const adapter = await getFramework(id).map()
     expect(typeof adapter.extractRoutes).toBe('function')
   })

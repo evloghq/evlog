@@ -2,6 +2,12 @@ import { indent } from '../../map/utils'
 import { defineFramework } from '../types'
 import type { InitPlanner, MapAdapter } from '../types'
 
+/** The callback each remote function flavour takes without a validator; `query.batch` has to have one. */
+const REMOTE_CALLBACKS: Record<string, string> = {
+  'query.batch': '\'unchecked\', async (args) =>',
+  'query.live': 'async function* ()',
+}
+
 export const sveltekit = defineFramework({
   id: 'sveltekit',
   label: 'SvelteKit',
@@ -14,18 +20,17 @@ export const sveltekit = defineFramework({
     loggerCall: 'const log = useLogger()',
     handler(route, body) {
       const inner = body.map(line => indent(1, line))
-      const remote = route.path.startsWith('remote:') ? route.path.split('#')[1] : undefined
-      if (remote) return [`export const ${remote} = ${route.method === 'GET' ? 'query' : 'command'}(async () => {`, ...inner, '})']
+      const remote = /^(query(?:\.batch|\.live)?|form|command|prerender):[^#]*#(.+)$/.exec(route.path)
+      if (remote) return [`export const ${remote[2]} = ${remote[1]}(${REMOTE_CALLBACKS[remote[1]!] ?? 'async () =>'} {`, ...inner, '})']
       if (route.kind === 'server-action') {
         const action = /\?\/([^/]+)$/.exec(route.path)?.[1] ?? 'default'
         return [`${/^[A-Z_$][\w$]*$/i.test(action) ? action : JSON.stringify(action)}: async (event) => {`, ...inner, '},']
       }
       if (route.kind === 'middleware') return ['export const handle: Handle = async ({ event, resolve }) => {', ...inner, indent(1, 'return resolve(event)'), '}']
       if (/\+(?:page|layout)\.server\.[jt]s$/.test(route.file)) return ['export const load = async (event) => {', ...inner, '}']
-      return [`export const ${route.method ?? 'POST'}: RequestHandler = async (event) => {`, ...inner, '}']
+      return [`export const ${route.method ?? 'fallback'}: RequestHandler = async (event) => {`, ...inner, '}']
     },
   },
-  // errors.ts reads the framework registry while loading, so it can only be imported lazily here.
-  map: (): Promise<MapAdapter> => import('../../errors').then(({ cliErrors }) => Promise.reject(cliErrors.MAP_FRAMEWORK_UNSUPPORTED({ framework: 'SvelteKit' }))),
+  map: (): Promise<MapAdapter> => import('./map').then(module => module.sveltekitAdapter),
   init: (): Promise<InitPlanner> => import('./init').then(module => module.default),
 })
