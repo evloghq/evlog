@@ -246,6 +246,25 @@ describe('sveltekit adapter', () => {
     ])
   })
 
+  it('stands one entry in for spread actions and keeps the named ones beside it', async () => {
+    const root = await project({
+      'src/routes/admin/+page.server.ts': [
+        'import { shared } from \'$lib/actions\'',
+        'export const actions = {',
+        '  ...shared,',
+        '  ban: async () => {},',
+        '}',
+      ].join('\n'),
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.method} ${route.path} (${route.kind}) line ${route.handler?.line}`).sort()).toEqual([
+      'POST /admin (server-action) line 2',
+      'POST /admin?/ban (server-action) line 4',
+    ])
+  })
+
   it('lists universal loads as page entry points, since they also run in the browser', async () => {
     const root = await project({
       'src/routes/blog/+layout.ts': 'export const load = async ({ fetch }) => ({ tags: await fetch(\'/api/tags\') })',
