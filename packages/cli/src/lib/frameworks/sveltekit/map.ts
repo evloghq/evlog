@@ -160,17 +160,27 @@ function remoteFlavour(value: Node | null, locals: ReadonlyMap<string, string>):
   return flavour && REMOTE_METHODS.has(flavour) ? flavour : null
 }
 
-/** Each named form action in `export const actions = { … }`. */
-function actionProperties(value: Node): Array<{ name: string, node: Node }> {
+/**
+ * Each named form action in `export const actions = { … }`, and whether some
+ * cannot be named: spread in, or under a computed key that is not a string.
+ */
+function actionProperties(value: Node): { actions: Array<{ name: string, node: Node }>, unnamed: boolean } {
   const actions: Array<{ name: string, node: Node }> = []
+  let unnamed = false
   for (const property of (value as { properties: Node[] }).properties) {
-    if (property.type !== 'Property') continue
+    if (property.type !== 'Property') {
+      unnamed = true
+      continue
+    }
     const { key, computed } = property as { key: Node, computed?: boolean }
-    if (computed) continue
-    const name = key.type === 'Identifier' ? key.name : key.type === 'Literal' ? String((key as { value: unknown }).value) : null
+    const literal = key.type === 'Literal' ? (key as { value: unknown }).value : undefined
+    const name = computed
+      ? typeof literal === 'string' ? literal : null
+      : key.type === 'Identifier' ? key.name : literal !== undefined ? String(literal) : null
     if (name) actions.push({ name, node: property })
+    else if (computed) unnamed = true
   }
-  return actions
+  return { actions, unnamed }
 }
 
 function evlogHooks(parsed: ParseResult): Map<string, string> {
@@ -260,13 +270,13 @@ export const sveltekitAdapter: MapAdapter = {
           route({ kind: 'api', method: 'GET', path: loadPath(rel), file: rel, handler: { line: exp.line, column: 0 }, scope: exp.scope })
         }
         if (exp.name !== 'actions') continue
-        const object = exp.value?.type === 'ObjectExpression' ? exp.value : null
-        /* Actions built by a call, imported or spread in from elsewhere cannot be told apart:
+        const { actions, unnamed } = exp.value?.type === 'ObjectExpression' ? actionProperties(exp.value) : { actions: [], unnamed: true }
+        /* Actions built by a call, imported, spread in or keyed by an expression cannot be told apart:
            one entry point stands for all of them rather than none. */
-        if (!object || (object as { properties: Node[] }).properties.some(property => property.type === 'SpreadElement')) {
+        if (unnamed) {
           route({ kind: 'server-action', method: 'POST', path, file: rel, handler: { line: exp.line, column: 0 }, scope: exp.scope })
         }
-        for (const action of object ? actionProperties(object) : []) {
+        for (const action of actions) {
           route({
             kind: 'server-action',
             method: 'POST',
