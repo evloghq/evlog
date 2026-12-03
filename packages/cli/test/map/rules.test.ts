@@ -311,6 +311,18 @@ const CASES: Record<CheckId, RuleCases> = {
     ],
     invalid: [
       {
+        name: 'a getRequestEvent() the module declares itself',
+        framework: 'sveltekit',
+        code: 'import { command } from \'$app/server\'\nexport const save = command(async () => { getRequestEvent().locals.log.set({ a: 1 }) })\nfunction getRequestEvent() { return { locals: { log: { set() {} } } } }',
+        message: /dark event/,
+      },
+      {
+        name: 'the logger destructured off a getRequestEvent() declared below its use',
+        framework: 'sveltekit',
+        code: 'import { command } from \'$app/server\'\nexport const save = command(async () => { const { log } = getRequestEvent().locals\nlog.set({ a: 1 }) })\nfunction getRequestEvent() { return { locals: { log: { set() {} } } } }',
+        message: /dark event/,
+      },
+      {
         name: 'fastify\'s own request logger, where no evlog plugin was found',
         framework: 'fastify',
         code: 'app.post(\'/x\', async (request) => { request.log.info(\'hit\') })',
