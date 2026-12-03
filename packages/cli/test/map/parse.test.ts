@@ -41,6 +41,12 @@ describe('parseSource', () => {
     expect(result.source).toBe('\n\n\nconst answer = 42\n')
   })
 
+  it('skips a script tag inside an HTML comment and keeps the real one on its line', () => {
+    const result = parseSource('+page.svelte', '<!-- <script>const old = 1</script> -->\n<script lang="ts">\nconst answer = 42\n</script>\n')
+    expect(result.errors).toEqual([])
+    expect(result.source).toBe('\n\nconst answer = 42\n')
+  })
+
   // A component without a script has no code to judge, not code that failed to parse.
   it.each(['page.vue', '+page.svelte'])('reads a %s with no script as an empty module', (file) => {
     const result = parseSource(file, '<h1>Hi</h1>\n')
