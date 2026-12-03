@@ -53,6 +53,7 @@ const cyan = text => paint('36', text)
 const APPS = [
   { name: 'nuxt', fixture: 'nuxt-basic' },
   { name: 'next', fixture: 'next-app-router', augment: augmentNextApp },
+  { name: 'sveltekit', fixture: 'sveltekit-basic' },
   { name: 'tanstack', fixture: 'tanstack-basic' },
   { name: 'nitro', generate: generateNitroApp },
   { name: 'hono', fixture: 'hono-basic' },
