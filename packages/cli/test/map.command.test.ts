@@ -517,6 +517,22 @@ describe('map command', () => {
     expect(await readFile(join(cwd, 'evlog.map.json'), 'utf8')).toBe(committed)
   })
 
+  it('refuses a SvelteKit app it has no scanner for instead of scoring it', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'evlog-cli-map-sveltekit-'))
+    tempDirs.push(cwd)
+    await writeFile(join(cwd, 'package.json'), JSON.stringify({ name: 'web', devDependencies: { '@sveltejs/kit': '^2.0.0' } }))
+    const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+
+    await runCommand(map, { rawArgs: ['--cwd', cwd, '--json', '--no-header', '--no-write'] })
+
+    const payload = JSON.parse(stdout.mock.calls.map(([chunk]) => String(chunk)).join('')) as { error?: { code: string, message: string }, map?: unknown }
+    expect(payload.error).toMatchObject({ code: 'cli.MAP_FRAMEWORK_UNSUPPORTED', message: 'evlog map cannot scan SvelteKit yet' })
+    expect(payload.map).toBeUndefined()
+    expect(process.exitCode).not.toBe(0)
+    expect(existsSync(join(cwd, 'evlog.map.json'))).toBe(false)
+  })
+
   it('reports an error as JSON under --format json too', async () => {
     const cwd = join(FIXTURES, 'nuxt-basic')
     const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)

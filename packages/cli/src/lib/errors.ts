@@ -82,6 +82,14 @@ export const cliErrors = defineErrorCatalog('cli', {
     fix: `Pass one of: ${FRAMEWORK_IDS.join(', ')}`,
     tags: ['map'],
   },
+  MAP_FRAMEWORK_UNSUPPORTED: {
+    status: 400,
+    message: ({ framework }: { framework: string }) =>
+      `evlog map cannot scan ${framework} yet`,
+    why: 'init can wire the framework, but map has no route scanner for it',
+    fix: 'Run evlog init to wire evlog. map has nothing to score here until it can read the framework\'s routes',
+    tags: ['map'],
+  },
   INIT_INVALID_FRAMEWORK: {
     status: 400,
     message: ({ value }: { value: string }) =>
