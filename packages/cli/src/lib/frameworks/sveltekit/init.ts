@@ -217,6 +217,37 @@ function readHooks(program: Program): HooksShape | null {
   return shape
 }
 
+/** Whether the exported `handle` is built from one of `evlogNames`, the `createEvlogHooks` and `evlog` imported from `evlog/sveltekit`. */
+function runsEvlog(program: Program, evlogNames: string[]): boolean {
+  const derived = new Set(evlogNames)
+  const uses = (node: Node) => {
+    let found = false
+    walkAst(node, (child, parent) => {
+      if (child.type === 'Identifier' && derived.has(child.name) && !(parent?.type === 'MemberExpression' && !parent.computed && parent.property === child)) found = true
+    })
+    return found
+  }
+  let wired = false
+  for (const statement of program.body) {
+    const exported = statement.type === 'ExportNamedDeclaration'
+    const declaration = exported ? statement.declaration : statement
+    if (declaration?.type === 'VariableDeclaration') {
+      for (const declarator of declaration.declarations) {
+        if (!declarator.init || !uses(declarator.init)) continue
+        const names = new Set<string>()
+        bindingNames(declarator.id, names)
+        names.forEach(name => derived.add(name))
+        if (exported && names.has('handle')) wired = true
+      }
+    }
+    if (exported && !statement.source) {
+      wired ||= statement.specifiers.some(specifier => (specifier.exported.type === 'Literal' ? specifier.exported.value : specifier.exported.name) === 'handle'
+        && specifier.local.type === 'Identifier' && derived.has(specifier.local.name))
+    }
+  }
+  return wired
+}
+
 function identifierCount(node: Node, name: string): number {
   let count = 0
   walkAst(node, (child) => {
@@ -358,9 +389,9 @@ export default function planSvelteKit(input: WiringInput): WiringPlan {
   } else {
     const source = readFileSync(hooks, 'utf8')
     const file = readConfig(hooks)
-    const wired = file?.program.body.some(statement => statement.type === 'ImportDeclaration' && statement.source.value === 'evlog/sveltekit'
-      && statement.specifiers.some(specifier => specifier.type === 'ImportSpecifier' && ['evlog', 'createEvlogHooks'].includes(specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value)))
-    if (wired) {
+    const evlogNames = file?.program.body.flatMap(statement => statement.type === 'ImportDeclaration' && statement.source.value === 'evlog/sveltekit' ? statement.specifiers : [])
+      .flatMap(specifier => specifier.type === 'ImportSpecifier' && ['evlog', 'createEvlogHooks'].includes(specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value) ? [specifier.local.name] : []) ?? []
+    if (file && evlogNames.length > 0 && runsEvlog(file.program, evlogNames)) {
       plan.already.push(`${hooksRelative} already exists`)
       if (!source.includes('evlog.config')) {
         plan.manual.push({
@@ -381,11 +412,17 @@ initLogger(toLoggerConfig(config))
       const taken = shape ? SPLICED_NAMES.filter(name => shape.bindings.has(name)) : []
       if ((shape?.handle || shape?.handleFunction) && !shape.kitSequence && shape.bindings.has('sequence')) taken.push('sequence')
       if (shape?.handleFunction && shape.bindings.has('appHandle')) taken.push('appHandle')
+      // A local the file does not export, which `export const handle` / `handleError` would declare a second time.
+      if (shape && !shape.handle && !shape.handleFunction && shape.bindings.has('handle')) taken.push('handle')
+      if (shape && !shape.handleError && shape.bindings.has('handleError')) taken.push('handleError')
 
-      if (!file || !shape || taken.length > 0) {
+      // The setup would import createEvlogHooks a second time.
+      if (!file || !shape || evlogNames.length > 0 || taken.length > 0) {
         const reason = !file
           ? `${hooksRelative} could not be parsed`
-          : shape ? `${hooksRelative} already declares ${taken.join(', ')}` : `${hooksRelative} exports handle in a shape that cannot be wrapped in place`
+          : evlogNames.length > 0
+            ? `${hooksRelative} imports evlog/sveltekit, but its handle does not use it`
+            : shape ? `${hooksRelative} already declares ${taken.join(', ')}` : `${hooksRelative} exports handle in a shape that cannot be wrapped in place`
         const hasHandleError = /\bhandleError\b/.test(source)
         plan.already.push(`${hooksRelative} already exists`)
         plan.manual.push(sequenceStep(hooksRelative, configImport, reason, hasHandleError))
