@@ -445,13 +445,16 @@ initLogger(toLoggerConfig(config))
     plan.actions.push({ path: appTypes, relative: appTypesRelative, kind: 'patch', contents: typesPatch })
   } else if (!typed) {
     const locals = `interface Locals {\n  ${LOCALS_LOG}\n}`
-    const module = types?.program.body.some(statement => statement.type === 'ImportDeclaration' || statement.type.startsWith('Export'))
+    // In a file with no import or export, declarations are global already; `export {}` would make them module-local.
+    const script = types && !types.program.body.some(statement => statement.type === 'ImportDeclaration' || statement.type.startsWith('Export'))
     plan.manual.push({
       title: 'Type event.locals.log',
       file: appTypesRelative,
       snippet: types && appNamespace(types.program)
         ? locals
-        : `declare global {\n  namespace App {\n${locals.replace(/^/gm, '    ')}\n  }\n}${module ? '' : '\n\nexport {}'}`,
+        : script
+          ? `declare namespace App {\n${locals.replace(/^/gm, '  ')}\n}`
+          : `declare global {\n  namespace App {\n${locals.replace(/^/gm, '    ')}\n  }\n}`,
       reason: 'SvelteKit types event.locals from App.Locals, so without this entry every event.locals.log is a type error',
     })
   }

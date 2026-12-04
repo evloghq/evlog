@@ -760,7 +760,7 @@ export const handleError = withEvlogErrors(appHandleError)
     ['the file only imports ForkableLogger', `import type { ForkableLogger } from 'evlog'\n\nexport {}\n`, GLOBAL_LOCALS],
     ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`, LOCALS],
     ['the file declares no App namespace', `export {}\n`, GLOBAL_LOCALS],
-    ['the file is a script with no App namespace', `interface Session { id: string }\n`, `${GLOBAL_LOCALS}\n\nexport {}`],
+    ['the file is a script with no App namespace', `interface Session { id: string }\n`, `declare namespace App {\n  interface Locals {\n    log: import('evlog').ForkableLogger\n  }\n}`],
   ])('prints the Locals entry to paste when %s', async (_, source, snippet) => {
     const root = await project({ 'package.json': '{"name":"web"}', 'src/app.d.ts': source })
 
