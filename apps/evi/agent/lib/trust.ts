@@ -17,10 +17,15 @@ export const { EVI_SLACK_TEAM_ID } = process.env
 /** The GitHub login escalated issues are assigned to. Unset, escalation labels the issue and the assignment fails. */
 export const ESCALATION_GITHUB_LOGIN = process.env.ESCALATION_GITHUB_LOGIN?.toLowerCase()
 
-/** Exported for memory identity seeding, which needs the members, not the answer. */
+/**
+ * Exported for person memory, which keys these principals to one document.
+ * The Slack entry adds no trust (every full member already has it); it only
+ * merges the maintainer's Slack identity into that document.
+ */
 export const MAINTAINER_PRINCIPALS: ReadonlySet<string> = new Set(
   [
     MAINTAINER_GITHUB_ID && `github:${MAINTAINER_GITHUB_ID}`,
+    EVI_SLACK_TEAM_ID && process.env.MAINTAINER_SLACK_ID && `slack:${EVI_SLACK_TEAM_ID}:${process.env.MAINTAINER_SLACK_ID}`,
     process.env.MAINTAINER_LINEAR_ID && `linear:${process.env.MAINTAINER_LINEAR_ID}`,
     MAINTAINER_PHONE && `imessage:${MAINTAINER_PHONE}`,
     // The MCP and web channels only mint this principal after verifying the
