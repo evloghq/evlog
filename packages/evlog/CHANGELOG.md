@@ -1,5 +1,15 @@
 # evlog
 
+## 2.39.1
+
+### Patch Changes
+
+- [#1253](https://github.com/evloghq/evlog/pull/1253) [`d8891df`](https://github.com/evloghq/evlog/commit/d8891dff2d52a2834d154b03e690475177348e1d) Thanks [@evlogai](https://github.com/apps/evlogai)! - The Datadog drain now writes `dd.span_id` as the decimal 64-bit value of a W3C span id, the form Datadog correlates logs on. Before, the 16-character hex span id was sent as is, so a log carrying a span id did not link to its trace. `dd.trace_id` is unchanged.
+
+- [#1260](https://github.com/evloghq/evlog/pull/1260) [`0f6c4cc`](https://github.com/evloghq/evlog/commit/0f6c4cc6eb0bda0fc6162592462680aaae38949e) Thanks [@HugoRCD](https://github.com/HugoRCD)! - HTTP drains no longer put the backend's response body in a delivery error. Some backends echo the credential they rejected, such as the OpenTelemetry Collector's `bearertokenauth` answering a wrong token with `401 ... Bearer <token>`, so the token was printed with the `[evlog/<name>] Failed to send events` error. Errors now read `OTLP API error: 401 Unauthorized`, with the status and status text only. To read the body while debugging, set `EVLOG_DRAIN_ERROR_BODY=1` in `process.env` (runtimes without `process`, such as browsers, always leave it out): every HTTP drain then appends its first 200 characters to the error, as before.
+
+- [#1254](https://github.com/evloghq/evlog/pull/1254) [`c59bf00`](https://github.com/evloghq/evlog/commit/c59bf003954395f904ee392b6a2cf8d05231c268) Thanks [@evlogai](https://github.com/apps/evlogai)! - In `mode: 'events'`, the PostHog drain now sends the session id as the `$session_id` property, so the event links to its session replay. The `sessionId` property is still sent as before.
+
 ## 2.39.0
 
 ### Minor Changes
