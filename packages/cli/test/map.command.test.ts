@@ -318,10 +318,19 @@ describe('formatMapReport', () => {
       const { ctx, result } = await express()
       const rows = formatMapReport(ctx, result, { all: true }).split('\n')
 
-      expect(rows.find(row => row.includes('index.ts · GET /health'))).toMatch(/\b45\b/)
-      expect(rows.find(row => row.includes('index.ts · GET /orders'))).toMatch(/\b100\b/)
-      expect(rows.find(row => row.includes('index.ts · POST /orders'))).toMatch(/\b45\b/)
+      const file = rows.findIndex(row => row.endsWith(' index.ts'))
+      expect(rows.slice(file + 1, file + 4).map(row => row.match(/(GET|POST) \/\w+\s+▰+▱*\s+(\d+)/)?.slice(1)))
+        .toEqual([['GET', '45'], ['POST', '45'], ['GET', '100']])
       expect(rows.find(row => row.includes('checkout.ts'))).not.toContain('POST /checkout')
+    })
+
+    it('keeps the file and the method readable in an 80-column --all matrix', async () => {
+      const ctx = fakeContext(join(FIXTURES, 'sveltekit-basic'))
+      const out = formatMapReport(ctx, await runMap(ctx, undefined, { noWrite: true }), { all: true })
+
+      expect(out).toContain('├─ routes/orders/[id=uuid]/+page.server.ts\n')
+      expect(out).toMatch(/│ {2}POST …\S+#createOrder /)
+      expect(out).toContain('│  GET /api/checkout ')
     })
 
     it('inspects one by method and path when two share the path', async () => {

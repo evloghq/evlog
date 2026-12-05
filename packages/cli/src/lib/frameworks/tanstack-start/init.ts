@@ -1,27 +1,11 @@
 import { relative } from 'node:path'
 import type { WiringInput, WiringPlan } from '../../init/wiring'
 import planNitro from '../nitro/init'
-import { configCandidates, firstExisting } from '../../init/wiring'
+import { addVitePluginStep, firstExisting } from '../../init/wiring'
 
 /** The root route is a component file — splicing a middleware into it is guesswork. */
 function withTanstackNotes(plan: WiringPlan, input: WiringInput): WiringPlan {
-  if (input.extras.includes('vite')) {
-    // The plugin order in vite.config.ts varies per template — cheaper to paste than to guess.
-    const viteConfig = firstExisting(input.root, configCandidates('vite.config'))
-    plan.manual.push({
-      title: 'Add the evlog Vite plugin',
-      file: viteConfig ? relative(input.root, viteConfig) : 'vite.config.ts',
-      snippet: `import evlog from 'evlog/vite'
-
-export default defineConfig({
-  plugins: [
-    evlog(),
-    // …your existing plugins
-  ],
-})`,
-      reason: 'strips log.debug() from production builds and injects source locations',
-    })
-  }
+  if (input.extras.includes('vite')) addVitePluginStep(plan, input)
 
   const rootRoute = firstExisting(input.root, ['src/routes/__root.tsx', 'app/routes/__root.tsx'])
   plan.manual.push({

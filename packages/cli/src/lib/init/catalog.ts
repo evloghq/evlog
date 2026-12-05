@@ -357,7 +357,7 @@ export const EXTRAS: readonly Extra[] = [
     label: 'Vite plugin',
     hint: 'Strip log.debug() from production builds, inject source locations',
     docs: '/reference/vite-plugin',
-    frameworks: ['tanstack-start'],
+    frameworks: ['tanstack-start', 'sveltekit'],
   },
   {
     id: 'ai',
