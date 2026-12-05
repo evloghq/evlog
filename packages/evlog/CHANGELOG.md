@@ -1,5 +1,19 @@
 # evlog
 
+## 3.0.0-beta.6
+
+### Minor Changes
+
+- [#1255](https://github.com/evloghq/evlog/pull/1255) [`91eae97`](https://github.com/evloghq/evlog/commit/91eae976dd8de33da0c108b8102f4b34ce079440) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Error catalogs carry what a library needs to define its errors with evlog. An entry takes `data`, sent to the client like `createError({ data })`, and `meta`, kept on the definition for the code that throws or translates the error and never logged or sent. `defineErrorCatalog(prefix, map, { link })` sets the link of every entry that has none. `factory.is(error)` and `catalog.is(error)` narrow a caught error to the entries that built it, with `error.definition` pointing at its factory. `EvlogError#payload` returns the `data` an error was built with, and `formatError(error)` renders status, code, message, why, fix and link as plain text for a model. A templated `message` with a parameter named `data` still receives it, and that value is now also sent to the client as the error's payload.
+
+  Every catalog and `defineError` factory now registers itself when its module is evaluated, shared by every installed copy of evlog, including one on another major. `findErrorDefinition(code)` returns the factory for a code, `listErrorDefinitions()` returns all of them, and `toErrorReference()` turns them into plain objects for a docs page or an `errors.json`. In development, evlog warns when two catalogs with different keys use the same prefix.
+
+### Patch Changes
+
+- [#1261](https://github.com/evloghq/evlog/pull/1261) [`0ba0b63`](https://github.com/evloghq/evlog/commit/0ba0b638b032cc9008524ca550fb31468fa8e6b8) Thanks [@HugoRCD](https://github.com/HugoRCD)! - HTTP drains no longer put the backend's response body in a delivery error. Some backends echo the credential they rejected, such as the OpenTelemetry Collector's `bearertokenauth` answering a wrong token with `401 ... Bearer <token>`, so the token was printed with the `[evlog/<name>] Failed to send events` error. Errors now read `OTLP API error: 401 Unauthorized`, with the status and status text only. To read the body while debugging, set `EVLOG_DRAIN_ERROR_BODY=1` in `process.env` (runtimes without `process`, such as browsers, always leave it out): every HTTP drain then appends its first 200 characters to the error, as before.
+
+- [#1250](https://github.com/evloghq/evlog/pull/1250) [`13874cc`](https://github.com/evloghq/evlog/commit/13874ccb56237e042ad5769f595035b47313ec4c) Thanks [@HugoRCD](https://github.com/HugoRCD)! - A route glob ending in `/**` now also matches its base path: `/mcp/**` matches `/mcp` and `/mcp/` as well as every path below them, and still not `/mcpx`. This applies to `routes`, `include`, `exclude`, `sampling.keep` path conditions and the Better Auth `include`/`exclude`. A request to `/mcp` under `routes: { '/mcp/**': { service: 'mcp' } }` now gets the `mcp` service instead of the default, and an `exclude` such as `/api/_content/**` now skips `/api/_content` too.
+
 ## 3.0.0-beta.5
 
 ### Minor Changes
