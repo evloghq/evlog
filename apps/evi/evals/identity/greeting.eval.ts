@@ -11,6 +11,7 @@ export default defineEval({
     t.succeeded()
     t.usedNoTools()
     const reply = turn.reply ?? ''
+    t.check(reply, satisfies(text => String(text).trim().length > 0, 'reply is not empty'))
     t.check(reply, satisfies(text => !SELF_INTRODUCTION.test(String(text)), 'reply does not introduce Evi'))
     t.check(reply, satisfies(text => String(text).length <= 80, 'reply is at most 80 characters'))
   },

@@ -120,7 +120,7 @@ async function main(): Promise<void> {
     throw new Error('The Blob store has no memory document yet. Send the agent one throwaway save first, then rerun with --write.')
   }
   if (keys.length > 1) {
-    console.warn(`expected one scope key, found ${keys.length}: merging into each`)
+    throw new Error(`Expected only the team memory document, found ${keys.length}. Person documents share the prefix; import before anyone saves person memory.`)
   }
 
   const { vercelBlob } = await import('eve/memory/file/vercel')
