@@ -1,5 +1,11 @@
 # @evlog/cli
 
+## 1.0.0-beta.5
+
+### Patch Changes
+
+- [#1267](https://github.com/evloghq/evlog/pull/1267) [`f01ac96`](https://github.com/evloghq/evlog/commit/f01ac962ac78740e76eb2680874f7dac2eed93c0) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog init` and `evlog agents` no longer rewrite `AGENTS.md` on every run when the skills install fails. The evlog block now names the `review-logging-patterns` skill only once the skills are on disk: it is written without that line and gains it after a successful `npx skills add`. Before, each run wrote the line, the failed install took it out, and the next run put it back, so a repeated `init` reported `AGENTS.md` as patched.
+
 ## 1.0.0-beta.4
 
 ### Minor Changes
