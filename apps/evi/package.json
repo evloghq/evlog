@@ -36,7 +36,6 @@
     "@types/node": "24.19.2",
     "typescript": "7.0.2",
     "vitest": "^4.1.12",
-    "postgres": "^3.4.9",
     "yaml": "^2.9.1"
   }
 }
