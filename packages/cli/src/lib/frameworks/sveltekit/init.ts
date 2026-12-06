@@ -338,20 +338,40 @@ function hooksPatch({ path, source, program }: ConfigFile, shape: HooksShape, co
   return applySplices(source, splices)
 }
 
-/** `hasHandleError` leaves evlog's out, since the file's own gets the wrapper step instead. */
-function sequenceStep(hooksRelative: string, configImport: string, reason: string, hasHandleError: boolean): ManualStep {
+/** Each value import as `source imported as local`, `default` standing for a default import. */
+function valueImports(program: Program): Set<string> {
+  return new Set(program.body.flatMap(statement => statement.type === 'ImportDeclaration' && statement.importKind !== 'type'
+    ? statement.specifiers.flatMap((specifier) => {
+      if (specifier.type === 'ImportNamespaceSpecifier' || (specifier.type === 'ImportSpecifier' && specifier.importKind === 'type')) return []
+      const imported = specifier.type === 'ImportDefaultSpecifier' ? 'default' : specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value
+      return [`${statement.source.value} ${imported} as ${specifier.local.name}`]
+    })
+    : []))
+}
+
+/**
+ * `hasHandleError` leaves evlog's out, since the file's own gets the wrapper step instead. `localHandle` is
+ * a `handle` the file declares without exporting, which the exported one would declare a second time.
+ */
+function sequenceStep(hooksRelative: string, configImport: string, reason: string, { hasHandleError, localHandle, imported }: { hasHandleError: boolean, localHandle: boolean, imported: Set<string> }): ManualStep {
+  const missing = (source: string, names: string[]) => {
+    const left = names.filter(name => !imported.has(`${source} ${name} as ${name}`))
+    return left.length > 0 ? [`import { ${left.join(', ')} } from '${source}'`] : []
+  }
+  const imports = [
+    ...missing(KIT_HOOKS, ['sequence']),
+    ...missing('evlog', ['initLogger', 'toLoggerConfig', 'toMiddlewareOptions']),
+    ...missing('evlog/sveltekit', ['createEvlogHooks']),
+    ...imported.has(`${configImport} default as config`) ? [] : [`import config from '${configImport}'`],
+  ]
   return {
     title: `Add the evlog hooks to ${hooksRelative}`,
     file: hooksRelative,
-    snippet: `import { sequence } from '${KIT_HOOKS}'
-${SETUP}
-import config from '${configImport}'
-
-initLogger(toLoggerConfig(config))
+    snippet: `${imports.length > 0 ? `${imports.join('\n')}\n\n` : ''}initLogger(toLoggerConfig(config))
 
 const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
 
-export const handle = sequence(evlogHooks.handle, yourHandle)${hasHandleError ? '' : '\nexport const handleError = evlogHooks.handleError'}`,
+export const handle = sequence(evlogHooks.handle, ${localHandle ? 'appHandle) // your handle, renamed' : 'yourHandle)'}${hasHandleError ? '' : '\nexport const handleError = evlogHooks.handleError'}`,
     reason: `${reason}. Put evlog's handle first so the handles after it see event.locals.log`,
   }
 }
@@ -424,7 +444,8 @@ initLogger(toLoggerConfig(config))
           ? !!shape.handleError || shape.bindings.has('handleError')
           : file ? identifierCount(file.program, 'handleError') > 0 : /\bhandleError\b/.test(source)
         plan.already.push(`${hooksRelative} already exists`)
-        plan.manual.push(sequenceStep(hooksRelative, configImport, reason, hasHandleError))
+        const imported = file ? valueImports(file.program) : new Set<string>()
+        plan.manual.push(sequenceStep(hooksRelative, configImport, reason, { hasHandleError, localHandle: taken.includes('handle'), imported }))
         if (hasHandleError) plan.manual.push(handleErrorStep(hooksRelative))
       } else {
         plan.actions.push({ path: hooks, relative: hooksRelative, kind: 'patch', contents: hooksPatch(file, shape, configImport) })

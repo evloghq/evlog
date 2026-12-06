@@ -572,7 +572,6 @@ export const handleError = withEvlogErrors(appHandleError)
     { shape: 'a handle next to a namespace named config', source: `namespace config {\n  export const mode = 'dev'\n}\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
     { shape: 'a type-only import of sequence', source: `import type { sequence } from '@sveltejs/kit/hooks'\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
     { shape: 'a type-only sequence specifier', source: `import { type sequence } from '@sveltejs/kit/hooks'\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
-    { shape: 'a local handle that is not exported', source: `function handle({ event, resolve }) {\n  return resolve(event)\n}\n\nexport const handleError = () => ({ message: String(handle) })\n` },
     { shape: 'a local handleError that is not exported', source: `const handleError = () => ({ message: 'x' })\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
   ])('hands back a sequence() to paste for $shape', async ({ source }) => {
     const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.ts': source })
@@ -582,6 +581,19 @@ export const handleError = withEvlogErrors(appHandleError)
     expect(plan.actions.map(a => a.relative)).not.toContain(hooks)
     expect(plan.already).toContain(`${hooks} already exists`)
     expect(plan.manual.find(step => step.file === hooks)?.snippet).toContain('export const handle = sequence(evlogHooks.handle, yourHandle)')
+  })
+
+  it('hands back a sequence() that takes a local handle under a new name', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `function handle({ event, resolve }) {\n  return resolve(event)\n}\n\nexport const handleError = () => ({ message: String(handle) })\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.actions.map(a => a.relative)).not.toContain(hooks)
+    expect(plan.already).toContain(`${hooks} already exists`)
+    expect(plan.manual.find(step => step.file === hooks)?.snippet).toContain('export const handle = sequence(evlogHooks.handle, appHandle) // your handle, renamed')
   })
 
   it('adds evlog\'s handleError next to an object method of that name', async () => {
@@ -678,6 +690,25 @@ export const handleError = withEvlogErrors(appHandleError)
 
     expect(plan.actions.map(a => a.relative)).not.toContain(hooks)
     expect(plan.manual.find(step => step.file === hooks)?.snippet).toContain('export const handle = sequence(evlogHooks.handle, yourHandle)')
+  })
+
+  it('leaves the imports the hooks already have out of the sequence() to paste', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `import { sequence } from '@sveltejs/kit/hooks'\nimport { createEvlogHooks } from 'evlog/sveltekit'\n\nexport const handle = sequence(({ event, resolve }) => resolve(event))\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.manual.find(step => step.file === hooks)?.snippet).toBe(`import { initLogger, toLoggerConfig, toMiddlewareOptions } from 'evlog'
+import config from '../evlog.config'
+
+initLogger(toLoggerConfig(config))
+
+const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
+
+export const handle = sequence(evlogHooks.handle, yourHandle)
+export const handleError = evlogHooks.handleError`)
   })
 
   it.each([
