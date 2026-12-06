@@ -760,6 +760,9 @@ export const handleError = withEvlogErrors(appHandleError)
     ['the file only imports ForkableLogger', `import type { ForkableLogger } from 'evlog'\n\nexport {}\n`, GLOBAL_LOCALS],
     ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`, LOCALS],
     ['the file declares no App namespace', `export {}\n`, GLOBAL_LOCALS],
+    ['the file is a module only through import = require', `import Session = require('./session')\n\ninterface Extra { session: Session }\n`, GLOBAL_LOCALS],
+    ['the file is a module only through export =', `declare const config: { id: string }\n\nexport = config\n`, GLOBAL_LOCALS],
+    ['a second App namespace already types log', `declare global {\n  namespace App {\n    interface Locals { user: string }\n  }\n  namespace App {\n    interface Locals { log: string }\n  }\n}\n\nexport {}\n`, LOCALS],
     ['the file is a script with no App namespace', `interface Session { id: string }\n`, `declare namespace App {\n  interface Locals {\n    log: import('evlog').ForkableLogger\n  }\n}`],
   ])('prints the Locals entry to paste when %s', async (_, source, snippet) => {
     const root = await project({ 'package.json': '{"name":"web"}', 'src/app.d.ts': source })
@@ -769,6 +772,18 @@ export const handleError = withEvlogErrors(appHandleError)
     expect(plan.actions.map(a => a.relative)).not.toContain(appTypes)
     expect(plan.manual.map(step => step.title)).toEqual(['Type event.locals.log'])
     expect(plan.manual[0]?.snippet).toBe(snippet)
+  })
+
+  it('leaves an app.d.ts alone when a second App namespace already types log', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/app.d.ts': `declare global {\n  namespace App {\n    interface Locals { user: string }\n  }\n  namespace App {\n    interface Locals { log: import('evlog').ForkableLogger }\n  }\n}\n\nexport {}\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.actions.map(a => a.relative)).not.toContain(appTypes)
+    expect(plan.manual).toEqual([])
   })
 
   it('leaves an app.d.ts alone when a Locals type alias already types log', async () => {

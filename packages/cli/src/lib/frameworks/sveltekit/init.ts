@@ -44,15 +44,10 @@ function lineIndent(source: string, at: number): string {
   return source.slice(source.lastIndexOf('\n', at - 1) + 1).match(/^[\t ]*/)?.[0] ?? ''
 }
 
-/** `namespace App`, inside `declare global` or at the top level. */
-function appNamespace(program: Program): TSModuleDeclaration | null {
-  for (const statement of program.body) {
-    if (statement.type !== 'TSModuleDeclaration') continue
-    for (const candidate of statement.global ? statement.body.body : [statement]) {
-      if (candidate.type === 'TSModuleDeclaration' && !candidate.global && candidate.id.type === 'Identifier' && candidate.id.name === 'App') return candidate
-    }
-  }
-  return null
+/** Every `namespace App`, inside `declare global` or at the top level; TypeScript merges them. */
+function appNamespaces(program: Program): TSModuleDeclaration[] {
+  return program.body.flatMap(statement => statement.type === 'TSModuleDeclaration' ? statement.global ? statement.body.body : [statement] : [])
+    .flatMap(candidate => candidate.type === 'TSModuleDeclaration' && !candidate.global && candidate.id.type === 'Identifier' && candidate.id.name === 'App' ? [candidate] : [])
 }
 
 function isLog(member: TSSignature): member is TSPropertySignature {
@@ -62,24 +57,25 @@ function isLog(member: TSSignature): member is TSPropertySignature {
 
 /** Whether `App.Locals` declares `log` as a `ForkableLogger`. */
 function localsTyped(program: Program): boolean {
-  const members = appNamespace(program)?.body?.body.flatMap((statement) => {
+  const members = appNamespaces(program).flatMap(app => app.body?.body ?? []).flatMap((statement) => {
     if (statement.type === 'TSInterfaceDeclaration' && statement.id.name === 'Locals') return statement.body.body
     if (statement.type === 'TSTypeAliasDeclaration' && statement.id.name === 'Locals' && statement.typeAnnotation.type === 'TSTypeLiteral') return statement.typeAnnotation.members
     return []
-  }) ?? []
+  })
   const log = members.find(isLog)
   return !!log?.typeAnnotation && identifierCount(log.typeAnnotation, 'ForkableLogger') > 0
 }
 
 /** Adds `log` to `App.Locals`; `null` when there is no `namespace App`, or `Locals` is typed in a way it cannot be added to. */
 function localsPatch(source: string, program: Program): string | null {
-  const app = appNamespace(program)
+  const apps = appNamespaces(program)
+  const [app] = apps
   if (!app?.body) return null
   const semi = /;\r?\n/.test(source) ? ';' : ''
   const unit = indentUnit(source)
   const members = (indent: string) => `{\n${indent}${unit}${LOCALS_LOG}${semi}\n${indent}}`
 
-  const declared = app.body.body.filter(statement => (statement.type === 'TSInterfaceDeclaration' || statement.type === 'TSTypeAliasDeclaration') && statement.id.name === 'Locals')
+  const declared = apps.flatMap(namespace => namespace.body?.body ?? []).filter(statement => (statement.type === 'TSInterfaceDeclaration' || statement.type === 'TSTypeAliasDeclaration') && statement.id.name === 'Locals')
   if (declared.length > 1) return null
   const [locals] = declared
   if (locals) {
@@ -446,11 +442,12 @@ initLogger(toLoggerConfig(config))
   } else if (!typed) {
     const locals = `interface Locals {\n  ${LOCALS_LOG}\n}`
     // In a file with no import or export, declarations are global already; `export {}` would make them module-local.
-    const script = types && !types.program.body.some(statement => statement.type === 'ImportDeclaration' || statement.type.startsWith('Export'))
+    const script = types && !types.program.body.some(statement => statement.type === 'ImportDeclaration' || statement.type === 'TSExportAssignment' || statement.type.startsWith('Export')
+      || (statement.type === 'TSImportEqualsDeclaration' && statement.moduleReference.type === 'TSExternalModuleReference'))
     plan.manual.push({
       title: 'Type event.locals.log',
       file: appTypesRelative,
-      snippet: types && appNamespace(types.program)
+      snippet: types && appNamespaces(types.program).length > 0
         ? locals
         : script
           ? `declare namespace App {\n${locals.replace(/^/gm, '  ')}\n}`
