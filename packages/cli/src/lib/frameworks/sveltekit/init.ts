@@ -152,7 +152,7 @@ function readHooks(program: Program): HooksShape | null {
       if (pastImports) return null
       for (const specifier of statement.specifiers) {
         shape.bindings.add(specifier.local.name)
-        if (statement.source.value === KIT_HOOKS && specifier.type === 'ImportSpecifier' && specifier.local.name === 'sequence') {
+        if (statement.source.value === KIT_HOOKS && statement.importKind !== 'type' && specifier.type === 'ImportSpecifier' && specifier.importKind !== 'type' && specifier.local.name === 'sequence') {
           const { imported } = specifier
           shape.kitSequence = (imported.type === 'Identifier' ? imported.name : imported.value) === 'sequence'
         }
@@ -187,6 +187,7 @@ function readHooks(program: Program): HooksShape | null {
       if (exported && name === 'handleError') shape.handleError = !shape.handleError && single ? single : 'manual'
     }
     if (declaration?.type === 'TSEnumDeclaration') shape.bindings.add(declaration.id.name)
+    if (declaration?.type === 'TSModuleDeclaration' && declaration.id.type === 'Identifier') shape.bindings.add(declaration.id.name)
     if (declaration?.type === 'VariableDeclaration') {
       for (const declarator of declaration.declarations) {
         const names = new Set<string>()
@@ -209,7 +210,7 @@ function readHooks(program: Program): HooksShape | null {
 
   // Yours is renamed, so a use of it by name elsewhere would point at nothing.
   if (shape.handleFunction && identifierCount(program, 'handle') > 1) return null
-  if (typeof shape.handleError === 'object' && identifierCount(program, 'handleError') > 1) shape.handleError = 'manual'
+  if (shape.handleError && shape.handleError !== 'manual' && identifierCount(program, 'handleError') > 1) shape.handleError = 'manual'
   return shape
 }
 
@@ -419,7 +420,9 @@ initLogger(toLoggerConfig(config))
           : evlogNames.length > 0
             ? `${hooksRelative} imports evlog/sveltekit, but its handle does not use it`
             : shape ? `${hooksRelative} already declares ${taken.join(', ')}` : `${hooksRelative} exports handle in a shape that cannot be wrapped in place`
-        const hasHandleError = /\bhandleError\b/.test(source)
+        const hasHandleError = shape
+          ? !!shape.handleError || shape.bindings.has('handleError')
+          : file ? identifierCount(file.program, 'handleError') > 0 : /\bhandleError\b/.test(source)
         plan.already.push(`${hooksRelative} already exists`)
         plan.manual.push(sequenceStep(hooksRelative, configImport, reason, hasHandleError))
         if (hasHandleError) plan.manual.push(handleErrorStep(hooksRelative))

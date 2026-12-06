@@ -569,6 +569,9 @@ export const handleError = withEvlogErrors(appHandleError)
     { shape: 'a handle declared with let', source: `export let handle = ({ event, resolve }) => resolve(event)\n` },
     { shape: 'a handle declared with var', source: `export var handle = ({ event, resolve }) => resolve(event)\n` },
     { shape: 'a handle next to an enum named config', source: `enum config { strict }\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
+    { shape: 'a handle next to a namespace named config', source: `namespace config {\n  export const mode = 'dev'\n}\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
+    { shape: 'a type-only import of sequence', source: `import type { sequence } from '@sveltejs/kit/hooks'\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
+    { shape: 'a type-only sequence specifier', source: `import { type sequence } from '@sveltejs/kit/hooks'\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
     { shape: 'a local handle that is not exported', source: `function handle({ event, resolve }) {\n  return resolve(event)\n}\n\nexport const handleError = () => ({ message: String(handle) })\n` },
     { shape: 'a local handleError that is not exported', source: `const handleError = () => ({ message: 'x' })\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
   ])('hands back a sequence() to paste for $shape', async ({ source }) => {
@@ -579,6 +582,31 @@ export const handleError = withEvlogErrors(appHandleError)
     expect(plan.actions.map(a => a.relative)).not.toContain(hooks)
     expect(plan.already).toContain(`${hooks} already exists`)
     expect(plan.manual.find(step => step.file === hooks)?.snippet).toContain('export const handle = sequence(evlogHooks.handle, yourHandle)')
+  })
+
+  it('adds evlog\'s handleError next to an object method of that name', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `const errors = { handleError: () => true }\n\nexport const handle = ({ event, resolve }) => errors.handleError() && resolve(event)\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, hooks).contents).toContain('export const handleError = evlogHooks.handleError')
+    expect(plan.manual).toEqual([])
+  })
+
+  it.each([
+    { shape: 'an unused evlog import', source: `import { createEvlogHooks } from 'evlog/sveltekit'\n\n// handleError comes later\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
+    { shape: 'a handle it cannot wrap', source: `// handleError comes later\nconst handle = ({ event, resolve }) => resolve(event)\n\nexport { handle }\n` },
+  ])('hands back evlog\'s handleError, not a wrapper, when only a comment names handleError next to $shape', async ({ source }) => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.ts': source })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    const steps = plan.manual.filter(step => step.file === hooks)
+    expect(steps.map(step => step.title)).toEqual([`Add the evlog hooks to ${hooks}`])
+    expect(steps[0]?.snippet).toContain('export const handleError = evlogHooks.handleError')
   })
 
   it('wraps a handleError that a comment mentions by name', async () => {
