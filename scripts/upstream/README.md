@@ -1,0 +1,45 @@
+# upstream
+
+Lists the code in the drain adapters that follows a provider, and what changed upstream since the adapter's pin. It reads the network, so it is not part of `pnpm health` or CI: a provider's site being down would fail it for reasons unrelated to evlog.
+
+```bash
+pnpm upstream            # pin → latest release of each client
+pnpm upstream --head     # pin → the client's default branch, where generated clients land spec changes first
+pnpm upstream --json     # machine-readable, for adapter-alignment
+pnpm upstream:test
+```
+
+Set `GITHUB_TOKEN` for a full run: tag lookups and rename detection use the GitHub API, which allows 60 unauthenticated requests an hour.
+
+## Markers
+
+An `@upstream` comment sits on the declaration that follows upstream, in a line comment or a JSDoc block.
+
+```ts
+// @upstream npm:@sentry/core packages/core/src/utils/ratelimit.ts#updateRateLimits
+// @upstream npm:@datadog/datadog-api-client .generator/schemas/v2/openapi.yaml#/paths/~1api~1v2~1logs/post "1000 entries"
+// @upstream https://develop.sentry.dev/sdk/expected-features/rate-limiting/ "may appear in any response, regardless of status code"
+```
+
+- `npm:<package> <path>` is a file in the package's GitHub repository, read at the git ref each version was published from.
+- `#name` or `#Class.member` narrows it to one top-level declaration, hashed from its tokens: reformatting, comments, and trailing commas upstream do not count as a change.
+- `#/json/pointer` narrows a JSON or YAML file to one value, such as one OpenAPI operation.
+- A URL is a doc page. Only a quote can be checked on it: a whole page changes on every deploy of the provider's site.
+- `"quote"` must appear verbatim in the latest version. Copy it from the source, never from memory.
+
+The marker holds no version. The pin is the adapter's `Aligned to` cell in `.agents/skills/create-adapter/references/upstream-alignment.md`, and moves for the whole adapter once an alignment run has given every difference a destination.
+
+## Statuses
+
+| Status | Meaning |
+| --- | --- |
+| `unchanged`, `ok` | Same declaration, value, or file at both ends; the quote is on the page |
+| `changed` | It differs: read that diff, then decide whether evlog follows |
+| `moved` | Git recorded the file as renamed; update the marker's path |
+| `missing` | The file or declaration is gone upstream; find where the logic went |
+| `missing-at-pin` | It never existed at the pin: the marker is wrong |
+| `quote-missing`, `unreachable` | The doc no longer says it, or the page is gone |
+| `pin-unset` | The adapter has no pin yet; the target exists in the latest release, and nothing is compared |
+| `unpinned` | The adapter's row names another package than the marker |
+
+`unmarked` lists adapters with a pinned client and no marker following it.
