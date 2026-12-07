@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DrainContext } from '../../src/types'
 import { createAxiomDrain } from '../../src/adapters/axiom'
@@ -12,6 +14,17 @@ import { warnDeprecated } from '../../src/shared/deprecate'
 import { resetGlobalRegistry } from '../../src/shared/globalRegistry'
 import { defined } from '../helpers/defined'
 import { enableDeprecationWarnings } from '../helpers/deprecations'
+
+// Walks up instead of a fixed `../../..`: Stryker runs the suite from a sandbox copy nested inside the package.
+function repoRoot(): string {
+  let dir = dirname(fileURLToPath(import.meta.url))
+  while (!existsSync(join(dir, 'pnpm-workspace.yaml'))) {
+    const parent = dirname(dir)
+    if (parent === dir) throw new Error('pnpm-workspace.yaml not found above the test file')
+    dir = parent
+  }
+  return dir
+}
 
 function aliasFixture(): { token?: string, apiKey?: string } {
   return { token: 'k' }
@@ -224,7 +237,7 @@ describe('migration page links', () => {
     defineEvlogHook({ redactMessage: true })
     await createOTLPDrain({ endpoint: 'http://localhost:4318' })({ event: { timestamp: '2026-11-19T00:00:00.000Z', level: 'info', service: 'api', environment: 'development' } })
 
-    const page = readFileSync(new URL('../../../../apps/docs/content/7.reference/9.migrate-v3.md', import.meta.url), 'utf8')
+    const page = readFileSync(join(repoRoot(), 'apps/docs/content/7.reference/9.migrate-v3.md'), 'utf8')
     const anchors = new Set(
       [...page.matchAll(/^#{2,3} (.+)$/gm)].map(([, heading]) => defined(heading, 'migration heading').toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s/g, '-')),
     )
