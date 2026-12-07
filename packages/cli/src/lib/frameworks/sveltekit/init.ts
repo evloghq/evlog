@@ -327,7 +327,8 @@ function hooksPatch({ path, source, program }: ConfigFile, shape: HooksShape, co
   }
   if (!shape.handleError) exports.push(`export const handleError = evlogHooks.handleError${semi}`)
 
-  let setup = `initLogger(toLoggerConfig(config))${semi}\n\nconst evlogHooks = createEvlogHooks(toMiddlewareOptions(config))${semi}`
+  // Always terminated: in a file without semicolons, code below starting with `[` or `(` would continue the call.
+  let setup = `initLogger(toLoggerConfig(config))${semi}\n\nconst evlogHooks = createEvlogHooks(toMiddlewareOptions(config));`
   if (shape.handleError && shape.handleError !== 'manual') {
     splices.push(...renameSplices(shape.handleError, 'handleError', 'appHandleError'))
     setup += `\n\n${withEvlogErrors(path.endsWith('.ts'), semi, indentUnit(source))}`

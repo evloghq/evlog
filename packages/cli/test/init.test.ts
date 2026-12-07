@@ -357,7 +357,7 @@ import config from '../evlog.config'
 
 initLogger(toLoggerConfig(config))
 
-const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
+const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
 
 export const handle: Handle = sequence(evlogHooks.handle, ({ event, resolve }) => resolve(event))
 
@@ -444,7 +444,7 @@ import config from '../evlog.config'
 
 initLogger(toLoggerConfig(config))
 
-const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
+const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
 
 // SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
 /**
@@ -538,7 +538,7 @@ import config from '../evlog.config'
 
 initLogger(toLoggerConfig(config))
 
-const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
+const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
 
 // SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
 function withEvlogErrors<Input, Output>(appHandleError: (input: Input) => Output | Promise<Output>) {
@@ -641,7 +641,22 @@ export const handleError = withEvlogErrors(appHandleError)
 
     const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
 
-    expect(action(plan, hooks).contents).toContain(`const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))\n\nexport const handle: Handle = sequence(`)
+    expect(action(plan, hooks).contents).toContain(`const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));\n\nexport const handle: Handle = sequence(`)
+  })
+
+  it('ends the setup with a semicolon above code that starts with a bracket', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.js': `[1, 2].forEach(n => console.log(n))\n\nexport const handle = ({ event, resolve }) => resolve(event)\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    const { contents } = action(plan, join('src', 'hooks.server.js'))
+    const program = parseSource('hooks.server.js', contents)?.program
+    const setup = program?.body.find(statement => statement.type === 'VariableDeclaration' && statement.declarations[0]?.id.type === 'Identifier' && statement.declarations[0].id.name === 'evlogHooks')
+    expect(setup?.type === 'VariableDeclaration' && setup.declarations[0]?.init).toMatchObject({ type: 'CallExpression', callee: { type: 'Identifier', name: 'createEvlogHooks' } })
+    expect(contents).toContain(`const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));\n\n[1, 2]`)
   })
 
   it('hands back the handleError wrapper, not a second handleError, next to a handle it cannot wrap', async () => {
