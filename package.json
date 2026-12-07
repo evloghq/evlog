@@ -35,6 +35,8 @@
     "content:lint:test": "vitest run --root scripts/content-lint",
     "release-notes:test": "vitest run --root scripts/release-notes",
     "risk-score:test": "vitest run --root scripts/risk-score",
+    "health": "node scripts/health/index.mjs",
+    "health:test": "vitest run --root scripts/health",
     "risk-score:record": "node scripts/risk-score/record.mjs",
     "cli:sandbox": "node scripts/cli-sandbox.mjs",
     "test:coverage": "pnpm --filter evlog --filter @evlog/cli run test:coverage",
