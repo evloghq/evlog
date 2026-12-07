@@ -1,7 +1,7 @@
 name: Validate PR title
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
@@ -100,7 +100,8 @@ jobs:
   report:
     name: Report title errors
     needs: validate-pr
-    if: ${{ always() && !contains(github.actor, 'renovate') }}
+    # Fork PRs get a read-only token under pull_request: the failing check is their report.
+    if: ${{ always() && !contains(github.actor, 'renovate') && github.event.pull_request.head.repo.full_name == github.repository }}
 
     runs-on: ubuntu-slim
     timeout-minutes: 5
