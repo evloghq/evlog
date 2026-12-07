@@ -6,6 +6,7 @@
     "deploymentEnabled": {
       "changeset-release/**": false,
       "changesets-ghcommit-temp/**": false,
+      "gh-readonly-queue/**": false,
       "renovate/**": false
     }
   }
