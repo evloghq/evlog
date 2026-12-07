@@ -18,11 +18,12 @@ export const MAINTENANCE_PASSES: readonly { label: string, task: string }[] = [
   },
 ]
 
-/** The pass due in the ISO week that contains `date` (UTC). */
+/** A Monday (UTC). Counting whole weeks from it keeps the rotation continuous across years. */
+const EPOCH_MONDAY = Date.UTC(2024, 0, 1)
+const WEEK_MS = 7 * 86_400_000
+
+/** The pass due in the Monday-to-Sunday week (UTC) that contains `date`. */
 export function maintenancePass(date: Date) {
-  const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
-  // The ISO week belongs to the year of its Thursday.
-  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7))
-  const week = Math.ceil(((day.getTime() - Date.UTC(day.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7)
+  const week = Math.floor((date.getTime() - EPOCH_MONDAY) / WEEK_MS)
   return MAINTENANCE_PASSES[week % MAINTENANCE_PASSES.length]!
 }

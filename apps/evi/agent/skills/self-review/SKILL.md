@@ -135,4 +135,4 @@ Then post one line per artifact to the thread, links inline.
 
 ## When nothing is warranted
 
-Finish the board task as `abandoned` saying the lenses ran and nothing came up, and post nothing in the thread. Never invent a finding to fill the run, never file an issue to report that a lens was clean, and never open a PR for a rule the repo does not actually state. A quiet run is a real result, and both halves are allowed to be quiet.
+On a scheduled run, finish the board task as `abandoned` saying the lenses ran and nothing came up, and post nothing in the thread. Asked directly, reply with that in one line. Never invent a finding to fill the run, never file an issue to report that a lens was clean, and never open a PR for a rule the repo does not actually state. A quiet run is a real result, and both halves are allowed to be quiet.

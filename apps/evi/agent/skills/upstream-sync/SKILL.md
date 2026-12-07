@@ -23,7 +23,7 @@ The frameworks this app runs on move independently: eve and its satellites (@age
 
 ## 3. Deliver the PRs
 
-- A Renovate PR for these packages whose CI fails: fix it on that branch, passing its number as `pullRequest` to `git__push`. Never open a second bump PR.
+- A Renovate PR for these packages, or the grouped `evi` PR whatever dependency it bumps, whose CI fails: fix it on that branch, passing its number as `pullRequest` to `git__push`. Never open a second bump PR.
 - Otherwise, one ready PR per coherent adoption: a new capability put to use, or a workaround replaced. Never bundle unrelated updates.
 - Branch off `main` in `/workspace/repo`, apply the change, run `pnpm run lint`, `pnpm run typecheck` and `pnpm run test`. Add a changeset when a consumer of evlog would notice the change.
 - Push the branch and open a normal PR only when the local readiness gate in `contributing` is complete. Read CI, fix required failures, then request the code owners as reviewers. If the change cannot clear the gate, report the blocker instead of opening a draft.
@@ -36,4 +36,4 @@ Then post one summary to the thread: one line per ready PR and per Linear issue,
 
 ## When nothing is warranted
 
-Finish the board task as `abandoned` saying nothing in the releases affects this app, and post nothing in the thread. Never invent work to fill the run, and never open a Linear issue to say nothing happened.
+On a scheduled run, finish the board task as `abandoned` saying nothing in the releases affects this app, and post nothing in the thread. Asked directly, reply with that in one line. Never invent work to fill the run, and never open a Linear issue to say nothing happened.

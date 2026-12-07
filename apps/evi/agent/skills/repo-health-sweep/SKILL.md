@@ -226,4 +226,4 @@ Useful eval coverage includes:
 
 ## When nothing survives
 
-Record the cohorts in the compact ledger and the run in the archive, add any rejected candidates to the rejected file, then finish the board task as `abandoned` saying the lenses ran and nothing warranted a change, and post nothing in the thread. A clean cohort advances coverage. Never invent a finding to fill the run.
+Record the cohorts in the compact ledger and the run in the archive, add any rejected candidates to the rejected file, then finish the board task as `done` with the links to the report and the ledger pull request, and post those links in the thread in one line each. A clean cohort advances coverage. Never invent a finding to fill the run.

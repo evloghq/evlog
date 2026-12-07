@@ -92,7 +92,7 @@ If `linear__save_document` is unavailable or fails, fall back to posting the ful
 
 ## When nothing is warranted
 
-Spend flat, no drift, and the models in use still the sane choice: finish the board task as `abandoned` saying so, write no document, and post nothing in the thread. Never invent a drift or a swap to make the month look busy.
+Spend flat, no drift, and the models in use still the sane choice: write no document. On a scheduled run, finish the board task as `abandoned` saying so, and post nothing in the thread. Asked directly, reply with that result. Never invent a drift or a swap to make the month look busy.
 
 ## Settled decisions
 
