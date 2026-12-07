@@ -3,9 +3,6 @@ import type { ScheduleRunHandler } from 'eve/schedules'
 import { jobLogger } from './job'
 import { scheduleTarget } from './slack'
 
-/** Every scheduled run reports on the OSS board, so the maintainer's other agents see it. */
-const BOARD_PREAMBLE = 'Load the board skill first and follow it for this run.'
-
 /**
  * Run handler delivering a task to the maintainer's Slack channel. Each run
  * opens its own thread under an anchor card, so runs never share a session
@@ -17,7 +14,7 @@ export function maintainerRun(channel: SlackChannel, label: string, task: string
     const log = jobLogger('schedule.send', { schedule: label })
     waitUntil(
       to(channel, target)
-        .send(`${BOARD_PREAMBLE}\n\n${task}`, { auth: appAuth })
+        .send(task, { auth: appAuth })
         .then(
           // A send resolves once the session accepts it, not once the turn
           // runs, so the cron invocation records the handoff either way.
