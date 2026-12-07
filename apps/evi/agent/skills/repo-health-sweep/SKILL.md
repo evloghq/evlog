@@ -65,9 +65,10 @@ A different design is not evidence. Trace callers, exports, tests, configuration
 
 Review both authored rules and recent output:
 
-- `apps/evi/agent/instructions.md`, skills, schedules, subagent prompts, evals, and repository templates.
-- Recent Evi-authored issue replies, review comments, and pull request titles and bodies.
-- Docs, READMEs, examples, and AGENTS.md files when they fall in the selected cohort.
+- Docs pages, package READMEs, examples, and public JSDoc in the selected cohort.
+- AGENTS.md files and repository templates.
+
+Evi's own instructions, skills, schedules, subagent prompts and output are the self-review's lens, not this one.
 
 Look for answers that bury the conclusion, repeat it, narrate retrieval, expose internal detail without a user action, or sound certain beyond the evidence. Check whether instructions conflict or duplicate one another. Preserve repros, acceptance criteria, constraints, uncertainty, and explanations that help the reader act.
 
@@ -104,15 +105,26 @@ Once the cohorts are chosen, search the rejected file for each exact path and ea
 
 ## 3. Choose bounded cohorts
 
+Start from the candidates, not from a directory. At the recorded revision, run `pnpm health --json` and keep its output with the run's records. Each finding names a file, a line and a kind (see `scripts/health/README.md`). The code and test cohorts are the areas with the most candidates that the ledger has not reviewed since they appeared; pass each reviewer the candidates in its scope, with the paths.
+
+For the test cohort, also mutate the cohort's source module with every killing test recorded, and keep only its own test file:
+
+```bash
+pnpm --filter evlog exec stryker run --mutate <src/module.ts> --disableBail
+pnpm health --kind mutation --mutation packages/evlog/reports/mutation/mutation.json --tests <test/area/module.test.ts> --json
+```
+
+A module most integrations run through, such as `src/utils.ts`, takes about 20 minutes; pick a narrower one when the run cannot afford it, and say which.
+
 Choose one cohort for each reviewer. Prefer the least recently reviewed eligible area. Make the four scopes non-overlapping where possible.
 
-**Code cohort:** one package directory or a similarly sized part of `apps/evi/agent/lib/`. Name exact paths. A directory whose files are a third comment lines (`packages/evlog/src/adapters/` is one) is a natural clarify cohort.
+**Code cohort:** one package directory. Name exact paths. Its `jsdoc-internal` candidates are clarify or remove findings to judge: a block that states a constraint the code cannot say stays. A directory whose files are a third comment lines (`packages/evlog/src/adapters/` is one) is a natural clarify cohort.
 
 **Test cohort:** one bounded test directory or one source area and its matching tests. Include both source and test paths so the reviewer can trace behavior rather than compare test names.
 
 **Architecture cohort:** one relationship, such as runtime to adapters, CLI rules to package exports, or Eve wiring to `agent/lib/`. Name both sides and the invariant being examined.
 
-**Communication cohort:** one authored surface plus a small sample of recent real output. Use GitHub search and context tools to collect Evi-authored issue replies or pull requests. Include each exact URL and its complete excerpt in the workflow input. Exclude an artifact when its body is missing, JavaScript-only, or truncated, and record the retrieval limitation. Do not ask the reviewer to recover external content from a link.
+**Communication cohort:** one docs section or one package README, with the source it documents.
 
 Do not choose a cohort inside its cooldown when another eligible area exists. A recent change may override the cooldown when the diff itself is the reason for review.
 
