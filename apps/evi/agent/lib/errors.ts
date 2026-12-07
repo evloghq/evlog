@@ -57,6 +57,11 @@ export const eviErrors = defineErrorCatalog('evi', {
     message: ({ responseStatus }: { responseStatus: number }) => `AI Gateway API error (${responseStatus})`,
   },
 
+  OSS_BOARD_NOT_CONFIGURED: {
+    message: 'OSS_BOARD_TOKEN is not set.',
+    fix: 'Set OSS_BOARD_TOKEN on the deployment.',
+  },
+
   CAPTURE_ORIGIN_REFUSED: { status: 403, message: 'The URL is outside the allowed capture origins.' },
   CAPTURE_PROBE_MISSING: {
     message: 'The browser returned no target probe. The page did not load, or the expression failed.',

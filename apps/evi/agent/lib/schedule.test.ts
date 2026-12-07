@@ -47,7 +47,10 @@ describe('maintainerRun', () => {
       initialMessage: expect.objectContaining({ card: expect.objectContaining({ title: 'Daily digest' }) }),
     }))
     expect(to.mock.calls[0]![1]).not.toHaveProperty('threadTs')
-    expect(send).toHaveBeenCalledWith('Load the daily-digest skill and follow it.', { auth: appAuth })
+    expect(send).toHaveBeenCalledWith(
+      'Load the board skill first and follow it for this run.\n\nLoad the daily-digest skill and follow it.',
+      { auth: appAuth },
+    )
     expect(waitUntil).toHaveBeenCalledTimes(1)
   })
 
