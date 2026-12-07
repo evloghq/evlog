@@ -348,9 +348,13 @@ describe('sveltekit adapter', () => {
 
   it('leaves out a hooks.server whose handle is evlog\'s hook alone, and keeps one that composes it', async () => {
     const evlogOnly = await project({ 'src/hooks.server.ts': 'import { createEvlogHooks } from \'evlog/sveltekit\'\nexport const { handle, handleError } = createEvlogHooks()' })
+    const evlogMember = await project({ 'src/hooks.server.ts': 'import { createEvlogHooks } from \'evlog/sveltekit\'\nconst evlogHooks = createEvlogHooks()\nexport const handle = evlogHooks.handle\nexport const handleError = withEvlogErrors(appHandleError)' })
     const composed = await project({ 'src/hooks.server.ts': 'import { evlog } from \'evlog/sveltekit\'\nexport const handle = sequence(evlog(), auth)' })
+    const otherMember = await project({ 'src/hooks.server.ts': 'import { createEvlogHooks } from \'evlog/sveltekit\'\nimport { evlogHooks } from \'./local\'\ncreateEvlogHooks()\nexport const handle = evlogHooks.handle' })
     expect(await routesOf('sveltekit', evlogOnly)).toEqual([])
+    expect(await routesOf('sveltekit', evlogMember)).toEqual([])
     expect((await routesOf('sveltekit', composed)).map(route => route.kind)).toEqual(['middleware'])
+    expect((await routesOf('sveltekit', otherMember)).map(route => route.kind)).toEqual(['middleware'])
   })
 
   it('stays explicit when the hooks never wire evlog/sveltekit', async () => {

@@ -193,6 +193,21 @@ function callsEvlogHook(node: Node | null, locals: ReadonlyMap<string, string>):
   return callee.type === 'Identifier' && locals.has(callee.name)
 }
 
+/** `evlog()`, `createEvlogHooks()`, or `.handle` off a module-level const built by `createEvlogHooks()`, as `init` writes it. */
+function isEvlogHandle(value: Node | null, parsed: ParseResult, locals: ReadonlyMap<string, string>): boolean {
+  if (callsEvlogHook(value, locals)) return true
+  if (value?.type !== 'MemberExpression') return false
+  const { object, property, computed } = value as { object: Node, property: Node, computed?: boolean }
+  if (computed || property.type !== 'Identifier' || property.name !== 'handle' || object.type !== 'Identifier') return false
+  const { name } = object as { name: string }
+  return parsed.program.body.some((statement) => {
+    const declaration = statement.type === 'ExportNamedDeclaration' ? (statement as { declaration?: Node | null }).declaration : statement
+    if (declaration?.type !== 'VariableDeclaration' || (declaration as { kind: string }).kind !== 'const') return false
+    return (declaration as { declarations: Array<{ id: Node, init?: Node | null }> }).declarations
+      .some(({ id, init }) => id.type === 'Identifier' && id.name === name && !!init && callsEvlogHook(unwrap(init), locals))
+  })
+}
+
 /**
  * Whether `src/hooks.server` wires evlog's handle: `evlog()` or
  * `createEvlogHooks()` from `evlog/sveltekit`, on its own or inside `sequence(…)`.
@@ -315,7 +330,7 @@ export const sveltekitAdapter: MapAdapter = {
       const handle = parsed ? namedExports(parsed).find(exp => exp.name === 'handle') : undefined
       /* A handle that is evlog's hook and nothing else is the integration itself,
          not app code with anything to instrument. */
-      if (parsed && handle && callsEvlogHook(handle.value, evlogHooks(parsed))) continue
+      if (parsed && handle && isEvlogHandle(handle.value, parsed, evlogHooks(parsed))) continue
       route({ kind: 'middleware', method: null, path: '*', file: rel, handler: handle ? { line: handle.line, column: 0 } : null })
     }
 
