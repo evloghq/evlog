@@ -44,9 +44,16 @@ function lineIndent(source: string, at: number): string {
   return source.slice(source.lastIndexOf('\n', at - 1) + 1).match(/^[\t ]*/)?.[0] ?? ''
 }
 
-/** Every `namespace App`, inside `declare global` or at the top level; TypeScript merges them. */
+/** A file with no import or export is a script, whose top-level declarations are global already. */
+function isModule(program: Program): boolean {
+  return program.body.some(statement => statement.type === 'ImportDeclaration' || statement.type === 'TSExportAssignment' || statement.type.startsWith('Export')
+    || (statement.type === 'TSImportEqualsDeclaration' && statement.moduleReference.type === 'TSExternalModuleReference'))
+}
+
+/** Every global `namespace App`, which TypeScript merges: inside `declare global` in a module, at the top level in a script. */
 function appNamespaces(program: Program): TSModuleDeclaration[] {
-  return program.body.flatMap(statement => statement.type === 'TSModuleDeclaration' ? statement.global ? statement.body.body : [statement] : [])
+  const module = isModule(program)
+  return program.body.flatMap(statement => statement.type === 'TSModuleDeclaration' ? statement.global ? statement.body.body : module ? [] : [statement] : [])
     .flatMap(candidate => candidate.type === 'TSModuleDeclaration' && !candidate.global && candidate.id.type === 'Identifier' && candidate.id.name === 'App' ? [candidate] : [])
 }
 
@@ -465,18 +472,21 @@ initLogger(toLoggerConfig(config))
     plan.actions.push({ path: appTypes, relative: appTypesRelative, kind: 'patch', contents: typesPatch })
   } else if (!typed) {
     const locals = `interface Locals {\n  ${LOCALS_LOG}\n}`
-    // In a file with no import or export, declarations are global already; `export {}` would make them module-local.
-    const script = types && !types.program.body.some(statement => statement.type === 'ImportDeclaration' || statement.type === 'TSExportAssignment' || statement.type.startsWith('Export')
-      || (statement.type === 'TSImportEqualsDeclaration' && statement.moduleReference.type === 'TSExternalModuleReference'))
+    const apps = types ? appNamespaces(types.program) : []
+    const alias = apps.some(app => app.body?.body.some(statement => statement.type === 'TSTypeAliasDeclaration' && statement.id.name === 'Locals'))
+    const reason = 'SvelteKit types event.locals from App.Locals, so without this entry every event.locals.log is a type error'
     plan.manual.push({
       title: 'Type event.locals.log',
       file: appTypesRelative,
-      snippet: types && appNamespaces(types.program).length > 0
-        ? locals
-        : script
-          ? `declare namespace App {\n${locals.replace(/^/gm, '  ')}\n}`
-          : `declare global {\n  namespace App {\n${locals.replace(/^/gm, '    ')}\n  }\n}`,
-      reason: 'SvelteKit types event.locals from App.Locals, so without this entry every event.locals.log is a type error',
+      snippet: alias
+        ? LOCALS_LOG
+        : apps.length > 0
+          ? locals
+          // `export {}` would make a script's declarations module-local.
+          : types && !isModule(types.program)
+            ? `declare namespace App {\n${locals.replace(/^/gm, '  ')}\n}`
+            : `declare global {\n  namespace App {\n${locals.replace(/^/gm, '    ')}\n  }\n}`,
+      reason: alias ? `Add this member to the Locals type in App, keeping its other members. ${reason}` : reason,
     })
   }
 

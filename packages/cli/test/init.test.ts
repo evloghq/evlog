@@ -817,7 +817,7 @@ export const handleError = evlogHooks.handleError`)
     ['Locals already types log', `declare global {\n  namespace App {\n    interface Locals { log: unknown }\n  }\n}\n\nexport {}\n`, LOCALS],
     ['Locals already types log under a quoted key', `declare global {\n  namespace App {\n    interface Locals { 'log': string }\n  }\n}\n\nexport {}\n`, LOCALS],
     ['the file only imports ForkableLogger', `import type { ForkableLogger } from 'evlog'\n\nexport {}\n`, GLOBAL_LOCALS],
-    ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`, LOCALS],
+    ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`, `log: import('evlog').ForkableLogger`],
     ['the file declares no App namespace', `export {}\n`, GLOBAL_LOCALS],
     ['the file is a module only through import = require', `import Session = require('./session')\n\ninterface Extra { session: Session }\n`, GLOBAL_LOCALS],
     ['the file is a module only through export =', `declare const config: { id: string }\n\nexport = config\n`, GLOBAL_LOCALS],
@@ -831,6 +831,26 @@ export const handleError = evlogHooks.handleError`)
     expect(plan.actions.map(a => a.relative)).not.toContain(appTypes)
     expect(plan.manual.map(step => step.title)).toEqual(['Type event.locals.log'])
     expect(plan.manual[0]?.snippet).toBe(snippet)
+  })
+
+  it('asks to add only log to a Locals type alias, keeping its members', async () => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/app.d.ts': `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n` })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.manual[0]?.reason).toContain('Add this member to the Locals type in App, keeping its other members')
+  })
+
+  it('adds log to the global App.Locals when only a module-local App namespace types it', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/app.d.ts': `declare global {\n  namespace App {\n    interface Locals { user: string }\n  }\n}\n\ndeclare namespace App {\n  interface Locals { log: import('evlog').ForkableLogger }\n}\n\nexport {}\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, appTypes).contents).toContain(`interface Locals { user: string; log: import('evlog').ForkableLogger }`)
+    expect(plan.manual).toEqual([])
   })
 
   it('leaves an app.d.ts alone when a second App namespace already types log', async () => {
