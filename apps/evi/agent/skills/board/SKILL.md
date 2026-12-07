@@ -23,7 +23,7 @@ If `board__start_task` fails, say so in your reply and carry on: the board is a 
 
 ## Scheduled runs in Slack
 
-The board replaces the "nothing found" message. When the run delivered nothing and needs nothing from the maintainer, finish the task as `abandoned` and call `no_reply`. Post in the thread only when there is a pull request to review, a decision to make, or a failure the maintainer must know about: one line per artifact, with links.
+The board replaces the "nothing found" message. When the run delivered nothing and needs nothing from the maintainer, finish the task as `abandoned` and call `no_reply`. Post in the thread only when there is a pull request to review, a decision to make, or a failure the maintainer must know about: one line per artifact, with links. This overrides any routine skill that asks for a one-line status on an empty run. When the board is unavailable, post that line instead, with the board failure, so the run is not lost.
 
 ## Taking a queued task
 
