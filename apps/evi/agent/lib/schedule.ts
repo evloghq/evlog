@@ -14,7 +14,9 @@ export function maintainerRun(channel: SlackChannel, label: string, task: string
     const log = jobLogger('schedule.send', { schedule: label })
     waitUntil(
       to(channel, target)
-        .send(task, { auth: appAuth })
+        // The skills and the board rule branch on scheduled versus asked directly,
+        // and app auth alone does not tell the model which one this is.
+        .send(`Scheduled run: ${label}. ${task}`, { auth: appAuth })
         .then(
           // A send resolves once the session accepts it, not once the turn
           // runs, so the cron invocation records the handoff either way.

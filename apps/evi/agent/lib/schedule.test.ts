@@ -42,7 +42,7 @@ describe('maintainerRun', () => {
     maintainerRun(channel, 'Daily digest', 'Load the daily-digest skill and follow it.')(args)
 
     expect(to).toHaveBeenCalledWith(channel, { channelId: 'C0123', installationTeamId: 'T0123' })
-    expect(send).toHaveBeenCalledWith('Load the daily-digest skill and follow it.', { auth: appAuth })
+    expect(send).toHaveBeenCalledWith('Scheduled run: Daily digest. Load the daily-digest skill and follow it.', { auth: appAuth })
     expect(waitUntil).toHaveBeenCalledTimes(1)
   })
 
