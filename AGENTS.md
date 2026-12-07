@@ -23,6 +23,8 @@ pnpm risk-score:test               # tests for scripts/risk-score, the rules beh
 pnpm risk-score:record <pr>...     # record a real PR as a calibration fixture; add its expected score to calibration.test.mjs
 pnpm health [path] [--kind tests]  # list cleanup candidates: assertion-less, weak and duplicate tests, internal JSDoc (see scripts/health/README.md)
 pnpm health:test                   # tests for scripts/health
+pnpm upstream [--head]             # adapter code that follows a provider, and what changed upstream since its pin (see scripts/upstream/README.md)
+pnpm upstream:test                 # tests for scripts/upstream
 ```
 
 Publishing is automated: changesets + `.github/workflows/release.yml`. Never run `pnpm release` or `changeset publish` manually. CI publishes with npm Trusted Publishing, so a new package needs GitHub Actions (`evloghq/evlog`, `release.yml`) added as its Trusted Publisher on npmjs.com before the first release that includes it; without it npm answers `E404` on the publish.

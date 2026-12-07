@@ -151,6 +151,7 @@ export function toDatadogLog(event: WideEvent): Record<string, unknown> {
   }
 }
 
+// @upstream npm:@datadog/datadog-api-client packages/datadog-api-client-v2/apis/LogsApi.ts#LogsApiRequestFactory.submitLog
 export function resolveDatadogIntakeUrl(config: Pick<DatadogConfig, 'site' | 'intakeUrl'>): string {
   if (config.intakeUrl) {
     return trimTrailingSlashes(config.intakeUrl)
@@ -195,7 +196,10 @@ export function createDatadogDrain(overrides?: Partial<DatadogConfig>) {
   })
 }
 
-/** Datadog's Logs intake accepts at most 1000 entries and 5 MB uncompressed per request: larger batches are split. */
+/**
+ * Datadog's Logs intake accepts at most 1000 entries and 5 MB uncompressed per request: larger batches are split.
+ * @upstream npm:@datadog/datadog-api-client .generator/schemas/v2/openapi.yaml#/paths/~1api~1v2~1logs/post "Maximum array size if sending multiple logs in an array: 1000 entries"
+ */
 const DATADOG_MAX_ENTRIES_PER_REQUEST = 1000
 const DATADOG_MAX_PAYLOAD_BYTES = 5_000_000
 /**

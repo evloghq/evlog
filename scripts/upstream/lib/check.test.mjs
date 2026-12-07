@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import { checkMarker, pageText, unmarkedRows } from './check.mjs'
+
+const rows = [
+  { files: ['sentry.ts'], package: '@sentry/core', pin: { package: '@sentry/core', version: '1.0.0', sha: 'abc' } },
+  { files: ['hyperdx.ts'], package: '@hyperdx/node-logger', pin: null },
+]
+const marker = { file: 'packages/evlog/src/adapters/sentry.ts', line: 1, kind: 'npm', package: '@sentry/core', path: 'src/limit.ts', symbol: 'limit', pointer: null, quote: null }
+
+/** Upstream repository as `{ ref: { path: text } }`, at versions 1.0.0 (ref r1) and 2.0.0 (ref r2). */
+function fakeIo(tree, { renamed = null } = {}) {
+  return {
+    npm: async () => ({ repo: 'getsentry/sentry-javascript', latest: '2.0.0' }),
+    ref: async (_, version) => ({ '1.0.0': 'r1', '2.0.0': 'r2' })[version],
+    file: async (_, ref, path) => tree[ref]?.[path] ?? null,
+    rename: async () => renamed,
+    doc: async () => null,
+  }
+}
+
+describe('checkMarker', () => {
+  it('compares the pinned release with the latest one, or with the default branch under --head', async () => {
+    const tree = {
+      r1: { 'src/limit.ts': 'export const limit = 100' },
+      r2: { 'src/limit.ts': '// reworded\nexport const limit   = 100' },
+      HEAD: { 'src/limit.ts': 'export const limit = 200' },
+    }
+    expect(await checkMarker(marker, rows, fakeIo(tree))).toEqual({ status: 'unchanged', from: '1.0.0', to: '2.0.0' })
+    expect(await checkMarker(marker, rows, fakeIo(tree), { head: true })).toEqual({ status: 'changed', from: '1.0.0', to: 'HEAD' })
+  })
+
+  it('reports a file git renamed with its new path, and one that is gone as missing', async () => {
+    const tree = { r1: { 'src/limit.ts': 'export const limit = 100' }, r2: {} }
+    expect(await checkMarker(marker, rows, fakeIo(tree, { renamed: 'src/limits.ts' }))).toMatchObject({ status: 'moved', movedTo: 'src/limits.ts' })
+    expect(await checkMarker(marker, rows, fakeIo(tree))).toMatchObject({ status: 'missing' })
+  })
+
+  it('tells a declaration removed upstream from one that never existed at the pin', async () => {
+    const removed = { r1: { 'src/limit.ts': 'export const limit = 100' }, r2: { 'src/limit.ts': 'export const max = 100' } }
+    const typo = { r1: { 'src/limit.ts': 'export const max = 100' }, r2: { 'src/limit.ts': 'export const max = 100' } }
+    expect(await checkMarker(marker, rows, fakeIo(removed))).toMatchObject({ status: 'missing' })
+    expect(await checkMarker(marker, rows, fakeIo(typo))).toMatchObject({ status: 'missing-at-pin' })
+  })
+
+  it('checks a quote against the latest version of what the marker follows', async () => {
+    const tree = { r1: { 'src/limit.ts': 'export const limit = 100 // at most 100' }, r2: { 'src/limit.ts': 'export const limit = 100 // capped' } }
+    const quoted = { ...marker, symbol: null, quote: 'at most 100' }
+    expect(await checkMarker(quoted, rows, fakeIo(tree))).toMatchObject({ status: 'changed', quoteFound: false })
+  })
+
+  it('skips a package the adapter row does not name, and only checks that the target exists when the pin is unset', async () => {
+    const tree = { r2: { 'src/limit.ts': 'export const limit = 100' } }
+    const unset = { ...marker, file: 'hyperdx.ts', package: '@hyperdx/node-logger' }
+    expect(await checkMarker({ ...marker, package: 'posthog-node' }, rows, fakeIo(tree))).toEqual({ status: 'unpinned' })
+    expect(await checkMarker(unset, rows, fakeIo(tree))).toEqual({ status: 'pin-unset', to: '2.0.0' })
+    expect(await checkMarker({ ...unset, symbol: 'typo' }, rows, fakeIo(tree))).toEqual({ status: 'missing', to: '2.0.0' })
+  })
+
+  it('finds a doc quote in the page text across tags, entities, and line breaks', async () => {
+    const page = pageText('<p>The <code>X-Sentry-Rate-Limits</code> header\n  may appear in any response, <em>regardless</em> of status&nbsp;code &amp; more</p><script>"may appear"</script>')
+    const doc = { file: 'sentry.ts', line: 1, kind: 'doc', url: 'https://x', quote: 'header may appear in any response, regardless of status code & more' }
+    expect(await checkMarker(doc, rows, { doc: async () => page })).toEqual({ status: 'ok' })
+    expect(await checkMarker({ ...doc, quote: 'should respect' }, rows, { doc: async () => page })).toEqual({ status: 'quote-missing' })
+    expect(await checkMarker(doc, rows, { doc: async () => null })).toEqual({ status: 'unreachable' })
+  })
+})
+
+describe('unmarkedRows', () => {
+  it('lists scanned adapters whose client package no marker follows', () => {
+    const markers = [{ ...marker, kind: 'doc', package: undefined, file: 'hyperdx.ts' }]
+    expect(unmarkedRows(rows, markers, ['sentry.ts', 'hyperdx.ts']).map(r => r.files[0])).toEqual(['sentry.ts', 'hyperdx.ts'])
+    expect(unmarkedRows(rows, [marker], ['sentry.ts'])).toEqual([])
+  })
+})
