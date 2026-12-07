@@ -738,16 +738,143 @@ export const handleError = evlogHooks.handleError`)
     expect(plan.manual.filter(step => step.file === hooks)).toEqual([])
   })
 
-  it('asks evlog hooks that ignore the config to read it', async () => {
+  it.each([
+    { shape: 'no config', source: `import { createEvlogHooks } from 'evlog/sveltekit'\n\nexport const { handle, handleError } = createEvlogHooks()\n` },
+    { shape: 'the config only in a comment', source: `import { createEvlogHooks } from 'evlog/sveltekit'\n\n// TODO: use evlog.config\nexport const { handle, handleError } = createEvlogHooks()\n` },
+    { shape: 'the config imported and only re-exported', source: `import { createEvlogHooks } from 'evlog/sveltekit'\nimport config from '../evlog.config'\n\nexport { config }\nexport const { handle, handleError } = createEvlogHooks()\n` },
+  ])('asks evlog hooks that ignore the config to read it, with $shape', async ({ source }) => {
+    const jsHooks = join('src', 'hooks.server.js')
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.js': source })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.actions.map(a => a.relative)).not.toContain(jsHooks)
+    expect(plan.manual.map(step => step.title)).toContain(`Read evlog.config.ts in ${jsHooks}`)
+  })
+
+  it('stays quiet about the config when createEvlogHooks reads it through a const', async () => {
     const root = await project({
       'package.json': '{"name":"web"}',
-      'src/hooks.server.js': `import { createEvlogHooks } from 'evlog/sveltekit'\n\nexport const { handle, handleError } = createEvlogHooks()\n`,
+      'src/hooks.server.ts': `import { toMiddlewareOptions } from 'evlog'\nimport { createEvlogHooks } from 'evlog/sveltekit'\nimport config from '../evlog.config'\n\nconst options = toMiddlewareOptions(config)\n\nexport const { handle, handleError } = createEvlogHooks(options)\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.manual.filter(step => step.file === hooks)).toEqual([])
+  })
+
+  it.each([
+    { shape: 'a call that may drop the factory', source: `import { createEvlogHooks } from 'evlog/sveltekit'\n\nconst takeLast = (...handles) => handles.at(-1)\nconst appHandle = ({ event, resolve }) => resolve(event)\n\nexport const handle = takeLast(createEvlogHooks, appHandle)\n` },
+    { shape: 'a let reassigned later', source: `import { createEvlogHooks } from 'evlog/sveltekit'\n\nconst evlogHooks = createEvlogHooks()\n\nexport let handle = evlogHooks.handle\nhandle = ({ event, resolve }) => resolve(event)\n` },
+    { shape: 'a sequence() that is not Kit\'s', source: `import { createEvlogHooks } from 'evlog/sveltekit'\n\nconst evlogHooks = createEvlogHooks()\nconst sequence = (...handles) => handles.at(-1)\n\nexport const handle = sequence(evlogHooks.handle, ({ event, resolve }) => resolve(event))\n` },
+  ])('hands back the steps to paste when evlog\'s handle is $shape', async ({ source }) => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.ts': source })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.actions.map(a => a.relative)).not.toContain(hooks)
+    expect(plan.manual.map(step => step.title)).toContain(`Add the evlog hooks to ${hooks}`)
+  })
+
+  it('asks for the handleError wrapper next to an evlog handle under another name', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `import { createEvlogHooks } from 'evlog/sveltekit'\nimport config from '../evlog.config'\n\nconst hooks = createEvlogHooks(config)\n\nexport const handle = hooks.handle\nexport const handleError = () => ({ message: 'Whoops!' })\n`,
     })
 
     const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
 
     expect(plan.actions.map(a => a.relative)).not.toContain(hooks)
-    expect(plan.manual.map(step => step.title)).toContain(`Read evlog.config.ts in ${join('src', 'hooks.server.js')}`)
+    expect(plan.manual.map(step => step.title)).toEqual([`Send your handleError through evlog in ${hooks}`])
+  })
+
+  it('changes nothing on a second run over hooks whose handleError it wrapped', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `export const handle = ({ event, resolve }) => resolve(event)\n\nexport const handleError = () => ({ message: 'Whoops!' })\n`,
+    })
+    const input = { root, framework: 'sveltekit' as const, service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 as const }
+    for (const file of (await planWiring(input)).actions) {
+      await mkdir(join(file.path, '..'), { recursive: true })
+      await writeFile(file.path, file.contents)
+    }
+
+    const second = await planWiring(input)
+
+    expect(second.actions).toEqual([])
+    expect(second.manual).toEqual([])
+  })
+
+  it('hands back the steps to paste when a top-level block declares a var the setup imports', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `if (globalThis.process) {\n  var config = {}\n}\n\nexport const handle = ({ event, resolve }) => resolve(event)\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.actions.map(a => a.relative)).not.toContain(hooks)
+    expect(plan.manual.find(step => step.file === hooks)?.reason).toContain('already declares config')
+  })
+
+  it.each([
+    { shape: 'a let in a top-level block', source: `if (globalThis.process) {\n  let config = {}\n}\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
+    { shape: 'a var inside a function', source: `function read() {\n  var config = {}\n  return config\n}\n\nexport const handle = ({ event, resolve }) => resolve(read() && event)\n` },
+  ])('wires hooks with $shape named like a setup import', async ({ source }) => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.ts': source })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, hooks).kind).toBe('patch')
+  })
+
+  it.each([
+    { shape: 'an existing evlogHooks', name: 'evlogHooks', source: `import { createEvlogHooks } from 'evlog/sveltekit'\n\nconst evlogHooks = createEvlogHooks()\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
+    { shape: 'a type-only sequence', name: 'sequence', source: `import { type sequence } from '@sveltejs/kit/hooks'\n\nexport const handle = ({ event, resolve }) => resolve(event)\n` },
+  ])('tells the user to replace $shape the snippet declares again', async ({ name, source }) => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.ts': source })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.manual.find(step => step.file === hooks)?.reason).toContain(`Replace your own ${name}, which the snippet declares`)
+  })
+
+  it('does not ask to replace the imports the snippet reuses', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `import { sequence } from '@sveltejs/kit/hooks'\nimport { createEvlogHooks } from 'evlog/sveltekit'\n\nexport const handle = sequence(({ event, resolve }) => resolve(event))\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.manual.find(step => step.file === hooks)?.reason).not.toContain('Replace')
+  })
+
+  it('hands back evlog\'s handle on its own when the file has no handle', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `function handleError() {\n  return { message: 'Whoops!' }\n}\n\nexport const reroute = () => handleError()\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    const snippet = plan.manual.find(step => step.title === `Add the evlog hooks to ${hooks}`)?.snippet
+    expect(snippet).toContain('export const handle = evlogHooks.handle')
+    expect(snippet).not.toContain('sequence')
+  })
+
+  it.each([
+    { shape: 'handleError', source: `export const handleErro\\u0072 = () => ({ message: 'Whoops!' })\n`, renamed: 'const appHandleError = ' },
+    { shape: 'a typed handleError', source: `import type { HandleServerError } from '@sveltejs/kit'\n\nexport const handleErro\\u0072: HandleServerError = () => ({ message: 'Whoops!' })\n`, renamed: 'const appHandleError: HandleServerError = ' },
+    { shape: 'handle', source: `export function handl\\u0065({ event, resolve }) {\n  return resolve(event)\n}\n`, renamed: 'function appHandle({ event, resolve })' },
+  ])('renames $shape written with a unicode escape', async ({ source, renamed }) => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/hooks.server.ts': source })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    const { contents } = action(plan, hooks)
+    expect(contents).toContain(renamed)
+    expect(parseSource('hooks.server.ts', contents)?.errors).toEqual([])
   })
 
   it('finds hooks written as a directory index, which SvelteKit resolves too', async () => {

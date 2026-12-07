@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import type { BindingPattern, Expression, Node, Program, TSModuleDeclaration, TSPropertySignature, TSSignature } from 'oxc-parser'
+import type { BindingPattern, Expression, Node, Program, TSModuleDeclaration, TSPropertySignature, TSSignature, VariableDeclaration } from 'oxc-parser'
 import type { ConfigFile, Splice } from '../../init/edit'
 import { addImport, applySplices, importsEnd, indentUnit, readConfig } from '../../init/edit'
 import type { ManualStep, WiringInput, WiringPlan } from '../../init/wiring'
@@ -119,6 +119,8 @@ interface RenamableExport {
   exportStart: number
   declarationStart: number
   nameStart: number
+  /** Where the name ends in the source, which differs from its length for a name with an escape. */
+  nameEnd: number
 }
 
 interface HooksShape {
@@ -130,7 +132,6 @@ interface HooksShape {
   handleError: RenamableExport | 'manual' | null
   /** Whether `sequence` is bound to Kit's. */
   kitSequence: boolean
-  bindings: Set<string>
 }
 
 function bindingNames(pattern: BindingPattern, names: Set<string>): void {
@@ -144,13 +145,39 @@ function bindingNames(pattern: BindingPattern, names: Set<string>): void {
   }
 }
 
+/** Every name the module scope binds, including a `var` in a top-level block, which hoists out of it. */
+function moduleBindings(program: Program): Set<string> {
+  const names = new Set<string>()
+  const functions: Node[] = []
+  const vars: VariableDeclaration[] = []
+  for (const statement of program.body) {
+    if (statement.type === 'ImportDeclaration') {
+      statement.specifiers.forEach(specifier => names.add(specifier.local.name))
+      continue
+    }
+    const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement
+    if ((declaration?.type === 'FunctionDeclaration' || declaration?.type === 'TSDeclareFunction' || declaration?.type === 'ClassDeclaration' || declaration?.type === 'TSEnumDeclaration') && declaration.id) names.add(declaration.id.name)
+    if (declaration?.type === 'TSModuleDeclaration' && declaration.id.type === 'Identifier') names.add(declaration.id.name)
+    if (declaration?.type === 'VariableDeclaration') declaration.declarations.forEach(declarator => bindingNames(declarator.id, names))
+    walkAst(statement, (child) => {
+      if (child.type === 'FunctionDeclaration' || child.type === 'FunctionExpression' || child.type === 'ArrowFunctionExpression' || child.type === 'StaticBlock') functions.push(child)
+      if (child.type === 'VariableDeclaration' && child.kind === 'var') vars.push(child)
+    })
+  }
+  for (const declaration of vars) {
+    if (functions.some(scope => scope.start < declaration.start && declaration.end <= scope.end)) continue
+    declaration.declarations.forEach(declarator => bindingNames(declarator.id, names))
+  }
+  return names
+}
+
 /**
  * What a hooks file exports, or `null` when its `handle` is a shape a splice
  * cannot wrap: an overloaded function, an `export { handle }`, a re-export,
  * an import below other code.
  */
 function readHooks(program: Program): HooksShape | null {
-  const shape: HooksShape = { handle: null, handleFunction: null, handleError: null, kitSequence: false, bindings: new Set() }
+  const shape: HooksShape = { handle: null, handleFunction: null, handleError: null, kitSequence: false }
   let pastImports = false
 
   for (const statement of program.body) {
@@ -158,7 +185,6 @@ function readHooks(program: Program): HooksShape | null {
       // The setup goes after the last import, which would put it below code that uses evlogHooks.
       if (pastImports) return null
       for (const specifier of statement.specifiers) {
-        shape.bindings.add(specifier.local.name)
         if (statement.source.value === KIT_HOOKS && statement.importKind !== 'type' && specifier.type === 'ImportSpecifier' && specifier.importKind !== 'type' && specifier.local.name === 'sequence') {
           const { imported } = specifier
           shape.kitSequence = (imported.type === 'Identifier' ? imported.name : imported.value) === 'sequence'
@@ -182,10 +208,9 @@ function readHooks(program: Program): HooksShape | null {
     if (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'TSDeclareFunction' || declaration?.type === 'ClassDeclaration') {
       const name = declaration.id?.name
       if (!name) continue
-      shape.bindings.add(name)
       // An overload signature or a second declaration leaves nothing single to rename.
       const single = declaration.type === 'FunctionDeclaration' && declaration.id
-        ? { exportStart: statement.start, declarationStart: declaration.start, nameStart: declaration.id.start }
+        ? { exportStart: statement.start, declarationStart: declaration.start, nameStart: declaration.id.start, nameEnd: declaration.id.end }
         : null
       if (exported && name === 'handle') {
         if (shape.handleFunction || !single) return null
@@ -193,18 +218,15 @@ function readHooks(program: Program): HooksShape | null {
       }
       if (exported && name === 'handleError') shape.handleError = !shape.handleError && single ? single : 'manual'
     }
-    if (declaration?.type === 'TSEnumDeclaration') shape.bindings.add(declaration.id.name)
-    if (declaration?.type === 'TSModuleDeclaration' && declaration.id.type === 'Identifier') shape.bindings.add(declaration.id.name)
-    if (declaration?.type === 'VariableDeclaration') {
+    if (exported && declaration?.type === 'VariableDeclaration') {
       for (const declarator of declaration.declarations) {
         const names = new Set<string>()
         bindingNames(declarator.id, names)
-        names.forEach(name => shape.bindings.add(name))
-        if (!exported) continue
         if (names.has('handleError')) {
+          const { id } = declarator
           // Un-exporting a declaration with more than one declarator would un-export the others too.
-          shape.handleError = !shape.handleError && declaration.kind === 'const' && declaration.declarations.length === 1 && declarator.id.type === 'Identifier'
-            ? { exportStart: statement.start, declarationStart: declaration.start, nameStart: declarator.id.start }
+          shape.handleError = !shape.handleError && declaration.kind === 'const' && declaration.declarations.length === 1 && id.type === 'Identifier'
+            ? { exportStart: statement.start, declarationStart: declaration.start, nameStart: id.start, nameEnd: id.typeAnnotation?.start ?? id.end }
             : 'manual'
         }
         if (!names.has('handle')) continue
@@ -221,35 +243,101 @@ function readHooks(program: Program): HooksShape | null {
   return shape
 }
 
-/** Whether the exported `handle` is built from one of `evlogNames`, the `createEvlogHooks` and `evlog` imported from `evlog/sveltekit`. */
-function runsEvlog(program: Program, evlogNames: string[]): boolean {
-  const derived = new Set(evlogNames)
-  const uses = (node: Node) => {
-    let found = false
-    walkAst(node, (child, parent) => {
-      if (child.type === 'Identifier' && derived.has(child.name) && !(parent?.type === 'MemberExpression' && !parent.computed && parent.property === child)) found = true
-    })
-    return found
+type EvlogValue = 'hooks' | 'handle' | 'handleError'
+
+const EVLOG_FACTORIES = new Map<string, EvlogValue>([['createEvlogHooks', 'hooks'], ['evlog', 'handle'], ['evlogHandleError', 'handleError']])
+
+const CONFIG_SOURCE = /(?:^|\/)evlog\.config(?:\.[cm]?[jt]s)?$/
+
+interface EvlogUse {
+  /** The exported `handle` is a `const` holding evlog's, alone or in Kit's `sequence()`. */
+  handle: boolean
+  /** The file exports a `handleError` and reaches evlog's nowhere. */
+  ownHandleError: boolean
+  /** A `createEvlogHooks()` or `evlog()` call is passed the default export of `evlog.config`. */
+  readsConfig: boolean
+}
+
+function references(node: Node, names: Set<string>): boolean {
+  let found = false
+  walkAst(node, (child, parent) => {
+    if (child.type === 'Identifier' && names.has(child.name) && !(parent?.type === 'MemberExpression' && !parent.computed && parent.property === child)) found = true
+  })
+  return found
+}
+
+/** Follows only the forms `init` writes or documents, so a handle built any other way gets the steps to paste. */
+function evlogUse(program: Program): EvlogUse {
+  const factories = new Map<string, EvlogValue>()
+  const sequences = new Set<string>()
+  const configs = new Set<string>()
+  const values = new Map<string, EvlogValue>()
+  const exportedLocals = new Map<string, string>()
+
+  const valueOf = (node: Node): EvlogValue | null => {
+    let value = node
+    while (value.type === 'ParenthesizedExpression' || value.type === 'TSAsExpression' || value.type === 'TSSatisfiesExpression' || value.type === 'TSNonNullExpression') value = value.expression
+    if (value.type === 'Identifier') return values.get(value.name) ?? null
+    if (value.type === 'MemberExpression' && !value.computed && value.property.type === 'Identifier' && ['handle', 'handleError'].includes(value.property.name) && valueOf(value.object) === 'hooks') {
+      return value.property.name as EvlogValue
+    }
+    if (value.type !== 'CallExpression' || value.callee.type !== 'Identifier') return null
+    if (sequences.has(value.callee.name)) return value.arguments.some(argument => valueOf(argument) === 'handle') ? 'handle' : null
+    return factories.get(value.callee.name) ?? null
   }
-  let wired = false
+
   for (const statement of program.body) {
+    if (statement.type === 'ImportDeclaration') {
+      if (statement.importKind === 'type') continue
+      for (const specifier of statement.specifiers) {
+        if (specifier.type === 'ImportNamespaceSpecifier' || (specifier.type === 'ImportSpecifier' && specifier.importKind === 'type')) continue
+        const imported = specifier.type === 'ImportDefaultSpecifier' ? 'default' : specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value
+        const factory = statement.source.value === 'evlog/sveltekit' ? EVLOG_FACTORIES.get(imported) : undefined
+        if (factory) factories.set(specifier.local.name, factory)
+        if (statement.source.value === KIT_HOOKS && imported === 'sequence') sequences.add(specifier.local.name)
+        if (imported === 'default' && CONFIG_SOURCE.test(statement.source.value)) configs.add(specifier.local.name)
+      }
+      continue
+    }
     const exported = statement.type === 'ExportNamedDeclaration'
     const declaration = exported ? statement.declaration : statement
-    if (declaration?.type === 'VariableDeclaration') {
-      for (const declarator of declaration.declarations) {
-        if (!declarator.init || !uses(declarator.init)) continue
-        const names = new Set<string>()
-        bindingNames(declarator.id, names)
-        names.forEach(name => derived.add(name))
-        if (exported && names.has('handle')) wired = true
+    if (exported) {
+      for (const specifier of statement.source ? [] : statement.specifiers) {
+        if (specifier.local.type === 'Identifier') exportedLocals.set(specifier.exported.type === 'Literal' ? specifier.exported.value : specifier.exported.name, specifier.local.name)
       }
     }
-    if (exported && !statement.source) {
-      wired ||= statement.specifiers.some(specifier => (specifier.exported.type === 'Literal' ? specifier.exported.value : specifier.exported.name) === 'handle'
-        && specifier.local.type === 'Identifier' && derived.has(specifier.local.name))
+    if (exported && (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration') && declaration.id) exportedLocals.set(declaration.id.name, declaration.id.name)
+    if (declaration?.type !== 'VariableDeclaration') continue
+    for (const { id, init } of declaration.declarations) {
+      const names = new Set<string>()
+      bindingNames(id, names)
+      if (exported) names.forEach(name => exportedLocals.set(name, name))
+      // A `let` reassigned later could stop holding evlog's.
+      if (declaration.kind !== 'const' || !init) continue
+      if (references(init, configs)) names.forEach(name => configs.add(name))
+      const value = valueOf(init)
+      if (id.type === 'Identifier' && value) values.set(id.name, value)
+      if (id.type !== 'ObjectPattern' || value !== 'hooks') continue
+      for (const property of id.properties) {
+        if (property.type === 'Property' && !property.computed && property.key.type === 'Identifier' && ['handle', 'handleError'].includes(property.key.name) && property.value.type === 'Identifier') {
+          values.set(property.value.name, property.key.name as EvlogValue)
+        }
+      }
     }
   }
-  return wired
+
+  let reachesHandleError = false
+  let readsConfig = false
+  walkAst(program, (node) => {
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && factories.has(node.callee.name) && node.arguments.some(argument => references(argument, configs))) readsConfig = true
+    if ((node.type === 'Identifier' || node.type === 'MemberExpression' || node.type === 'CallExpression') && valueOf(node) === 'handleError') reachesHandleError = true
+  })
+  const handle = exportedLocals.get('handle')
+  return {
+    handle: !!handle && values.get(handle) === 'handle',
+    ownHandleError: exportedLocals.has('handleError') && !reachesHandleError,
+    readsConfig,
+  }
 }
 
 function identifierCount(node: Node, name: string): number {
@@ -261,10 +349,10 @@ function identifierCount(node: Node, name: string): number {
 }
 
 /** Yours stays where it is under the new name, no longer exported, so it is typed on its own as before. */
-function renameSplices({ exportStart, declarationStart, nameStart }: RenamableExport, name: string, rename: string): Splice[] {
+function renameSplices({ exportStart, declarationStart, nameStart, nameEnd }: RenamableExport, rename: string): Splice[] {
   return [
     { at: exportStart, end: declarationStart, text: '' },
-    { at: nameStart, end: nameStart + name.length, text: rename },
+    { at: nameStart, end: nameEnd, text: rename },
   ]
 }
 
@@ -319,7 +407,7 @@ function hooksPatch({ path, source, program }: ConfigFile, shape: HooksShape, co
     splices.push(...handleSplices(source, shape.handle, shape.kitSequence))
     if (!shape.kitSequence) imports.unshift(`import { sequence } from '${KIT_HOOKS}'`)
   } else if (shape.handleFunction) {
-    splices.push(...renameSplices(shape.handleFunction, 'handle', 'appHandle'))
+    splices.push(...renameSplices(shape.handleFunction, 'appHandle'))
     if (!shape.kitSequence) imports.unshift(`import { sequence } from '${KIT_HOOKS}'`)
     exports.push(`export const handle = sequence(evlogHooks.handle, appHandle)${semi}`)
   } else {
@@ -330,7 +418,7 @@ function hooksPatch({ path, source, program }: ConfigFile, shape: HooksShape, co
   // Always terminated: in a file without semicolons, code below starting with `[` or `(` would continue the call.
   let setup = `initLogger(toLoggerConfig(config))${semi}\n\nconst evlogHooks = createEvlogHooks(toMiddlewareOptions(config));`
   if (shape.handleError && shape.handleError !== 'manual') {
-    splices.push(...renameSplices(shape.handleError, 'handleError', 'appHandleError'))
+    splices.push(...renameSplices(shape.handleError, 'appHandleError'))
     setup += `\n\n${withEvlogErrors(path.endsWith('.ts'), semi, indentUnit(source))}`
     exports.push(`export const handleError = withEvlogErrors(appHandleError)${semi}`)
   }
@@ -358,20 +446,25 @@ function valueImports(program: Program): Set<string> {
 }
 
 /**
- * `hasHandleError` leaves evlog's out, since the file's own gets the wrapper step instead. `localHandle` is
- * a `handle` the file declares without exporting, which the exported one would declare a second time.
+ * `hasHandleError` leaves evlog's out, since the file's own gets the wrapper step instead. A `local` handle is
+ * one the file declares without exporting, which the exported one would declare a second time.
  */
-function sequenceStep(hooksRelative: string, configImport: string, reason: string, { hasHandleError, localHandle, imported }: { hasHandleError: boolean, localHandle: boolean, imported: Set<string> }): ManualStep {
-  const missing = (source: string, names: string[]) => {
-    const left = names.filter(name => !imported.has(`${source} ${name} as ${name}`))
-    return left.length > 0 ? [`import { ${left.join(', ')} } from '${source}'`] : []
-  }
-  const imports = [
-    ...missing(KIT_HOOKS, ['sequence']),
-    ...missing('evlog', ['initLogger', 'toLoggerConfig', 'toMiddlewareOptions']),
-    ...missing('evlog/sveltekit', ['createEvlogHooks']),
-    ...imported.has(`${configImport} default as config`) ? [] : [`import config from '${configImport}'`],
+function sequenceStep(hooksRelative: string, configImport: string, reason: string, { hasHandleError, handle, imported, bindings }: { hasHandleError: boolean, handle: 'exported' | 'local' | 'none', imported: Set<string>, bindings: Set<string> }): ManualStep {
+  const missing = (source: string, names: string[]): [string, string[]] => [source, names.filter(name => !imported.has(`${source} ${name} as ${name}`))]
+  const groups = [
+    missing(KIT_HOOKS, handle === 'none' ? [] : ['sequence']),
+    missing('evlog', ['initLogger', 'toLoggerConfig', 'toMiddlewareOptions']),
+    missing('evlog/sveltekit', ['createEvlogHooks']),
   ]
+  const config = imported.has(`${configImport} default as config`) ? [] : ['config']
+  const imports = [
+    ...groups.flatMap(([source, names]) => names.length > 0 ? [`import { ${names.join(', ')} } from '${source}'`] : []),
+    ...config.map(() => `import config from '${configImport}'`),
+  ]
+  const redeclared = [...groups.flatMap(([, names]) => names), ...config, 'evlogHooks'].filter(name => bindings.has(name))
+  const exported = handle === 'none'
+    ? 'export const handle = evlogHooks.handle'
+    : `export const handle = sequence(evlogHooks.handle, ${handle === 'local' ? 'appHandle) // your handle, renamed' : 'yourHandle)'}`
   return {
     title: `Add the evlog hooks to ${hooksRelative}`,
     file: hooksRelative,
@@ -379,8 +472,12 @@ function sequenceStep(hooksRelative: string, configImport: string, reason: strin
 
 const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
 
-export const handle = sequence(evlogHooks.handle, ${localHandle ? 'appHandle) // your handle, renamed' : 'yourHandle)'}${hasHandleError ? '' : '\nexport const handleError = evlogHooks.handleError'}`,
-    reason: `${reason}. Put evlog's handle first so the handles after it see event.locals.log`,
+${exported}${hasHandleError ? '' : '\nexport const handleError = evlogHooks.handleError'}`,
+    reason: [
+      reason,
+      ...handle === 'none' ? [] : ['Put evlog\'s handle first so the handles after it see event.locals.log'],
+      ...redeclared.length > 0 ? [`Replace your own ${redeclared.join(', ')}, which the snippet declares`] : [],
+    ].join('. '),
   }
 }
 
@@ -416,9 +513,10 @@ export default function planSvelteKit(input: WiringInput): WiringPlan {
     const file = readConfig(hooks)
     const evlogNames = file?.program.body.flatMap(statement => statement.type === 'ImportDeclaration' && statement.source.value === 'evlog/sveltekit' ? statement.specifiers : [])
       .flatMap(specifier => specifier.type === 'ImportSpecifier' && ['evlog', 'createEvlogHooks'].includes(specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value) ? [specifier.local.name] : []) ?? []
-    if (file && evlogNames.length > 0 && runsEvlog(file.program, evlogNames)) {
+    const use = file ? evlogUse(file.program) : null
+    if (use?.handle) {
       plan.already.push(`${hooksRelative} already exists`)
-      if (!source.includes('evlog.config')) {
+      if (!use.readsConfig) {
         plan.manual.push({
           title: `Read evlog.config.ts in ${hooksRelative}`,
           file: hooksRelative,
@@ -430,30 +528,31 @@ initLogger(toLoggerConfig(config))
           reason: `${hooksRelative} does not import the config, so the settings in it do not reach the app`,
         })
       }
-      // A file `init` spliced earlier, whose own handleError still bypasses evlog.
-      if (source.includes('evlogHooks') && !source.includes('evlogHooks.handleError')) plan.manual.push(handleErrorStep(hooksRelative))
+      if (use.ownHandleError) plan.manual.push(handleErrorStep(hooksRelative))
     } else {
       const shape = file ? readHooks(file.program) : null
-      const taken = shape ? SPLICED_NAMES.filter(name => shape.bindings.has(name)) : []
-      if ((shape?.handle || shape?.handleFunction) && !shape.kitSequence && shape.bindings.has('sequence')) taken.push('sequence')
-      if (shape?.handleFunction && shape.bindings.has('appHandle')) taken.push('appHandle')
+      const bindings = file ? moduleBindings(file.program) : new Set<string>()
+      const taken = shape ? SPLICED_NAMES.filter(name => bindings.has(name)) : []
+      if ((shape?.handle || shape?.handleFunction) && !shape.kitSequence && bindings.has('sequence')) taken.push('sequence')
+      if (shape?.handleFunction && bindings.has('appHandle')) taken.push('appHandle')
       // A local the file does not export, which `export const handle` / `handleError` would declare a second time.
-      if (shape && !shape.handle && !shape.handleFunction && shape.bindings.has('handle')) taken.push('handle')
-      if (shape && !shape.handleError && shape.bindings.has('handleError')) taken.push('handleError')
+      if (shape && !shape.handle && !shape.handleFunction && bindings.has('handle')) taken.push('handle')
+      if (shape && !shape.handleError && bindings.has('handleError')) taken.push('handleError')
 
       // The setup would import createEvlogHooks a second time.
       if (!file || !shape || evlogNames.length > 0 || taken.length > 0) {
         const reason = !file
           ? `${hooksRelative} could not be parsed`
           : evlogNames.length > 0
-            ? `${hooksRelative} imports evlog/sveltekit, but its handle does not use it`
+            ? `${hooksRelative} imports evlog/sveltekit, but init cannot tell that its exported handle runs it`
             : shape ? `${hooksRelative} already declares ${taken.join(', ')}` : `${hooksRelative} exports handle in a shape that cannot be wrapped in place`
         const hasHandleError = shape
-          ? !!shape.handleError || shape.bindings.has('handleError')
+          ? !!shape.handleError || bindings.has('handleError')
           : file ? identifierCount(file.program, 'handleError') > 0 : /\bhandleError\b/.test(source)
         plan.already.push(`${hooksRelative} already exists`)
         const imported = file ? valueImports(file.program) : new Set<string>()
-        plan.manual.push(sequenceStep(hooksRelative, configImport, reason, { hasHandleError, localHandle: taken.includes('handle'), imported }))
+        const handle = !shape || shape.handle || shape.handleFunction ? 'exported' : bindings.has('handle') ? 'local' : 'none'
+        plan.manual.push(sequenceStep(hooksRelative, configImport, reason, { hasHandleError, handle, imported, bindings }))
         if (hasHandleError) plan.manual.push(handleErrorStep(hooksRelative))
       } else {
         plan.actions.push({ path: hooks, relative: hooksRelative, kind: 'patch', contents: hooksPatch(file, shape, configImport) })
