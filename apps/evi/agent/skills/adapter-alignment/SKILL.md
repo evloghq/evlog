@@ -58,4 +58,4 @@ Then post one line per adapter to the thread: aligned, or the PR and issue links
 
 ## When nothing is warranted
 
-Both adapters match their client and use every provider feature evlog can feed: move the two pins in one `docs:` PR and say so in one line. Never invent a mismatch or a gap, never file an issue to record that an adapter is aligned, and never open a PR that only touches the pin table alongside a code change.
+Both adapters match their client and use every provider feature evlog can feed: move the two pins in one `docs:` PR and finish the board task with its link; post nothing in the thread. Never invent a mismatch or a gap, never file an issue to record that an adapter is aligned, and never open a PR that only touches the pin table alongside a code change.

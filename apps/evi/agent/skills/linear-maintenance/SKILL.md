@@ -1,6 +1,6 @@
 ---
 name: linear-maintenance
-description: "Bi-weekly housekeeping pass over the evlog team's Linear backlog: labels, projects, priorities, stale triage, work that is done but still open, and anything misfiled next to its siblings. Applies the mechanically verifiable fixes and surfaces the rest as decisions. Load this when the linear-maintenance schedule fires, or when a maintainer asks for a Linear clean-up, a backlog pass, or a triage consistency check."
+description: "Monthly housekeeping pass over the evlog team's Linear backlog: labels, projects, priorities, stale triage, work that is done but still open, and anything misfiled next to its siblings. Applies the mechanically verifiable fixes and surfaces the rest as decisions. Load this when the linear-maintenance schedule fires (monthly), or when a maintainer asks for a Linear clean-up, a backlog pass, or a triage consistency check."
 ---
 
 # Linear maintenance
@@ -81,5 +81,5 @@ report back to confirm it.
   unilaterally.
 
 Never invent a fix to fill the run, and never report a lens as clean when it
-ran and found nothing of note. A quiet pass is a real result: one line saying
-so.
+ran and found nothing of note. A quiet pass is a real result: finish the board
+task as `abandoned` saying so, and post nothing in the thread.

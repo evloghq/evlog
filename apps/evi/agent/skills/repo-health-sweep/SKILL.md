@@ -1,13 +1,13 @@
 ---
 name: repo-health-sweep
-description: Twice-weekly simplification audit of the evlog repository and Evi's own communication, run in bounded cohorts. Removes, dedupes and clarifies, opens one ready PR per batch of same-kind fixes (at most three per run), and records rejected findings so later runs go deeper. Load this when the repo-health-sweep schedule fires, or when a maintainer asks for repository simplification, an unslop pass, or a clarity audit.
+description: Simplification audit, every third week in the maintenance rotation, of the evlog repository and Evi's own communication, run in bounded cohorts. Removes, dedupes and clarifies, opens one ready PR per batch of same-kind fixes (at most three per run), and records rejected findings so later runs go deeper. Load this when the maintenance schedule runs the sweep, or when a maintainer asks for repository simplification, an unslop pass, or a clarity audit.
 ---
 
 # Repo health sweep
 
 This pass makes the repository easier to understand without changing what it means. It is not a search for short code at any cost. A smaller implementation that hides a protocol constraint, changes public behavior, or moves complexity elsewhere is worse. A comment that is shorter but no clearer is not a win either; the goal is that a reader stops re-reading.
 
-The pass runs twice a week. Each run reviews bounded cohorts, not the whole tree. Coverage is kept in a compact ledger, `apps/evi/agent/ledgers/repo-health-sweep.md`, so the next run reaches code the previous one did not. The ledger stays small however many runs happen: past runs go to an archive and rejected findings go to a searchable file, and neither is read by default.
+The pass runs every third week, in turn with the content pass and the self-review. Each run reviews bounded cohorts, not the whole tree. Coverage is kept in a compact ledger, `apps/evi/agent/ledgers/repo-health-sweep.md`, so the next run reaches code the previous one did not. The ledger stays small however many runs happen: past runs go to an archive and rejected findings go to a searchable file, and neither is read by default.
 
 ## What counts
 
@@ -226,4 +226,4 @@ Useful eval coverage includes:
 
 ## When nothing survives
 
-Record the cohorts in the compact ledger and the run in the archive, add any rejected candidates to the rejected file, then say the lenses ran and nothing warranted a change. A clean cohort advances coverage. Never invent a finding to fill the run.
+Record the cohorts in the compact ledger and the run in the archive, add any rejected candidates to the rejected file, then finish the board task as `abandoned` saying the lenses ran and nothing warranted a change, and post nothing in the thread. A clean cohort advances coverage. Never invent a finding to fill the run.
