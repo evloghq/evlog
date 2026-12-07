@@ -145,6 +145,18 @@ describe('sentry adapter', () => {
       expect(result.attributes?.meta).toEqual({ value: '{}', type: 'string' })
     })
 
+    it('keeps the configured environment and release over flattened event fields', () => {
+      const event = createTestEvent({ sentry: { environment: 'staging', release: '0.0.1' } })
+      const result = toSentryLog(event, {
+        dsn: 'https://public@o0.ingest.sentry.io/123',
+        environment: 'production',
+        release: '1.2.3',
+      })
+
+      expect(result.attributes?.['sentry.environment']).toEqual({ value: 'production', type: 'string' })
+      expect(result.attributes?.['sentry.release']).toEqual({ value: '1.2.3', type: 'string' })
+    })
+
     it('includes custom tags from config as attributes', () => {
       const event = createTestEvent()
       const result = toSentryLog(event, {

@@ -228,16 +228,6 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
 
   const attributes: Record<string, SentryAttributeValue> = {}
 
-  const env = config.environment ?? environment
-  if (env) {
-    attributes['sentry.environment'] = { value: env, type: 'string' }
-  }
-
-  const rel = config.release ?? version
-  if (typeof rel === 'string' && rel.length > 0) {
-    attributes['sentry.release'] = { value: rel, type: 'string' }
-  }
-
   attributes['service'] = { value: service, type: 'string' }
 
   if (config.tags) {
@@ -250,6 +240,16 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
     if (key === 'traceId' || key === 'spanId') continue
     if (value === undefined || value === null) continue
     attributes[key] = toAttributeValue(value)
+  }
+
+  const env = config.environment ?? environment
+  if (env) {
+    attributes['sentry.environment'] = { value: env, type: 'string' }
+  }
+
+  const rel = config.release ?? version
+  if (typeof rel === 'string' && rel.length > 0) {
+    attributes['sentry.release'] = { value: rel, type: 'string' }
   }
 
   const userId = getUserId(event)
