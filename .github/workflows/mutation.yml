@@ -2,8 +2,9 @@ name: mutation
 
 on:
   schedule:
-    # Run every Monday at 04:00 UTC. Stryker is slow (~5-15min on CI),
-    # so we keep it out of the default PR pipeline.
+    # Every Monday at 04:00 UTC. A full run of the 4,000 core mutants takes
+    # about two hours on four cores, so it stays out of the PR pipeline and
+    # reruns only the mutants whose code or tests changed (incremental).
     - cron: '0 4 * * 1'
   workflow_dispatch:
 
@@ -13,7 +14,7 @@ permissions:
 jobs:
   mutate:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,8 +24,22 @@ jobs:
         run: pnpm run dev:prepare
       - name: Build package
         run: pnpm run build:package
+      # Stryker reuses the result of every mutant whose code and covering
+      # tests are unchanged since this file was written.
+      - name: Restore incremental results
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/evlog/reports/stryker-incremental.json
+          key: stryker-incremental-${{ github.run_id }}
+          restore-keys: stryker-incremental-
       - name: Mutate
-        run: pnpm --filter evlog run mutate
+        run: pnpm --filter evlog run mutate --incremental
+      - name: Save incremental results
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/evlog/reports/stryker-incremental.json
+          key: stryker-incremental-${{ github.run_id }}
       - name: Upload Stryker report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
