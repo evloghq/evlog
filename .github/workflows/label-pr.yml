@@ -6,6 +6,8 @@ on:
       - opened
       - reopened
       - edited
+      # pull_request skips a PR while it has a merge conflict, and the push that resolves it labels it.
+      - synchronize
     branches:
       - main
 

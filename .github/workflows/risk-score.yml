@@ -7,7 +7,8 @@ name: Risk score
 # pull_request, because GitHub blocks pull_request_target on public repositories
 # by default. Fork PRs get a read-only token there, so they get no score. The job
 # checks out scripts/risk-score from the default branch tip, not the PR's merge
-# commit, so a PR cannot change the rules that score it. Not
+# commit, so a PR's edits to the script do not change its score. A PR that
+# edits this workflow file can still change it. Not
 # pull_request.base.sha, which can predate the script on a PR that was never
 # rebased.
 
