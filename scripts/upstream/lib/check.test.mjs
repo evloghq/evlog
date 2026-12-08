@@ -65,6 +65,13 @@ describe('checkMarker', () => {
     expect(await checkMarker({ ...unset, quote: 'at most 100' }, rows, fakeIo(tree), { head: true })).toEqual({ status: 'pin-unset', to: 'HEAD', quoteFound: false })
   })
 
+  it('finds a quote in the JSDoc above the declaration', async () => {
+    const tree = { r2: { 'src/limit.ts': '/** at most 100 */\nexport const limit = 100' } }
+    const unset = { ...marker, file: 'packages/evlog/src/adapters/hyperdx.ts', package: '@hyperdx/node-logger' }
+    expect(await checkMarker({ ...unset, quote: 'at most 100' }, rows, fakeIo(tree))).toMatchObject({ quoteFound: true })
+    expect(await checkMarker({ ...unset, quote: 'at most 200' }, rows, fakeIo(tree))).toMatchObject({ quoteFound: false })
+  })
+
   it('pins a marker outside the drain adapters to the installed version, and an adapter to its row', async () => {
     const tree = { r1: { 'src/limit.ts': 'export const limit = 100' }, r2: { 'src/limit.ts': 'export const limit = 200' } }
     const integration = { ...marker, file: 'packages/evlog/src/better-auth/index.ts', package: 'better-auth' }

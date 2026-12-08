@@ -15,7 +15,8 @@ export function fingerprint(source, path, { symbol = null, pointer = null } = {}
   if (symbol) {
     const nodes = findDeclarations(ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true), symbol)
     if (nodes.length === 0) return { found: false, hash: null, text: null }
-    text = nodes.map(node => node.getText()).join('\n')
+    // The text keeps leading comments, where a quoted limit or rule often lives; the hash ignores them.
+    text = nodes.map(node => node.getFullText().trim()).join('\n')
     return { found: true, hash: hash(nodes.flatMap(tokens).join(' ')), text }
   }
   if (pointer) {
