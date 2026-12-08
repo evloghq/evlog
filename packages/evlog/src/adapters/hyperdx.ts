@@ -8,7 +8,7 @@ import { sendBatchToOTLP } from './otlp'
 /**
  * HyperDX cloud OTLP HTTP base URL.
  * @see https://hyperdx.io/docs/install/opentelemetry
- * @upstream https://hyperdx.io/docs/install/opentelemetry "Our OpenTelemetry HTTP endpoint is hosted at"
+ * @upstream https://hyperdx.io/docs/install/opentelemetry "Our OpenTelemetry HTTP endpoint is hosted at https://in-otel.hyperdx.io"
  */
 export const HYPERDX_DEFAULT_OTLP_HTTP_ENDPOINT = 'https://in-otel.hyperdx.io'
 

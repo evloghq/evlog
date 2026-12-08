@@ -43,14 +43,23 @@ export const locked = memo((pkg) => {
   return versions.sort(compareVersions).at(-1) ?? null
 })
 
+/** SemVer 2.0.0 precedence: build metadata is ignored, a prerelease sorts before its release. */
 export function compareVersions(a, b) {
-  const parts = v => v.split(/[.-]/).map(p => Number.isNaN(Number(p)) ? p : Number(p))
-  const [x, y] = [parts(a), parts(b)]
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    if (x[i] === y[i]) continue
-    if (x[i] === undefined) return 1
-    if (y[i] === undefined) return -1
-    return typeof x[i] === typeof y[i] ? (x[i] < y[i] ? -1 : 1) : (typeof x[i] === 'number' ? 1 : -1)
+  const parse = (v) => {
+    const [core, ...pre] = v.split('+')[0].split('-')
+    const ids = pre.length ? pre.join('-').split('.').map(id => /^\d+$/.test(id) ? Number(id) : id) : []
+    return { core: core.split('.').map(Number), ids }
+  }
+  const [x, y] = [parse(a), parse(b)]
+  for (let i = 0; i < 3; i++) if (x.core[i] !== y.core[i]) return x.core[i] < y.core[i] ? -1 : 1
+  if (!x.ids.length || !y.ids.length) return y.ids.length - x.ids.length
+  for (let i = 0; i < Math.max(x.ids.length, y.ids.length); i++) {
+    const [p, q] = [x.ids[i], y.ids[i]]
+    if (p === q) continue
+    if (p === undefined) return -1
+    if (q === undefined) return 1
+    if (typeof p !== typeof q) return typeof p === 'number' ? -1 : 1
+    return p < q ? -1 : 1
   }
   return 0
 }

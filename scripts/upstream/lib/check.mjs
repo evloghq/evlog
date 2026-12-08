@@ -33,14 +33,16 @@ export async function checkMarker(marker, rows, io, { head = false } = {}) {
   const read = async version => published
     ? io.published(marker.package, version, marker.path.slice('package/'.length))
     : io.file(repo, await refOf(version), marker.path)
+  const to = head && !published ? 'HEAD' : latest
   if (!pinned) {
-    // Nothing to compare yet, but a marker that points nowhere is wrong today.
-    const current = await read(latest)
-    const found = current !== null && fingerprint(current, marker.path, fragment).found
-    return { status: found ? (row ? 'pin-unset' : 'unpinned') : 'missing', to: latest }
+    // Nothing to compare yet, but a marker that points nowhere, or at text that is gone, is wrong today.
+    const current = await read(to)
+    const now = current === null ? { found: false } : fingerprint(current, marker.path, fragment)
+    const result = { status: now.found ? (row ? 'pin-unset' : 'unpinned') : 'missing', to }
+    if (now.found && marker.quote) result.quoteFound = now.text.includes(marker.quote)
+    return result
   }
   const from = pinned
-  const to = head && !published ? 'HEAD' : latest
   const range = { from, to }
 
   const before = await read(from)
@@ -69,7 +71,13 @@ export function unmarkedRows(rows, markers, scannedFiles) {
     && !markers.some(m => m.package === row.package && isAdapterFile(m.file, row)))
 }
 
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ' }
+// The markup and typography entities doc sites emit; a complete decoder would need a dependency.
+const ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ',
+  lsquo: '‘', rsquo: '’', sbquo: '‚', ldquo: '“', rdquo: '”', bdquo: '„',
+  ndash: '–', mdash: '—', hellip: '…', bull: '•', middot: '·', times: '×', rarr: '→', larr: '←',
+  laquo: '«', raquo: '»', copy: '©', reg: '®', trade: '™',
+}
 
 /** Visible text of an HTML page, with whitespace collapsed, for quote lookups. */
 export function pageText(html) {

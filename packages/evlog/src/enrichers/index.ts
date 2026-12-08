@@ -123,7 +123,11 @@ export function createUserAgentEnricher(options: EnricherOptions = {}): (ctx: En
  * Cloudflare headers — they are properties of `request.cf` which is not exposed as HTTP
  * headers. For full geo data on Cloudflare, write a custom enricher that reads `request.cf`
  * or use a Workers middleware to copy `cf` properties into custom headers.
- * @upstream https://vercel.com/docs/headers/request-headers "x-vercel-ip-country x-vercel-ip-country-region x-vercel-ip-city x-vercel-ip-latitude x-vercel-ip-longitude"
+ * @upstream https://vercel.com/docs/headers/request-headers "x-vercel-ip-country"
+ * @upstream https://vercel.com/docs/headers/request-headers "x-vercel-ip-country-region"
+ * @upstream https://vercel.com/docs/headers/request-headers "x-vercel-ip-city"
+ * @upstream https://vercel.com/docs/headers/request-headers "x-vercel-ip-latitude"
+ * @upstream https://vercel.com/docs/headers/request-headers "x-vercel-ip-longitude"
  * @upstream https://developers.cloudflare.com/fundamentals/reference/http-headers/ "CF-IPCountry"
  */
 export function createGeoEnricher(options: EnricherOptions = {}): (ctx: EnrichContext) => void {
