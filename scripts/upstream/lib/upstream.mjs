@@ -33,36 +33,10 @@ async function github(path) {
 const packument = memo(async pkg => JSON.parse(await text(`https://registry.npmjs.org/${encodeURIComponent(pkg)}`)))
 
 /**
- * Highest version of a package the workspace lockfile resolves, or null when no
- * importer installs it: the pin for code that follows a library evlog depends on.
+ * Version of a package whose upstream changes someone last reviewed, from
+ * `pins.json`, or null: the pin for markers outside the drain adapters.
  */
-export const locked = memo((pkg) => {
-  const lockfile = readFileSync(resolve(import.meta.dirname, '../../../pnpm-lock.yaml'), 'utf8')
-  const name = pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const versions = [...lockfile.matchAll(new RegExp(`^ {2}'?${name}@(\\d[^(:'\\s]*)`, 'gm'))].map(m => m[1])
-  return versions.sort(compareVersions).at(-1) ?? null
-})
-
-/** SemVer 2.0.0 precedence: build metadata is ignored, a prerelease sorts before its release. */
-export function compareVersions(a, b) {
-  const parse = (v) => {
-    const [core, ...pre] = v.split('+')[0].split('-')
-    const ids = pre.length ? pre.join('-').split('.').map(id => /^\d+$/.test(id) ? Number(id) : id) : []
-    return { core: core.split('.').map(Number), ids }
-  }
-  const [x, y] = [parse(a), parse(b)]
-  for (let i = 0; i < 3; i++) if (x.core[i] !== y.core[i]) return x.core[i] < y.core[i] ? -1 : 1
-  if (!x.ids.length || !y.ids.length) return y.ids.length - x.ids.length
-  for (let i = 0; i < Math.max(x.ids.length, y.ids.length); i++) {
-    const [p, q] = [x.ids[i], y.ids[i]]
-    if (p === q) continue
-    if (p === undefined) return -1
-    if (q === undefined) return 1
-    if (typeof p !== typeof q) return typeof p === 'number' ? -1 : 1
-    return p < q ? -1 : 1
-  }
-  return 0
-}
+export const pinned = memo(pkg => JSON.parse(readFileSync(resolve(import.meta.dirname, '../pins.json'), 'utf8'))[pkg] ?? null)
 
 /** GitHub `owner/repo` and latest version of an npm package. */
 export const npm = memo(async (pkg) => {

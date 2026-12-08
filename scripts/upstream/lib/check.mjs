@@ -5,9 +5,9 @@ import { fingerprint } from './fingerprint.mjs'
  * Compare what one marker follows at its pin against the latest release, or the
  * package's default branch when `head` is set. The pin is the adapter's row in
  * the alignment table when the marker sits in a drain adapter that names the
- * package, else the version the workspace lockfile installs.
+ * package, else the package's entry in `pins.json`.
  *
- * `io` does the lookups: `locked(pkg)` returns the installed version or null,
+ * `io` does the lookups: `pinned(pkg)` returns the stored pin or null,
  * `published(pkg, version, path)` returns a file of the npm tarball or null,
  * `doc(url)` returns page text or null, `npm(pkg)`
  * returns `{ repo, latest }`, `ref(pkg, version)` returns a git ref,
@@ -23,7 +23,7 @@ export async function checkMarker(marker, rows, io, { head = false } = {}) {
   }
 
   const row = rows.find(r => r.package === marker.package && isAdapterFile(marker.file, r))
-  const pinned = row ? row.pin?.version ?? null : io.locked(marker.package)
+  const pinned = row ? row.pin?.version ?? null : io.pinned(marker.package)
   const { repo, latest } = await io.npm(marker.package)
   const fragment = { symbol: marker.symbol, pointer: marker.pointer }
   // `package/<path>` is a file of the published tarball, for packages that publish no source to git.
@@ -38,7 +38,7 @@ export async function checkMarker(marker, rows, io, { head = false } = {}) {
     // Nothing to compare yet, but a marker that points nowhere, or at text that is gone, is wrong today.
     const current = await read(to)
     const now = current === null ? { found: false } : fingerprint(current, marker.path, fragment)
-    const result = { status: now.found ? (row ? 'pin-unset' : 'unpinned') : 'missing', to }
+    const result = { status: now.found ? 'pin-unset' : 'missing', to }
     if (now.found && marker.quote) result.quoteFound = now.text.includes(marker.quote)
     return result
   }

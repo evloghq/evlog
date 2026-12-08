@@ -28,7 +28,7 @@ An `@upstream` comment sits on the declaration that follows upstream, in a line 
 - A URL is a doc page. Only a quote can be checked on it: a whole page changes on every deploy of the provider's site.
 - `"quote"` must appear verbatim in the latest version. Copy it from the source, never from memory.
 
-The marker holds no version. In a drain adapter, the pin is the adapter's `Aligned to` cell in `.agents/skills/create-adapter/references/upstream-alignment.md`, and moves for the whole adapter once an alignment run has given every difference a destination: evlog does not install those clients. Anywhere else, the pin is the highest version of the package in `pnpm-lock.yaml`, and moves when the dependency is bumped.
+The marker holds no version. In a drain adapter, the pin is the adapter's `Aligned to` cell in `.agents/skills/create-adapter/references/upstream-alignment.md`, and moves for the whole adapter once an alignment run has given every difference a destination: evlog does not install those clients. Anywhere else, the pin is the package's entry in `pins.json`: the version whose upstream changes someone last read. It moves in the PR that records that review, never with a dependency bump, so a bump that merged before anyone read the diff still shows as `changed`. Evi's upstream-sync run moves `eve` and `@vercel/connect`; whoever works on another integration moves its pin.
 
 ## Statuses
 
@@ -40,7 +40,6 @@ The marker holds no version. In a drain adapter, the pin is the adapter's `Align
 | `missing` | The file or declaration is gone upstream; find where the logic went |
 | `missing-at-pin` | It never existed at the pin: the marker is wrong |
 | `quote-missing`, `unreachable` | The doc no longer says it, or the page is gone |
-| `pin-unset` | The adapter has no pin yet; the target exists in the latest release, and nothing is compared |
-| `unpinned` | No adapter row names the package and the lockfile does not install it; the target exists in the latest release, and nothing is compared |
+| `pin-unset` | The adapter row or `pins.json` has no pin for the package yet; the target exists in the latest release, and nothing is compared |
 
 `unmarked` lists adapters with a pinned client and no marker following it.

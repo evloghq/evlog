@@ -8,9 +8,9 @@ const rows = [
 const marker = { file: 'packages/evlog/src/adapters/sentry.ts', line: 1, kind: 'npm', package: '@sentry/core', path: 'src/limit.ts', symbol: 'limit', pointer: null, quote: null }
 
 /** Upstream repository as `{ ref: { path: text } }`, at versions 1.0.0 (ref r1) and 2.0.0 (ref r2). */
-function fakeIo(tree, { renamed = null, locked = null } = {}) {
+function fakeIo(tree, { renamed = null, pinned = null } = {}) {
   return {
-    locked: () => locked,
+    pinned: () => pinned,
     npm: async () => ({ repo: 'getsentry/sentry-javascript', latest: '2.0.0' }),
     ref: async (_, version) => ({ '1.0.0': 'r1', '2.0.0': 'r2' })[version],
     file: async (_, ref, path) => tree[ref]?.[path] ?? null,
@@ -53,7 +53,7 @@ describe('checkMarker', () => {
   it('skips a package the adapter row does not name, and only checks that the target exists when the pin is unset', async () => {
     const tree = { r2: { 'src/limit.ts': 'export const limit = 100' } }
     const unset = { ...marker, file: 'packages/evlog/src/adapters/hyperdx.ts', package: '@hyperdx/node-logger' }
-    expect(await checkMarker({ ...marker, package: 'posthog-node' }, rows, fakeIo(tree))).toEqual({ status: 'unpinned', to: '2.0.0' })
+    expect(await checkMarker({ ...marker, package: 'posthog-node' }, rows, fakeIo(tree))).toEqual({ status: 'pin-unset', to: '2.0.0' })
     expect(await checkMarker(unset, rows, fakeIo(tree))).toEqual({ status: 'pin-unset', to: '2.0.0' })
     expect(await checkMarker({ ...unset, symbol: 'typo' }, rows, fakeIo(tree))).toEqual({ status: 'missing', to: '2.0.0' })
   })
@@ -72,13 +72,12 @@ describe('checkMarker', () => {
     expect(await checkMarker({ ...unset, quote: 'at most 200' }, rows, fakeIo(tree))).toMatchObject({ quoteFound: false })
   })
 
-  it('pins a marker outside the drain adapters to the installed version, and an adapter to its row', async () => {
+  it('pins a marker outside the drain adapters to its stored pin, and an adapter to its row', async () => {
     const tree = { r1: { 'src/limit.ts': 'export const limit = 100' }, r2: { 'src/limit.ts': 'export const limit = 200' } }
     const integration = { ...marker, file: 'packages/evlog/src/better-auth/index.ts', package: 'better-auth' }
-    expect(await checkMarker(integration, rows, fakeIo(tree, { locked: '1.0.0' }))).toEqual({ status: 'changed', from: '1.0.0', to: '2.0.0' })
-    expect(await checkMarker(integration, rows, fakeIo(tree))).toEqual({ status: 'unpinned', to: '2.0.0' })
-    // The installed version never overrides an adapter's pin: a drain adapter follows a client evlog does not install.
-    expect(await checkMarker(marker, rows, fakeIo(tree, { locked: '2.0.0' }))).toMatchObject({ from: '1.0.0', to: '2.0.0' })
+    expect(await checkMarker(integration, rows, fakeIo(tree, { pinned: '1.0.0' }))).toEqual({ status: 'changed', from: '1.0.0', to: '2.0.0' })
+    expect(await checkMarker(integration, rows, fakeIo(tree))).toEqual({ status: 'pin-unset', to: '2.0.0' })
+    expect(await checkMarker(marker, rows, fakeIo(tree, { pinned: '2.0.0' }))).toMatchObject({ from: '1.0.0', to: '2.0.0' })
   })
 
   it('reads a package/ path from the published tarball at the pin and the latest release, even under --head', async () => {
@@ -87,7 +86,7 @@ describe('checkMarker', () => {
       'npm@2.0.0': { 'dist/token.d.ts': 'export type Detail = { type: "github_app_installation", org?: string }' },
     }
     const integration = { ...marker, file: 'apps/evi/agent/lib/github/credentials.ts', package: '@vercel/connect', path: 'package/dist/token.d.ts', symbol: 'Detail' }
-    expect(await checkMarker(integration, rows, fakeIo(tree, { locked: '1.0.0' }), { head: true })).toEqual({ status: 'changed', from: '1.0.0', to: '2.0.0' })
+    expect(await checkMarker(integration, rows, fakeIo(tree, { pinned: '1.0.0' }), { head: true })).toEqual({ status: 'changed', from: '1.0.0', to: '2.0.0' })
   })
 
   it('finds a doc quote in the page text across tags, entities, and line breaks', async () => {
