@@ -1,0 +1,10 @@
+{
+  "@ai-sdk/gateway": "4.0.146",
+  "@vercel/connect": "2.9.8",
+  "@vercel/functions": "3.12.2",
+  "ai": "7.0.173",
+  "better-auth": "1.7.25",
+  "eve": "1.6.0",
+  "fastify-plugin": "6.0.1",
+  "nitro": "3.0.261103-rc"
+}
