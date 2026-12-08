@@ -1,0 +1,14 @@
+{
+  "name": "evlog-iii-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts"
+  },
+  "dependencies": {
+    "@iii-dev/helpers": "0.27.1",
+    "evlog": "workspace:*",
+    "iii-sdk": "0.27.1"
+  }
+}

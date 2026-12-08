@@ -33,6 +33,7 @@ verify the test really exercises the framework's runtime, not a substitute.
 | `frameworks/nestjs-real-runtime.test.ts` | `Test.createTestingModule(...)` + `app.init()` + supertest (Express) or `app.inject(...)` (`FastifyAdapter`) | **Real NestFactory boot, real DI, real exception filter pipeline, on both Nest HTTP platforms** |
 | `frameworks/react-router.test.ts` | Calls middleware directly with `new RouterContextProvider()` from `react-router` | Real react-router context provider (set/get semantics, throws on missing) |
 | `frameworks/sveltekit.test.ts` | Calls handle directly with `{ event, resolve }` | The SvelteKit-recommended testing contract; cannot run through `sequence()` because that needs the SvelteKit request-store runtime |
+| `frameworks/iii.test.ts` | A real `registerWorker()` client connected to an in-process WebSocket server that speaks the engine side of the worker protocol (`invokefunction` / `invocationresult`), records the worker's `engine::log::*` calls and reads the SDK's log and span export frames | Real iii SDK dispatch, `currentInvocation()`, the `execute` span, and the calls and OpenTelemetry log export behind `createIIIDrain()`. No engine binary. With no HTTP surface the standard HTTP matrix does not apply, so its cases (exclude, audit, routes, keep, drain errors) run per invocation |
 | `next/handler.test.ts` | `await handler(new Request(...))` | Identical to how Next App Router invokes route handlers |
 | `next/instrumentation.test.ts` | Calls `register()` + simulates `process.stdout.write` patches | The actual Node instrumentation contract |
 | `next/middleware.test.ts` | Calls `evlogMiddleware()` with mocked `NextResponse.next` | Edge middleware contract (Next has no Node-friendly real runtime for edge middleware) |
@@ -105,6 +106,9 @@ test/
     nestjs-real-runtime.test.ts    # real NestFactory + DI + supertest
     react-router.test.ts           # uses real RouterContextProvider
     sveltekit.test.ts
+    iii.test.ts                    # real iii-sdk client against an in-process fake engine
+    iii-engine-otel-off.test.ts    # the default drain from a worker that runs with OpenTelemetry off
+    iii-opentelemetry-mode.test.ts # createIIIDrain in opentelemetry mode when the SDK has no OpenTelemetry logger
 
   nitro/                   # Nitro v2 plugin
     plugin.test.ts                 # drain headers, waitUntil, routes, useLogger, middleware (#210)

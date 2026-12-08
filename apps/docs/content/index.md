@@ -495,6 +495,29 @@ A modern TypeScript logger built for everything you ship. Simple logs, wide even
   const Routes = Checkout.pipe(Layer.provide(routerLayer({ drain: createAxiomDrain() })))
   ```
 
+  #iii
+  ```ts [src/worker.ts]
+  import { registerWorker } from 'iii-sdk'
+  import { createIIIDrain, useLogger, withEvlog } from 'evlog/iii'
+
+  const worker = registerWorker(process.env.III_URL, { workerName: 'checkout' })
+  const iii = withEvlog(worker, {
+    workerName: 'checkout',
+    drain: createIIIDrain(worker),
+  })
+
+  iii.registerFunction('checkout::create', async ({ cartId }: { cartId: string }) => {
+    const log = useLogger()
+    const cart = await db.findCart(cartId)
+    log.set({ cart: { items: cart.items.length, total: cart.total } })
+
+    const charge = await stripe.charge(cart.total)
+    log.set({ stripe: { chargeId: charge.id } })
+
+    return { orderId: charge.id }
+  })
+  ```
+
   #cloudflare
   ```ts [src/worker.ts]
   import { defineWorkerFetch, initWorkersLogger } from 'evlog/workers'

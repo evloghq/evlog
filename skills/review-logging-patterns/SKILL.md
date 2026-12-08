@@ -1,6 +1,6 @@
 ---
 name: review-logging-patterns
-description: Review code for logging patterns and suggest evlog adoption. Optionally use the evlog CLI, shipped with the evlog package (`evlog init` to wire evlog, `evlog agents` to write the conventions into AGENTS.md, `evlog map` to score entry-point coverage, `--baseline` to gate regressions in CI) on Nuxt, Nitro, Next.js, TanStack Start, Hono, Express, and Fastify. Guides setup on those plus SvelteKit, React Router, NestJS, Express, Fastify, Elysia, oRPC, Effect, Cloudflare Workers, AWS Lambda, Astro, and standalone TypeScript. Detects console.log spam, unstructured errors, and missing context. Covers wide events, structured errors, drain adapters (Axiom, OTLP, HyperDX, Sazabi, Polylane, PostHog, Sentry, Better Stack, Datadog, Loki, ClickHouse, NuxtHub, Memory), sampling, enrichers, and AI SDK integration.
+description: Review code for logging patterns and suggest evlog adoption. Optionally use the evlog CLI, shipped with the evlog package (`evlog init` to wire evlog, `evlog agents` to write the conventions into AGENTS.md, `evlog map` to score entry-point coverage, `--baseline` to gate regressions in CI) on Nuxt, Nitro, Next.js, TanStack Start, Hono, Express, and Fastify. Guides setup on those plus SvelteKit, React Router, NestJS, Express, Fastify, Elysia, oRPC, Effect, iii, Cloudflare Workers, AWS Lambda, Astro, and standalone TypeScript. Detects console.log spam, unstructured errors, and missing context. Covers wide events, structured errors, drain adapters (Axiom, OTLP, HyperDX, Sazabi, Polylane, PostHog, Sentry, Better Stack, Datadog, Loki, ClickHouse, NuxtHub, Memory, the iii engine), sampling, enrichers, and AI SDK integration.
 license: MIT
 metadata:
   author: HugoRCD
@@ -858,6 +858,46 @@ routerLayer({
 })
 ```
 
+### iii
+
+[iii](https://iii.dev) workers (`iii-sdk`). `withEvlog(iii, options)` wraps the client from `registerWorker`: every function registered through it emits one wide event per invocation, with `method: 'III'`, `path` set to the function id, `requestId` set to the invocation id, `iii.caller` from `iii.currentInvocation()`, and the trace and span ids of the SDK's `execute` span. The iii client does not expose the worker name, so pass `workerName` to record it as `iii.worker`. Install `iii-sdk` and `@iii-dev/helpers` at the version `iii-sdk` depends on:
+
+```typescript
+import { registerWorker } from 'iii-sdk'
+import { initLogger } from 'evlog'
+import { createIIIDrain, useLogger, withEvlog } from 'evlog/iii'
+
+initLogger({ env: { service: 'orders' } })
+
+const worker = registerWorker(process.env.III_URL, { workerName: 'orders' })
+const iii = withEvlog(worker, {
+  workerName: 'orders',
+  drain: createIIIDrain(worker),
+})
+
+iii.registerFunction('orders::create', async ({ sku }: { sku: string }) => {
+  useLogger().set({ order: { sku } })
+  return { ok: true }
+})
+```
+
+The handler gets its payload and the caller's metadata but no context object, so `useLogger()` (ALS-backed, with `log.fork()`) is the accessor in handlers and in the code underneath. A thrown error lands on the event and is re-thrown. The caller sees only `invocation_failed: <message>`, while `why` and `fix` stay on the callee's event. `createIIIDrain(iii)` calls the engine's `engine::log::*` function for each event's level through the client, in the event's trace, so `engine::logs::list` returns it by `trace_id`. The engine stamps its own receive time and records `fatal` as `error`, so the event's `timestamp` and `level` stay in the record's data. `{ mode: 'opentelemetry' }` emits through the SDK's OpenTelemetry logger instead, under the SDK's service name rather than the event's, and sends nothing when the worker runs with OpenTelemetry off or loads another copy of `@iii-dev/helpers`.
+
+Full pipeline with drain, enrich, and tail sampling (`include`, `exclude` and `routes` match function ids):
+
+```typescript
+withEvlog(worker, {
+  workerName: 'orders',
+  exclude: ['orders::health'],
+  routes: { 'payments::*': { service: 'payments' } },
+  drain: createIIIDrain(worker),
+  enrich: (ctx) => { ctx.event.region = process.env.FLY_REGION },
+  keep: (ctx) => {
+    if (ctx.duration && ctx.duration > 2000) ctx.shouldKeep = true
+  },
+})
+```
+
 ### Cloudflare Workers
 
 ```typescript
@@ -1020,6 +1060,7 @@ They can also live in `evlog.config.ts`, written with `defineEvlog()`. Nuxt and 
 | File System | `evlog/fs` | None (local file system) |
 | Memory | `evlog/memory` | None (in-process ring buffer; optional `EVLOG_MEMORY_STORE`, `EVLOG_MEMORY_MAX_EVENTS`). Read back with `readMemoryLogs()`, ideal for dev-only log endpoints agents can query |
 | NuxtHub | `@evlog/nuxthub` (separate package, Nuxt module) | None: stores wide events in the NuxtHub database with retention-based cleanup (set `evlog.retention: '7d'` in the module options; accepts `d`/`h`/`m`) |
+| iii engine | `createIIIDrain(iii)` from `evlog/iii` | None: calls the engine's `engine::log::*` functions through the worker's client (`{ mode: 'opentelemetry' }` emits through the SDK's OpenTelemetry logger instead) |
 | HTTP (browser ingest) | `evlog/http` | None (configure `endpoint` in code). `evlog/browser` is deprecated; same API, removed next major |
 
 Use canonical env var names (e.g. `AXIOM_API_KEY`, `BETTER_STACK_API_KEY`), and the same names work in every framework.

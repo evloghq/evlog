@@ -44,6 +44,7 @@ export const frameworkPages: Record<string, string> = {
   'nestjs': '/integrations/nestjs',
   'orpc': '/integrations/orpc',
   'effect': '/integrations/effect',
+  'iii': '/integrations/iii',
   'workers': '/integrations/cloudflare-workers',
   'astro': '/integrations/astro',
   'lambda': '/integrations/aws-lambda',

@@ -354,6 +354,32 @@ NodeRuntime.runMain(Layer.launch(Server))
 
 Jobs, queue messages and Durable Object alarms become their own wide event with `.pipe(withLogger('send-digest'))` from `evlog/effect`. Run inside a request, that event shares the request's `traceId`. See the [Effect docs](https://www.evlog.dev/integrate/frameworks/effect) and the [example](https://github.com/evloghq/evlog/tree/main/examples/effect).
 
+## iii (beta)
+
+`evlog/iii` gives every function invocation of an [iii](https://iii.dev) worker one wide event, with the function id, the invocation, its caller and the invocation's trace. `createIIIDrain(iii)` sends each event to the engine through its `engine::log::*` functions, in that trace, so `engine::logs::list` returns it with the invocation's trace id. It needs `iii-sdk` and `@iii-dev/helpers` at the version `iii-sdk` depends on.
+
+```typescript
+// src/worker.ts
+import { registerWorker } from 'iii-sdk'
+import { initLogger } from 'evlog'
+import { createIIIDrain, useLogger, withEvlog } from 'evlog/iii'
+
+initLogger({ env: { service: 'orders' } })
+
+const worker = registerWorker(process.env.III_URL, { workerName: 'orders' })
+const iii = withEvlog(worker, {
+  workerName: 'orders',
+  drain: createIIIDrain(worker),
+})
+
+iii.registerFunction('orders::create', async ({ sku }: { sku: string }) => {
+  useLogger().set({ order: { sku } })
+  return { ok: true }
+})
+```
+
+See the [iii docs](https://www.evlog.dev/integrate/frameworks/iii) and the [example](https://github.com/evloghq/evlog/tree/main/examples/iii).
+
 ## Structured Errors
 
 Errors should tell you **what** happened, **why**, and **how to fix it**.
@@ -519,6 +545,7 @@ In production (`pretty: false`), logs are emitted as JSON for machine parsing.
 | **Elysia** | `.use(evlog())` with `import { evlog } from 'evlog/elysia'` ([docs](https://evlog.dev/integrate/frameworks/elysia)) |
 | **oRPC** | `withEvlog(handler)` + `os.use(evlog())` with `import { evlog, withEvlog } from 'evlog/orpc'` ([docs](https://evlog.dev/integrate/frameworks/orpc)) |
 | **Effect** (beta) | `Layer.provide(routerLayer())` with `import { routerLayer } from 'evlog/effect'` ([docs](https://evlog.dev/integrate/frameworks/effect)) |
+| **iii** (beta) | `withEvlog(worker, { drain: createIIIDrain(worker) })` with `import { createIIIDrain, withEvlog } from 'evlog/iii'` ([docs](https://evlog.dev/integrate/frameworks/iii)) |
 | **eve** | `defineEvlogHook()` in `agent/hooks/evlog.ts` with `import { defineEvlogHook, useLogger } from 'evlog/eve'` ([docs](https://evlog.dev/use-cases/eve)) |
 | **Cloudflare Workers** | Manual setup with `import { initWorkersLogger, createWorkersLogger } from 'evlog/workers'` ([docs](https://evlog.dev/integrate/frameworks/cloudflare-workers)) |
 | **Custom** | Build your own with `import { createMiddlewareLogger } from 'evlog/toolkit'` ([guide](https://evlog.dev/extend/custom-framework)) |

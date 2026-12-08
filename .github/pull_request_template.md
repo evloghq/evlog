@@ -45,6 +45,7 @@ scope.
 - fs (File System drain adapter)
 - hono (Hono middleware)
 - hyperdx (HyperDX drain adapter)
+- iii (iii integration)
 - loki (Grafana Loki drain adapter)
 - nestjs (NestJS middleware)
 - next (Next.js integration)

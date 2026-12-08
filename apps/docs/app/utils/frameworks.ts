@@ -24,6 +24,7 @@ export const frameworks: Framework[] = [
   { id: 'nestjs', label: 'NestJS', icon: 'i-logos-nestjs', kind: 'Backend', entry: 'evlog/nestjs', aliases: ['nest'] },
   { id: 'orpc', label: 'oRPC', icon: 'i-custom:orpc', kind: 'Backend', entry: 'evlog/orpc' },
   { id: 'effect', label: 'Effect', icon: 'i-simple-icons-effect', kind: 'Backend', entry: 'evlog/effect' },
+  { id: 'iii', label: 'iii', icon: 'i-custom:iii', kind: 'Backend', entry: 'evlog/iii' },
   { id: 'workers', label: 'Cloudflare Workers', icon: 'i-logos-cloudflare-workers-icon', kind: 'Runtime', entry: 'evlog/workers', aliases: ['cloudflare', 'cloudflare workers'] },
   { id: 'astro', label: 'Astro', icon: 'i-simple-icons-astro', kind: 'Full-stack', entry: 'evlog' },
   { id: 'lambda', label: 'AWS Lambda', icon: 'i-logos-aws-lambda', kind: 'Runtime', entry: 'evlog', aliases: ['aws lambda', 'aws'] },

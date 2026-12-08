@@ -30,7 +30,7 @@ const isPrompt = path => /^apps\/evi\/agent\/(instructions\.md$|instructions\/)/
 const pathsOf = file => file.previous_filename ? [file.filename, file.previous_filename] : [file.filename]
 const lineCount = files => files.reduce((sum, f) => sum + f.additions + f.deletions, 0)
 
-const INTEGRATIONS = 'ai|better-auth|effect|elysia|eve|express|fastify|hono|nestjs|next|nitro|nitro-v3|nuxt|orpc|react-router|runtime|sveltekit|vite|workers'
+const INTEGRATIONS = 'ai|better-auth|effect|elysia|eve|express|fastify|hono|iii|nestjs|next|nitro|nitro-v3|nuxt|orpc|react-router|runtime|sveltekit|vite|workers'
 
 /**
  * The parts of the repository a pull request can touch, each scored as one
