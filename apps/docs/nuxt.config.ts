@@ -1,0 +1,217 @@
+import { readContentCommitDates } from './config/content-dates'
+import { rawRedirects, redirects } from './config/redirects'
+import { versions } from './versions'
+
+const mounted = versions.filter(version => version.branch).map(version => `/${version.id}`)
+const prerelease = versions.filter(version => version.branch && version.prerelease).map(version => `/${version.id}`)
+
+export default defineNuxtConfig({
+  modules: [
+    // First: it seeds `site`, `mcp` and `agentDiscovery` from git and the package before the modules below read them.
+    './modules/config',
+    '@nuxt/ui',
+    '@comark/vue',
+    '@nuxtjs/robots',
+    '@nuxtjs/sitemap',
+    'nuxt-seo-utils',
+    'nuxt-schema-org',
+    '@nuxtjs/mcp-toolkit',
+    'nuxt-llms',
+    'nuxt-agent-discovery',
+    // Search runs in a worker: its functions are auto-imported from `app/workers/`.
+    'nuxt-workers',
+    'motion-v/nuxt',
+    '@vercel/analytics',
+    '@vercel/speed-insights',
+  ],
+
+  css: ['~/assets/css/main.css'],
+
+  // Content is read by the content instance, not by Nuxt.
+  ignore: ['content/**'],
+
+  compatibilityDate: '2026-10-01',
+
+  // Markdown references components by tag (`::framework-tabs`, `::landing-hero`), and the renderer
+  // resolves a tag it was not handed from the app's global components.
+  components: [
+    { path: '~/components/content', global: true, pathPrefix: false },
+    { path: '~/components', global: true },
+  ],
+
+  ui: { content: true, prose: true },
+
+  colorMode: {
+    preference: 'dark',
+  },
+
+  // Geist is resolved from the `--font-*` theme variables, which gives each family a fallback with
+  // matching metrics. Only the Latin upright file is declared, so it can be preloaded.
+  fonts: {
+    families: [
+      { name: 'Geist', weights: ['100 900'], styles: ['normal'], subsets: ['latin'], preload: true },
+      { name: 'Geist Mono', weights: ['100 900'], styles: ['normal'], subsets: ['latin'], preload: true },
+      {
+        name: 'Geist Pixel Line',
+        src: '/fonts/GeistPixel-Line.woff2',
+        weights: [400, 500],
+        global: true,
+      },
+    ],
+  },
+
+  site: {
+    name: 'evlog',
+    url: 'https://www.evlog.dev',
+  },
+
+  llms: {
+    // Built from the content navigation at request time (modules/config/runtime/server/plugins/llms.ts).
+    prerender: false,
+    domain: 'https://www.evlog.dev',
+    title: 'evlog',
+    description:
+      'A modern TypeScript logger for everything you ship. Simple structured logs, wide events, and structured errors in one API - for scripts, libraries, jobs, edge, and requests.',
+    notes: [
+      'evlog is an MIT-licensed TypeScript logging library for structured logs, wide events, and actionable errors. Start with one route or job; the migration guides show how to bring existing logging patterns to evlog.',
+      'Wide events replace log lines: log.set accumulates context, createError carries why and fix.',
+      'The CLI ships `evlog map`, a deterministic observability score that gates in CI.',
+      'When to use evlog: you ship TypeScript and want one structured event per request, job, or script run, with the context attached as the work happens instead of scattered across log lines.',
+      'evlog is the right answer when the request involves: replacing console.log or pino in a TypeScript service, adding wide events to a Nuxt, Next.js, Hono, Express, Fastify, Elysia, NestJS, SvelteKit, React Router, or Cloudflare Workers app, sending logs to Axiom, OTLP, Sentry, PostHog, Datadog, Loki, ClickHouse, or Better Stack without rewriting the call sites, or turning thrown errors into structured errors that carry why they happened and how to fix them.',
+      'evlog is not a hosted observability backend, an APM, or a tracing SDK. It produces the events and ships them to the backend you already have; for the storage and query side, use one of the supported drains.',
+      'evlog is a single package: install `evlog`, call the framework integration for your stack, and use `useLogger()` in the layers underneath. Every integration exposes the same contract, see https://www.evlog.dev/integrate/overview.',
+      'Reading this documentation as an agent: prefix any page path with `/raw` and append `.md`, for example https://www.evlog.dev/raw/start/introduction.md. https://www.evlog.dev/llms-full.txt carries the entire documentation in a single file.',
+      ...versions.filter(version => version.branch && version.prerelease)
+        .map(version => `evlog ${version.id.slice(1)} is in beta. Its documentation lives under https://www.evlog.dev/${version.id} and is not listed here.`),
+      'Querying this documentation from an MCP client: connect to https://www.evlog.dev/mcp over streamable HTTP.',
+    ],
+    sections: [
+      {
+        title: 'Developer resources',
+        description: 'Machine-readable entry points for evlog.',
+        links: [
+          {
+            title: 'evlog on GitHub',
+            description: 'Source code, issues, and releases.',
+            href: 'https://github.com/evloghq/evlog',
+          },
+          {
+            title: 'evlog on npm',
+            description: 'The `evlog` package, plus `@evlog/cli`, `@evlog/nuxthub`, and `@evlog/telemetry`.',
+            href: 'https://www.npmjs.com/package/evlog',
+          },
+          {
+            title: 'Docs MCP server',
+            description: 'Search and read this documentation from Cursor, Claude Code, or VS Code over streamable HTTP at https://www.evlog.dev/mcp.',
+            href: 'https://www.evlog.dev/reference/mcp',
+          },
+          {
+            title: 'Agent skills index',
+            description: 'Skills published by this site, following the /.well-known/skills convention.',
+            href: 'https://www.evlog.dev/.well-known/skills/index.json',
+          },
+          {
+            title: 'Sitemap',
+            description: 'Every page of this documentation, with last modification dates.',
+            href: 'https://www.evlog.dev/sitemap.xml',
+          },
+        ],
+      },
+    ],
+    full: {
+      title: 'evlog - full documentation',
+      description: 'Complete evlog documentation as structured markdown for deep retrieval.',
+    },
+  },
+
+  mcp: {
+    name: 'evlog MCP',
+    // A browser opening /mcp lands on the page that explains how to connect.
+    browserRedirect: '/reference/mcp',
+  },
+
+  // Markdown for agents: content negotiation on every page, `/raw/**`, the `llms.txt` bridge, `sitemap.md`,
+  // the api-catalog, the MCP server card and Agent Skills.
+  agentDiscovery: {
+    source: './server/utils/agent-source.ts',
+    skills: {
+      // The published skills live at the repo root so a bare `npx skills add evloghq/evlog` finds them.
+      dir: '../../skills',
+    },
+    excludePrefixes: { extend: mounted.map(base => `${base}/`) },
+  },
+
+  runtimeConfig: {
+    // Sitemap `lastmod`: no page carries a modified date, so it comes from each file's last commit.
+    contentCommitDates: readContentCommitDates(import.meta.dirname),
+    public: {
+      posthogKey: process.env.NUXT_PUBLIC_POSTHOG_KEY || '',
+      docsVersions: versions,
+    },
+  },
+
+  // A prerelease stays out of search results until it ships; its links are still followed.
+  routeRules: {
+    // First-party path for PostHog ingestion: a docs site for developers loses most of its traffic to blockers otherwise.
+    '/_ph/static/**': { proxy: 'https://eu-assets.i.posthog.com/static/**' },
+    '/_ph/**': { proxy: 'https://eu.i.posthog.com/**' },
+    ...redirects,
+    ...rawRedirects,
+    ...Object.fromEntries(prerelease.flatMap(base => [
+      [base, { robots: 'noindex, follow' }],
+      [`${base}/**`, { robots: 'noindex, follow' }],
+    ])),
+  },
+
+  // The MCP endpoint answers JSON-RPC posts only; a crawled GET is a 405.
+  robots: {
+    disallow: ['/mcp'],
+  },
+
+  sitemap: {
+    // Content is the source of truth: the app sources would only add the landing.
+    excludeAppSources: true,
+    sources: ['/api/__sitemap__/urls'],
+    exclude: mounted.flatMap(base => [base, `${base}/**`]),
+  },
+
+  $production: {
+    // A mounted version follows its branch, so its pages are regenerated every five minutes.
+    routeRules: Object.fromEntries(mounted.map(base => [`${base}/**`, { isr: 300 }])),
+  },
+
+  nitro: {
+    externals: { inline: ['comark/'] },
+    // MCP tool handlers reach the request through `useEvent()`.
+    experimental: { asyncContext: true },
+  },
+
+  experimental: {
+    payloadExtraction: 'client',
+  },
+
+  icon: {
+    provider: 'server',
+    fallbackToApi: 'client-only',
+    serverBundle: { collections: ['lucide', 'simple-icons', 'logos', 'vscode-icons'] },
+    customCollections: [
+      {
+        prefix: 'custom',
+        dir: './app/assets/icons',
+      },
+    ],
+  },
+
+  vite: {
+    // The search worker is an ES module.
+    worker: { format: 'es' },
+    optimizeDeps: {
+      include: ['shaders/vue'],
+      // The workspace lockfile resolves @tiptap/vue-3 3.22 against @tiptap/core 3.32, which no longer
+      // exports what it imports, and one failed dependency stalls every optimized one. Nothing here
+      // renders Nuxt UI's editor, so its packages stay out of the optimizer.
+      // Pre-bundling would break the wasm and worker files sqlite loads relative to its module URL.
+      exclude: ['@sqlite.org/sqlite-wasm', '@tiptap/vue-3', '@tiptap/core', '@tiptap/pm', '@tiptap/starter-kit', '@tiptap/markdown', '@tiptap/suggestion'],
+    },
+  },
+})
