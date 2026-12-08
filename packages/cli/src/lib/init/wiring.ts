@@ -664,13 +664,16 @@ initLogger(toLoggerConfig(config))
   })
 }
 
+/** The files Vite looks for, in the order it tries them. */
+const VITE_CONFIGS = ['vite.config.js', 'vite.config.mjs', 'vite.config.ts', 'vite.config.cjs', 'vite.config.mts', 'vite.config.cts']
+
 /** The plugin order in vite.config.ts varies per template, so this is pasted rather than spliced. */
 export function addVitePluginStep(plan: WiringPlan, input: WiringInput): void {
-  const viteConfig = firstExisting(input.root, configCandidates('vite.config'))
+  const viteConfig = firstExisting(input.root, VITE_CONFIGS)
   plan.manual.push({
     title: 'Add the evlog Vite plugin',
     file: viteConfig ? relative(input.root, viteConfig) : 'vite.config.ts',
-    snippet: `import evlog from 'evlog/vite'
+    snippet: `${viteConfig ? '' : `import { defineConfig } from 'vite'\n`}import evlog from 'evlog/vite'
 
 export default defineConfig({
   plugins: [
