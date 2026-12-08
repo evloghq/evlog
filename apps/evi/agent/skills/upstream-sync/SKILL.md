@@ -1,11 +1,11 @@
 ---
 name: upstream-sync
-description: Check the eve and Vercel Connect ecosystem for updates and new features, keep the app current with them, and replace workarounds with the real improvements. Load this when the upstream-sync schedule fires, or when asked to check for eve or @vercel/connect updates.
+description: Check the eve and Vercel Connect ecosystem for new features and fixes, adopt them, and replace workarounds with the real improvements. Version bumps are Renovate's. Load this when the upstream-sync schedule fires, or when asked to check for eve or @vercel/connect updates.
 ---
 
 # Upstream sync
 
-The frameworks this app runs on move independently: eve and its satellites (@agent-browser/eve, @github-tools/eve-extension) from vercel/eve, and @vercel/connect from vercel/vercel. The twice-weekly run checks them, updates the app where warranted, and opens ready PRs only after verification. The PRs are the deliverable; nothing merges without a human.
+The frameworks this app runs on move independently: eve and its satellites (@agent-browser/eve, @github-tools/eve-extension) from vercel/eve, and @vercel/connect from vercel/vercel. The weekly run checks them and adopts what is worth adopting. Renovate opens the version bumps in one grouped weekly PR and Alfred merges the green ones, so this run never opens a bump-only PR. Its PRs are the adoption that a bump alone does not do, opened only after verification. The PRs are the deliverable; nothing merges without a human.
 
 ## 1. What changed upstream
 
@@ -23,7 +23,8 @@ The frameworks this app runs on move independently: eve and its satellites (@age
 
 ## 3. Deliver the PRs
 
-- One ready PR per coherent change: a dependency bump with its adaptation, or a workaround replacement. Never bundle unrelated updates.
+- A Renovate PR for these packages, or the grouped `evi` PR whatever dependency it bumps, whose CI fails: fix it on that branch, passing its number as `pullRequest` to `git__push`. Never open a second bump PR.
+- Separately from any repair, one ready PR per coherent adoption: a new capability put to use, or a workaround replaced. Never bundle unrelated updates.
 - Branch off `main` in `/workspace/repo`, apply the change, run `pnpm run lint`, `pnpm run typecheck` and `pnpm run test`. Add a changeset when a consumer of evlog would notice the change.
 - Push the branch and open a normal PR only when the local readiness gate in `contributing` is complete. Read CI, fix required failures, then request the code owners as reviewers. If the change cannot clear the gate, report the blocker instead of opening a draft.
 
@@ -35,4 +36,4 @@ Then post one summary to the thread: one line per ready PR and per Linear issue,
 
 ## When nothing is warranted
 
-One line in the thread: versions current, or nothing in the releases affects this app. Never invent work to fill the run, and never open a Linear issue to say nothing happened.
+On a scheduled run, finish the board task as `abandoned` saying nothing in the releases affects this app, and post nothing in the thread. Asked directly, reply with that in one line. Never invent work to fill the run, and never open a Linear issue to say nothing happened.

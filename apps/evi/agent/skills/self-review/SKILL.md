@@ -1,6 +1,6 @@
 ---
 name: self-review
-description: Weekly review of the evlog repository and Evi's own surface, covering what has drifted out of coherence and what is missing. Load this when the self-review schedule fires, or when a maintainer asks for a self-review, an audit of Evi or the repository, ideas for what Evi should do next, a convention drift review, or what is inconsistent in the repo.
+description: Review, every third week in the maintenance rotation, of the evlog repository and Evi's own surface, covering what has drifted out of coherence and what is missing. Load this when the maintenance schedule runs the self-review, or when a maintainer asks for a self-review, an audit of Evi or the repository, ideas for what Evi should do next, a convention drift review, or what is inconsistent in the repo.
 ---
 
 # Self review
@@ -135,4 +135,4 @@ Then post one line per artifact to the thread, links inline.
 
 ## When nothing is warranted
 
-One line: the lenses ran and nothing came up. Never invent a finding to fill the run, never file an issue to report that a lens was clean, and never open a PR for a rule the repo does not actually state. A quiet week is a real result, and both halves are allowed to be quiet.
+On a scheduled run, finish the board task as `abandoned` saying the lenses ran and nothing came up, and post nothing in the thread. Asked directly, reply with that in one line. Never invent a finding to fill the run, never file an issue to report that a lens was clean, and never open a PR for a rule the repo does not actually state. A quiet run is a real result, and both halves are allowed to be quiet.

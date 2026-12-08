@@ -1,6 +1,6 @@
 ---
 name: linear-maintenance
-description: "Bi-weekly housekeeping pass over the evlog team's Linear backlog: labels, projects, priorities, stale triage, work that is done but still open, and anything misfiled next to its siblings. Applies the mechanically verifiable fixes and surfaces the rest as decisions. Load this when the linear-maintenance schedule fires, or when a maintainer asks for a Linear clean-up, a backlog pass, or a triage consistency check."
+description: "Monthly housekeeping pass over the evlog team's Linear backlog: labels, projects, priorities, stale triage, work that is done but still open, and anything misfiled next to its siblings. Applies the mechanically verifiable fixes and surfaces the rest as decisions. Load this when the linear-maintenance schedule fires (monthly), or when a maintainer asks for a Linear clean-up, a backlog pass, or a triage consistency check."
 ---
 
 # Linear maintenance
@@ -68,7 +68,7 @@ across states. Then for each item check:
 
 ## Deliver
 
-The report is a Linear document per run: the fixes already applied, and the
+The report is a Linear document per run that applied a fix or found a decision: the fixes already applied, and the
 open decisions each with the evidence and the question to resolve. Post one
 line per artifact to the thread, links inline. Then stop; do not read the
 report back to confirm it.
@@ -81,5 +81,7 @@ report back to confirm it.
   unilaterally.
 
 Never invent a fix to fill the run, and never report a lens as clean when it
-ran and found nothing of note. A quiet pass is a real result: one line saying
-so.
+ran and found nothing of note. A quiet pass is a real result and gets no
+document. On a scheduled run, finish the board task as `abandoned` saying so,
+and post nothing in the thread. Asked directly, reply with that result in one
+line.

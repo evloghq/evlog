@@ -35,19 +35,14 @@ beforeEach(() => {
 })
 
 describe('maintainerRun', () => {
-  it('sends the task to the configured channel under a fresh anchor, as the app principal', async () => {
+  it('sends the task to a new thread in the configured channel, as the app principal', async () => {
     const { maintainerRun } = await loadSchedule({ EVI_SLACK_CHANNEL_ID: 'C0123', EVI_SLACK_TEAM_ID: 'T0123' })
     const { args, send, to, waitUntil } = scheduleArgs()
 
     maintainerRun(channel, 'Daily digest', 'Load the daily-digest skill and follow it.')(args)
 
-    expect(to).toHaveBeenCalledWith(channel, expect.objectContaining({
-      channelId: 'C0123',
-      installationTeamId: 'T0123',
-      initialMessage: expect.objectContaining({ card: expect.objectContaining({ title: 'Daily digest' }) }),
-    }))
-    expect(to.mock.calls[0]![1]).not.toHaveProperty('threadTs')
-    expect(send).toHaveBeenCalledWith('Load the daily-digest skill and follow it.', { auth: appAuth })
+    expect(to).toHaveBeenCalledWith(channel, { channelId: 'C0123', installationTeamId: 'T0123' })
+    expect(send).toHaveBeenCalledWith('Scheduled run: Daily digest. Load the daily-digest skill and follow it.', { auth: appAuth })
     expect(waitUntil).toHaveBeenCalledTimes(1)
   })
 

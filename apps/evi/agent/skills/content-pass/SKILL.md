@@ -1,6 +1,6 @@
 ---
 name: content-pass
-description: Pass over evlog's written surfaces, run twice a week. Reviews the worst-ranked files against the content doctrine, applies what holds, and opens one ready PR when a fix holds and the readiness gate passes; otherwise it reports in one line. Also runs the enrichment half when nothing needs a rewrite. Load this when the content-pass schedule fires, or when a maintainer asks for a content pass on one surface, or for what is worth writing next.
+description: Pass over evlog's written surfaces, run every third week in the maintenance rotation. Reviews the worst-ranked files against the content doctrine, applies what holds, and opens one ready PR when a fix holds and the readiness gate passes; otherwise it reports in one line. Also runs the enrichment half when nothing needs a rewrite. Load this when the maintenance schedule runs the content pass, or when a maintainer asks for a content pass on one surface, or for what is worth writing next.
 ---
 
 # Content pass
@@ -25,7 +25,7 @@ Never run both in one pass. A PR that rewrites two pages and adds a third is a P
 
 Call `content-targets`. It runs the scanner over the whole corpus, drops files changed inside the cooldown, and returns the top files from a single group with their candidates. A group is one docs section, one skill's directory, or a flat surface (`readme`, `agents`, `landing`).
 
-Pass `surface` when a maintainer asked for one, or when the weekly corpus check found a surface drifting. Otherwise take what ranks.
+Pass `surface` when a maintainer asked for one, or when the corpus check found a surface drifting. Otherwise take what ranks.
 
 **Read `eligible` before deciding anything.** It is the count of files with findings that are outside the cooldown, and it is the only number that says whether there is work. `eligible: 0` sends you to **Enrich**. Anything above zero means the rewrite half has targets, and the pass rewrites, unless a maintainer asked what is worth writing next: that request runs **Enrich** whatever `eligible` says.
 
@@ -156,9 +156,9 @@ Look, in this order, and stop at the first thing that holds. When a maintainer a
 
 A new page or a post is a **Linear issue**, not a PR: what is missing, where the reader hits it, and the shape it should take. Drafting new content unattended is not this pass's job. A gap that is one paragraph inside an existing page can go straight into a PR, the same way a rewrite does.
 
-## Once a week, the corpus check
+## Every pass, the corpus check
 
-On the first pass of the week, before picking targets, run the scanner over the whole corpus and look at what only shows up across files: the same sentence on two pages drafted together, the same worked example (`checkout`, `userId: 42`) recurring in unrelated sections, every page in a section opening on the same move. `references/ai-tells.md` closes on these. They read as one generated set even when every page passes alone, and no single-page review will ever catch them.
+Before picking targets, run the scanner over the whole corpus and look at what only shows up across files: the same sentence on two pages drafted together, the same worked example (`checkout`, `userId: 42`) recurring in unrelated sections, every page in a section opening on the same move. `references/ai-tells.md` closes on these. They read as one generated set even when every page passes alone, and no single-page review will ever catch them.
 
 Two more, now that the corpus spans both audiences:
 
