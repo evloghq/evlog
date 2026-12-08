@@ -409,7 +409,7 @@ function extractCallId(result: unknown): string | undefined {
 
 const DEFAULT_MESSAGE_PREVIEW_LENGTH = 500
 
-function truncateMessage(message: string, maxLength = DEFAULT_MESSAGE_PREVIEW_LENGTH): string {
+function truncateMessage(message: string, maxLength: number): string {
   if (message.length <= maxLength) return message
   return `${message.slice(0, maxLength)}…`
 }
