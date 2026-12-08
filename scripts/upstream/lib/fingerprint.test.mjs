@@ -47,6 +47,12 @@ describe('fingerprint', () => {
     expect(fingerprint('export declare function f(x: number): number\nexport declare function f(x: string): string', 'a.d.ts', { symbol: 'f' }).found).toBe(true)
   })
 
+  it('keeps a declaration\'s own leading comments in its text, not the comment trailing the previous member', () => {
+    const cls = 'export class C {\n  a = 1 // at most 100\n  /** at most 200 */\n  b = 2\n}'
+    expect(fingerprint(cls, 'a.ts', { symbol: 'C.b' }).text).toBe('/** at most 200 */\n  b = 2')
+    expect(fingerprint('/** first */\nexport const f = 1', 'a.ts', { symbol: 'f' }).text).toBe('/** first */\nexport const f = 1')
+  })
+
   it('finds class members and top-level constants', () => {
     const member = fingerprint(source, 'a.ts', { symbol: 'LogsApiRequestFactory.submitLog' })
     expect(member.text).toBe('public async submitLog(body, contentType) { return send(body, contentType) }')
