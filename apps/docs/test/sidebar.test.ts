@@ -8,7 +8,7 @@ import { guidedContent } from './content-version'
 const contentDir = resolve(import.meta.dirname, '../content')
 
 function entry(path: string, catalog: boolean, children: string[]): SidebarItem {
-  return { title: path, path, catalog, children: children.map(child => ({ title: child, path: child, catalog: false, children: [] })) }
+  return { title: path, path, to: path, catalog, children: children.map(child => ({ title: child, path: child, to: child, catalog: false, children: [] })) }
 }
 
 describe('the sidebar', () => {
@@ -108,7 +108,7 @@ describe('the sidebar', () => {
   })
 
   // The sidebar does not list a catalogue's pages, so its overview page is the way to each of them. The
-  // Extend overview is the map of every extension point, so it links each of its pages too.
+  // other overviews are the map of their section, so they link each of its pages too.
   it.runIf(guidedContent).each([
     ['4.drains', '/drains', 14],
     ['10.integrations', '/integrations', 17],
@@ -161,7 +161,7 @@ describe('the event\'s path', () => {
 })
 
 describe('previous and next', () => {
-  const page = (path: string, children: SidebarItem[] = [], catalog = false): SidebarItem => ({ title: path, path, catalog, children })
+  const page = (path: string, children: SidebarItem[] = [], catalog = false): SidebarItem => ({ title: path, path, to: path, catalog, children })
   const blocks = [
     { items: [page('/start/quick-start')] },
     { steps: true, items: [

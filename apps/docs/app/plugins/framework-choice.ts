@@ -31,7 +31,7 @@ export default defineNuxtPlugin(() => {
       {
         key: 'framework-choice',
         tagPosition: 'head',
-        innerHTML: `(function(){var m=document.cookie.match(/(?:^|; )evlog-framework=([^;]*)/);var v=m&&decodeURIComponent(m[1]);if(v&&${JSON.stringify(ids)}.indexOf(v)>-1)document.documentElement.dataset.framework=v})()`,
+        innerHTML: `(function(){var m=document.cookie.match(/(?:^|; )evlog-framework=([^;]*)/);var v=m&&decodeURIComponent(m[1]);if(v&&${JSON.stringify(ids).replace(/</g, '\\u003c')}.indexOf(v)>-1)document.documentElement.dataset.framework=v})()`,
       },
     ],
     style: [{ key: 'framework-only', innerHTML: css }],

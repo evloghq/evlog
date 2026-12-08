@@ -227,7 +227,7 @@ function lit(item: SidebarItem) {
           :key="item.path"
         >
           <NuxtLink
-            :to="item.path"
+            :to="item.to"
             :aria-current="isCurrent(item) ? 'page' : undefined"
             class="-mx-2.5 block rounded-(--d-r-md) px-2.5 py-1"
             :class="[
@@ -249,7 +249,7 @@ function lit(item: SidebarItem) {
                 :data-path="i < listed(item).findIndex(isCurrent) || undefined"
               >
                 <NuxtLink
-                  :to="child.path"
+                  :to="child.to"
                   :aria-current="isCurrent(child) ? 'page' : undefined"
                   class="-mr-2.5 -ml-2 block rounded-(--d-r-md) py-[3px] pr-2.5 pl-2 text-[13px]/5"
                   :class="[

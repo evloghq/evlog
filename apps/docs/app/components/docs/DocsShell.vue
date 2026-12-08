@@ -4,6 +4,8 @@ import { useMediaQuery } from '@vueuse/core'
 const route = useRoute()
 const content = useDocsContent()
 const { current } = useDocsVersions()
+// The app's own logo leads to the site's landing; a mounted version's, to that version's first page.
+const home = computed(() => content.value.routeBase ? prefixLink(current.value?.home ?? '/', content.value.routeBase) : '/')
 const menuOpen = ref(false)
 
 watch(() => route.path, () => {
@@ -29,7 +31,7 @@ function dismiss() {
       :class="covering ? 'bg-default' : 'bg-default/85 backdrop-blur-md'"
     >
       <div class="flex items-center gap-3">
-        <NuxtLink :to="prefixLink('/', content.routeBase)" aria-label="evlog home" class="rounded-(--d-r-sm)">
+        <NuxtLink :to="home" aria-label="evlog home" class="rounded-(--d-r-sm)">
           <DocsLogo />
         </NuxtLink>
         <DocsVersionSelect />
@@ -59,7 +61,7 @@ function dismiss() {
       >
         <!-- As tall as the page's top bar, so one hairline runs across the whole window. -->
         <div class="hidden h-14 shrink-0 items-center justify-between border-b border-(--d-line) px-6 lg:flex">
-          <NuxtLink :to="prefixLink('/', content.routeBase)" aria-label="evlog home" class="rounded-(--d-r-sm)">
+          <NuxtLink :to="home" aria-label="evlog home" class="rounded-(--d-r-sm)">
             <DocsLogo />
           </NuxtLink>
           <DocsVersionSelect />

@@ -20,7 +20,7 @@ function section(path: string, pages: string[] = []): NavigationItem {
 }
 
 function entry(path: string, children: SidebarItem[] = []): SidebarItem {
-  return { title: path, path, catalog: false, children }
+  return { title: path, path, to: path, catalog: false, children }
 }
 
 describe('mounted versions', () => {
@@ -62,6 +62,12 @@ describe('mounted versions', () => {
     const [own] = versionItems([{ ...v3, home: '/start/introduction' }, v2], v2)
 
     expect(own!.to).toBe('/start/introduction')
+  })
+
+  it('sends a mounted version to its first docs page, not to its root, which only redirects', () => {
+    const [, mounted] = versionItems([v3, { ...v2, home: '/start/introduction' }], v3)
+
+    expect(mounted!.to).toBe('/v2/start/introduction')
   })
 
 

@@ -161,7 +161,7 @@ const rawPrefix = useRuntimeConfig().public.agentDiscovery?.rawPrefix || '/raw'
 const place = computed(() => {
   for (const block of blocks.value) {
     for (const item of block.items) {
-      if (flattenPages(item.children).some(child => child.path === selfPath.value)) return { label: item.title, to: item.path }
+      if (flattenPages(item.children).some(child => child.path === selfPath.value)) return { label: item.title, to: item.to }
       if (item.path === selfPath.value && item.parent) return { label: item.parent.title, to: item.parent.path }
       if (item.path === selfPath.value) {
         const label = block.label ?? block.section
@@ -190,6 +190,9 @@ useSeoMeta({
   ogTitle: () => fm.value.seo?.title || fm.value.title,
   ogDescription: () => fm.value.seo?.description || fm.value.description,
   ogUrl: canonicalUrl,
+  ogImage: joinURL(site.url, '/og.png'),
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
 })
 useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
 </script>

@@ -8,7 +8,10 @@ export interface DocsVersion {
   badge?: string
   branch?: string
   contentDir?: string
-  /** Where the version switch lands for the app's own version, whose `/` is the site's landing page. */
+  /**
+   * The version's first docs page, inside the version, where the version switch and a mounted version's logo
+   * land. The app's own `/` is the site's landing page and a mounted version's `/` only redirects.
+   */
   home?: string
   /** Kept out of search engines, the sitemap, llms.txt and agent discovery until it is released. */
   prerelease?: boolean

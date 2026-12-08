@@ -29,7 +29,7 @@ const frameworkRows = [
     { name: 'Effect', icon: 'i-simple-icons-effect', tab: 14 },
     { name: 'Cloudflare', icon: 'i-simple-icons-cloudflare', tab: 11 },
     { name: 'Script', icon: 'i-lucide-terminal', tab: 12 },
-    { name: 'Vite', icon: 'i-custom-vite', link: '/reference/vite-plugin' },
+    { name: 'Vite', icon: 'i-custom-vite', link: '/extend/vite' },
   ],
 ]
 </script>

@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { docsUrlFor } from '../../src/lib/upgrade/docs'
 import { MIGRATIONS } from '../../src/lib/upgrade/migrations'
 
-const REFERENCE = join(__dirname, '../../../../apps/docs/content/7.reference')
+const START = join(__dirname, '../../../../apps/docs/content/1.start')
 
-/** The anchors MDC gives the guide's headings: lowercased, punctuation dropped, spaces as hyphens. */
-function guideAnchors(major: number): Set<string> {
-  const file = readdirSync(REFERENCE).find(name => name.endsWith(`migrate-v${major}.md`))
-  if (!file) throw new Error(`no migration guide for v${major} in ${REFERENCE}`)
-  const headings = readFileSync(join(REFERENCE, file), 'utf8').match(/^#{2,3} .+$/gm) ?? []
+/** The anchors the docs give the upgrade guide's headings: lowercased, punctuation dropped, spaces as hyphens. */
+function guideAnchors(): Set<string> {
+  const file = readdirSync(START).find(name => name.endsWith('upgrade.md'))
+  if (!file) throw new Error(`no upgrade guide in ${START}`)
+  const headings = readFileSync(join(START, file), 'utf8').match(/^#{2,3} .+$/gm) ?? []
   return new Set(headings.map(heading => heading
     .replace(/^#+ /, '')
     .toLowerCase()
@@ -25,7 +25,7 @@ describe('migration guide anchors', () => {
 
     it.each(ids)('%s links to a section of the guide', (id) => {
       const anchor = new URL(docsUrlFor(id)).hash.slice(1)
-      expect(guideAnchors(migration.to)).toContain(anchor)
+      expect(guideAnchors()).toContain(anchor)
     })
   }
 })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { joinURL } from 'ufo'
 // The landing belongs to the site, not to a version: it is read from the version served at the root,
 // so its links always lead to the current docs.
 const { data: page } = await useAsyncData('landing', () => prodContent.get('/'))
@@ -36,7 +37,7 @@ useSeoMeta({
   description: () => fm.value.seo?.description || fm.value.description,
   ogTitle: () => fm.value.seo?.title || fm.value.title,
   ogDescription: () => fm.value.seo?.description || fm.value.description,
-  ogImage: '/og.png',
+  ogImage: joinURL(useSiteConfig().url, '/og.png'),
   ogImageWidth: 1200,
   ogImageHeight: 630,
   twitterSite: '@hugorcd',

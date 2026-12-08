@@ -8,5 +8,5 @@ import type { DocsVersion } from './utils/docs-version'
 // mounted from `main`. A `main` to `v3` sync keeps v3's.
 export const versions: DocsVersion[] = [
   { id: 'v3', label: 'v3', badge: 'beta', home: '/start/introduction', guided: true },
-  { id: 'v2', label: 'v2', branch: 'main', contentDir: 'apps/docs/content' },
+  { id: 'v2', label: 'v2', home: '/start/introduction', branch: 'main', contentDir: 'apps/docs/content' },
 ]

@@ -1,4 +1,5 @@
 import type { NavigationItem } from 'comark-content'
+import { firstPage } from '../utils/versions'
 
 export interface SidebarGroup {
   /** Dim label above the group. No label for the first block (Introduction, Installation...). */
@@ -20,6 +21,8 @@ export interface SidebarGroup {
 export interface SidebarItem {
   title: string
   path: string
+  /** Where the entry links: its first page, for a directory with no page of its own. */
+  to: string
   /** Pages of a multi-page product, listed under it. */
   children: SidebarItem[]
   /** The children are a catalogue: only the one being read is listed. */
@@ -41,6 +44,7 @@ function toItem(node: NavigationItem, catalog = false): SidebarItem {
   return {
     title: node.title,
     path: node.path,
+    to: node.page === false ? firstPage(node.children ?? []) ?? node.path : node.path,
     // A directory's index page is the directory's own link, not one of its children.
     children: (node.children ?? []).filter(child => child.path !== node.path).map(child => toItem(child)),
     catalog,

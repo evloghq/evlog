@@ -18,7 +18,7 @@ const navigation = inject<Ref<NavigationItem[]>>('navigation', ref([]))
 const pages = computed(() => {
   const paths = new Set<string>()
   const walk = (nodes: NavigationItem[]) => nodes.forEach((node) => {
-    paths.add(node.path)
+    if (node.page !== false) paths.add(node.path)
     walk(node.children ?? [])
   })
   walk(navigation.value ?? [])
