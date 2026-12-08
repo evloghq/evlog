@@ -23,7 +23,7 @@ pnpm risk-score:test               # tests for scripts/risk-score, the rules beh
 pnpm risk-score:record <pr>...     # record a real PR as a calibration fixture; add its expected score to calibration.test.mjs
 pnpm health [path] [--kind tests]  # list cleanup candidates: assertion-less, weak and duplicate tests, internal JSDoc (see scripts/health/README.md)
 pnpm health:test                   # tests for scripts/health
-pnpm upstream [--head]             # adapter code that follows a provider, and what changed upstream since its pin (see scripts/upstream/README.md)
+pnpm upstream [--head]             # code that follows a third-party library or API, and what changed upstream since its pin (see scripts/upstream/README.md)
 pnpm upstream:test                 # tests for scripts/upstream
 ```
 

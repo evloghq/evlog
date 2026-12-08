@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { pageText } from './check.mjs'
 
 const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN
@@ -24,7 +26,30 @@ async function github(path) {
   return body === null ? null : JSON.parse(body)
 }
 
-const packument = memo(async pkg => JSON.parse(await text(`https://registry.npmjs.org/${pkg.replace('/', '%2F')}`)))
+const packument = memo(async pkg => JSON.parse(await text(`https://registry.npmjs.org/${encodeURIComponent(pkg)}`)))
+
+/**
+ * Highest version of a package the workspace lockfile resolves, or null when no
+ * importer installs it: the pin for code that follows a library evlog depends on.
+ */
+export const locked = memo((pkg) => {
+  const lockfile = readFileSync(resolve(import.meta.dirname, '../../../pnpm-lock.yaml'), 'utf8')
+  const name = pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const versions = [...lockfile.matchAll(new RegExp(`^ {2}'?${name}@(\\d[^(:'\\s]*)`, 'gm'))].map(m => m[1])
+  return versions.sort(compareVersions).at(-1) ?? null
+})
+
+export function compareVersions(a, b) {
+  const parts = v => v.split(/[.-]/).map(p => Number.isNaN(Number(p)) ? p : Number(p))
+  const [x, y] = [parts(a), parts(b)]
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if (x[i] === y[i]) continue
+    if (x[i] === undefined) return 1
+    if (y[i] === undefined) return -1
+    return typeof x[i] === typeof y[i] ? (x[i] < y[i] ? -1 : 1) : (typeof x[i] === 'number' ? 1 : -1)
+  }
+  return 0
+}
 
 /** GitHub `owner/repo` and latest version of an npm package. */
 export const npm = memo(async (pkg) => {

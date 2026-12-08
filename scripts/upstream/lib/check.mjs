@@ -2,10 +2,13 @@ import { basename } from 'node:path'
 import { fingerprint } from './fingerprint.mjs'
 
 /**
- * Compare what one marker follows at the adapter's pin against the latest
- * release, or the client's default branch when `head` is set.
+ * Compare what one marker follows at its pin against the latest release, or the
+ * package's default branch when `head` is set. The pin is the adapter's row in
+ * the alignment table when the marker sits in a drain adapter that names the
+ * package, else the version the workspace lockfile installs.
  *
- * `io` does the network: `doc(url)` returns page text or null, `npm(pkg)`
+ * `io` does the lookups: `locked(pkg)` returns the installed version or null,
+ * `doc(url)` returns page text or null, `npm(pkg)`
  * returns `{ repo, latest }`, `ref(pkg, version)` returns a git ref,
  * `file(repo, ref, path)` returns file text or null, `rename(repo, from, to, path)`
  * returns the new path git recorded or null.
@@ -18,17 +21,18 @@ export async function checkMarker(marker, rows, io, { head = false } = {}) {
     return { status: page.includes(normalize(marker.quote)) ? 'ok' : 'quote-missing' }
   }
 
-  const row = rows.find(r => r.package === marker.package && r.files.includes(basename(marker.file)))
-  if (!row) return { status: 'unpinned' }
+  const row = rows.find(r => r.package === marker.package && isAdapterFile(marker.file, r))
+  const pinned = row ? row.pin?.version ?? null : io.locked(marker.package)
+  if (!row && !pinned) return { status: 'unpinned' }
   const { repo, latest } = await io.npm(marker.package)
   const fragment = { symbol: marker.symbol, pointer: marker.pointer }
-  if (!row.pin) {
+  if (!pinned) {
     // Nothing to compare yet, but a marker that points nowhere is wrong today.
     const current = await io.file(repo, await io.ref(marker.package, latest), marker.path)
     const found = current !== null && fingerprint(current, marker.path, fragment).found
     return { status: found ? 'pin-unset' : 'missing', to: latest }
   }
-  const from = row.pin.version
+  const from = pinned
   const to = head ? 'HEAD' : latest
   const fromRef = await io.ref(marker.package, from)
   const toRef = head ? 'HEAD' : await io.ref(marker.package, latest)
@@ -51,11 +55,13 @@ export async function checkMarker(marker, rows, io, { head = false } = {}) {
   return result
 }
 
+const isAdapterFile = (file, row) => file.includes('/adapters/') && row.files.includes(basename(file))
+
 /** Adapter rows with a client package and no marker for it in any of their files. */
 export function unmarkedRows(rows, markers, scannedFiles) {
   return rows.filter(row => row.package
-    && row.files.some(file => scannedFiles.includes(file))
-    && !markers.some(m => m.package === row.package && row.files.includes(basename(m.file))))
+    && scannedFiles.some(file => isAdapterFile(file, row))
+    && !markers.some(m => m.package === row.package && isAdapterFile(m.file, row)))
 }
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ', '#39': '\'' }

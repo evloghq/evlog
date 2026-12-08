@@ -389,6 +389,7 @@ function buildAiField(state: TurnAccumulator): AIEventData {
   return data
 }
 
+// @upstream npm:eve packages/eve/src/instrumentation/lifecycle.ts#InstrumentationContentPart
 function extractToolName(result: unknown): string {
   if (result && typeof result === 'object') {
     const record = result as Record<string, unknown>
