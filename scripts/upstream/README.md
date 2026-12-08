@@ -1,6 +1,6 @@
 # upstream
 
-Lists the code in the drain adapters that follows a provider, and what changed upstream since the adapter's pin. It reads the network, so it is not part of `pnpm health` or CI: a provider's site being down would fail it for reasons unrelated to evlog.
+Lists the code that follows a third-party library or API (a drain adapter's provider client, better-auth, eve), and what changed upstream since its pin. It reads the network, so it is not part of `pnpm health` or CI: a provider's site being down would fail it for reasons unrelated to evlog.
 
 ```bash
 pnpm upstream            # pin → latest release of each client
@@ -13,7 +13,7 @@ Set `GITHUB_TOKEN` for a full run: tag lookups and rename detection use the GitH
 
 ## Markers
 
-An `@upstream` comment sits on the declaration that follows upstream, in a line comment or a JSDoc block.
+An `@upstream` comment sits on the declaration that follows upstream, in a line comment or a JSDoc block, anywhere under `packages/*/src` or `apps/*/agent`. Mark code typecheck cannot protect: a shape copied instead of imported, a value parsed from `unknown`, a limit or header taken from a doc.
 
 ```ts
 // @upstream npm:@sentry/core packages/core/src/utils/ratelimit.ts#updateRateLimits
@@ -27,7 +27,7 @@ An `@upstream` comment sits on the declaration that follows upstream, in a line 
 - A URL is a doc page. Only a quote can be checked on it: a whole page changes on every deploy of the provider's site.
 - `"quote"` must appear verbatim in the latest version. Copy it from the source, never from memory.
 
-The marker holds no version. The pin is the adapter's `Aligned to` cell in `.agents/skills/create-adapter/references/upstream-alignment.md`, and moves for the whole adapter once an alignment run has given every difference a destination.
+The marker holds no version. In a drain adapter, the pin is the adapter's `Aligned to` cell in `.agents/skills/create-adapter/references/upstream-alignment.md`, and moves for the whole adapter once an alignment run has given every difference a destination: evlog does not install those clients. Anywhere else, the pin is the highest version of the package in `pnpm-lock.yaml`, and moves when the dependency is bumped.
 
 ## Statuses
 
@@ -40,6 +40,6 @@ The marker holds no version. The pin is the adapter's `Aligned to` cell in `.age
 | `missing-at-pin` | It never existed at the pin: the marker is wrong |
 | `quote-missing`, `unreachable` | The doc no longer says it, or the page is gone |
 | `pin-unset` | The adapter has no pin yet; the target exists in the latest release, and nothing is compared |
-| `unpinned` | The adapter's row names another package than the marker |
+| `unpinned` | No adapter row names the package and the lockfile does not install it |
 
 `unmarked` lists adapters with a pinned client and no marker following it.

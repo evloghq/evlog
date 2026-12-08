@@ -8,8 +8,9 @@ const rows = [
 const marker = { file: 'packages/evlog/src/adapters/sentry.ts', line: 1, kind: 'npm', package: '@sentry/core', path: 'src/limit.ts', symbol: 'limit', pointer: null, quote: null }
 
 /** Upstream repository as `{ ref: { path: text } }`, at versions 1.0.0 (ref r1) and 2.0.0 (ref r2). */
-function fakeIo(tree, { renamed = null } = {}) {
+function fakeIo(tree, { renamed = null, locked = null } = {}) {
   return {
+    locked: () => locked,
     npm: async () => ({ repo: 'getsentry/sentry-javascript', latest: '2.0.0' }),
     ref: async (_, version) => ({ '1.0.0': 'r1', '2.0.0': 'r2' })[version],
     file: async (_, ref, path) => tree[ref]?.[path] ?? null,
@@ -50,10 +51,19 @@ describe('checkMarker', () => {
 
   it('skips a package the adapter row does not name, and only checks that the target exists when the pin is unset', async () => {
     const tree = { r2: { 'src/limit.ts': 'export const limit = 100' } }
-    const unset = { ...marker, file: 'hyperdx.ts', package: '@hyperdx/node-logger' }
+    const unset = { ...marker, file: 'packages/evlog/src/adapters/hyperdx.ts', package: '@hyperdx/node-logger' }
     expect(await checkMarker({ ...marker, package: 'posthog-node' }, rows, fakeIo(tree))).toEqual({ status: 'unpinned' })
     expect(await checkMarker(unset, rows, fakeIo(tree))).toEqual({ status: 'pin-unset', to: '2.0.0' })
     expect(await checkMarker({ ...unset, symbol: 'typo' }, rows, fakeIo(tree))).toEqual({ status: 'missing', to: '2.0.0' })
+  })
+
+  it('pins a marker outside the drain adapters to the installed version, and an adapter to its row', async () => {
+    const tree = { r1: { 'src/limit.ts': 'export const limit = 100' }, r2: { 'src/limit.ts': 'export const limit = 200' } }
+    const integration = { ...marker, file: 'packages/evlog/src/better-auth/index.ts', package: 'better-auth' }
+    expect(await checkMarker(integration, rows, fakeIo(tree, { locked: '1.0.0' }))).toEqual({ status: 'changed', from: '1.0.0', to: '2.0.0' })
+    expect(await checkMarker(integration, rows, fakeIo(tree))).toEqual({ status: 'unpinned' })
+    // The installed version never overrides an adapter's pin: a drain adapter follows a client evlog does not install.
+    expect(await checkMarker(marker, rows, fakeIo(tree, { locked: '2.0.0' }))).toMatchObject({ from: '1.0.0', to: '2.0.0' })
   })
 
   it('finds a doc quote in the page text across tags, entities, and line breaks', async () => {
@@ -67,8 +77,10 @@ describe('checkMarker', () => {
 
 describe('unmarkedRows', () => {
   it('lists scanned adapters whose client package no marker follows', () => {
-    const markers = [{ ...marker, kind: 'doc', package: undefined, file: 'hyperdx.ts' }]
-    expect(unmarkedRows(rows, markers, ['sentry.ts', 'hyperdx.ts']).map(r => r.files[0])).toEqual(['sentry.ts', 'hyperdx.ts'])
-    expect(unmarkedRows(rows, [marker], ['sentry.ts'])).toEqual([])
+    const dir = 'packages/evlog/src/adapters/'
+    const markers = [{ ...marker, kind: 'doc', package: undefined, file: `${dir}hyperdx.ts` }]
+    expect(unmarkedRows(rows, markers, [`${dir}sentry.ts`, `${dir}hyperdx.ts`]).map(r => r.files[0])).toEqual(['sentry.ts', 'hyperdx.ts'])
+    expect(unmarkedRows(rows, [marker], [`${dir}sentry.ts`])).toEqual([])
+    expect(unmarkedRows(rows, [], ['packages/evlog/src/shared/sentry.ts'])).toEqual([])
   })
 })

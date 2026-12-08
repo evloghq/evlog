@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 /**
- * upstream: which code follows a provider, and what moved upstream since its pin.
+ * upstream: which code follows a third-party library or API, and what moved upstream since its pin.
  *
  * Usage:
  *   pnpm upstream                  compare each adapter's pin with the latest release
  *   pnpm upstream --head           compare with the client's default branch instead
  *   pnpm upstream --json           machine-readable, for adapter-alignment
  *
- * Markers are `@upstream` comments in the adapters; pins are the `Aligned to`
- * column of the create-adapter upstream-alignment reference. A finding says
+ * Markers are `@upstream` comments in package sources and Evi. A drain adapter's
+ * pin is its `Aligned to` cell in the create-adapter upstream-alignment
+ * reference; any other marker is pinned to the version the lockfile installs. A finding says
  * where to look. Whether it matters to evlog is for the reader to judge.
  */
 
 import { globSync, readFileSync } from 'node:fs'
-import { basename, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { checkMarker, unmarkedRows } from './lib/check.mjs'
 import { markerTarget, parseMarkers, parsePins } from './lib/markers.mjs'
@@ -28,7 +29,7 @@ const { values } = parseArgs({
 
 const root = resolve(import.meta.dirname, '../..')
 const read = file => readFileSync(resolve(root, file), 'utf8')
-const files = globSync('packages/evlog/src/adapters/*.ts', { cwd: root })
+const files = globSync(['packages/*/src/**/*.ts', 'apps/*/agent/**/*.ts'], { cwd: root, exclude: ['**/node_modules/**', '**/*.d.ts'] })
 const markers = files.flatMap(file => parseMarkers(read(file), file))
 const rows = parsePins(read('.agents/skills/create-adapter/references/upstream-alignment.md'))
 
@@ -40,7 +41,7 @@ for (const marker of markers) {
     results.push({ ...marker, status: 'error', error: error.message })
   }
 }
-const unmarked = unmarkedRows(rows, markers, files.map(file => basename(file)))
+const unmarked = unmarkedRows(rows, markers, files)
 
 if (values.json) {
   process.stdout.write(`${JSON.stringify({ markers: results, unmarked }, null, 2)}\n`)
