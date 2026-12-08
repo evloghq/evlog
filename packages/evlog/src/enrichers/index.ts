@@ -133,7 +133,7 @@ export function createGeoEnricher(options: EnricherOptions = {}): (ctx: EnrichCo
       const geo: GeoInfo = {
         country: getHeader(headers, 'x-vercel-ip-country') ?? getHeader(headers, 'cf-ipcountry'),
         region: getHeader(headers, 'x-vercel-ip-country-region') ?? getHeader(headers, 'cf-region'),
-        regionCode: getHeader(headers, 'x-vercel-ip-country-region-code') ?? getHeader(headers, 'cf-region-code'),
+        regionCode: getHeader(headers, 'cf-region-code'),
         city: getHeader(headers, 'x-vercel-ip-city') ?? getHeader(headers, 'cf-city'),
         latitude: normalizeNumber(getHeader(headers, 'x-vercel-ip-latitude') ?? getHeader(headers, 'cf-latitude')),
         longitude: normalizeNumber(getHeader(headers, 'x-vercel-ip-longitude') ?? getHeader(headers, 'cf-longitude')),
