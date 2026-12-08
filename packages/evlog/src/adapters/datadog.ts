@@ -1,7 +1,7 @@
 import type { WideEvent } from '../types'
 import type { ConfigField } from '../shared/config'
 import { formatPublicEnvKeys, resolveAdapterConfig } from '../shared/config'
-import { chunkSerialized } from '../shared/chunk'
+import { chunkSerialized, utf8ByteLength } from '../shared/chunk'
 import type { HttpDrainRequest } from '../shared/drain'
 import { defineDrain, sendEncodedDrainRequest } from '../shared/drain'
 import { formatEventSummary } from '../shared/event'
@@ -199,10 +199,42 @@ export function createDatadogDrain(overrides?: Partial<DatadogConfig>) {
 const DATADOG_MAX_ENTRIES_PER_REQUEST = 1000
 const DATADOG_MAX_PAYLOAD_BYTES = 5_000_000
 /**
+ * Datadog truncates or drops a single log above 1 MB and still answers 2xx, so the request
+ * cannot tell evlog the log was lost.
+ * @see https://docs.datadoghq.com/api/latest/logs/send-logs
+ */
+const DATADOG_MAX_LOG_BYTES = 1_000_000
+/**
  * Datadog documents `500` as an intake error to retry, on top of the statuses every drain retries.
  * @see https://docs.datadoghq.com/api/latest/logs/send-logs
  */
 const DATADOG_RETRY_STATUSES = [500]
+
+/**
+ * Serialize one log, removing its largest wide-event fields until it fits Datadog's per-log
+ * limit. The removed field names go in `evlogDroppedFields`, so the log stays searchable and
+ * says what it lost.
+ */
+function serializeDatadogLog(event: WideEvent): string {
+  const log = toDatadogLog(event)
+  const serialized = JSON.stringify(log)
+  const bytes = utf8ByteLength(serialized)
+  if (bytes <= DATADOG_MAX_LOG_BYTES) return serialized
+
+  const evlog = { ...log.evlog as Record<string, unknown> }
+  const size = (key: string) => utf8ByteLength(JSON.stringify(evlog[key]) ?? '')
+  const largestFirst = Object.keys(evlog).sort((a, b) => size(b) - size(a))
+  const dropped: string[] = []
+  let result = serialized
+  for (const key of largestFirst) {
+    delete evlog[key]
+    dropped.push(key)
+    result = JSON.stringify({ ...log, evlog, evlogDroppedFields: dropped })
+    if (utf8ByteLength(result) <= DATADOG_MAX_LOG_BYTES) break
+  }
+  console.warn(`[evlog/datadog] A ${bytes}-byte log exceeds Datadog's 1 MB per-log limit, so it was sent without: ${dropped.join(', ')}.`)
+  return result
+}
 
 function encodeDatadogRequest(logs: string[], config: DatadogConfig): HttpDrainRequest {
   return {
@@ -222,13 +254,14 @@ export async function sendToDatadog(event: WideEvent, config: DatadogConfig): Pr
 
 /**
  * Send a batch of wide events to Datadog, split into requests of at most 1000
- * entries and 5 MB uncompressed.
+ * entries and 5 MB uncompressed. A log above 1 MB is sent without its largest
+ * wide-event fields, named in `evlogDroppedFields`.
  */
 export async function sendBatchToDatadog(events: WideEvent[], config: DatadogConfig): Promise<void> {
   if (events.length === 0) return
   const options = { label: 'Datadog', source: 'datadog', timeout: config.timeout, retries: config.retries, retryStatuses: DATADOG_RETRY_STATUSES }
   for (let start = 0; start < events.length; start += DATADOG_MAX_ENTRIES_PER_REQUEST) {
-    const logs = events.slice(start, start + DATADOG_MAX_ENTRIES_PER_REQUEST).map(event => JSON.stringify(toDatadogLog(event)))
+    const logs = events.slice(start, start + DATADOG_MAX_ENTRIES_PER_REQUEST).map(serializeDatadogLog)
     for (const chunk of chunkSerialized(logs, DATADOG_MAX_ENTRIES_PER_REQUEST, DATADOG_MAX_PAYLOAD_BYTES - 2)) {
       await sendEncodedDrainRequest(encodeDatadogRequest(chunk, config), options)
     }
