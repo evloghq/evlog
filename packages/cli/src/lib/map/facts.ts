@@ -91,6 +91,8 @@ export interface CallFact {
    * and `set` is never credited to the logger.
    */
   factory?: string | null
+  /** Full callee of that factory call: `helpers.getRequestEvent` where `factory` is only `getRequestEvent`. */
+  factoryName?: string | null
   /** The chain hangs on `c.get('log')`: Hono's accessor, called without being bound. */
   onContextLogger?: boolean
   /** Member names from the root — `['audit', 'deny']` for `log.audit?.deny()`. */
@@ -300,7 +302,7 @@ function objectPaths(node: Node | undefined, prefix = ''): string[] {
   return paths
 }
 
-type CalleeShape = Pick<CallFact, 'name' | 'member' | 'receiver' | 'root' | 'chain' | 'factory' | 'onContextLogger'>
+type CalleeShape = Pick<CallFact, 'name' | 'member' | 'receiver' | 'root' | 'chain' | 'factory' | 'factoryName' | 'onContextLogger'>
 
 /** Strip the wrapper oxc puts around an optional chain (`a?.b()`). */
 /**
@@ -341,17 +343,17 @@ function unwrapChain(node: Node): Node {
 const CONTEXT_LOGGER_PATH = ['context', 'log'] as const
 
 /** SvelteKit's `getRequestEvent()`: how a remote function, which takes no event, reaches the request. */
-const REQUEST_ACCESSORS = ['getRequestEvent']
+const REQUEST_ACCESSORS = [{ source: '$app/server', name: 'getRequestEvent' }]
 
-/** What the request can hang on: the handler parameters in reach, and the names the module declares itself. */
+/** What the request can hang on: the handler parameters in reach, and the local names request accessors are imported under. */
 interface RequestRoots {
   parameters: ReadonlySet<string>
-  declared: ReadonlySet<string>
+  accessors: ReadonlySet<string>
 }
 
-/** A request accessor the module does not declare itself. */
-function isRequestAccessor(name: string | undefined, roots: RequestRoots): boolean {
-  return name !== undefined && REQUEST_ACCESSORS.includes(name) && !roots.declared.has(name)
+/** A bare call to an imported request accessor: `getRequestEvent()`, not `helpers.getRequestEvent()`. */
+function isRequestAccessor(callee: string | null | undefined, roots: RequestRoots): boolean {
+  return !!callee && roots.accessors.has(callee)
 }
 
 /** Whether `chain` contains `context.log` as consecutive members. */
@@ -399,12 +401,12 @@ function isEvlogOnlyCall(chain: readonly string[]): boolean {
  * only a call evlog alone answers counts.
  */
 function callsRequestLogger(
-  call: Pick<CallFact, 'root' | 'chain' | 'factory'>,
+  call: Pick<CallFact, 'root' | 'chain' | 'factoryName'>,
   members: readonly string[],
   roots: RequestRoots,
   registered: boolean,
 ): boolean {
-  const onRequest = call.root === null ? isRequestAccessor(call.factory ?? undefined, roots) : roots.parameters.has(call.root)
+  const onRequest = call.root === null ? isRequestAccessor(call.factoryName, roots) : roots.parameters.has(call.root)
   if (!onRequest) return false
   const index = call.chain.findIndex(name => members.includes(name))
   if (index === -1 || index === call.chain.length - 1) return false
@@ -448,7 +450,7 @@ function hangsOnRequest(node: Node, roots: RequestRoots): boolean {
   let current = unwrapChain(node)
   while (current.type === 'MemberExpression') current = unwrapChain((current as { object: Node }).object)
   if (current.type === 'Identifier') return roots.parameters.has(current.name)
-  return current.type === 'CallExpression' && isRequestAccessor(describeCallee((current as { callee: Node }).callee)?.member, roots)
+  return current.type === 'CallExpression' && isRequestAccessor(describeCallee((current as { callee: Node }).callee)?.name, roots)
 }
 
 /** Names a function's parameters bind, defaults and destructuring included. */
@@ -542,9 +544,7 @@ function describeCallee(rawCallee: Node): CalleeShape | null {
   if (member === undefined) return null
   const root = current.type === 'Identifier' ? current.name : null
   const receiver = chain.length === 1 ? root : (chain.at(-2) ?? null)
-  const factory = current.type === 'CallExpression'
-    ? (describeCallee((current as { callee: Node }).callee)?.member ?? null)
-    : null
+  const inner = current.type === 'CallExpression' ? describeCallee((current as { callee: Node }).callee) : null
 
   return {
     name: [root, ...chain].filter(Boolean).join('.'),
@@ -552,7 +552,8 @@ function describeCallee(rawCallee: Node): CalleeShape | null {
     receiver,
     root,
     chain,
-    factory,
+    factory: inner?.member ?? null,
+    factoryName: inner?.name ?? null,
     onContextLogger: isContextGetLog(current),
   }
 }
@@ -665,7 +666,8 @@ export function buildFileFacts(
   const contextLoggers: Array<{ binding: string, line: number, unconfirmed: boolean }> = []
   /** Every function parameter in reach: what a request logger may hang on. */
   const parameters = new Set<string>()
-  const roots: RequestRoots = { parameters, declared: localDeclarations }
+  const accessors = new Set<string>()
+  const roots: RequestRoots = { parameters, accessors }
   const requestLoggerMembers = options.requestLoggerMembers ?? []
   const middlewareRegistered = options.middlewareRegistered ?? false
   const { reach } = options
@@ -682,17 +684,13 @@ export function buildFileFacts(
     }
   }
 
-  /* Module-level names are known up front, so a request accessor declared below its first use still reads as local. */
+  /* Request accessors are known up front, so a call above the import still reads as one. */
   for (const statement of parsed.program.body) {
-    const declaration = statement.type === 'ExportNamedDeclaration' ? (statement as { declaration?: Node | null }).declaration : statement
-    if (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration') {
-      const { id } = declaration as { id?: { name: string } | null }
-      if (id) localDeclarations.add(id.name)
-    }
-    if (declaration?.type === 'VariableDeclaration') {
-      for (const { id } of (declaration as { declarations: Array<{ id: Node }> }).declarations) {
-        for (const name of patternNames(id)) localDeclarations.add(name)
-      }
+    if (statement.type !== 'ImportDeclaration') continue
+    const { source, specifiers } = statement as { source: { value: string }, specifiers: Array<{ type: string, imported?: { name?: string, value?: string }, local: { name: string } }> }
+    for (const specifier of specifiers) {
+      const imported = specifier.type === 'ImportSpecifier' ? specifierName(specifier.imported) : undefined
+      if (REQUEST_ACCESSORS.some(accessor => accessor.source === source.value && accessor.name === imported)) accessors.add(specifier.local.name)
     }
   }
 
@@ -796,7 +794,7 @@ export function buildFileFacts(
         if (init.type === 'AwaitExpression') init = unwrapChain((init as { argument: Node }).argument)
 
         /* `const event = getRequestEvent()` binds the request just as a handler parameter does. */
-        if (init.type === 'CallExpression' && isRequestAccessor(describeCallee((init as { callee: Node }).callee)?.member, roots)) {
+        if (init.type === 'CallExpression' && isRequestAccessor(describeCallee((init as { callee: Node }).callee)?.name, roots)) {
           for (const name of patternNames(declarator.id)) parameters.add(name)
         }
 

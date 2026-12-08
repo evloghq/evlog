@@ -193,33 +193,50 @@ function callsEvlogHook(node: Node | null, locals: ReadonlyMap<string, string>):
   return callee.type === 'Identifier' && locals.has(callee.name)
 }
 
+/** The initializer of a module-level `const name = …`, exported or not. */
+function moduleConst(parsed: ParseResult, name: string): Node | null {
+  for (const statement of parsed.program.body) {
+    const declaration = statement.type === 'ExportNamedDeclaration' ? (statement as { declaration?: Node | null }).declaration : statement
+    if (declaration?.type !== 'VariableDeclaration' || (declaration as { kind: string }).kind !== 'const') continue
+    for (const { id, init } of (declaration as { declarations: Array<{ id: Node, init?: Node | null }> }).declarations) {
+      if (id.type === 'Identifier' && id.name === name && init) return unwrap(init)
+    }
+  }
+  return null
+}
+
 /** `evlog()`, `createEvlogHooks()`, or `.handle` off a module-level const built by `createEvlogHooks()`, as `init` writes it. */
 function isEvlogHandle(value: Node | null, parsed: ParseResult, locals: ReadonlyMap<string, string>): boolean {
   if (callsEvlogHook(value, locals)) return true
   if (value?.type !== 'MemberExpression') return false
   const { object, property, computed } = value as { object: Node, property: Node, computed?: boolean }
   if (computed || property.type !== 'Identifier' || property.name !== 'handle' || object.type !== 'Identifier') return false
-  const { name } = object as { name: string }
-  return parsed.program.body.some((statement) => {
-    const declaration = statement.type === 'ExportNamedDeclaration' ? (statement as { declaration?: Node | null }).declaration : statement
-    if (declaration?.type !== 'VariableDeclaration' || (declaration as { kind: string }).kind !== 'const') return false
-    return (declaration as { declarations: Array<{ id: Node, init?: Node | null }> }).declarations
-      .some(({ id, init }) => id.type === 'Identifier' && id.name === name && !!init && callsEvlogHook(unwrap(init), locals))
-  })
+  return callsEvlogHook(moduleConst(parsed, (object as { name: string }).name), locals)
+}
+
+/** Whether a handle value runs evlog's: directly, through a module const, or as an argument of `sequence(…)`. */
+function wiresEvlog(value: Node | null, parsed: ParseResult, locals: ReadonlyMap<string, string>, seen: Set<string>): boolean {
+  if (!value) return false
+  if (isEvlogHandle(value, parsed, locals)) return true
+  if (value.type === 'Identifier') {
+    if (seen.has(value.name)) return false
+    seen.add(value.name)
+    return wiresEvlog(moduleConst(parsed, value.name), parsed, locals, seen)
+  }
+  if (value.type !== 'CallExpression') return false
+  return (value as { arguments: Node[] }).arguments.some(argument => wiresEvlog(unwrap(argument), parsed, locals, seen))
 }
 
 /**
- * Whether `src/hooks.server` wires evlog's handle: `evlog()` or
+ * Whether `src/hooks.server` exports a `handle` that runs evlog's: `evlog()` or
  * `createEvlogHooks()` from `evlog/sveltekit`, on its own or inside `sequence(…)`.
+ * A hook built but never wired into `handle` does not count.
  */
 function registersHandle(parsed: ParseResult): boolean {
   const locals = evlogHooks(parsed)
   if (locals.size === 0) return false
-  let found = false
-  walkAst(parsed.program, (node) => {
-    found ||= callsEvlogHook(node, locals)
-  })
-  return found
+  const handle = namedExports(parsed).find(entry => entry.name === 'handle')
+  return wiresEvlog(handle?.value ?? null, parsed, locals, new Set())
 }
 
 /**

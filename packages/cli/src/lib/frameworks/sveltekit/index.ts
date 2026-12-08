@@ -23,7 +23,10 @@ export const sveltekit = defineFramework({
       const remote = /^(query(?:\.batch|\.live)?|form|command|prerender):[^#]*#(.+)$/.exec(route.path)
       if (remote) return [`export const ${remote[2]} = ${remote[1]}(${REMOTE_CALLBACKS[remote[1]!] ?? 'async () =>'} {`, ...inner, '})']
       if (route.kind === 'server-action') {
-        const action = /\?\/([^/]+)$/.exec(route.path)?.[1] ?? 'default'
+        // `[[lang]]` also writes `?/` into the path, so only a segment past the route's own directory is an action name.
+        const routeSegments = route.file.replace(/^src\/routes\//, '').split('/').slice(0, -1).filter(segment => segment && !/^\(.*\)$/.test(segment)).length
+        const segments = route.path.split('/').filter(Boolean)
+        const action = segments.length > routeSegments ? segments.at(-1)! : 'default'
         return [`${/^[A-Z_$][\w$]*$/i.test(action) ? action : JSON.stringify(action)}: async (event) => {`, ...inner, '},']
       }
       if (route.kind === 'middleware') return ['export const handle: Handle = async ({ event, resolve }) => {', ...inner, indent(1, 'return resolve(event)'), '}']

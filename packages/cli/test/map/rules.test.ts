@@ -308,6 +308,11 @@ const CASES: Record<CheckId, RuleCases> = {
         framework: 'sveltekit',
         code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { const event = getRequestEvent()\nconst log = event.locals.log\nlog.set({ a: 1 }) })',
       },
+      {
+        name: 'getRequestEvent imported from $app/server under another name',
+        framework: 'sveltekit',
+        code: 'import { command, getRequestEvent as gre } from \'$app/server\'\nexport const save = command(async () => { gre().locals.log.set({ a: 1 }) })',
+      },
     ],
     invalid: [
       {
@@ -320,6 +325,18 @@ const CASES: Record<CheckId, RuleCases> = {
         name: 'the logger destructured off a getRequestEvent() declared below its use',
         framework: 'sveltekit',
         code: 'import { command } from \'$app/server\'\nexport const save = command(async () => { const { log } = getRequestEvent().locals\nlog.set({ a: 1 }) })\nfunction getRequestEvent() { return { locals: { log: { set() {} } } } }',
+        message: /dark event/,
+      },
+      {
+        name: 'a getRequestEvent() imported from somewhere other than $app/server',
+        framework: 'sveltekit',
+        code: 'import { command } from \'$app/server\'\nimport { getRequestEvent } from \'$lib/stub\'\nexport const save = command(async () => { getRequestEvent().locals.log.set({ a: 1 }) })',
+        message: /dark event/,
+      },
+      {
+        name: 'a getRequestEvent() called as a member of another object',
+        framework: 'sveltekit',
+        code: 'import { command } from \'$app/server\'\nimport * as helpers from \'$lib/helpers\'\nexport const save = command(async () => { const { log } = helpers.getRequestEvent().locals\nlog.set({ a: 1 }) })',
         message: /dark event/,
       },
       {

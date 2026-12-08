@@ -323,6 +323,7 @@ describe('sveltekit adapter', () => {
     ['evlog() as the handle', 'import { evlog } from \'evlog/sveltekit\'\nexport const handle = evlog()'],
     ['evlog() inside sequence()', 'import { sequence } from \'@sveltejs/kit/hooks\'\nimport { evlog as withEvlog } from \'evlog/sveltekit\'\nexport const handle = sequence(withEvlog(), auth)'],
     ['createEvlogHooks()', 'import { createEvlogHooks } from \'evlog/sveltekit\'\nexport const { handle, handleError } = createEvlogHooks()'],
+    ['evlog() bound to a const, then sequenced', 'import { evlog } from \'evlog/sveltekit\'\nconst logging = evlog()\nconst app = sequence(logging, auth)\nexport { app as handle }'],
   ])('resolves the request logger to ambient once hooks.server wires %s', async (_name, source) => {
     const root = await project({ 'src/hooks.server.ts': source })
     expect(await requestLoggerOf('sveltekit', root)).toBe('ambient')
@@ -360,8 +361,10 @@ describe('sveltekit adapter', () => {
   it('stays explicit when the hooks never wire evlog/sveltekit', async () => {
     const withoutHooks = await project({ 'src/routes/+page.svelte': '<h1>Home</h1>' })
     const localEvlog = await project({ 'src/hooks.server.ts': 'import { evlog } from \'./local\'\nexport const handle = evlog()' })
+    const unused = await project({ 'src/hooks.server.ts': 'import { evlog } from \'evlog/sveltekit\'\nconst unused = evlog()\nexport const handle = async ({ event, resolve }) => resolve(event)' })
     expect(await requestLoggerOf('sveltekit', withoutHooks)).toBe('explicit')
     expect(await requestLoggerOf('sveltekit', localEvlog)).toBe('explicit')
+    expect(await requestLoggerOf('sveltekit', unused)).toBe('explicit')
   })
 })
 
