@@ -41,6 +41,8 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     environment: 'node',
     globalSetup: ['./test/global-setup.ts'],
+    /* For the CLIs a test spawns, which the aliases above cannot reach. */
+    provide: { sourcePaths },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
