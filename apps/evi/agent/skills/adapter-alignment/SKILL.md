@@ -16,7 +16,7 @@ The first question keeps what we send correct. The second makes sure an evlog us
 
 ## 1. Pick the two adapters
 
-Run `pnpm upstream --json` in `/workspace/repo` first, with `GITHUB_TOKEN` set when the sandbox has one: without it the GitHub API allows 60 requests an hour. It reads the `@upstream` markers in the adapters, which name each upstream file, declaration, spec operation, or doc quote an adapter follows, and reports for each one whether it changed between the adapter's pin and the client's latest release (`scripts/upstream/README.md` lists the statuses). Then read `.agents/skills/create-adapter/references/upstream-alignment.md`.
+Run `pnpm upstream --json` in `/workspace/repo` first. It reads the `@upstream` markers in the adapters, which name each upstream file, declaration, spec operation, or doc quote an adapter follows, and reports for each one whether it changed between the adapter's pin and the client's latest release (`scripts/upstream/README.md` lists the statuses). Then read `.agents/skills/create-adapter/references/upstream-alignment.md`.
 
 Take first the adapters with a marker that reports `changed`, `moved`, `missing`, `missing-at-pin`, `quote-missing`, or `unreachable`, ordered by the reference's "First in line" list, then table order. When fewer than two have one, fill the run with the rows with the oldest `Aligned to`, treating `unset` as oldest. Skip a row only when a run in the last two weeks already covered it and record why. An adapter whose markers all report `unchanged` or `ok` still gets the capability check on rotation: no marker points at a provider feature evlog does not use.
 

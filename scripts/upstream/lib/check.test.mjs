@@ -15,6 +15,7 @@ function fakeIo(tree, { renamed = null, locked = null } = {}) {
     ref: async (_, version) => ({ '1.0.0': 'r1', '2.0.0': 'r2' })[version],
     file: async (_, ref, path) => tree[ref]?.[path] ?? null,
     rename: async () => renamed,
+    published: async (_, version, path) => tree[`npm@${version}`]?.[path] ?? null,
     doc: async () => null,
   }
 }
@@ -52,7 +53,7 @@ describe('checkMarker', () => {
   it('skips a package the adapter row does not name, and only checks that the target exists when the pin is unset', async () => {
     const tree = { r2: { 'src/limit.ts': 'export const limit = 100' } }
     const unset = { ...marker, file: 'packages/evlog/src/adapters/hyperdx.ts', package: '@hyperdx/node-logger' }
-    expect(await checkMarker({ ...marker, package: 'posthog-node' }, rows, fakeIo(tree))).toEqual({ status: 'unpinned' })
+    expect(await checkMarker({ ...marker, package: 'posthog-node' }, rows, fakeIo(tree))).toEqual({ status: 'unpinned', to: '2.0.0' })
     expect(await checkMarker(unset, rows, fakeIo(tree))).toEqual({ status: 'pin-unset', to: '2.0.0' })
     expect(await checkMarker({ ...unset, symbol: 'typo' }, rows, fakeIo(tree))).toEqual({ status: 'missing', to: '2.0.0' })
   })
@@ -61,14 +62,23 @@ describe('checkMarker', () => {
     const tree = { r1: { 'src/limit.ts': 'export const limit = 100' }, r2: { 'src/limit.ts': 'export const limit = 200' } }
     const integration = { ...marker, file: 'packages/evlog/src/better-auth/index.ts', package: 'better-auth' }
     expect(await checkMarker(integration, rows, fakeIo(tree, { locked: '1.0.0' }))).toEqual({ status: 'changed', from: '1.0.0', to: '2.0.0' })
-    expect(await checkMarker(integration, rows, fakeIo(tree))).toEqual({ status: 'unpinned' })
+    expect(await checkMarker(integration, rows, fakeIo(tree))).toEqual({ status: 'unpinned', to: '2.0.0' })
     // The installed version never overrides an adapter's pin: a drain adapter follows a client evlog does not install.
     expect(await checkMarker(marker, rows, fakeIo(tree, { locked: '2.0.0' }))).toMatchObject({ from: '1.0.0', to: '2.0.0' })
   })
 
+  it('reads a package/ path from the published tarball at the pin and the latest release, even under --head', async () => {
+    const tree = {
+      'npm@1.0.0': { 'dist/token.d.ts': 'export type Detail = { type: "github_app_installation" }' },
+      'npm@2.0.0': { 'dist/token.d.ts': 'export type Detail = { type: "github_app_installation", org?: string }' },
+    }
+    const integration = { ...marker, file: 'apps/evi/agent/lib/github/credentials.ts', package: '@vercel/connect', path: 'package/dist/token.d.ts', symbol: 'Detail' }
+    expect(await checkMarker(integration, rows, fakeIo(tree, { locked: '1.0.0' }), { head: true })).toEqual({ status: 'changed', from: '1.0.0', to: '2.0.0' })
+  })
+
   it('finds a doc quote in the page text across tags, entities, and line breaks', async () => {
-    const page = pageText('<p>The <code>X-Sentry-Rate-Limits</code> header\n  may appear in any response, <em>regardless</em> of status&nbsp;code &amp; more</p><script>"may appear"</script>')
-    const doc = { file: 'sentry.ts', line: 1, kind: 'doc', url: 'https://x', quote: 'header may appear in any response, regardless of status code & more' }
+    const page = pageText('<p>The <code>X-Sentry-Rate-Limits</code> header\n  may appear in any response, <em>regardless</em> of status&nbsp;code &amp; more, the requester&#x27;s &#39;IP&#39;</p><script>"may appear"</script>')
+    const doc = { file: 'sentry.ts', line: 1, kind: 'doc', url: 'https://x', quote: 'header may appear in any response, regardless of status code & more, the requester\'s \'IP\'' }
     expect(await checkMarker(doc, rows, { doc: async () => page })).toEqual({ status: 'ok' })
     expect(await checkMarker({ ...doc, quote: 'should respect' }, rows, { doc: async () => page })).toEqual({ status: 'quote-missing' })
     expect(await checkMarker(doc, rows, { doc: async () => null })).toEqual({ status: 'unreachable' })

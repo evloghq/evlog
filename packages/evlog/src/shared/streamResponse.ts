@@ -20,6 +20,7 @@ export function isStreamingResponse(response: Response): boolean {
  * Whether framework integrations should defer wide-event emit until the response
  * body finishes. Static string/JSON bodies are excluded even though they use a
  * {@link ReadableStream} under the hood in the Fetch API.
+ * @upstream npm:ai packages/ai/src/ui-message-stream/ui-message-stream-headers.ts#UI_MESSAGE_STREAM_HEADERS
  */
 export function shouldDeferEmitForResponse(response: Response): boolean {
   if (!response.body) return false

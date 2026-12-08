@@ -274,6 +274,7 @@ export function suppressNitroDevOverlay(error: Error): void {
  * way, since Nitro v3 derives `unhandled` from the error not being an HTTPError.
  *
  * @internal
+ * @upstream npm:nitro src/runtime/internal/error/prod.ts#defaultHandler
  */
 export function isSensitiveNitroError(error: Error): boolean {
   const err = error as Error & {

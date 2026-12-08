@@ -9,7 +9,7 @@ pnpm upstream --json     # machine-readable, for adapter-alignment
 pnpm upstream:test
 ```
 
-Set `GITHUB_TOKEN` for a full run: tag lookups and rename detection use the GitHub API, which allows 60 unauthenticated requests an hour.
+Tags are read with `git ls-remote`, which the GitHub API rate limit does not count. Only rename detection calls the GitHub API, which allows 60 unauthenticated requests an hour; set `GITHUB_TOKEN` when many files moved at once.
 
 ## Markers
 
@@ -21,7 +21,8 @@ An `@upstream` comment sits on the declaration that follows upstream, in a line 
 // @upstream https://develop.sentry.dev/sdk/expected-features/rate-limiting/ "may appear in any response, regardless of status code"
 ```
 
-- `npm:<package> <path>` is a file in the package's GitHub repository, read at the git ref each version was published from.
+- `npm:<package> <path>` is a file in the package's GitHub repository, read at the git ref each version was published from (its `gitHead`, else a matching tag).
+- `npm:<package> package/<path>` is a file of the published tarball, read from jsDelivr, for packages that publish no source or tags to GitHub, such as `@vercel/connect`. A `.d.ts` file carries the shapes.
 - `#name` or `#Class.member` narrows it to one top-level declaration, hashed from its tokens: reformatting, comments, and trailing commas upstream do not count as a change.
 - `#/json/pointer` narrows a JSON or YAML file to one value, such as one OpenAPI operation.
 - A URL is a doc page. Only a quote can be checked on it: a whole page changes on every deploy of the provider's site.
@@ -40,6 +41,6 @@ The marker holds no version. In a drain adapter, the pin is the adapter's `Align
 | `missing-at-pin` | It never existed at the pin: the marker is wrong |
 | `quote-missing`, `unreachable` | The doc no longer says it, or the page is gone |
 | `pin-unset` | The adapter has no pin yet; the target exists in the latest release, and nothing is compared |
-| `unpinned` | No adapter row names the package and the lockfile does not install it |
+| `unpinned` | No adapter row names the package and the lockfile does not install it; the target exists in the latest release, and nothing is compared |
 
 `unmarked` lists adapters with a pinned client and no marker following it.
