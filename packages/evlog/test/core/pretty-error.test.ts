@@ -267,6 +267,13 @@ describe('buildErrorEntries', () => {
     }
   })
 
+  it('renders the error name when the message is empty', () => {
+    const entries = buildErrorEntries({ name: 'PaymentDeclined', message: '' }, { snippet: false })
+
+    expect(entries[0]?.value).toContain('PaymentDeclined')
+    expect(entries[0]?.value).not.toContain('Unknown error')
+  })
+
   it('omits redundant caused-by when it matches the message', () => {
     const entries = buildErrorEntries({
       message: 'Payment failed',
