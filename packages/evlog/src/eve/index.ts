@@ -336,7 +336,7 @@ function computeEstimatedCost(state: TurnAccumulator): number | undefined {
   const inputCost = (state.inputTokens / 1_000_000) * pricing.input
   const outputCost = (state.outputTokens / 1_000_000) * pricing.output
   const total = inputCost + outputCost
-  return total > 0 ? Math.round(total * 1_000_000) / 1_000_000 : undefined
+  return total > 0 ? roundCost(total) : undefined
 }
 
 /**
