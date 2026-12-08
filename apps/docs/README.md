@@ -1,72 +1,44 @@
-# Docus Default Starter
+# evlog docs
 
-> A beautiful, minimal starter for creating documentation with Docus
+The evlog.dev site: the landing and the docs of every evlog version, rendered with Nuxt UI and [Comark](https://github.com/comarkdown/comark).
 
-This is the default Docus starter template that provides everything you need to build beautiful documentation sites with Markdown and Vue components.
+| URL | Content | Read from |
+| --- | --- | --- |
+| `/` | the version this branch documents | `apps/docs/content` on this branch, built into the deployment |
+| `/<id>` | each other version in `versions.ts` | its `contentDir` on its `branch`, from GitHub |
 
-> [!TIP]
-> If you're looking for i18n support, check out the [i18n starter](https://github.com/nuxt-themes/docus/tree/main/.starters/i18n).
+The app is the same on `main` and `v3`. What differs per branch is `content/`, `versions.ts` and `config/redirects.ts`, and a `main` to `v3` sync keeps v3's copies. On `main` the root is v2 and `/v3` is v3 in beta. On `v3` the root is v3 and `/v2` reads `main`.
 
-## ✨ Features
+## Versions
 
-- 🎨 **Beautiful Design** - Clean, modern documentation theme
-- 📱 **Responsive** - Mobile-first responsive design
-- 🌙 **Dark Mode** - Built-in dark/light mode support
-- 🔍 **Search** - Full-text search functionality
-- 📝 **Markdown Enhanced** - Extended markdown with custom components
-- 🎨 **Customizable** - Easy theming and brand customization
-- ⚡ **Fast** - Optimized for performance with Nuxt 4
-- 🔧 **TypeScript** - Full TypeScript support
+`versions.ts` lists the versions. The entry without a `branch` is this app's own content. An entry with a `branch` and a `contentDir` is mounted at `/<id>`:
 
-## 🚀 Quick Start
+- `/<id>/<path>` has no route of its own: the docs catch-all reads the version from the path (`app/utils/versions.ts`), and `app/composables/useDocsContent.ts` points navigation, links and page data at `/api/content/<id>`.
+- `server/utils/mounted-versions.ts` reads the version at the latest commit of its branch that touched its content, so a docs change on that branch shows up within ten minutes, without a redeploy. In development it reads the local git repository.
+- `server/api/content/<id>/` holds its endpoints. A new version id needs the same two files.
+- A mounted version stays out of the sitemap, `llms.txt`, the markdown routes and the MCP tools. `prerelease: true` also makes it `noindex, follow`.
+- `guided: true` marks content written for the sidebar in `app.config.ts`, the framework picker and the tests under `test/` that read v3 pages.
 
-```bash
-# Install dependencies
-npm install
+Production reads other branches from GitHub, so the deployment needs `GITHUB_TOKEN` (or `NUXT_DOCS_GITHUB_TOKEN`) to stay under the API rate limit.
 
-# Start development server
-npm run dev
-```
+## When v3 ships
 
-Your documentation site will be running at `http://localhost:3000`
+1. Cut a `v2` branch from `main`.
+2. Merge `v3` into `main`. Its `content/`, `config/redirects.ts` (every v2 path to its v3 page) and `versions.ts` come along.
+3. In `versions.ts` on `main`, mount v2 from `branch: 'v2'` instead of `main`, and drop the v3 `badge`.
+4. Redirect `/v3/**` to `/**` with a 302, so the address can serve v3 again once v4 takes the root.
 
-## 📁 Project Structure
-
-```
-my-docs/
-├── content/              # Your markdown content
-│   ├── index.md         # Homepage
-│   ├── 1.getting-started/  # Getting started section
-│   └── 2.essentials/    # Essential documentation
-├── public/              # Static assets
-└── package.json         # Dependencies and scripts
-```
-
-## ⚡ Built with
-
-This starter comes pre-configured with:
-
-- [Nuxt 4](https://nuxt.com) - The web framework
-- [Nuxt Content](https://content.nuxt.com/) - File-based CMS
-- [Nuxt UI](https://ui.nuxt.com) - UI components
-- [Nuxt Image](https://image.nuxt.com/) - Optimized images
-- [Tailwind CSS 4](https://tailwindcss.com/) - Utility-first CSS
-- [Docus Layer](https://www.npmjs.com/package/docus) - Documentation theme
-
-## 📖 Documentation
-
-For detailed documentation on customizing your Docus project, visit the [Docus Documentation](https://docus.dev)
-
-## 🚀 Deployment
-
-Build for production:
+## Run it
 
 ```bash
-npm run build
+pnpm install
+pnpm --filter evlog-docs dev
 ```
 
-The built files will be in the `.output` directory, ready for deployment to any hosting provider that supports Node.js.
+## Agents and search engines
 
-## 📄 License
-
-[MIT License](https://opensource.org/licenses/MIT)
+- Every page answers markdown to `Accept: text/markdown`, and at `/raw/<path>.md` and `<path>.md` (`nuxt-agent-discovery`).
+- `/llms.txt` and `/llms-full.txt` list the root version's pages in sidebar order (`nuxt-llms`, `modules/config/runtime/server/plugins/llms.ts`).
+- `/mcp` is an MCP server with tools to list, read and search the pages and to estimate a log bill (`@nuxtjs/mcp-toolkit`, `server/mcp/tools/`).
+- Canonical URLs, Open Graph, JSON-LD, `sitemap.xml` and `robots.txt` come from the Nuxt SEO modules. The sitemap lists the root version's pages with the date of each file's last commit (`config/content-dates.ts`).
+- `config/redirects.ts` holds every retired URL. `test/redirects.test.ts` checks that each URL of the evlog 2 sitemap (`test/v2-urls.txt`) and each docs URL that evlog's own messages print still leads to a page.

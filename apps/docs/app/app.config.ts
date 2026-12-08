@@ -1,59 +1,26 @@
 export default defineAppConfig({
-  navigation: {
-    sub: 'header',
-  },
-  github: {
-    rootDir: 'apps/docs',
-  },
   seo: {
-    titleTemplate: '%s - evlog',
-    title: 'evlog',
-    description: 'Wide events and structured errors for TypeScript. One log per request, full context, errors that explain why and how to fix.',
-    // Answers "what is this site?" as a linked JSON-LD graph on the landing.
-    // `sameAs` is the part that matters: it reconciles the site, the repository
-    // and the package as one entity rather than three unrelated sources.
-    schema: {
-      type: 'SoftwareApplication',
-      applicationCategory: 'DeveloperApplication',
-      operatingSystem: 'Node.js, Bun, Deno, Cloudflare Workers, all major browsers',
-      price: 0,
-      priceCurrency: 'USD',
-      sameAs: [
-        'https://github.com/evloghq/evlog',
-        'https://www.npmjs.com/package/evlog',
-        'https://x.com/hugorcd',
-      ],
-    },
+    siteName: 'evlog',
   },
-  assistant: {
-    icons: {
-      trigger: 'i-custom:ai'
+  // Docs sidebar: how to start, the path one event takes in the order evlog runs it, what is built on
+  // events, then what you look up. A group with one section lists that section's pages; a group with
+  // several lists one entry per section, with its pages nested under it while they are read. A catalogue
+  // section nests only the page being read: its own page links the rest.
+  sidebar: [
+    { sections: ['start'] },
+    {
+      sections: ['integrations', 'events', 'errors', 'drains'],
+      steps: ['integrations', 'events', 'errors', 'events/sampling', 'events/redaction', 'events/enrichers', 'drains'],
+      catalogs: ['integrations', 'drains'],
     },
-    faqQuestions: [
-      {
-        category: 'Getting Started',
-        items: [
-          'What is evlog?',
-          'How do I install evlog?',
-          'How do I use useLogger?',
-        ],
-      },
-      {
-        category: 'Core Features',
-        items: [
-          'What are wide events?',
-          'How do I create structured errors?',
-          'How do I use parseError?',
-        ],
-      },
-      {
-        category: 'Production',
-        items: [
-          'How do I configure sampling?',
-          'How do I send logs to Axiom?',
-          'How do I send logs to PostHog?',
-        ],
-      },
+    { sections: ['audit', 'map', 'signals', 'skills', 'telemetry', 'extend'] },
+    { sections: ['cli', 'reference', 'compare'], catalogs: ['cli', 'reference', 'compare'] },
+  ],
+  footer: {
+    owner: 'Hugo Richard',
+    links: [
+      { icon: 'i-simple-icons-github', to: 'https://github.com/evloghq/evlog', target: '_blank', 'aria-label': 'GitHub' },
+      { icon: 'i-simple-icons-npm', to: 'https://www.npmjs.com/package/evlog', target: '_blank', 'aria-label': 'npm' },
     ],
   },
   ui: {
@@ -61,49 +28,45 @@ export default defineAppConfig({
       primary: 'blue',
       neutral: 'zinc',
     },
-    sidebar: {
-      slots: {
-        container: 'fixed inset-y-0 z-50 hidden h-svh w-(--sidebar-width) lg:flex',
+    modal: {
+      variants: {
+        overlay: { true: { overlay: 'bg-black/60' } },
       },
     },
-    contentNavigation: {
+    contentSearch: {
       slots: {
-        // Docus hides the whole trailing slot to drop the group chevrons, which also
-        // hides a page's `navigation.badge`. Hide only the chevron instead.
-        linkTrailing: 'ms-auto inline-flex gap-1.5 items-center',
-        linkTrailingIcon: 'hidden',
+        modal: 'rounded-(--d-r-lg) divide-(--d-line) ring-(--d-line-strong) sm:max-w-2xl',
+      },
+    },
+    commandPalette: {
+      slots: {
+        root: 'divide-(--d-line)',
+        close: 'rounded-(--d-r-md) text-dimmed hover:bg-transparent hover:text-highlighted',
+        label: 'font-normal text-dimmed',
+        item: 'before:rounded-(--d-r-md) data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
+        itemLeadingIcon: 'text-dimmed group-data-highlighted:text-highlighted',
+        itemLabelSuffix: 'text-dimmed',
+      },
+      variants: {
+        virtualize: { false: { viewport: 'divide-y divide-(--d-line)' } },
+        size: {
+          md: {
+            label: 'px-2 pt-2 pb-1 text-[12px]/4',
+            item: 'items-center gap-2.5 px-2 py-1.5 text-[13.5px]/5',
+            itemLeadingIcon: 'size-4',
+          },
+        },
       },
     },
     prose: {
-      pre: {
+      codeGroup: {
         slots: {
-          // Scroll long lines instead of wrapping them: CLI output and check
-          // matrices are column-aligned, and a soft wrap destroys the alignment.
-          base: 'whitespace-pre wrap-normal',
+          list: 'border-white/[0.075] bg-transparent rounded-t-[12px] px-2 py-1.5',
+          indicator: 'bg-white/[0.06] shadow-none rounded-[8px] inset-y-1.5',
+          trigger: 'font-mono text-[12.5px] px-2.5 py-1 text-dimmed data-[state=active]:text-highlighted hover:bg-transparent hover:text-highlighted',
+          triggerIcon: 'hidden',
         },
       },
     },
-    button: {
-      slots: {
-        base: 'active:translate-y-px transition-transform duration-300',
-      },
-    },
-    contentToc: {
-      defaultVariants: {
-        highlightVariant: 'circuit'
-      }
-    },
-    contentSurround: {
-      variants: {
-        direction: {
-          left: {
-            linkLeadingIcon: ['group-active:translate-x-0',],
-          },
-          right: {
-            linkLeadingIcon: ['group-active:translate-x-0',],
-          },
-        },
-      },
-    }
   },
 })

@@ -50,7 +50,7 @@ packages/nuxthub/          @evlog/nuxthub
 packages/signals/          @evlog/signals — model judgments on wide events (`defineSignal`, `createSignals`); `scripts/` holds the demo catalog and `pnpm --filter @evlog/signals demo`
 packages/telemetry/        @evlog/telemetry
 apps/playground/           Main dev environment (`pnpm dev`)
-apps/docs/                 Docus documentation site — has its own AGENTS.md
+apps/docs/                 evlog.dev, one Nuxt UI + Comark app for every version; has its own AGENTS.md
 apps/*                     Framework playgrounds (next, nitro, nitro-v2, nuxthub, lab, telemetry, ...) — `pnpm playground` to pick one
 examples/                  ~20 runnable examples, one per framework, plus the community-*-skeleton dirs used by the create-adapter/enricher/framework skills
 scripts/                   Repo tooling (run-app, cli-sandbox, release-notes, risk-score, content-lint)
