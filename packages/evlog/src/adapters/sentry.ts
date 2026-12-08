@@ -4,6 +4,7 @@ import { formatPublicEnvKeys, resolveAdapterConfig } from '../shared/config'
 import { chunkSerialized } from '../shared/chunk'
 import type { HttpDrainRequest } from '../shared/drain'
 import { defineDrain, sendEncodedDrainRequest } from '../shared/drain'
+import { flattenRecord } from '../shared/event'
 import { parseStackFrames } from '../shared/pretty-error'
 import { OTEL_SEVERITY_NUMBER } from '../shared/severity'
 import { DrainDeliveryError, EVLOG_VERSION, parseRetryAfter } from '../shared/http'
@@ -227,16 +228,6 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
 
   const attributes: Record<string, SentryAttributeValue> = {}
 
-  const env = config.environment ?? environment
-  if (env) {
-    attributes['sentry.environment'] = { value: env, type: 'string' }
-  }
-
-  const rel = config.release ?? version
-  if (typeof rel === 'string' && rel.length > 0) {
-    attributes['sentry.release'] = { value: rel, type: 'string' }
-  }
-
   attributes['service'] = { value: service, type: 'string' }
 
   if (config.tags) {
@@ -245,10 +236,20 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
     }
   }
 
-  for (const [key, value] of Object.entries(rest)) {
+  for (const [key, value] of Object.entries(flattenRecord(rest))) {
     if (key === 'traceId' || key === 'spanId') continue
     if (value === undefined || value === null) continue
     attributes[key] = toAttributeValue(value)
+  }
+
+  const env = config.environment ?? environment
+  if (env) {
+    attributes['sentry.environment'] = { value: env, type: 'string' }
+  }
+
+  const rel = config.release ?? version
+  if (typeof rel === 'string' && rel.length > 0) {
+    attributes['sentry.release'] = { value: rel, type: 'string' }
   }
 
   const userId = getUserId(event)
