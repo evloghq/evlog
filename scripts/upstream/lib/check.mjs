@@ -8,6 +8,7 @@ import { fingerprint } from './fingerprint.mjs'
  * package, else the version the workspace lockfile installs.
  *
  * `io` does the lookups: `locked(pkg)` returns the installed version or null,
+ * `published(pkg, version, path)` returns a file of the npm tarball or null,
  * `doc(url)` returns page text or null, `npm(pkg)`
  * returns `{ repo, latest }`, `ref(pkg, version)` returns a git ref,
  * `file(repo, ref, path)` returns file text or null, `rename(repo, from, to, path)`
@@ -23,26 +24,30 @@ export async function checkMarker(marker, rows, io, { head = false } = {}) {
 
   const row = rows.find(r => r.package === marker.package && isAdapterFile(marker.file, r))
   const pinned = row ? row.pin?.version ?? null : io.locked(marker.package)
-  if (!row && !pinned) return { status: 'unpinned' }
   const { repo, latest } = await io.npm(marker.package)
   const fragment = { symbol: marker.symbol, pointer: marker.pointer }
+  // `package/<path>` is a file of the published tarball, for packages that publish no source to git.
+  const published = marker.path.startsWith('package/')
+  if (!published && !repo) throw new Error(`${marker.package}: no GitHub repository in its npm metadata; use a package/ path`)
+  const refOf = version => version === 'HEAD' ? 'HEAD' : io.ref(marker.package, version)
+  const read = async version => published
+    ? io.published(marker.package, version, marker.path.slice('package/'.length))
+    : io.file(repo, await refOf(version), marker.path)
   if (!pinned) {
     // Nothing to compare yet, but a marker that points nowhere is wrong today.
-    const current = await io.file(repo, await io.ref(marker.package, latest), marker.path)
+    const current = await read(latest)
     const found = current !== null && fingerprint(current, marker.path, fragment).found
-    return { status: found ? 'pin-unset' : 'missing', to: latest }
+    return { status: found ? (row ? 'pin-unset' : 'unpinned') : 'missing', to: latest }
   }
   const from = pinned
-  const to = head ? 'HEAD' : latest
-  const fromRef = await io.ref(marker.package, from)
-  const toRef = head ? 'HEAD' : await io.ref(marker.package, latest)
+  const to = head && !published ? 'HEAD' : latest
   const range = { from, to }
 
-  const before = await io.file(repo, fromRef, marker.path)
+  const before = await read(from)
   if (before === null) return { status: 'missing-at-pin', ...range }
-  const after = fromRef === toRef ? before : await io.file(repo, toRef, marker.path)
+  const after = from === to ? before : await read(to)
   if (after === null) {
-    const movedTo = await io.rename(repo, fromRef, toRef, marker.path)
+    const movedTo = published ? null : await io.rename(repo, await refOf(from), await refOf(to), marker.path)
     return movedTo ? { status: 'moved', movedTo, ...range } : { status: 'missing', ...range }
   }
 
@@ -64,14 +69,15 @@ export function unmarkedRows(rows, markers, scannedFiles) {
     && !markers.some(m => m.package === row.package && isAdapterFile(m.file, row)))
 }
 
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ', '#39': '\'' }
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ' }
 
 /** Visible text of an HTML page, with whitespace collapsed, for quote lookups. */
 export function pageText(html) {
   return normalize(html
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#39|[a-z]+);/g, (entity, name) => ENTITIES[name] ?? entity))
+    .replace(/&#(x[\da-f]+|\d+);/gi, (_, code) => String.fromCodePoint(code[0].toLowerCase() === 'x' ? Number.parseInt(code.slice(1), 16) : Number(code)))
+    .replace(/&([a-z]+);/g, (entity, name) => ENTITIES[name] ?? entity))
 }
 
 const normalize = text => text.replace(/\s+/g, ' ').trim()

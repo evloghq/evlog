@@ -32,6 +32,7 @@ export function homeRepository(): Repository {
 }
 
 /** The repository a GitHub conversation belongs to, read from the channel state the webhook seeded. */
+// @upstream npm:eve packages/eve/src/public/channels/github/githubChannel.ts#githubChannel
 export function repositoryOf(state: Repository): Repository {
   return { owner: state.owner, repo: state.repo }
 }

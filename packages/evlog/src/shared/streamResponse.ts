@@ -19,6 +19,7 @@ export function isStreamingResponse(response: Response): boolean {
 /**
  * Whether a {@link Response} represents a streaming protocol (SSE, NDJSON, or
  * Vercel AI UI stream) whose body outlives handler return.
+ * @upstream npm:ai packages/ai/src/ui-message-stream/ui-message-stream-headers.ts#UI_MESSAGE_STREAM_HEADERS
  */
 function hasStreamingProtocolHeaders(response: Response): boolean {
   const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
