@@ -32,6 +32,21 @@ describe('fingerprint', () => {
     expect(fingerprint(source.replace('return []', 'return [1]'), 'a.ts', { symbol: 'updateRateLimits' }).hash).toBe(before)
   })
 
+  it('changes the hash for edits a token stream hides: regex bodies, statement-ending newlines, array holes', () => {
+    const changed = (a, b) => fingerprint(a, 'a.ts', { symbol: 'f' }).hash !== fingerprint(b, 'a.ts', { symbol: 'f' }).hash
+    expect(changed('export function f() { return /a b/.test(x) }', 'export function f() { return /a  b/.test(x) }')).toBe(true)
+    expect(changed('export function f() { return 1 }', 'export function f() { return\n1 }')).toBe(true)
+    expect(changed('export const f = [,]', 'export const f = []')).toBe(true)
+    expect(changed('export const f = [a,]', 'export const f = [a]')).toBe(false)
+  })
+
+  it('hashes every overload and the implementation together', () => {
+    const overloaded = 'export function f(x: number): number\nexport function f(x) { return x + 1 }'
+    const before = fingerprint(overloaded, 'a.ts', { symbol: 'f' }).hash
+    expect(fingerprint(overloaded.replace('x + 1', 'x + 2'), 'a.ts', { symbol: 'f' }).hash).not.toBe(before)
+    expect(fingerprint('export declare function f(x: number): number\nexport declare function f(x: string): string', 'a.d.ts', { symbol: 'f' }).found).toBe(true)
+  })
+
   it('finds class members and top-level constants', () => {
     const member = fingerprint(source, 'a.ts', { symbol: 'LogsApiRequestFactory.submitLog' })
     expect(member.text).toBe('public async submitLog(body, contentType) { return send(body, contentType) }')

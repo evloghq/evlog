@@ -13,10 +13,10 @@ import YAML from 'yaml'
 export function fingerprint(source, path, { symbol = null, pointer = null } = {}) {
   let text = source
   if (symbol) {
-    const node = findDeclaration(ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true), symbol)
-    if (!node) return { found: false, hash: null, text: null }
-    text = node.getText()
-    return { found: true, hash: hash(tokens(text).join(' ')), text }
+    const nodes = findDeclarations(ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true), symbol)
+    if (nodes.length === 0) return { found: false, hash: null, text: null }
+    text = nodes.map(node => node.getText()).join('\n')
+    return { found: true, hash: hash(nodes.flatMap(tokens).join(' ')), text }
   }
   if (pointer) {
     const value = resolvePointer(YAML.parse(source, { maxAliasCount: -1 }), pointer)
@@ -26,30 +26,36 @@ export function fingerprint(source, path, { symbol = null, pointer = null } = {}
   return { found: true, hash: hash(text), text }
 }
 
-const CLOSERS = new Set([')', ']', '}'])
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 12)
 
-function tokens(text) {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text)
-  const out = []
-  while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken) out.push(scanner.getTokenText())
-  // A formatter adds or drops trailing commas without changing what the code does.
-  return out.filter((token, i) => token !== ',' || !CLOSERS.has(out[i + 1]))
+/**
+ * Tokens from the parsed tree, each node opened by its kind, so a regex literal
+ * stays one token and a newline that ends a statement changes the hash.
+ */
+function tokens(node) {
+  const children = node.getChildren().filter(child => !ts.isJSDoc(child))
+  if (children.length === 0) return [node.kind === ts.SyntaxKind.OmittedExpression ? '<hole>' : node.getText()]
+  return [`<${node.kind}`, ...children.flatMap((child, i) => {
+    // A formatter adds or drops trailing commas without changing what the code does.
+    const trailingComma = child.kind === ts.SyntaxKind.CommaToken && node.kind === ts.SyntaxKind.SyntaxList && i === children.length - 1
+    return trailingComma ? [] : tokens(child)
+  }), '>']
 }
 
-/** `name` is a top-level declaration; `Class.member` is a member of a top-level class. */
-function findDeclaration(file, symbol) {
+/**
+ * `name` is a top-level declaration; `Class.member` is a member of a top-level
+ * class. Overloads and merged declarations all count, in source order.
+ */
+function findDeclarations(file, symbol) {
   const [outer, member] = symbol.split('.')
-  for (const statement of file.statements) {
+  return file.statements.flatMap((statement) => {
     if (ts.isVariableStatement(statement)) {
-      if (!member && statement.declarationList.declarations.some(d => d.name.getText() === outer)) return statement
-      continue
+      return !member && statement.declarationList.declarations.some(d => d.name.getText() === outer) ? [statement] : []
     }
-    if (statement.name?.getText() !== outer) continue
-    if (!member) return statement
-    if (ts.isClassDeclaration(statement)) return statement.members.find(m => m.name?.getText() === member) ?? null
-  }
-  return null
+    if (statement.name?.getText() !== outer) return []
+    if (!member) return [statement]
+    return ts.isClassDeclaration(statement) ? statement.members.filter(m => m.name?.getText() === member) : []
+  })
 }
 
 export function resolvePointer(document, pointer) {

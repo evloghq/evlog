@@ -323,6 +323,7 @@ export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): Sent
 }
 
 // @upstream npm:@sentry/core packages/core/src/logs/envelope.ts#createLogEnvelope
+// @upstream npm:@sentry/core packages/core/src/logs/envelope.ts#createLogContainerEnvelopeItem
 const SENTRY_LOG_ITEM_PREFIX = '{"version":2,"items":['
 const SENTRY_LOG_ITEM_SUFFIX = ']}'
 

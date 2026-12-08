@@ -58,6 +58,13 @@ describe('checkMarker', () => {
     expect(await checkMarker({ ...unset, symbol: 'typo' }, rows, fakeIo(tree))).toEqual({ status: 'missing', to: '2.0.0' })
   })
 
+  it('reads an unpinned target at the default branch under --head, and still checks its quote', async () => {
+    const tree = { r2: { 'src/limit.ts': 'export const old = 1' }, HEAD: { 'src/limit.ts': 'export const limit = 100 // capped' } }
+    const unset = { ...marker, file: 'packages/evlog/src/adapters/hyperdx.ts', package: '@hyperdx/node-logger' }
+    expect(await checkMarker(unset, rows, fakeIo(tree), { head: true })).toEqual({ status: 'pin-unset', to: 'HEAD' })
+    expect(await checkMarker({ ...unset, quote: 'at most 100' }, rows, fakeIo(tree), { head: true })).toEqual({ status: 'pin-unset', to: 'HEAD', quoteFound: false })
+  })
+
   it('pins a marker outside the drain adapters to the installed version, and an adapter to its row', async () => {
     const tree = { r1: { 'src/limit.ts': 'export const limit = 100' }, r2: { 'src/limit.ts': 'export const limit = 200' } }
     const integration = { ...marker, file: 'packages/evlog/src/better-auth/index.ts', package: 'better-auth' }
@@ -81,6 +88,7 @@ describe('checkMarker', () => {
     const doc = { file: 'sentry.ts', line: 1, kind: 'doc', url: 'https://x', quote: 'header may appear in any response, regardless of status code & more, the requester\'s \'IP\'' }
     expect(await checkMarker(doc, rows, { doc: async () => page })).toEqual({ status: 'ok' })
     expect(await checkMarker({ ...doc, quote: 'should respect' }, rows, { doc: async () => page })).toEqual({ status: 'quote-missing' })
+    expect(await checkMarker({ ...doc, quote: 'the requester’s IP' }, rows, { doc: async () => pageText('<p>the requester&rsquo;s IP</p>') })).toEqual({ status: 'ok' })
     expect(await checkMarker(doc, rows, { doc: async () => null })).toEqual({ status: 'unreachable' })
   })
 })
