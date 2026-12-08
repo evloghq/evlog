@@ -14,7 +14,7 @@ export default defineAppConfig({
       catalogs: ['integrations', 'drains'],
     },
     { sections: ['audit', 'map', 'signals', 'skills', 'telemetry', 'extend'] },
-    { sections: ['cli', 'reference', 'compare'], catalogs: ['cli', 'reference', 'compare'] },
+    { sections: ['cli', 'reference', 'compare'] },
   ],
   footer: {
     owner: 'Hugo Richard',

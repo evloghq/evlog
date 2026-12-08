@@ -1,6 +1,7 @@
 import type { NavigationItem } from 'comark-content'
 import type { DocsVersion } from '../../utils/docs-version'
 import { segmentOf } from './navigation'
+import { prefixLink } from './routing'
 import type { SidebarGroup, SidebarItem } from '~/composables/useDocsSidebar'
 
 export type { DocsVersion }
@@ -22,7 +23,7 @@ export function versionItems(versions: DocsVersion[], current: DocsVersion | und
   return versions.map(version => ({
     label: version.label,
     badge: version.badge,
-    to: version.branch ? `/${version.id}` : version.home ?? '/',
+    to: version.branch ? prefixLink(version.home ?? '/', `/${version.id}`) : version.home ?? '/',
     current: version.id === current?.id,
   }))
 }

@@ -153,3 +153,36 @@ export function findSurroundLinks(
   if (index === -1) return []
   return [flat[index - 1] || null, flat[index + 1] || null]
 }
+
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+    row = next
+  }
+  return row[b.length]!
+}
+
+/**
+ * The pages most like a path that matched none: the same last segment, or one a typo or two away, then pages
+ * sharing a segment with it. A segment counts once it is three letters long.
+ */
+export function closestPages<T extends { path: string }>(path: string, pages: T[], limit = 4): T[] {
+  const wanted = path.toLowerCase().split('/').filter(Boolean)
+  const last = wanted.at(-1)
+  if (!last) return []
+  const score = (page: T) => {
+    const segments = page.path.split('/').filter(Boolean)
+    const tail = segments.at(-1) ?? ''
+    const shared = segments.filter(segment => segment.length >= 3 && wanted.includes(segment)).length
+    const near = tail === last ? 4 : distance(tail, last) <= (last.length > 4 ? 2 : 1) ? 3 : 0
+    return near + shared
+  }
+  return pages
+    .map(page => ({ page, score: score(page) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || a.page.path.length - b.page.path.length)
+    .slice(0, limit)
+    .map(({ page }) => page)
+}
