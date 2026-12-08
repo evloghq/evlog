@@ -16,7 +16,7 @@ export function fingerprint(source, path, { symbol = null, pointer = null } = {}
     const nodes = findDeclarations(ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true), symbol)
     if (nodes.length === 0) return { found: false, hash: null, text: null }
     // The text keeps leading comments, where a quoted limit or rule often lives; the hash ignores them.
-    text = nodes.map(node => node.getFullText().trim()).join('\n')
+    text = nodes.map(node => ownText(node, source)).join('\n')
     return { found: true, hash: hash(nodes.flatMap(tokens).join(' ')), text }
   }
   if (pointer) {
@@ -28,6 +28,13 @@ export function fingerprint(source, path, { symbol = null, pointer = null } = {}
 }
 
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 12)
+
+/** A declaration with its leading comments, minus a comment that trails the previous token on its line. */
+function ownText(node, source) {
+  const from = node.getFullStart()
+  const trailing = from > 0 ? ts.getTrailingCommentRanges(source, from) ?? [] : []
+  return source.slice(trailing.at(-1)?.end ?? from, node.getEnd()).trim()
+}
 
 /**
  * Tokens from the parsed tree, each node opened by its kind, so a regex literal
