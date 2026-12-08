@@ -27,7 +27,7 @@ Each adapter splits a batch with `chunkSerialized` (`packages/evlog/src/shared/c
 
 | Adapter | Entries per request | Bytes per request | Source |
 | --- | --- | --- | --- |
-| `datadog.ts` | 1000 | 5 MB uncompressed | `@datadog/datadog-api-client` 1.64.0, `LogsApi.js`, `submitLog` doc comment |
+| `datadog.ts` | 1000 | 5 MB uncompressed, 1 MB per log (largest wide-event fields dropped above it) | `@datadog/datadog-api-client` 1.64.0, `LogsApi.js`, `submitLog` doc comment; the per-log drop is in the `POST /api/v2/logs` description of `.generator/schemas/v2/openapi.yaml` on the client's default branch |
 | `sentry.ts` (logs) | 100 | 1 MiB per log item payload | Relay `max_log_size` item limit; Sentry log protocol for the count |
 | `axiom.ts` | 10,000 | none documented for `/ingest` | https://axiom.co/docs/reference/limits |
 | `better-stack.ts` | none | 10 MiB | https://betterstack.com/docs/logs/ingesting-data/http/logs/ |
