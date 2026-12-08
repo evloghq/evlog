@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import type { BindingPattern, Expression, Node, Program, TSModuleDeclaration, TSPropertySignature, TSSignature, VariableDeclaration } from 'oxc-parser'
+import type { BindingPattern, Expression, Node, Program, TSModuleDeclaration, TSPropertySignature, TSSignature, TSType, VariableDeclaration } from 'oxc-parser'
 import type { ConfigFile, Splice } from '../../init/edit'
 import { addImport, applySplices, importsEnd, indentUnit, readConfig } from '../../init/edit'
 import type { ManualStep, WiringInput, WiringPlan } from '../../init/wiring'
@@ -62,15 +62,27 @@ function isLog(member: TSSignature): member is TSPropertySignature {
   return member.key.type === 'Identifier' ? member.key.name === 'log' : member.key.type === 'Literal' && member.key.value === 'log'
 }
 
-/** Whether `App.Locals` declares `log` as a `ForkableLogger`. */
-function localsTyped(program: Program): boolean {
+/** The `log` member of `App.Locals`, in an interface or an object type alias. */
+function localsLog(program: Program): TSPropertySignature | undefined {
   const members = appNamespaces(program).flatMap(app => app.body?.body ?? []).flatMap((statement) => {
     if (statement.type === 'TSInterfaceDeclaration' && statement.id.name === 'Locals') return statement.body.body
     if (statement.type === 'TSTypeAliasDeclaration' && statement.id.name === 'Locals' && statement.typeAnnotation.type === 'TSTypeLiteral') return statement.typeAnnotation.members
     return []
   })
-  const log = members.find(isLog)
-  return !!log?.typeAnnotation && identifierCount(log.typeAnnotation, 'ForkableLogger') > 0
+  return members.find(isLog)
+}
+
+/** `ForkableLogger`, `evlog.ForkableLogger` or `import('evlog').ForkableLogger`; an array, union or other wrapper is not a logger. */
+function isLoggerType(type: TSType): boolean {
+  const name = type.type === 'TSTypeReference' ? type.typeName : type.type === 'TSImportType' ? type.qualifier : null
+  const last = name?.type === 'TSQualifiedName' ? name.right : name
+  return last?.type === 'Identifier' && last.name === 'ForkableLogger'
+}
+
+/** Whether `App.Locals` declares a required `log` typed as a `ForkableLogger`; an optional one fails strict null checks on `event.locals.log`. */
+function localsTyped(program: Program): boolean {
+  const log = localsLog(program)
+  return !!log?.typeAnnotation && !log.optional && isLoggerType(log.typeAnnotation.typeAnnotation)
 }
 
 /** Adds `log` to `App.Locals`; `null` when there is no `namespace App`, or `Locals` is typed in a way it cannot be added to. */
@@ -375,10 +387,21 @@ ${indent}}${semi}
 }`
 }
 
+/** The `(` of a call's arguments, past any comment between the callee and it. */
+function callOpen(source: string, from: number): number {
+  let at = from
+  for (;;) {
+    while (/\s/.test(source[at] ?? '')) at++
+    if (source.startsWith('/*', at)) at = source.indexOf('*/', at + 2) + 2
+    else if (source.startsWith('//', at)) at = source.indexOf('\n', at)
+    else return at
+  }
+}
+
 /** Puts evlog's handle first, so every handle after it sees `event.locals.log`. */
 function handleSplices(source: string, handle: Expression, kitSequence: boolean): Splice[] {
   if (kitSequence && handle.type === 'CallExpression' && handle.callee.type === 'Identifier' && handle.callee.name === 'sequence') {
-    const open = source.indexOf('(', handle.callee.end)
+    const open = callOpen(source, handle.typeArguments?.end ?? handle.callee.end)
     const [first] = handle.arguments
     if (!first) return [{ at: open + 1, text: 'evlogHooks.handle' }]
     const gap = source.slice(open + 1, first.start)
@@ -574,11 +597,12 @@ initLogger(toLoggerConfig(config))
     const locals = `interface Locals {\n  ${LOCALS_LOG}\n}`
     const apps = types ? appNamespaces(types.program) : []
     const alias = apps.some(app => app.body?.body.some(statement => statement.type === 'TSTypeAliasDeclaration' && statement.id.name === 'Locals'))
+    const existing = types ? localsLog(types.program) : undefined
     const reason = 'SvelteKit types event.locals from App.Locals, so without this entry every event.locals.log is a type error'
     plan.manual.push({
       title: 'Type event.locals.log',
       file: appTypesRelative,
-      snippet: alias
+      snippet: alias || existing
         ? LOCALS_LOG
         : apps.length > 0
           ? locals
@@ -586,7 +610,9 @@ initLogger(toLoggerConfig(config))
           : types && !isModule(types.program)
             ? `declare namespace App {\n${locals.replace(/^/gm, '  ')}\n}`
             : `declare global {\n  namespace App {\n${locals.replace(/^/gm, '    ')}\n  }\n}`,
-      reason: alias ? `Add this member to the Locals type in App, keeping its other members. ${reason}` : reason,
+      reason: existing
+        ? `Replace the log member App.Locals already declares with this one, which is required and typed as the request logger. ${reason}`
+        : alias ? `Add this member to the Locals type in App, keeping its other members. ${reason}` : reason,
     })
   }
 

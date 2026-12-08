@@ -366,6 +366,17 @@ export const handleError = evlogHooks.handleError
     expect(plan.manual).toEqual([])
   })
 
+  it('puts evlog in the sequence() call itself when a comment before its arguments holds a parenthesis', async () => {
+    const root = await project({
+      'package.json': '{"name":"web"}',
+      'src/hooks.server.ts': `import { sequence } from '@sveltejs/kit/hooks'\n\nconst auth = ({ event, resolve }) => resolve(event)\n\nexport const handle = sequence /* (auth first) */ (auth)\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(action(plan, hooks).contents).toContain('export const handle = sequence /* (auth first) */ (evlogHooks.handle, auth)')
+  })
+
   it('puts evlog first in an existing sequence() and wraps an existing handleError', async () => {
     const root = await project({
       'package.json': '{"name":"web"}',
@@ -891,6 +902,27 @@ export const handleError = evlogHooks.handleError`)
     expect(parseSource('index.ts', contents)?.errors).toEqual([])
   })
 
+  it.each([
+    ['only a CommonJS config', { 'vite.config.cjs': 'module.exports = {}\n' }, 'vite.config.cjs'],
+    ['both a JavaScript and a TypeScript config, where Vite loads the JavaScript one', { 'vite.config.ts': 'export default {}\n', 'vite.config.js': 'export default {}\n' }, 'vite.config.js'],
+  ])('points the Vite plugin step at the config Vite loads, with %s', async (_, files, file) => {
+    const root = await project({ 'package.json': '{"name":"web"}', ...files })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none', extras: ['vite'] }), nitroMajor: 3 })
+
+    expect(plan.manual.find(entry => entry.title === 'Add the evlog Vite plugin')?.file).toBe(file)
+  })
+
+  it('imports defineConfig in the Vite plugin step when there is no config to add it to', async () => {
+    const root = await project({ 'package.json': '{"name":"web"}' })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none', extras: ['vite'] }), nitroMajor: 3 })
+
+    const step = plan.manual.find(entry => entry.title === 'Add the evlog Vite plugin')
+    expect(step?.file).toBe('vite.config.ts')
+    expect(step?.snippet).toMatch(/^import \{ defineConfig \} from 'vite'\n/)
+  })
+
   it('hands back the Vite plugin for the existing vite.config.ts when the extra is picked', async () => {
     const root = await project({ 'package.json': '{"name":"web"}', 'vite.config.ts': 'export default {}\n' })
 
@@ -952,18 +984,20 @@ export const handleError = evlogHooks.handleError`)
     expect(plan.manual).toEqual([])
   })
 
-  const LOCALS = `interface Locals {\n  log: import('evlog').ForkableLogger\n}`
+  const LOCALS_LOG = `log: import('evlog').ForkableLogger`
   const GLOBAL_LOCALS = `declare global {\n  namespace App {\n    interface Locals {\n      log: import('evlog').ForkableLogger\n    }\n  }\n}`
 
   it.each([
-    ['Locals already types log', `declare global {\n  namespace App {\n    interface Locals { log: unknown }\n  }\n}\n\nexport {}\n`, LOCALS],
-    ['Locals already types log under a quoted key', `declare global {\n  namespace App {\n    interface Locals { 'log': string }\n  }\n}\n\nexport {}\n`, LOCALS],
+    ['Locals already types log', `declare global {\n  namespace App {\n    interface Locals { log: unknown }\n  }\n}\n\nexport {}\n`, LOCALS_LOG],
+    ['Locals types log as an array of loggers', `declare global {\n  namespace App {\n    interface Locals { log: import('evlog').ForkableLogger[] }\n  }\n}\n\nexport {}\n`, LOCALS_LOG],
+    ['Locals types log as optional', `declare global {\n  namespace App {\n    interface Locals { log?: import('evlog').ForkableLogger }\n  }\n}\n\nexport {}\n`, LOCALS_LOG],
+    ['Locals already types log under a quoted key', `declare global {\n  namespace App {\n    interface Locals { 'log': string }\n  }\n}\n\nexport {}\n`, LOCALS_LOG],
     ['the file only imports ForkableLogger', `import type { ForkableLogger } from 'evlog'\n\nexport {}\n`, GLOBAL_LOCALS],
-    ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`, `log: import('evlog').ForkableLogger`],
+    ['Locals is a type alias', `declare global {\n  namespace App {\n    type Locals = { user: string }\n  }\n}\n\nexport {}\n`, LOCALS_LOG],
     ['the file declares no App namespace', `export {}\n`, GLOBAL_LOCALS],
     ['the file is a module only through import = require', `import Session = require('./session')\n\ninterface Extra { session: Session }\n`, GLOBAL_LOCALS],
     ['the file is a module only through export =', `declare const config: { id: string }\n\nexport = config\n`, GLOBAL_LOCALS],
-    ['a second App namespace already types log', `declare global {\n  namespace App {\n    interface Locals { user: string }\n  }\n  namespace App {\n    interface Locals { log: string }\n  }\n}\n\nexport {}\n`, LOCALS],
+    ['a second App namespace already types log', `declare global {\n  namespace App {\n    interface Locals { user: string }\n  }\n  namespace App {\n    interface Locals { log: string }\n  }\n}\n\nexport {}\n`, LOCALS_LOG],
     ['the file is a script with no App namespace', `interface Session { id: string }\n`, `declare namespace App {\n  interface Locals {\n    log: import('evlog').ForkableLogger\n  }\n}`],
   ])('prints the Locals entry to paste when %s', async (_, source, snippet) => {
     const root = await project({ 'package.json': '{"name":"web"}', 'src/app.d.ts': source })
@@ -973,6 +1007,14 @@ export const handleError = evlogHooks.handleError`)
     expect(plan.actions.map(a => a.relative)).not.toContain(appTypes)
     expect(plan.manual.map(step => step.title)).toEqual(['Type event.locals.log'])
     expect(plan.manual[0]?.snippet).toBe(snippet)
+  })
+
+  it('asks to replace a log member that is not a required logger instead of declaring another', async () => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'src/app.d.ts': `declare global {\n  namespace App {\n    interface Locals { log?: import('evlog').ForkableLogger }\n  }\n}\n\nexport {}\n` })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'none' }), nitroMajor: 3 })
+
+    expect(plan.manual[0]?.reason).toContain('Replace the log member App.Locals already declares with this one')
   })
 
   it('asks to add only log to a Locals type alias, keeping its members', async () => {
