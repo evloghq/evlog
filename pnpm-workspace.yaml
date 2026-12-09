@@ -104,3 +104,6 @@ minimumReleaseAgeExclude:
   - "@sveltejs/kit@3.0.0"
   # Renovate security update: esbuild@0.28.2
   - esbuild@0.28.2
+
+patchedDependencies:
+  nuxt-agent-discovery@0.8.3: patches/nuxt-agent-discovery@0.8.3.patch
