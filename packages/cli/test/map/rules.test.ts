@@ -843,13 +843,14 @@ describe('auth-identity suggest()', () => {
     }
   })
 
-  it('uses defineNitroPlugin for nitropack-only v2 apps and definePlugin for Nitro v3', () => {
+  it('suggests Nitro middleware with defineEventHandler for v2 and defineHandler for v3', () => {
     const v2 = rule.suggest!({ framework: 'nitro', target, project: makeProject(['nitropack']) } as never).join('\n')
-    expect(v2).toContain('defineNitroPlugin')
-    expect(v2).not.toContain('from \'nitro\'')
+    expect(v2).toContain('defineEventHandler')
+    expect(v2).not.toContain('from \'nitro/h3\'')
 
     const v3 = rule.suggest!({ framework: 'nitro', target, project: makeProject(['nitro']) } as never).join('\n')
-    expect(v3).toContain('import { definePlugin } from \'nitro\'')
+    expect(v3).toContain('import { defineHandler } from \'nitro/h3\'')
+    expect(v3).toContain('createAuthMiddleware')
   })
 
   it('wraps Next.js suggestion in withEvlog and keeps fallback inside a handler', () => {
