@@ -62,6 +62,7 @@ jobs:
             orpc
             otlp
             playground
+            polylane
             posthog
             react-router
             release

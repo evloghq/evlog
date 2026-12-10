@@ -130,6 +130,11 @@
       "import": "./dist/adapters/sazabi.mjs",
       "default": "./dist/adapters/sazabi.mjs"
     },
+    "./polylane": {
+      "types": "./dist/adapters/polylane.d.mts",
+      "import": "./dist/adapters/polylane.mjs",
+      "default": "./dist/adapters/polylane.mjs"
+    },
     "./fs": {
       "types": "./dist/adapters/fs.d.mts",
       "import": "./dist/adapters/fs.mjs",
@@ -330,6 +335,9 @@
       ],
       "sazabi": [
         "./dist/adapters/sazabi.d.mts"
+      ],
+      "polylane": [
+        "./dist/adapters/polylane.d.mts"
       ],
       "fs": [
         "./dist/adapters/fs.d.mts"
