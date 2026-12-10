@@ -64,14 +64,14 @@ describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
   }
 
   beforeAll(async () => {
-    await Promise.all([
-      evaluate(logs, ['--exclude-tag', 'vercel']),
-      evaluate(noOidc, ['--tag', 'vercel'], { EVLOG_FIXTURE_SOURCE: 'vercel', EVLOG_FIXTURE_CONNECTOR: 'vercel/evlog' }).catch(() => {}),
-      evaluate(refused, ['--tag', 'vercel'], { EVLOG_FIXTURE_SOURCE: 'vercel', EVLOG_FIXTURE_CONNECTOR: 'vercel/evlog', VERCEL_OIDC_TOKEN: OIDC, EVLOG_FIXTURE_CONNECT_STATUS: '403' }).catch(() => {}),
-      // On Vercel with nothing configured: auto must not fall back to the (empty) local files.
-      evaluate(noConnector, ['--tag', 'vercel'], { EVLOG_FIXTURE_SOURCE: 'auto', VERCEL: '1', VERCEL_OIDC_TOKEN: OIDC }).catch(() => {}),
-      evaluate(hosted, ['refund-ok'], { EVLOG_FIXTURE_HOST_SERVICE: 'web' }),
-    ])
+    // One at a time: eve compiles the fixture into one `.eve/in-process` directory, and runs started
+    // together delete each other's build.
+    await evaluate(logs, ['--exclude-tag', 'vercel'])
+    await evaluate(noOidc, ['--tag', 'vercel'], { EVLOG_FIXTURE_SOURCE: 'vercel', EVLOG_FIXTURE_CONNECTOR: 'vercel/evlog' }).catch(() => {})
+    await evaluate(refused, ['--tag', 'vercel'], { EVLOG_FIXTURE_SOURCE: 'vercel', EVLOG_FIXTURE_CONNECTOR: 'vercel/evlog', VERCEL_OIDC_TOKEN: OIDC, EVLOG_FIXTURE_CONNECT_STATUS: '403' }).catch(() => {})
+    // On Vercel with nothing configured: auto must not fall back to the (empty) local files.
+    await evaluate(noConnector, ['--tag', 'vercel'], { EVLOG_FIXTURE_SOURCE: 'auto', VERCEL: '1', VERCEL_OIDC_TOKEN: OIDC }).catch(() => {})
+    await evaluate(hosted, ['refund-ok'], { EVLOG_FIXTURE_HOST_SERVICE: 'web' })
     hostedEvents = read(hosted)
     events = read(logs)
     readsWithoutOidc = read(noOidc)

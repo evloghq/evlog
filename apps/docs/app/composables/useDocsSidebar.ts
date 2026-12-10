@@ -16,6 +16,11 @@ export interface SidebarGroup {
    * out of their section (`events/sampling`). A group with steps lists exactly these.
    */
   steps?: string[]
+  /**
+   * Other sections listed among a section's pages too, under their own title: `{ cli: [{ section: 'map',
+   * title: 'evlog map' }] }` lists the Map section with the CLI commands.
+   */
+  links?: Record<string, { section: string, title: string }[]>
 }
 
 export interface SidebarItem {
@@ -57,9 +62,13 @@ export function groupItems(group: SidebarGroup, nodes: Map<string, NavigationIte
   const present = group.sections.filter(section => nodes.has(section))
   return present.flatMap((section) => {
     const node = nodes.get(section)!
-    return present.length === 1 && node.children?.length
-      ? node.children.map(child => toItem(child))
-      : [toItem(node, group.catalogs?.includes(section))]
+    const linked = (group.links?.[section] ?? []).flatMap(({ section, title }) => {
+      const other = nodes.get(section)
+      return other ? [{ ...toItem(other), title, children: [] }] : []
+    })
+    if (present.length === 1 && node.children?.length) return [...node.children.map(child => toItem(child)), ...linked]
+    const item = toItem(node, group.catalogs?.includes(section))
+    return [{ ...item, children: [...item.children, ...linked] }]
   })
 }
 

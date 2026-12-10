@@ -89,6 +89,23 @@ describe('the sidebar', () => {
     expect(listedChildren(lifecycleOnly, '/events/lifecycle').map(child => child.path)).toEqual(['/events/lifecycle'])
   })
 
+  it('lists a linked section among a section\'s pages under its own title, and only when it exists', () => {
+    const nodes = new Map([
+      ['cli', section('/cli', ['/cli/init', '/cli/doctor'])],
+      ['map', section('/map', ['/map/rules'])],
+      ['reference', section('/reference', ['/reference/configuration'])],
+    ])
+    const links = { cli: [{ section: 'map', title: 'evlog map' }, { section: 'signals', title: 'evlog signals' }] }
+    const [cli, reference] = groupItems({ sections: ['cli', 'reference'], links }, nodes)
+
+    expect(cli!.children.map(child => [child.title, child.path, child.children.length])).toEqual([
+      ['/cli/init', '/cli/init', 0],
+      ['/cli/doctor', '/cli/doctor', 0],
+      ['evlog map', '/map', 0],
+    ])
+    expect(reference!.children.map(child => child.path)).toEqual(['/reference/configuration'])
+  })
+
   it('skips a section the navigation does not have', () => {
     const nodes = new Map([['map', section('/map')]])
 

@@ -15,6 +15,20 @@ const rows = computed(() => props.links.map((link, i) => {
   return { ...link, x, from: before === x ? undefined : before }
 }))
 
+// One indicator slides along the rail to the heading being read, over the dimmed rail of every row.
+const items: HTMLElement[] = []
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+const indicator = computed(() => {
+  const el = mounted.value ? items[index.value] : undefined
+  const row = rows.value[index.value]
+  if (!el || !row) return undefined
+  const notch = row.from === undefined ? 0 : 8
+  return { transform: `translate(${row.x}px, ${el.offsetTop + notch}px)`, height: `${el.offsetHeight - notch}px` }
+})
+
 function go(event: MouseEvent, id: string) {
   const target = document.getElementById(id)
   if (!target) return
@@ -28,17 +42,23 @@ function go(event: MouseEvent, id: string) {
 
 <template>
   <nav aria-label="On this page" class="text-[13px]/[1.45]">
-    <ul>
+    <ul class="relative">
+      <span
+        v-if="indicator"
+        aria-hidden="true"
+        class="absolute top-0 left-0 z-10 w-px bg-(--ui-text-highlighted) transition-[transform,height] duration-300 ease-(--d-ease-move) motion-reduce:transition-none"
+        :style="indicator"
+      />
       <li
         v-for="(row, i) in rows"
         :key="row.id"
-        class="relative"
-        :class="reading === row.id ? 'text-(--ui-text-highlighted)' : 'text-(--d-line-strong)'"
+        :ref="el => { items[i] = el as HTMLElement }"
+        class="relative text-(--d-line-strong)"
       >
         <svg
           v-if="row.from !== undefined"
           aria-hidden="true"
-          class="absolute top-0 left-0 h-2 overflow-visible transition-colors duration-200"
+          class="absolute top-0 left-0 h-2 overflow-visible"
           :width="NOTCH + 1"
           height="8"
           fill="none"
@@ -47,7 +67,7 @@ function go(event: MouseEvent, id: string) {
         </svg>
         <span
           aria-hidden="true"
-          class="absolute bottom-0 w-px bg-current transition-colors duration-200"
+          class="absolute bottom-0 w-px bg-current"
           :class="row.from === undefined ? 'top-0' : 'top-2'"
           :style="{ left: `${row.x}px` }"
         />

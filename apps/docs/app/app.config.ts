@@ -14,7 +14,7 @@ export default defineAppConfig({
       catalogs: ['integrations', 'drains'],
     },
     { sections: ['audit', 'map', 'signals', 'skills', 'telemetry', 'extend'] },
-    { sections: ['cli', 'reference', 'compare'] },
+    { sections: ['cli', 'reference', 'compare'], links: { cli: [{ section: 'map', title: 'evlog map' }] } },
   ],
   footer: {
     owner: 'Hugo Richard',
