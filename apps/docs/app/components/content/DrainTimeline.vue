@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { FIGURE_PACE } from '~/composables/useFigure'
-
 interface Segment {
   from: number
   to: number
