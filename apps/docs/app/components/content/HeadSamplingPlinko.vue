@@ -1,4 +1,9 @@
 <script setup lang="ts">
+const { caption = 'Forty events per level, sampled with the rates above. Blue cells are kept. error is not listed in rates, so every error is kept.' } = defineProps<{
+  /** What the figure shows, for a page whose rates differ from the default example. */
+  caption?: string
+}>()
+
 interface Level {
   name: string
   rate: number
@@ -76,7 +81,7 @@ function kept(row: number) {
 <template>
   <DocsFigure
     ref="root"
-    caption="Forty events per level, sampled with the rates above. Blue cells are kept. error is not listed in rates, so every error is kept."
+    :caption
     :finished
     :still
     :playing
