@@ -560,13 +560,14 @@ export function createAuthIdentifier<TAuth extends BetterAuthInstance>(
   const middleware = createAuthMiddleware(auth, options)
 
   return async (event) => {
-    if ('req' in event) {
+    if ('context' in event && event.context?.log) {
+      await middleware(event.context.log, event.headers, event.path)
+      return
+    }
+    if ('req' in event && event.req) {
       const log = (event.req.context as { log?: RequestLogger } | undefined)?.log
       if (!log) return
       await middleware(log, event.req.headers, event.req.url)
-      return
     }
-    if (!event.context.log) return
-    await middleware(event.context.log, event.headers, event.path)
   }
 }

@@ -776,6 +776,26 @@ describe('createAuthIdentifier', () => {
     await expect(hook(createMockEvent('/api/users', log))).resolves.toBeUndefined()
   })
 
+  it('handles Nitro v2 H3Event objects that also expose a deprecated req getter', async () => {
+    const log = createMockLogger()
+    const auth = createMockAuth()
+    const hook = createAuthIdentifier(auth)
+
+    const h3v1Event = {
+      path: '/api/orders',
+      headers: new Headers({ cookie: 'session=abc' }),
+      context: { log },
+      get req() {
+        return { url: '/api/orders', headers: { cookie: 'session=abc' } }
+      },
+    }
+
+    await hook(h3v1Event)
+
+    expect(auth.api.getSession).toHaveBeenCalledOnce()
+    expect(log.setCalls[0].userId).toBe('usr_123')
+  })
+
   it('supports Nitro v3 HTTPEvent shape (req.url, req.headers, req.context.log)', async () => {
     const log = createMockLogger()
     const auth = createMockAuth()

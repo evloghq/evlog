@@ -820,17 +820,44 @@ for (const [id, cases] of Object.entries(CASES) as Array<[CheckId, RuleCases]>) 
 }
 
 describe('auth-identity suggest()', () => {
+  const rule = RULES.find(r => r.id === 'auth-identity')!
+  const target = { kind: 'handler', path: '/api/users', file: 'server/api/users.ts', sensitivity: { level: 'high', reasons: [] } }
+  const makeProject = (deps: string[] = []) => ({
+    dependencies: new Set(deps),
+    catalogs: [],
+    auditCatalogs: [],
+    features: new Set(),
+    pairable: new Set(['better-auth']),
+  })
+
   it('never suggests passing createAuthMiddleware directly to defineNitroPlugin', () => {
-    const rule = RULES.find(r => r.id === 'auth-identity')!
     expect(rule.suggest).toBeDefined()
-    const frameworks = ['nuxt', 'nitro', 'hono', 'express', 'fastify', 'next'] as const
+    const frameworks = ['nuxt', 'nitro', 'hono', 'express', 'fastify', 'next', 'tanstack-start'] as const
     for (const framework of frameworks) {
       const snippet = rule.suggest!({
         framework,
-        target: { kind: 'handler', path: '/api/users', file: 'server/api/users.ts', sensitivity: { level: 'high', reasons: [] } },
-        project: { catalogs: [], auditCatalogs: [], features: new Set(), pairable: new Set(['better-auth']) },
+        target,
+        project: makeProject(),
       } as never).join('\n')
       expect(snippet).not.toContain('defineNitroPlugin(createAuthMiddleware')
     }
+  })
+
+  it('uses defineNitroPlugin for nitropack-only v2 apps and definePlugin for Nitro v3', () => {
+    const v2 = rule.suggest!({ framework: 'nitro', target, project: makeProject(['nitropack']) } as never).join('\n')
+    expect(v2).toContain('defineNitroPlugin')
+    expect(v2).not.toContain('from \'nitro\'')
+
+    const v3 = rule.suggest!({ framework: 'nitro', target, project: makeProject(['nitro']) } as never).join('\n')
+    expect(v3).toContain('import { definePlugin } from \'nitro\'')
+  })
+
+  it('wraps Next.js suggestion in withEvlog and keeps fallback inside a handler', () => {
+    const nextSnippet = rule.suggest!({ framework: 'next', target, project: makeProject(['next']) } as never).join('\n')
+    expect(nextSnippet).toContain('withEvlog')
+    expect(nextSnippet).toContain('useLogger()')
+
+    const fallbackSnippet = rule.suggest!({ framework: 'tanstack-start', target, project: makeProject() } as never).join('\n')
+    expect(fallbackSnippet).toContain('async function handleRequest')
   })
 })

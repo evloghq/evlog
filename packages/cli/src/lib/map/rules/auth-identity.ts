@@ -32,8 +32,18 @@ export const authIdentityRule = {
     },
   },
 
-  suggest({ framework }) {
+  suggest({ framework, project }) {
     if (framework === 'nitro') {
+      const isNitroV2 = project.dependencies?.has('nitropack') && !project.dependencies.has('nitro')
+      if (isNitroV2) {
+        return [
+          'import { createAuthIdentifier } from \'evlog/better-auth\'',
+          '',
+          'export default defineNitroPlugin((nitroApp) => {',
+          '  nitroApp.hooks.hook(\'request\', createAuthIdentifier(auth))',
+          '})',
+        ]
+      }
       return [
         'import { definePlugin } from \'nitro\'',
         'import { createAuthIdentifier } from \'evlog/better-auth\'',
@@ -51,6 +61,18 @@ export const authIdentityRule = {
         '',
         'export default defineEventHandler(async (event) => {',
         '  if (event.context.log) await identify(event.context.log, event.headers, event.path)',
+        '})',
+      ]
+    }
+    if (framework === 'next') {
+      return [
+        'import { createAuthMiddleware } from \'evlog/better-auth\'',
+        'import { withEvlog, useLogger } from \'@/lib/evlog\'',
+        '',
+        'const identify = createAuthMiddleware(auth)',
+        '',
+        'export const GET = withEvlog(async (request: Request) => {',
+        '  await identify(useLogger(), request.headers, new URL(request.url).pathname)',
         '})',
       ]
     }
@@ -90,7 +112,10 @@ export const authIdentityRule = {
       'import { createAuthMiddleware } from \'evlog/better-auth\'',
       '',
       'const identify = createAuthMiddleware(auth)',
-      'await identify(useLogger(), request.headers)',
+      '',
+      'async function handleRequest(request: Request, log: RequestLogger) {',
+      '  await identify(log, request.headers, new URL(request.url).pathname)',
+      '}',
     ]
   },
 
