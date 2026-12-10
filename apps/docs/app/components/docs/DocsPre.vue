@@ -42,13 +42,15 @@ const source = () => props.code ?? base.value?.textContent ?? ''
 
 const header = computed(() => !grouped && !props.hideHeader && (Boolean(props.filename) || Boolean(commands.value)))
 
+const block = useTemplateRef('block')
 const glint = ref(false)
 let glintTimer: ReturnType<typeof setTimeout> | undefined
 
 function onCopied() {
   glint.value = false
   clearTimeout(glintTimer)
-  requestAnimationFrame(() => {
+  nextTick(() => {
+    void block.value?.offsetWidth
     glint.value = true
     glintTimer = setTimeout(() => {
       glint.value = false
@@ -61,6 +63,7 @@ onBeforeUnmount(() => clearTimeout(glintTimer))
 
 <template>
   <div
+    ref="block"
     class="group/pre relative"
     :class="grouped ? '' : 'd-block my-7 overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised)'"
     :data-copied="glint || undefined"

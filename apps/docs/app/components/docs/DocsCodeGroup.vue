@@ -71,13 +71,15 @@ const source = () => {
   return String(node?.props?.code ?? panel.value?.querySelector('pre')?.textContent ?? '')
 }
 
+const block = useTemplateRef('block')
 const glint = ref(false)
 let glintTimer: ReturnType<typeof setTimeout> | undefined
 
 function onCopied() {
   glint.value = false
   clearTimeout(glintTimer)
-  requestAnimationFrame(() => {
+  nextTick(() => {
+    void block.value?.offsetWidth
     glint.value = true
     glintTimer = setTimeout(() => {
       glint.value = false
@@ -90,6 +92,7 @@ onBeforeUnmount(() => clearTimeout(glintTimer))
 
 <template>
   <div
+    ref="block"
     class="d-block my-7 overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised)"
     :data-copied="glint || undefined"
   >
