@@ -249,7 +249,6 @@
 
     .d-dock-scope .d-dock.d-xfade {
       visibility: visible;
-      filter: none;
       transition: none;
       animation: d-dock linear both;
       animation-timeline: --docs-title;
@@ -597,31 +596,28 @@
 }
 
 .d-xfade {
-  transition: opacity 240ms var(--d-ease), filter 240ms var(--d-ease), transform 240ms var(--d-ease), visibility 0s;
+  transition: opacity 240ms var(--d-ease), transform 240ms var(--d-ease), visibility 0s;
 }
 
 .d-xfade[data-on='false'] {
   visibility: hidden;
   opacity: 0;
-  filter: blur(3px);
   transform: translateY(3px);
-  transition: opacity 160ms ease, filter 160ms ease, transform 160ms ease, visibility 0s linear 160ms;
+  transition: opacity 160ms ease, transform 160ms ease, visibility 0s linear 160ms;
 }
 
 .d-swap-enter-active,
 .d-swap-leave-active {
-  transition: opacity 240ms var(--d-ease), filter 240ms var(--d-ease), transform 240ms var(--d-ease);
+  transition: opacity 240ms var(--d-ease), transform 240ms var(--d-ease);
 }
 
 .d-swap-enter-from {
   opacity: 0;
-  filter: blur(3px);
   transform: translateY(3px);
 }
 
 .d-swap-leave-to {
   opacity: 0;
-  filter: blur(3px);
   transform: translateY(-3px);
 }
 
