@@ -74,56 +74,6 @@ html.dark .shiki span {
   text-decoration: var(--shiki-dark-text-decoration) !important;
 }
 
-@keyframes caret-blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0;
-  }
-}
-
-.caret {
-  display: inline-block;
-  width: 0.55em;
-  height: 1.15em;
-  vertical-align: text-bottom;
-  background-color: var(--ui-primary);
-  animation: caret-blink 1s step-end infinite;
-}
-
-.section-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ui-color-primary-700);
-  background: var(--ui-color-primary-50);
-  padding: 0.25rem 0.5rem;
-  border-radius: 9999px;
-  border: 1px solid var(--ui-color-primary-200);
-}
-
-.dark .section-label {
-  color: var(--ui-color-primary-400);
-  background: color-mix(in oklch, var(--ui-color-primary-900) 15%, transparent);
-  border-color: color-mix(in oklch, var(--ui-color-primary-600) 30%, transparent);
-}
-
-.section-label::before {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--ui-primary);
-}
-
 .syntax-hash {
   color: var(--ui-color-primary-600);
 }
