@@ -18,6 +18,7 @@ export type DrainId =
   | 'datadog'
   | 'hyperdx'
   | 'sazabi'
+  | 'polylane'
   | 'loki'
   | 'clickhouse'
   | 'none'
@@ -139,6 +140,19 @@ export const DESTINATIONS: readonly Destination[] = [
     factory: 'createSazabiDrain()',
     env: [{ name: 'SAZABI_INTAKE_URL', hint: 'intake URL' }],
     docs: '/integrate/adapters/cloud/sazabi',
+    productionSafe: true,
+  },
+  {
+    id: 'polylane',
+    label: 'Polylane',
+    hint: 'Wide events into Polylane Telemetry and AI investigations',
+    specifier: 'evlog/polylane',
+    factory: 'createPolylaneDrain()',
+    env: [
+      { name: 'POLYLANE_TELEMETRY_TOKEN', hint: 'telemetry token from Settings -> Telemetry Tokens' },
+      { name: 'POLYLANE_DATASET', hint: 'optional dataset name, defaults to evlog' },
+    ],
+    docs: '/integrate/adapters/cloud/polylane',
     productionSafe: true,
   },
   {

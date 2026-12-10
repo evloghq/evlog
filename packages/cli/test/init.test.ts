@@ -714,6 +714,22 @@ describe('evlog.config.ts drains', () => {
     expect(contents).toContain('  drain: createSazabiDrain(),')
   })
 
+  it('wires Polylane from its catalog entry', async () => {
+    const root = await project({ 'package.json': '{"name":"api"}' })
+
+    const plan = await planWiring({
+      root,
+      framework: 'nitro',
+      service: 'api',
+      ...wiring({ devDrain: 'none', prodDrains: ['polylane'] }),
+      nitroMajor: 3,
+    })
+    const { contents } = action(plan, 'evlog.config.ts')
+
+    expect(contents).toContain(`import { createPolylaneDrain } from 'evlog/polylane'`)
+    expect(contents).toContain('  drain: createPolylaneDrain(),')
+  })
+
   it('wires Loki from its catalog entry', async () => {
     const root = await project({ 'package.json': '{"name":"api"}' })
 

@@ -252,6 +252,13 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   "./pipeline": [
     "createDrainPipeline",
   ],
+  "./polylane": [
+    "createPolylaneDrain",
+    "resolvePolylaneUrl",
+    "sendBatchToPolylane",
+    "sendToPolylane",
+    "toPolylaneEvent",
+  ],
   "./posthog": [
     "createPostHogDrain",
     "createPostHogEventsDrain",
