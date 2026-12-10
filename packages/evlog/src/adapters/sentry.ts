@@ -276,8 +276,47 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
 
 const ISSUE_EVENT_FIELDS = new Set(['timestamp', 'level', 'service', 'environment', 'version', 'traceId', 'spanId', 'parentSpanId'])
 
+// Sentry keeps 8 kB of a context and trims the rest. Fields fill
+// 7 kB in event order, which leaves room for the `omitted` list naming the rest.
+const ISSUE_CONTEXT_MAX_BYTES = 7 * 1024
+const utf8 = new TextEncoder()
+
+/**
+ * The event's fields as JSON, for the issue's `evlog` context. `error.stack` is
+ * dropped because the issue's frames already show it, and `type` becomes
+ * `eventType` because Sentry reads `type` as the kind of context. A field that
+ * cannot be serialized, or does not fit, is named in `omitted` instead.
+ */
 function issueContext(event: WideEvent): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(event).filter(([key]) => !ISSUE_EVENT_FIELDS.has(key)))
+  const context: Record<string, unknown> = {}
+  const omitted: string[] = []
+  let bytes = 0
+  for (const [key, value] of Object.entries(event)) {
+    if (ISSUE_EVENT_FIELDS.has(key)) continue
+    let json: string | undefined
+    try {
+      json = JSON.stringify(key === 'error' ? withoutStack(value) : value)
+    } catch {
+      omitted.push(key)
+      continue
+    }
+    if (json === undefined) continue
+    const size = utf8.encode(key).byteLength + utf8.encode(json).byteLength + 4
+    if (bytes + size > ISSUE_CONTEXT_MAX_BYTES) {
+      omitted.push(key)
+      continue
+    }
+    bytes += size
+    context[key === 'type' ? 'eventType' : key] = JSON.parse(json)
+  }
+  if (omitted.length > 0) context.omitted = omitted
+  return context
+}
+
+function withoutStack(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return error
+  const { stack: _stack, ...rest } = error as Record<string, unknown>
+  return rest
 }
 
 /**

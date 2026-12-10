@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WideEvent } from '../../src/types'
 import { defined } from '../helpers/defined'
 import { getFetchCall } from '../helpers/fetch'
+import { makeWideEvent } from '../helpers/events'
 import { DrainDeliveryError, EVLOG_VERSION } from '../../src/shared/http'
 import { createDrainPipeline } from '../../src/pipeline'
 import { sendBatchToSentry, sendToSentry, toSentryErrorEvent, toSentryLog, createSentryDrain } from '../../src/adapters/sentry'
@@ -19,17 +20,9 @@ describe('sentry adapter', () => {
     vi.restoreAllMocks()
   })
 
-  const createTestEvent = (overrides?: Partial<WideEvent>): WideEvent => ({
-    timestamp: '2024-01-01T12:00:00.000Z',
-    level: 'info',
-    service: 'test-service',
-    environment: 'test',
-    ...overrides,
-  })
-
   describe('toSentryLog', () => {
     it('converts timestamp to unix seconds', () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.timestamp).toBe(new Date('2024-01-01T12:00:00.000Z').getTime() / 1000)
@@ -39,7 +32,7 @@ describe('sentry adapter', () => {
       const levels = { debug: 5, info: 9, warn: 13, error: 17 } as const
 
       for (const [level, expectedSeverity] of Object.entries(levels)) {
-        const event = createTestEvent({ level: level as WideEvent['level'] })
+        const event = makeWideEvent({ level: level as WideEvent['level'] })
         const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
         expect(result.severity_number).toBe(expectedSeverity)
@@ -48,64 +41,64 @@ describe('sentry adapter', () => {
     })
 
     it('keeps warn as warn (not warning)', () => {
-      const event = createTestEvent({ level: 'warn' })
+      const event = makeWideEvent({ level: 'warn' })
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.level).toBe('warn')
     })
 
     it('uses event message as body', () => {
-      const event = createTestEvent({ message: 'Order created' })
+      const event = makeWideEvent({ message: 'Order created' })
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.body).toBe('Order created')
     })
 
     it('falls back to action then path for body', () => {
-      const eventWithAction = createTestEvent({ action: 'checkout' })
+      const eventWithAction = makeWideEvent({ action: 'checkout' })
       expect(toSentryLog(eventWithAction, { dsn: 'https://public@o0.ingest.sentry.io/123' }).body).toBe('checkout')
 
-      const eventWithPath = createTestEvent({ path: '/api/users' })
+      const eventWithPath = makeWideEvent({ path: '/api/users' })
       expect(toSentryLog(eventWithPath, { dsn: 'https://public@o0.ingest.sentry.io/123' }).body).toBe('/api/users')
     })
 
     it('uses default body when no message/action/path', () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.body).toBe('evlog wide event')
     })
 
     it('generates a 32-char hex trace_id', () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.trace_id).toMatch(/^[a-f0-9]{32}$/)
     })
 
     it('uses event traceId when available', () => {
-      const event = createTestEvent({ traceId: 'abcdef1234567890abcdef1234567890' })
+      const event = makeWideEvent({ traceId: 'abcdef1234567890abcdef1234567890' })
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.trace_id).toBe('abcdef1234567890abcdef1234567890')
     })
 
     it('includes service as typed attribute', () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.attributes?.service).toEqual({ value: 'test-service', type: 'string' })
     })
 
     it('includes sentry.environment attribute', () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.attributes?.['sentry.environment']).toEqual({ value: 'test', type: 'string' })
     })
 
     it('uses config environment over event environment', () => {
-      const event = createTestEvent({ environment: 'staging' })
+      const event = makeWideEvent({ environment: 'staging' })
       const result = toSentryLog(event, {
         dsn: 'https://public@o0.ingest.sentry.io/123',
         environment: 'production',
@@ -115,7 +108,7 @@ describe('sentry adapter', () => {
     })
 
     it('types attributes correctly', () => {
-      const event = createTestEvent({
+      const event = makeWideEvent({
         requestId: 'req-123',
         duration: 234,
         ratio: 0.75,
@@ -130,7 +123,7 @@ describe('sentry adapter', () => {
     })
 
     it('flattens nested fields into dotted attributes', () => {
-      const event = createTestEvent({
+      const event = makeWideEvent({
         cart: { items: 3, totalCents: 4999, coupon: { code: 'WINTER' } },
         tags: ['a', 'b'],
         meta: {},
@@ -146,7 +139,7 @@ describe('sentry adapter', () => {
     })
 
     it('keeps the configured environment and release over flattened event fields', () => {
-      const event = createTestEvent({ sentry: { environment: 'staging', release: '0.0.1' } })
+      const event = makeWideEvent({ sentry: { environment: 'staging', release: '0.0.1' } })
       const result = toSentryLog(event, {
         dsn: 'https://public@o0.ingest.sentry.io/123',
         environment: 'production',
@@ -158,7 +151,7 @@ describe('sentry adapter', () => {
     })
 
     it('includes custom tags from config as attributes', () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
       const result = toSentryLog(event, {
         dsn: 'https://public@o0.ingest.sentry.io/123',
         tags: { team: 'backend', region: 'eu' },
@@ -169,7 +162,7 @@ describe('sentry adapter', () => {
     })
 
     it('excludes traceId and spanId from attributes', () => {
-      const event = createTestEvent({ traceId: 'abc123', spanId: 'def456' })
+      const event = makeWideEvent({ traceId: 'abc123', spanId: 'def456' })
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.attributes?.traceId).toBeUndefined()
@@ -177,33 +170,33 @@ describe('sentry adapter', () => {
     })
 
     it('attaches the SDK identity to every log', () => {
-      const result = toSentryLog(createTestEvent(), { dsn: 'https://public@o0.ingest.sentry.io/123' })
+      const result = toSentryLog(makeWideEvent(), { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.attributes?.['sentry.sdk.name']).toEqual({ value: 'evlog', type: 'string' })
       expect(result.attributes?.['sentry.sdk.version']).toEqual({ value: EVLOG_VERSION, type: 'string' })
     })
 
     it('sets span_id from the event span', () => {
-      const result = toSentryLog(createTestEvent({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16) }), { dsn: 'https://public@o0.ingest.sentry.io/123' })
+      const result = toSentryLog(makeWideEvent({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16) }), { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result.span_id).toBe('b'.repeat(16))
     })
 
     it('sets the reserved user.id attribute from the wide event user', () => {
-      const withUserId = toSentryLog(createTestEvent({ userId: 'u_1' }), { dsn: 'https://public@o0.ingest.sentry.io/123' })
+      const withUserId = toSentryLog(makeWideEvent({ userId: 'u_1' }), { dsn: 'https://public@o0.ingest.sentry.io/123' })
       expect(withUserId.attributes?.['user.id']).toEqual({ value: 'u_1', type: 'string' })
 
-      const withUserObject = toSentryLog(createTestEvent({ user: { id: 'u_2' } }), { dsn: 'https://public@o0.ingest.sentry.io/123' })
+      const withUserObject = toSentryLog(makeWideEvent({ user: { id: 'u_2' } }), { dsn: 'https://public@o0.ingest.sentry.io/123' })
       expect(withUserObject.attributes?.['user.id']).toEqual({ value: 'u_2', type: 'string' })
     })
 
     it('omits user.id when the event has no user', () => {
-      const result = toSentryLog(createTestEvent(), { dsn: 'https://public@o0.ingest.sentry.io/123' })
+      const result = toSentryLog(makeWideEvent(), { dsn: 'https://public@o0.ingest.sentry.io/123' })
       expect(result.attributes).not.toHaveProperty('user.id')
     })
 
     it('omits span_id when the event has no span', () => {
-      const result = toSentryLog(createTestEvent(), { dsn: 'https://public@o0.ingest.sentry.io/123' })
+      const result = toSentryLog(makeWideEvent(), { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
       expect(result).not.toHaveProperty('span_id')
     })
@@ -211,7 +204,7 @@ describe('sentry adapter', () => {
 
   describe('sendToSentry', () => {
     it('sends log to correct Sentry envelope URL', async () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
 
       await sendToSentry(event, {
         dsn: 'https://public@o123.ingest.sentry.io/456',
@@ -223,7 +216,7 @@ describe('sentry adapter', () => {
     })
 
     it('supports DSNs with path prefixes', async () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
 
       await sendToSentry(event, {
         dsn: 'https://public@localhost:8080/sentry/456',
@@ -234,7 +227,7 @@ describe('sentry adapter', () => {
     })
 
     it('sets Sentry auth header', async () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
 
       await sendToSentry(event, {
         dsn: 'https://public@o123.ingest.sentry.io/456',
@@ -247,7 +240,7 @@ describe('sentry adapter', () => {
     })
 
     it('sets Content-Type to application/x-sentry-envelope', async () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
 
       await sendToSentry(event, {
         dsn: 'https://public@o123.ingest.sentry.io/456',
@@ -260,7 +253,7 @@ describe('sentry adapter', () => {
     })
 
     it('sends valid log envelope payload', async () => {
-      const event = createTestEvent({ level: 'error', message: 'boom' })
+      const event = makeWideEvent({ level: 'error', message: 'boom' })
 
       await sendToSentry(event, {
         dsn: 'https://public@o123.ingest.sentry.io/456',
@@ -290,7 +283,7 @@ describe('sentry adapter', () => {
     })
 
     it('marks the log item container as version 2, as the official SDK does', async () => {
-      await sendToSentry(createTestEvent({ level: 'info', message: 'hello' }), {
+      await sendToSentry(makeWideEvent({ level: 'info', message: 'hello' }), {
         dsn: 'https://public@o123.ingest.sentry.io/456',
       })
 
@@ -302,7 +295,7 @@ describe('sentry adapter', () => {
     })
 
     it('identifies the SDK in the envelope header', async () => {
-      await sendToSentry(createTestEvent({ level: 'info' }), {
+      await sendToSentry(makeWideEvent({ level: 'info' }), {
         dsn: 'https://public@o123.ingest.sentry.io/456',
       })
 
@@ -316,7 +309,7 @@ describe('sentry adapter', () => {
         new Response('Bad Request', { status: 400, statusText: 'Bad Request' }),
       )
 
-      const event = createTestEvent()
+      const event = makeWideEvent()
 
       await expect(sendToSentry(event, {
         dsn: 'https://public@o123.ingest.sentry.io/456',
@@ -327,9 +320,9 @@ describe('sentry adapter', () => {
   describe('sendBatchToSentry', () => {
     it('sends multiple logs in a single request', async () => {
       const events = [
-        createTestEvent({ requestId: '1' }),
-        createTestEvent({ requestId: '2' }),
-        createTestEvent({ requestId: '3' }),
+        makeWideEvent({ requestId: '1' }),
+        makeWideEvent({ requestId: '2' }),
+        makeWideEvent({ requestId: '3' }),
       ]
 
       await sendBatchToSentry(events, {
@@ -349,7 +342,7 @@ describe('sentry adapter', () => {
     })
 
     it('splits more than 100 logs into several envelopes', async () => {
-      const events = Array.from({ length: 250 }, (_, index) => createTestEvent({ requestId: String(index) }))
+      const events = Array.from({ length: 250 }, (_, index) => makeWideEvent({ requestId: String(index) }))
 
       await sendBatchToSentry(events, {
         dsn: 'https://public@o123.ingest.sentry.io/456',
@@ -364,7 +357,7 @@ describe('sentry adapter', () => {
     })
 
     it('splits logs whose item payload would exceed 1 MiB into several envelopes', async () => {
-      const events = Array.from({ length: 3 }, (_, index) => createTestEvent({ requestId: String(index), payload: 'x'.repeat(400_000) }))
+      const events = Array.from({ length: 3 }, (_, index) => makeWideEvent({ requestId: String(index), payload: 'x'.repeat(400_000) }))
 
       await sendBatchToSentry(events, {
         dsn: 'https://public@o123.ingest.sentry.io/456',
@@ -387,7 +380,7 @@ describe('sentry adapter', () => {
 
   describe('timeout handling', () => {
     it('uses default timeout of 5000ms', async () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
       const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
 
       await sendToSentry(event, {
@@ -398,7 +391,7 @@ describe('sentry adapter', () => {
     })
 
     it('uses custom timeout when provided', async () => {
-      const event = createTestEvent()
+      const event = makeWideEvent()
       const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
 
       await sendToSentry(event, {
@@ -423,14 +416,14 @@ describe('sentry adapter', () => {
     }
 
     it('identifies the SDK in the error event envelope header', async () => {
-      await sendBatchToSentry([createTestEvent({ level: 'error', traceId, error: { name: 'Error', message: 'boom' } })], { dsn, issues: true })
+      await sendBatchToSentry([makeWideEvent({ level: 'error', traceId, error: { name: 'Error', message: 'boom' } })], { dsn, issues: true })
 
       const issue = envelopes().find(e => e.item.type === 'event')
       expect(defined(issue, 'issue envelope').header.sdk).toEqual({ name: 'evlog', version: EVLOG_VERSION })
     })
 
     it('maps an error wide event to a Sentry error event in its trace', () => {
-      const result = toSentryErrorEvent(createTestEvent({
+      const result = toSentryErrorEvent(makeWideEvent({
         level: 'error',
         method: 'POST',
         path: '/api/checkout',
@@ -455,7 +448,7 @@ describe('sentry adapter', () => {
     })
 
     it('shows the wide event fields on the issue, except those it carries elsewhere', () => {
-      const result = toSentryErrorEvent(createTestEvent({
+      const result = toSentryErrorEvent(makeWideEvent({
         level: 'error',
         method: 'POST',
         path: '/api/checkout',
@@ -477,17 +470,51 @@ describe('sentry adapter', () => {
       })
     })
 
+    it('leaves the stack to the frames and renames the reserved type key', () => {
+      const result = toSentryErrorEvent(makeWideEvent({
+        level: 'error',
+        type: 'webhook',
+        error: { name: 'Error', message: 'boom', stack: 'Error: boom\n    at handler (/app/src/webhook.ts:10:5)' },
+      }), { dsn })
+
+      expect(result.contexts.evlog).toEqual({ eventType: 'webhook', error: { name: 'Error', message: 'boom' } })
+      expect(result.exception.values[0]?.stacktrace?.frames).toHaveLength(1)
+    })
+
+    it('names the fields it cannot serialize or fit, and keeps the rest', () => {
+      const unserializable = {
+        toJSON() {
+          throw new Error('nope')
+        },
+      }
+      const result = toSentryErrorEvent(makeWideEvent({
+        level: 'error',
+        status: 500,
+        session: unserializable,
+        count: 10n,
+        body: 'x'.repeat(8 * 1024),
+        error: { name: 'Error', message: 'boom' },
+      }), { dsn })
+
+      expect(result.contexts.evlog).toEqual({
+        status: 500,
+        error: { name: 'Error', message: 'boom' },
+        omitted: ['session', 'count', 'body'],
+      })
+      expect(() => JSON.stringify(result)).not.toThrow()
+    })
+
     it('sends only the log envelope when issues are off', async () => {
-      await sendBatchToSentry([createTestEvent({ level: 'error', traceId })], { dsn })
+      await sendBatchToSentry([makeWideEvent({ level: 'error', traceId })], { dsn })
 
       expect(envelopes().map(e => e.item.type)).toEqual(['log'])
     })
 
     it('opens an issue for error and fatal events, sharing the log trace id', async () => {
       await sendBatchToSentry([
-        createTestEvent({ level: 'info', traceId: 'a'.repeat(32) }),
-        createTestEvent({ level: 'error', traceId, error: { name: 'Error', message: 'boom' } }),
-        createTestEvent({ level: 'fatal' }),
+        makeWideEvent({ level: 'info', traceId: 'a'.repeat(32) }),
+        makeWideEvent({ level: 'error', traceId, error: { name: 'Error', message: 'boom' } }),
+        makeWideEvent({ level: 'fatal' }),
       ], { dsn, issues: true })
 
       const [logs, ...issues] = envelopes()
@@ -502,7 +529,7 @@ describe('sentry adapter', () => {
     })
 
     it('resends a retried batch with the same issue event id and trace id', async () => {
-      const batch = [createTestEvent({ level: 'error' })]
+      const batch = [makeWideEvent({ level: 'error' })]
       await sendBatchToSentry(batch, { dsn, issues: true })
       await sendBatchToSentry(batch, { dsn, issues: true })
 
@@ -515,8 +542,8 @@ describe('sentry adapter', () => {
 
     it('reads `status` before the legacy `statusCode` when they disagree', async () => {
       await sendBatchToSentry([
-        createTestEvent({ level: 'error', error: { name: 'EvlogError', message: 'User 8231 not found', status: 404, statusCode: 500 } }),
-        createTestEvent({ level: 'error', error: { name: 'EvlogError', message: 'Database down', status: 503 } }),
+        makeWideEvent({ level: 'error', error: { name: 'EvlogError', message: 'User 8231 not found', status: 404, statusCode: 500 } }),
+        makeWideEvent({ level: 'error', error: { name: 'EvlogError', message: 'Database down', status: 503 } }),
       ], { dsn, issues: true })
 
       const [, ...issues] = envelopes()
@@ -525,11 +552,11 @@ describe('sentry adapter', () => {
 
     it('does not open issues for 4xx errors', async () => {
       await sendBatchToSentry([
-        createTestEvent({ level: 'error', status: 404, error: { name: 'EvlogError', message: 'User 8231 not found', status: 404 } }),
-        createTestEvent({ level: 'error', error: { name: 'H3Error', message: 'Unauthorized', statusCode: 401 } }),
-        createTestEvent({ level: 'error', status: 400, error: { name: 'Error', message: 'Invalid body' } }),
-        createTestEvent({ level: 'error', status: 500, error: { name: 'TypeError', message: 'boom' } }),
-        createTestEvent({ level: 'error', error: { name: 'Error', message: 'job failed' } }),
+        makeWideEvent({ level: 'error', status: 404, error: { name: 'EvlogError', message: 'User 8231 not found', status: 404 } }),
+        makeWideEvent({ level: 'error', error: { name: 'H3Error', message: 'Unauthorized', statusCode: 401 } }),
+        makeWideEvent({ level: 'error', status: 400, error: { name: 'Error', message: 'Invalid body' } }),
+        makeWideEvent({ level: 'error', status: 500, error: { name: 'TypeError', message: 'boom' } }),
+        makeWideEvent({ level: 'error', error: { name: 'Error', message: 'job failed' } }),
       ], { dsn, issues: true })
 
       const [logs, ...issues] = envelopes()
@@ -544,7 +571,7 @@ describe('sentry adapter', () => {
         '    at async handler (/app/server/api/user.ts:30:3)',
         '    at callHandler (/app/node_modules/h3/dist/index.mjs:100:9)',
       ].join('\n')
-      const result = toSentryErrorEvent(createTestEvent({ level: 'error', error: { name: 'TypeError', message: 'x', stack } }), { dsn })
+      const result = toSentryErrorEvent(makeWideEvent({ level: 'error', error: { name: 'TypeError', message: 'x', stack } }), { dsn })
 
       expect(result.exception.values[0]?.stacktrace?.frames).toEqual([
         { filename: '/app/node_modules/h3/dist/index.mjs', abs_path: '/app/node_modules/h3/dist/index.mjs', function: 'callHandler', lineno: 100, colno: 9, in_app: false },
@@ -555,7 +582,7 @@ describe('sentry adapter', () => {
     })
 
     it('groups a stackless error by type and transaction, not by message', () => {
-      const result = toSentryErrorEvent(createTestEvent({
+      const result = toSentryErrorEvent(makeWideEvent({
         level: 'error',
         method: 'GET',
         path: '/api/users/8231',
@@ -567,9 +594,9 @@ describe('sentry adapter', () => {
     })
 
     it('attaches the user id', () => {
-      expect(toSentryErrorEvent(createTestEvent({ level: 'error', userId: 'u_1' }), { dsn }).user).toEqual({ id: 'u_1' })
-      expect(toSentryErrorEvent(createTestEvent({ level: 'error', user: { id: 'u_2' } }), { dsn }).user).toEqual({ id: 'u_2' })
-      expect(toSentryErrorEvent(createTestEvent({ level: 'error' }), { dsn }).user).toBeUndefined()
+      expect(toSentryErrorEvent(makeWideEvent({ level: 'error', userId: 'u_1' }), { dsn }).user).toEqual({ id: 'u_1' })
+      expect(toSentryErrorEvent(makeWideEvent({ level: 'error', user: { id: 'u_2' } }), { dsn }).user).toEqual({ id: 'u_2' })
+      expect(toSentryErrorEvent(makeWideEvent({ level: 'error' }), { dsn }).user).toBeUndefined()
     })
 
     it('resolves when an issue request fails, so a batch retry does not resend the logs', async () => {
@@ -579,8 +606,8 @@ describe('sentry adapter', () => {
         .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503, statusText: 'Service Unavailable' }))
 
       await expect(sendBatchToSentry([
-        createTestEvent({ level: 'error', error: { name: 'Error', message: 'first' } }),
-        createTestEvent({ level: 'error', error: { name: 'Error', message: 'second' } }),
+        makeWideEvent({ level: 'error', error: { name: 'Error', message: 'first' } }),
+        makeWideEvent({ level: 'error', error: { name: 'Error', message: 'second' } }),
       ], { dsn, issues: true, retries: 0 })).resolves.toBeUndefined()
 
       expect(envelopes().map(e => e.item.type)).toEqual(['log', 'event'])
@@ -590,7 +617,7 @@ describe('sentry adapter', () => {
     it('rejects without sending issues when the log request fails', async () => {
       fetchSpy.mockResolvedValueOnce(new Response('Bad Gateway', { status: 502, statusText: 'Bad Gateway' }))
 
-      await expect(sendBatchToSentry([createTestEvent({ level: 'error' })], { dsn, issues: true, retries: 0 }))
+      await expect(sendBatchToSentry([makeWideEvent({ level: 'error' })], { dsn, issues: true, retries: 0 }))
         .rejects.toThrow('Sentry API error: 502')
       expect(fetchSpy).toHaveBeenCalledOnce()
     })
@@ -601,7 +628,7 @@ describe('sentry adapter', () => {
         inFlight.push(() => resolve(new Response(null, { status: 200 })))
       }))
 
-      const sending = sendBatchToSentry(Array.from({ length: 5 }, () => createTestEvent({ level: 'error' })), { dsn, issues: true })
+      const sending = sendBatchToSentry(Array.from({ length: 5 }, () => makeWideEvent({ level: 'error' })), { dsn, issues: true })
       for (let call = 0; call < 6; call++) {
         await vi.waitFor(() => expect(inFlight).toHaveLength(1))
         defined(inFlight.shift(), 'pending request')()
@@ -618,7 +645,7 @@ describe('sentry adapter', () => {
         .mockResolvedValueOnce(new Response('invalid event', { status: 400 }))
         .mockResolvedValue(new Response(null, { status: 200 }))
 
-      await sendBatchToSentry(Array.from({ length: 3 }, () => createTestEvent({ level: 'error' })), { dsn, issues: true, retries: 0 })
+      await sendBatchToSentry(Array.from({ length: 3 }, () => makeWideEvent({ level: 'error' })), { dsn, issues: true, retries: 0 })
 
       expect(envelopes().map(e => e.item.type)).toEqual(['log', 'event', 'event', 'event'])
       expect(consoleSpy).toHaveBeenCalledWith('[evlog/sentry] Sentry rejected an issue:', expect.any(DrainDeliveryError))
@@ -626,7 +653,7 @@ describe('sentry adapter', () => {
 
     it('reads issues from the drain config', async () => {
       const drain = createSentryDrain({ dsn, issues: true })
-      await drain({ event: createTestEvent({ level: 'error', traceId }) })
+      await drain({ event: makeWideEvent({ level: 'error', traceId }) })
 
       expect(envelopes().map(e => e.item.type)).toEqual(['log', 'event'])
     })
@@ -652,7 +679,7 @@ describe('sentry adapter', () => {
         .mockResolvedValueOnce(new Response(null, { status: 200 }))
         .mockResolvedValueOnce(new Response('limited', { status: 429, headers: { 'X-Sentry-Rate-Limits': '60:error:organization:quota' } }))
         .mockResolvedValue(new Response(null, { status: 200 }))
-      const burst = () => Array.from({ length: 50 }, () => createTestEvent({ level: 'error' }))
+      const burst = () => Array.from({ length: 50 }, () => makeWideEvent({ level: 'error' }))
 
       await sendBatchToSentry(burst(), { dsn, issues: true, retries: 0 })
       expect(itemTypes()).toEqual(['log', 'event'])
@@ -664,7 +691,7 @@ describe('sentry adapter', () => {
       expect(warnSpy.mock.calls[0]?.[0]).toContain('skipped 49 issue(s)')
 
       await vi.advanceTimersByTimeAsync(30_000)
-      await sendBatchToSentry([createTestEvent({ level: 'error' })], { dsn, issues: true, retries: 0 })
+      await sendBatchToSentry([makeWideEvent({ level: 'error' })], { dsn, issues: true, retries: 0 })
       expect(itemTypes()).toEqual(['log', 'event', 'log', 'log', 'event'])
     })
 
@@ -675,10 +702,10 @@ describe('sentry adapter', () => {
         .mockResolvedValueOnce(new Response(null, { status: 200, headers: { 'X-Sentry-Rate-Limits': '120::organization' } }))
         .mockResolvedValue(new Response(null, { status: 200 }))
 
-      await sendBatchToSentry([createTestEvent({ level: 'error' })], { dsn, issues: true })
+      await sendBatchToSentry([makeWideEvent({ level: 'error' })], { dsn, issues: true })
 
       expect(itemTypes()).toEqual(['log'])
-      const error = await sendBatchToSentry([createTestEvent()], { dsn }).catch(e => e)
+      const error = await sendBatchToSentry([makeWideEvent()], { dsn }).catch(e => e)
       expect(error).toBeInstanceOf(DrainDeliveryError)
       expect(error).toMatchObject({ retryable: true, retryAfterMs: 120_000 })
       expect(fetchSpy).toHaveBeenCalledOnce()
@@ -694,7 +721,7 @@ describe('sentry adapter', () => {
         events => sendBatchToSentry(events.map(c => c.event), { dsn, retries: 0 }),
       )
 
-      drain({ event: createTestEvent({ requestId: 'kept' }) })
+      drain({ event: makeWideEvent({ requestId: 'kept' }) })
       await vi.advanceTimersByTimeAsync(89_999)
       expect(fetchSpy).toHaveBeenCalledOnce()
 
@@ -707,12 +734,12 @@ describe('sentry adapter', () => {
       const dsn = 'https://public@o0.ingest.sentry.io/1004'
       fetchSpy.mockResolvedValueOnce(new Response(null, { status: 200, headers: { 'X-Sentry-Rate-Limits': '0.5:log_item:project' } }))
 
-      await sendBatchToSentry([createTestEvent()], { dsn })
-      await expect(sendBatchToSentry([createTestEvent()], { dsn })).rejects.toMatchObject({ retryAfterMs: 500 })
+      await sendBatchToSentry([makeWideEvent()], { dsn })
+      await expect(sendBatchToSentry([makeWideEvent()], { dsn })).rejects.toMatchObject({ retryAfterMs: 500 })
       expect(fetchSpy).toHaveBeenCalledOnce()
 
       await vi.advanceTimersByTimeAsync(500)
-      await sendBatchToSentry([createTestEvent()], { dsn })
+      await sendBatchToSentry([makeWideEvent()], { dsn })
       expect(fetchSpy).toHaveBeenCalledTimes(2)
     })
 
@@ -722,7 +749,7 @@ describe('sentry adapter', () => {
         .mockResolvedValueOnce(new Response('limited', { status: 429, headers: { 'X-Sentry-Rate-Limits': '90:log_item:project' } }))
         .mockResolvedValue(new Response(null, { status: 200 }))
 
-      const sending = sendBatchToSentry([createTestEvent()], { dsn, retries: 2 }).catch(e => e)
+      const sending = sendBatchToSentry([makeWideEvent()], { dsn, retries: 2 }).catch(e => e)
       await vi.advanceTimersByTimeAsync(1000)
 
       expect(await sending).toMatchObject({ status: 429, retryable: true, retryAfterMs: 90_000 })
@@ -736,9 +763,9 @@ describe('sentry adapter', () => {
         .mockResolvedValueOnce(new Response('limited', { status: 429, headers: { 'X-Sentry-Rate-Limits': '90:log_item:project' } }))
         .mockResolvedValue(new Response(null, { status: 200 }))
 
-      const first = sendBatchToSentry([createTestEvent()], { dsn, retries: 2 }).catch(e => e)
+      const first = sendBatchToSentry([makeWideEvent()], { dsn, retries: 2 }).catch(e => e)
       await vi.advanceTimersByTimeAsync(0)
-      const second = sendBatchToSentry([createTestEvent()], { dsn, retries: 0 }).catch(e => e)
+      const second = sendBatchToSentry([makeWideEvent()], { dsn, retries: 0 }).catch(e => e)
       await vi.advanceTimersByTimeAsync(1000)
 
       expect(await second).toMatchObject({ status: 429, retryAfterMs: 90_000 })
@@ -751,13 +778,13 @@ describe('sentry adapter', () => {
       const dsn = 'https://public@o0.ingest.sentry.io/1006'
       fetchSpy.mockResolvedValueOnce(new Response('bad envelope', { status: 400, headers: { 'X-Sentry-Rate-Limits': '60:log_item:project' } }))
 
-      await expect(sendBatchToSentry([createTestEvent()], { dsn, retries: 0 })).rejects.toMatchObject({ status: 400, retryable: false })
+      await expect(sendBatchToSentry([makeWideEvent()], { dsn, retries: 0 })).rejects.toMatchObject({ status: 400, retryable: false })
     })
   })
 
   describe('createSentryDrain', () => {
     const createDrainContext = (overrides?: Partial<WideEvent>) => ({
-      event: createTestEvent(overrides),
+      event: makeWideEvent(overrides),
       request: { method: 'GET', path: '/', requestId: 'r1' },
       headers: {},
     })
