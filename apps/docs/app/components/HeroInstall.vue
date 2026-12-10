@@ -27,7 +27,9 @@ const audience = ref<Audience>('agents')
 const pmCookie = useCookie<PmKey>('evlog-pm', { default: () => 'pnpm', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
 const pmKey = computed<PmKey>(() => PM_KEYS.includes(pmCookie.value) ? pmCookie.value : 'pnpm')
 const pmRun = computed(() => PM_COMMANDS[pmKey.value])
-const command = computed(() => audience.value === 'agents' ? AGENTS_COMMAND : `${pmRun.value} evlog`)
+// A site serving a prerelease installs it from its npm dist-tag.
+const pkg = rootVersion(configuredVersions())?.prerelease ? 'evlog@beta' : 'evlog'
+const command = computed(() => audience.value === 'agents' ? AGENTS_COMMAND : `${pmRun.value} ${pkg}`)
 
 function cyclePm() {
   pmCookie.value = PM_KEYS[(PM_KEYS.indexOf(pmKey.value) + 1) % PM_KEYS.length]!
@@ -103,7 +105,7 @@ function copyCommand() {
               >
                 <span class="underline decoration-dotted decoration-[var(--ui-text-dimmed)] underline-offset-2 transition-colors group-hover/pm:decoration-[var(--ui-primary)]">{{ pmRun }}</span>
                 <UIcon name="i-lucide-chevrons-up-down" class="size-3 text-dimmed transition-colors group-hover/pm:text-primary" />
-              </button><span> evlog</span>
+              </button><span> {{ pkg }}</span>
             </template>
             <template v-else>{{ AGENTS_COMMAND }}</template>
           </Motion>

@@ -64,13 +64,12 @@ function copyLink() {
     :is="`h${props.level}`"
     :id="props.id"
     class="scroll-mt-28 text-highlighted text-balance [&_code]:text-[0.88em]"
-    :class="[classes[props.level], parts.step ? 'flex items-baseline gap-3' : '']"
+    :class="[classes[props.level], parts.step ? 'flex items-start gap-3' : '']"
     :style="{ marginLeft: hang }"
   >
-    <span
-      v-if="parts.step"
-      class="d-stepmark grid size-6 shrink-0 translate-y-[-1px] place-items-center rounded-full font-mono text-[12px] font-medium tracking-normal"
-    >{{ parts.step }}</span>
+    <span v-if="parts.step" class="flex h-[1lh] shrink-0 items-center">
+      <span class="d-stepmark grid size-6 place-items-center rounded-full font-mono text-[12px] font-medium tracking-normal">{{ parts.step }}</span>
+    </span>
     <a v-if="props.id" :href="`#${props.id}`" class="group/h relative" @click="copyLink">
       <span
         v-if="!parts.step"

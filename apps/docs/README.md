@@ -22,7 +22,8 @@ The app is the same on `main` and `v3`. What differs per branch is `content/`, `
 
 1. Cut a `v2` branch from `main`. In its `versions.ts`, set `siteUrl` to `https://v2.evlog.dev` and give v3 `url: 'https://www.evlog.dev'` with no badge or `prerelease`.
 2. In Vercel, bind `v2.evlog.dev` to the `v2` branch, and turn `v3.evlog.dev` into a 308 redirect to `www.evlog.dev`.
-3. Merge `v3` into `main`. Its `content/` and `config/redirects.ts` (every v2 path to its v3 page) come along. In `versions.ts` on `main`, set `siteUrl` to `https://www.evlog.dev`, drop v3's badge and `prerelease`, and give v2 `url: 'https://v2.evlog.dev'`.
+3. Drop `@beta` from the install commands in `content/` (`rg '@beta' content`). The landing's install command follows `prerelease` on its own.
+4. Merge `v3` into `main`. Its `content/` and `config/redirects.ts` (every v2 path to its v3 page) come along. In `versions.ts` on `main`, set `siteUrl` to `https://www.evlog.dev`, drop v3's badge and `prerelease`, and give v2 `url: 'https://v2.evlog.dev'`.
 
 `www.evlog.dev/v2/**` then redirects to `v2.evlog.dev`, and an evlog 2 URL without the prefix reaches its evlog 3 page.
 

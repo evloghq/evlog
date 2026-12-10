@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { FIGURE_PACE } from '~/composables/useFigure'
+
 interface Segment {
   from: number
   to: number
@@ -28,25 +30,45 @@ const lanes: Lane[] = [
 const ticks = [0, 200, 400, 600]
 
 // Figure time runs slower than real time so the retry can be followed.
-const SCALE = 3
-const FRAME = 32
+const SCALE = 2
+const START = 200
 
 const t = ref(0)
+let frame = 0
+
+function stop() {
+  cancelAnimationFrame(frame)
+  frame = 0
+}
+
+// The clock advances every animation frame, so the bars grow at the display's rate.
+function play() {
+  stop()
+  const begin = performance.now()
+  const tick = (now: number) => {
+    t.value = Math.min(SPAN, (now - begin) / (SCALE * FIGURE_PACE))
+    frame = t.value < SPAN ? requestAnimationFrame(tick) : 0
+  }
+  frame = requestAnimationFrame(tick)
+}
 
 const { root, finished, still, playing, duration, replay } = useFigure({
-  steps: Array.from({ length: Math.ceil((SPAN * SCALE) / FRAME) + 1 }, (_, i) => ({
-    at: 200 + i * FRAME,
-    run: () => {
-      t.value = Math.min(SPAN, (i * FRAME) / SCALE)
-    },
-  })),
+  steps: [
+    { at: START, run: play },
+    // Holds the figure's end, and its progress line, until the clock has run.
+    { at: START + SPAN * SCALE, run: () => {} },
+  ],
   reset: () => {
+    stop()
     t.value = 0
   },
   settle: () => {
+    stop()
     t.value = SPAN
   },
 })
+
+onBeforeUnmount(stop)
 
 function pct(ms: number) {
   return `${(ms / SPAN) * 100}%`

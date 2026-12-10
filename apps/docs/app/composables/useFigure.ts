@@ -1,5 +1,8 @@
 import type { TimedEvent } from '~/composables/useTimedSequence'
 
+/** Every figure's timeline plays at this share of the times it lists. */
+export const FIGURE_PACE = 0.75
+
 export interface UseFigureOptions {
   steps: TimedEvent[]
   /** Puts the figure back to its first frame. */
@@ -18,7 +21,7 @@ export function useFigure(opts: UseFigureOptions) {
   const still = ref(false)
   const playing = ref(false)
 
-  const steps = [...opts.steps].sort((a, b) => a.at - b.at)
+  const steps = opts.steps.map(step => ({ ...step, at: Math.round(step.at * FIGURE_PACE) })).sort((a, b) => a.at - b.at)
   const end = (steps.at(-1)?.at ?? 0) + 400
   steps.push({ at: end, run: () => {
     finished.value = true
