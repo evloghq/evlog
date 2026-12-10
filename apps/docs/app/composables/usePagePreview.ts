@@ -1,8 +1,4 @@
-export interface PagePreview {
-  title: string
-  description?: string
-  sections: string[]
-}
+import { extractPreview, type PagePreview } from '~/utils/preview'
 
 const cache = new Map<string, Promise<PagePreview | undefined>>()
 
@@ -31,11 +27,7 @@ export function usePagePreview(href: MaybeRefOrGetter<string | undefined>) {
     if (!path || preview.value) return
     const key = `${content.value.apiBase}:${path}`
     if (!cache.has(key)) {
-      cache.set(key, content.value.client.get(path).then((page: any) => {
-        if (!page?.data?.title) return undefined
-        const links = (page.meta?.toc?.links ?? []) as { text: string }[]
-        return { title: page.data.title, description: page.data.description, sections: links.map(link => link.text) }
-      }).catch(() => undefined))
+      cache.set(key, content.value.client.get(path).then(extractPreview).catch(() => undefined))
     }
     preview.value = await cache.get(key)
   }
