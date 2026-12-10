@@ -4,6 +4,7 @@ import { hono } from './hono'
 import { next } from './next'
 import { nitro } from './nitro'
 import { nuxt } from './nuxt'
+import { sveltekit } from './sveltekit'
 import { tanstackStart } from './tanstack-start'
 import type { FrameworkDefinition, InitPlanner } from './types'
 
@@ -18,7 +19,7 @@ export { defineFramework } from './types'
  * `Framework` type, `--framework` parsing and help text, detection, labels,
  * docs links, telemetry allowlists and error messages all derive from the list.
  */
-const DEFINITIONS = [nuxt, nitro, next, tanstackStart, hono, express, fastify] as const
+const DEFINITIONS = [nuxt, nitro, next, sveltekit, tanstackStart, hono, express, fastify] as const
 
 /** Frameworks the CLI supports. */
 export type Framework = typeof DEFINITIONS[number]['id']

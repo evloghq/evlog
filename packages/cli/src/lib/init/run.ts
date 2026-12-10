@@ -175,8 +175,8 @@ export async function runInit(
     r => ({ framework: r.framework }),
   )
 
-  /* `map` scans more frameworks than `init` can wire: refuse the map-only ones
-     here, before any prompt, instead of crashing in the planner. */
+  /* A framework `map` scans may have no `init` planner yet: refuse it here,
+     before any prompt, instead of crashing in the planner. */
   if (!isInitFramework(detection.framework)) {
     throw cliErrors.INIT_FRAMEWORK_UNSUPPORTED({ framework: detection.framework })
   }
