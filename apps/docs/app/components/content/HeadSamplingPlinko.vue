@@ -27,6 +27,9 @@ const draws = levels.map((level, i) => draw(i + 3, level.rate))
 
 const evaluated = ref(0)
 const sweeping = ref(false)
+// How late the sweep starts on the sequencer's clock, so a stalled frame shifts the cells as far as the counters.
+const lag = ref(0)
+let playedAt = 0
 
 const CELL = 28
 const cellAt = (i: number) => 200 + i * CELL
@@ -35,6 +38,7 @@ const cellAt = (i: number) => 200 + i * CELL
 const { root, finished, still, playing, duration, replay } = useFigure({
   steps: [
     { at: 0, run: () => {
+      lag.value = performance.now() - playedAt
       sweeping.value = true
     } },
     ...Array.from({ length: COUNT }, (_, i) => ({ at: cellAt(i), run: () => {
@@ -50,6 +54,14 @@ const { root, finished, still, playing, duration, replay } = useFigure({
     sweeping.value = true
   },
 })
+
+// The sequencer's clock starts at the first frame after playback begins; this callback runs in that same frame.
+watch(playing, (on) => {
+  if (!on) return
+  requestAnimationFrame((t) => {
+    playedAt = t
+  })
+}, { flush: 'sync' })
 
 function kept(row: number) {
   return draws[row]!.slice(0, evaluated.value).filter(Boolean).length
@@ -88,7 +100,7 @@ function kept(row: number) {
               class="plinko-fill absolute inset-0 rounded-[2px]"
               :class="draws[row]![i - 1] ? 'bg-(--d-signal)' : 'bg-(--d-raised-strong)'"
               :data-on="sweeping"
-              :style="{ '--delay': `${cellAt(i - 1) * FIGURE_PACE}ms` }"
+              :style="{ '--delay': `${cellAt(i - 1) * FIGURE_PACE - lag}ms` }"
             />
           </span>
         </div>
