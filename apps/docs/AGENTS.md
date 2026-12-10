@@ -1,4 +1,4 @@
-# evlog docs (Docus site)
+# evlog docs
 
 Read the root `AGENTS.md` first. This file only adds docs-specific rules.
 
@@ -13,7 +13,7 @@ Nuxt UI ships the components this site renders inside markdown. Use them as the 
 
 ## Framework tabs
 
-A group of snippets keyed by framework uses `::framework-tabs`, not `::code-group`. Same body: one fence per framework, the framework in the bracket label, the file path after the brackets as fence meta: ```` ```ts [Nuxt] server/plugins/evlog-drain.ts ````. The path renders top-left of the header with its file-type icon, exactly like a plain fence header; the picker sits at the right edge. Never repeat the path as a `// path` comment inside the body. A path with `[` or `{` in it (`routes/[id].ts`) breaks MDC's fence parser, so leave it out of the meta and name the file in the prose. Nuxt and Nitro are two fences, and their bodies differ: Nuxt keeps Nitro v2's auto-imports (`defineNitroPlugin`, `defineEventHandler`, `useLogger` from `evlog`); a `[Nitro]` tab is Nitro v3 (`definePlugin` from `nitro`, `defineHandler` from `nitro/h3`, `useLogger` from `evlog/nitro`). `test/framework-tabs.test.ts` fails a Nitro tab written the v2 way. The component (`app/components/content/FrameworkTabs.vue`) renders a single picker, not a tab strip, so a group can hold every integration without wrapping. It resolves each label through `app/utils/frameworks.ts` for the colour logo. Every tab is in the prerendered HTML; the reader's choice is a cookie (`useFramework`) that `plugins/framework-choice.ts` stamps on `<html data-framework>` before first paint, and CSS generated from the registry shows the matching tab, header and trigger. Vue state only drives the menu after mount, so hydration never sees markup that depends on the cookie. Pages are static (`x-vercel-cache: HIT`); never make server rendering depend on a cookie here. A label naming no framework still renders, without a logo, and viewing it does not change the site-wide choice. A single fence headed by a framework name (`[Nuxt (auto-imported)]`) goes through the same registry in `app/components/prose/Pre.vue`. New integration: add it to the registry with its `logos:` mark, or a colour SVG in `app/assets/icons/` when the collection lacks one. Never tint a monochrome icon to fake a brand colour.
+A group of snippets keyed by framework uses `::framework-tabs`, not `::code-group`. Same body: one fence per framework, the framework in the bracket label, the file path after the brackets as fence meta: ```` ```ts [Nuxt] server/plugins/evlog-drain.ts ````. The path renders top-left of the header with its file-type icon, exactly like a plain fence header; the picker sits at the right edge. Never repeat the path as a `// path` comment inside the body. Nuxt and Nitro are two fences, and their bodies differ: Nuxt keeps Nitro v2's auto-imports (`defineNitroPlugin`, `defineEventHandler`, `useLogger` from `evlog`); a `[Nitro]` tab is Nitro v3 (`definePlugin` from `nitro`, `defineHandler` from `nitro/h3`, `useLogger` from `evlog/nitro/v3`). The component (`app/components/content/FrameworkTabs.vue`) renders a single picker, not a tab strip, so a group can hold every integration without wrapping. It resolves each label through `app/utils/frameworks.ts` for the colour logo. Every tab is in the prerendered HTML; the reader's choice is a cookie (`useFramework`) that `plugins/framework-choice.ts` stamps on `<html data-framework>` before first paint, and CSS generated from the registry shows the matching tab, header and trigger. Vue state only drives the menu after mount, so hydration never sees markup that depends on the cookie. Pages are static (`x-vercel-cache: HIT`); never make server rendering depend on a cookie here. A label naming no framework still renders, without a logo, and viewing it does not change the site-wide choice. A single fence headed by a framework name (`[Nuxt (auto-imported)]`) goes through the same registry in `app/components/prose/Pre.global.vue`. New integration: add it to the registry with its `logos:` mark, or a colour SVG in `app/assets/icons/` when the collection lacks one. Never tint a monochrome icon to fake a brand colour.
 
 Nothing else goes inside the group. A `::callout` between two fences closes the group at its own `::` and the fences after it fall out as loose blocks.
 
@@ -23,11 +23,11 @@ Nothing else goes inside the group. A `::callout` between two fences closes the 
 
 JSON-LD carries the facts that are **not** already in the page text: the license, the price, the application category. Never restate the page's own prose in it. Copy is crawlable where it is written, so a second copy in a `.vue` file buys nothing and drifts.
 
-**The identity is configuration.** `seo.schema` in `app.config.ts` says what the site *is*; Docus emits it from `useSeo` as one linked graph, alongside `WebSite` on the landing and `Article` + `BreadcrumbList` on every docs page. A product node written by hand competes with that graph instead of extending it. What the config cannot express (the license, the author) goes in a node reusing the same `@id`, so it merges into the identity rather than declaring a second product.
+`app/pages/index.vue` emits the `SoftwareApplication` node and the landing's `FAQPage`. The FAQ is read back from the accordion the page renders (`app/utils/structured-data.ts`), never written by hand.
 
-`app/pages/index.vue` replaces the Docus landing template, so it calls `useSeo({ type: 'website' })` itself. Drop that call and the site silently loses its identity graph, its canonical, and its OG tags.
+## Versions
 
-The landing's `FAQPage` is read back from the accordion the page renders, never written by hand. It buys no rich result, since Google restricted those to government and health sites in 2023, and it stays for the answer engines that do read it.
+`content/`, `versions.ts` and `config/redirects.ts` belong to the branch, everything else is the same app on `main` and `v3`. A change to the app goes to `main` and reaches `v3` with the next sync; a change to the v3 pages goes to `v3`. Read `README.md` before touching either.
 
 ## Interactive doc components
 
@@ -45,7 +45,7 @@ MDC animation components (e.g. `EnricherChain`, `DrainFanOut`, `StreamBus`) foll
 - **Wrap in `<Motion>` from `motion-v`** with `not-prose my-8` and an `IntersectionObserver` so the animation starts when scrolled into view.
 - **Header bar** with status pill + play/pause + restart buttons (mirror `DrainFanOut.vue`).
 - **Compact by default**: `text-[10px]` for body, `text-[9px]` for footers/labels, `leading-tight` or `leading-snug`, `py-1.5` / `py-2` headers/footers, `space-y-0.5` or none, `gap-1.5` or smaller. The doc page width (sidebar + TOC) is narrow; aim for a final height under ~280px.
-- Use `<div>` (not `<ol>/<li>`) for repeating slots. List elements collide with grid layout in Docus.
+- Use `<div>` (not `<ol>/<li>`) for repeating slots. List elements collide with the grid layout.
 - **No viewport-dependent layout shift.** Stick to a single column at any width or use `sm:` for the optional split, never `lg:` (the doc content area never reaches the `lg:` breakpoint).
 
 ## Capture hooks (`data-section`)

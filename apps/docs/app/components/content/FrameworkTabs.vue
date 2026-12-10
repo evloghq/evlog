@@ -1,8 +1,6 @@
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core'
 import type { VNode } from 'vue'
-import { tv } from '@nuxt/ui/utils/tv'
-import UCodeIcon from '@nuxt/ui/components/prose/CodeIcon.vue'
-import theme from '#build/ui/prose/code-group'
 import { frameworks, resolveFramework } from '~/utils/frameworks'
 import type { Framework } from '~/utils/frameworks'
 
@@ -19,9 +17,6 @@ interface FrameworkTabsSlots {
 }
 
 const slots = defineSlots<FrameworkTabsSlots>()
-
-const appConfig = useAppConfig()
-const ui = computed(() => tv({ extend: theme, ...(appConfig.ui?.prose?.codeGroup || {}) })())
 
 function flatten(node: VNode): VNode[] {
   if (typeof node.type === 'symbol') {
@@ -72,11 +67,16 @@ const css = [
 ].join('\n')
 useHead({ style: [{ key: 'framework-tabs', innerHTML: css }] })
 
-const chosen = useFramework()
-const choice = useState<string | undefined>('framework-choice', () => undefined)
-onMounted(() => {
-  choice.value = document.documentElement.dataset.framework
-})
+provide(DOCS_CODE_GROUP, true)
+
+const body = useTemplateRef<HTMLElement>('body')
+// Every tab is in the DOM; the visible one is the one CSS did not hide.
+const copySource = () => [...(body.value?.querySelectorAll<HTMLElement>(':scope > [data-tab]') ?? [])]
+  .find(el => el.offsetParent !== null)
+  ?.querySelector('pre')
+  ?.textContent ?? ''
+
+const { choice, choose } = useFrameworkChoice()
 
 // A tab naming no framework ("Any frontend") can be viewed here without
 // becoming the site-wide choice. Inline styles only exist once it is picked,
@@ -85,6 +85,12 @@ const local = ref<number>()
 watch(choice, () => {
   local.value = undefined
 })
+// Frameworks need different amounts of code; the block changes height in one movement instead of jumping.
+const height = ref<number>()
+useResizeObserver(body, ([entry]) => {
+  height.value = entry?.target.getBoundingClientRect().height
+})
+
 function view(index: number, display: string) {
   if (local.value === undefined) return
   return { display: local.value === index ? display : 'none' }
@@ -108,9 +114,7 @@ const selected = computed({
     const index = Number(value)
     const framework = items.value[index]?.framework
     if (framework) {
-      chosen.value = framework.id
-      choice.value = framework.id
-      document.documentElement.dataset.framework = framework.id
+      choose(framework.id)
       local.value = undefined
     } else {
       local.value = index
@@ -120,8 +124,8 @@ const selected = computed({
 </script>
 
 <template>
-  <div :class="ui.root({ class: 'framework-tabs [&>[data-tab]>*]:my-0! [&>[data-tab]>*]:static!' })" data-section="framework-tabs">
-    <div :class="ui.list({ class: 'gap-1.5 overflow-visible px-4 py-2' })">
+  <div class="framework-tabs d-block my-7 overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised)" data-section="framework-tabs">
+    <div class="flex h-10 items-center gap-2 border-b border-(--d-line) pr-1.5 pl-4">
       <template v-for="(tab, index) in items" :key="tab.key">
         <span
           v-if="tab.path"
@@ -130,8 +134,7 @@ const selected = computed({
           :style="view(index, 'flex')"
           class="flex min-w-0 items-center gap-1.5"
         >
-          <UCodeIcon :filename="tab.path" class="size-4 shrink-0" />
-          <span class="truncate text-sm/6 text-default">{{ tab.path }}</span>
+          <span class="truncate font-mono text-[12.5px] text-muted">{{ tab.path }}</span>
         </span>
       </template>
       <span
@@ -149,9 +152,9 @@ const selected = computed({
         variant="ghost"
         size="sm"
         aria-label="Framework"
-        class="ml-auto -my-1 -mr-2"
-        :content="{ align: 'end' }"
-        :ui="{ base: 'text-sm/5 md:text-sm/5 font-medium shrink-0 rounded-md text-default', content: 'min-w-52', viewport: 'framework-picker-viewport', itemLeadingIcon: 'text-default' }"
+        class="ml-auto"
+        :content="{ align: 'end', sideOffset: 6 }"
+        :ui="{ base: 'h-7 ps-2 pe-7 text-[12.5px]/5 md:text-[12.5px]/5 font-normal shrink-0 rounded-[8px] text-muted hover:text-highlighted hover:bg-(--d-raised-strong) transition-[color,background-color,transform] duration-150 active:scale-[0.97]', trailingIcon: 'size-3.5 text-dimmed', content: 'min-w-52 rounded-[10px] bg-(--ui-bg) ring-(--d-line-strong)', viewport: 'd-scroll', item: 'rounded-[6px] text-[13px]', itemLeadingIcon: 'text-default' }"
       >
         <span
           v-for="(tab, index) in items"
@@ -161,55 +164,24 @@ const selected = computed({
           :style="view(index, 'inline-flex')"
           class="inline-flex items-center gap-1.5 truncate"
         >
-          <UIcon v-if="tab.framework" :name="tab.framework.icon" class="size-4 shrink-0" />
           {{ tab.framework?.label ?? tab.label }}
         </span>
       </USelectMenu>
+      <DocsCopyButton :source="copySource" />
     </div>
 
-    <div
-      v-for="(tab, index) in items"
-      :key="tab.key"
-      :data-tab="tab.key"
-      :data-first="index === 0 || undefined"
-      :style="view(index, 'block')"
-    >
-      <component :is="tab.component" hide-header tabindex="-1" />
+    <div class="d-resize" :style="{ height: height ? `${height}px` : undefined }">
+      <div ref="body">
+        <div
+          v-for="(tab, index) in items"
+          :key="tab.key"
+          :data-tab="tab.key"
+          :data-first="index === 0 || undefined"
+          :style="view(index, 'block')"
+        >
+          <component :is="tab.component" hide-header tabindex="-1" />
+        </div>
+      </div>
     </div>
   </div>
 </template>
-
-<style>
-/* The menu renders in a portal, so this cannot be scoped. The fades follow the
-   scroll position: none at the top edge until the list has scrolled, none at
-   the bottom once it reaches the end. */
-@property --fade-top {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --fade-bottom {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-.framework-picker-viewport {
-  mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
-}
-
-@supports (animation-timeline: scroll()) {
-  .framework-picker-viewport {
-    animation: framework-picker-fade linear both;
-    animation-timeline: scroll(self);
-  }
-
-  @keyframes framework-picker-fade {
-    0% { --fade-top: 0px; --fade-bottom: 20px; }
-    10% { --fade-top: 20px; }
-    90% { --fade-bottom: 20px; }
-    100% { --fade-top: 20px; --fade-bottom: 0px; }
-  }
-}
-</style>

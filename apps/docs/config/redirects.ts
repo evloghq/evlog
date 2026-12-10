@@ -11,9 +11,130 @@
 
 type RouteRedirect = { redirect: { to: string, statusCode: 301 } }
 
-const r = (to: string): RouteRedirect => ({ redirect: { to, statusCode: 301 } })
+/**
+ * Every evlog 2 page that has a different path in evlog 3, to its evlog 3 page. Pages whose path did not change
+ * (`/start/installation`, `/compare/pino`, the CLI commands) need no entry. The older aliases below are written
+ * against the evlog 2 paths and pass through this table, so no redirect chains.
+ */
+export const v2Pages: Record<string, string> = {
+  '/cli/overview': '/cli',
+  '/cli/map': '/map',
+  '/cli/rules': '/map/rules',
+  '/cli/scoring': '/map',
+  '/cli/ci': '/map/ci',
+  '/cli/observability-score': '/map/observability-score',
+  '/extend/consumer-recipes': '/drains/stream',
+  '/extend/custom-drains': '/extend/custom-drain',
+  '/extend/custom-enrichers': '/events/enrichers',
+  '/extend/custom-framework': '/extend/custom-integration',
+  '/extend/drain-pipeline': '/drains/pipeline',
+  '/extend/fs-reader': '/drains/fs',
+  '/extend/identity-headers': '/drains/http',
+  '/extend/overview': '/extend',
+  '/extend/stream': '/drains/stream',
+  '/extend/tail-sampling': '/events/sampling',
+  '/integrate/adapters/cloud/axiom': '/drains/axiom',
+  '/integrate/adapters/cloud/better-stack': '/drains/better-stack',
+  '/integrate/adapters/cloud/datadog': '/drains/datadog',
+  '/integrate/adapters/cloud/posthog': '/drains/posthog',
+  '/integrate/adapters/cloud/sazabi': '/drains/sazabi',
+  '/integrate/adapters/cloud/sentry': '/drains/sentry',
+  '/integrate/adapters/hybrid/clickhouse': '/drains/clickhouse',
+  '/integrate/adapters/hybrid/hyperdx': '/drains/hyperdx',
+  '/integrate/adapters/hybrid/loki': '/drains/loki',
+  '/integrate/adapters/hybrid/otlp': '/drains/otlp',
+  '/integrate/adapters/self-hosted/fs': '/drains/fs',
+  '/integrate/adapters/self-hosted/memory': '/drains/memory',
+  '/integrate/adapters/self-hosted/nuxthub': '/drains/nuxthub',
+  '/integrate/adapters/overview': '/drains',
+  '/integrate/frameworks/astro': '/integrations/astro',
+  '/integrate/frameworks/aws-lambda': '/integrations/aws-lambda',
+  '/integrate/frameworks/cloudflare-workers': '/integrations/cloudflare-workers',
+  '/integrate/frameworks/effect': '/integrations/effect',
+  '/integrate/frameworks/elysia': '/integrations/elysia',
+  '/integrate/frameworks/express': '/integrations/express',
+  '/integrate/frameworks/fastify': '/integrations/fastify',
+  '/integrate/frameworks/hono': '/integrations/hono',
+  '/integrate/frameworks/nestjs': '/integrations/nestjs',
+  '/integrate/frameworks/nitro': '/integrations/nitro',
+  '/integrate/frameworks/nuxt': '/integrations/nuxt',
+  '/integrate/frameworks/orpc': '/integrations/orpc',
+  '/integrate/frameworks/react-router': '/integrations/react-router',
+  '/integrate/frameworks/standalone': '/integrations/standalone',
+  '/integrate/frameworks/sveltekit': '/integrations/sveltekit',
+  '/integrate/frameworks/tanstack-start': '/integrations/tanstack-start',
+  '/integrate/frameworks/nextjs': '/integrations/next',
+  '/integrate/frameworks/overview': '/integrations',
+  '/integrate/overview': '/integrations',
+  '/learn/catalogs': '/errors/catalogs',
+  '/learn/structured-errors': '/errors',
+  '/learn/overview': '/events',
+  '/learn/wide-events': '/events',
+  '/learn/lifecycle': '/events/lifecycle',
+  '/learn/redaction': '/events/redaction',
+  '/learn/sampling': '/events/sampling',
+  '/learn/simple-logging': '/events/simple-logging',
+  '/learn/typed-fields': '/events/typed-fields',
+  '/reference/agent-skills': '/skills',
+  '/reference/mcp': '/skills',
+  '/reference/migrate-v3': '/start/upgrade',
+  '/reference/overview': '/reference',
+  '/reference/vite-plugin': '/extend/vite',
+  '/reference/vs-other-loggers': '/compare',
+  '/start/typescript-logging-library': '/start/why-evlog',
+  '/use-cases/ai-sdk/metadata': '/extend/ai-sdk',
+  '/use-cases/ai-sdk/options': '/extend/ai-sdk',
+  '/use-cases/ai-sdk/overview': '/extend/ai-sdk',
+  '/use-cases/ai-sdk/telemetry': '/extend/ai-sdk',
+  '/use-cases/ai-sdk/usage': '/extend/ai-sdk',
+  '/use-cases/better-auth/client-sync': '/extend/better-auth',
+  '/use-cases/better-auth/identify-user': '/extend/better-auth',
+  '/use-cases/better-auth/middleware': '/extend/better-auth',
+  '/use-cases/better-auth/overview': '/extend/better-auth',
+  '/use-cases/better-auth/performance': '/extend/better-auth',
+  '/use-cases/audit/compliance': '/audit/integrity',
+  '/use-cases/audit/pipeline': '/audit/integrity',
+  '/use-cases/audit/overview': '/audit',
+  '/use-cases/audit/schema': '/audit',
+  '/use-cases/audit/recipes': '/audit/recipes',
+  '/use-cases/audit/recording': '/audit/recording',
+  '/use-cases/client-logging': '/events/client',
+  '/use-cases/enrichers': '/events/enrichers',
+  '/use-cases/eve': '/extend/eve',
+  '/use-cases/overview': '/extend',
+  '/use-cases/signals/ask': '/signals',
+  '/use-cases/signals/overview': '/signals',
+  '/use-cases/signals/cost': '/signals/reference',
+  '/use-cases/signals/recipes': '/signals/recipes',
+  '/use-cases/signals/reference': '/signals/reference',
+  '/use-cases/structured-logging-nodejs': '/start/structured-logging-nodejs',
+  '/use-cases/telemetry/ingest': '/telemetry/ingest',
+  '/use-cases/telemetry/overview': '/telemetry',
+  '/use-cases/telemetry/setup': '/telemetry',
+  '/use-cases/telemetry/reference': '/telemetry/reference',
+  '/learn': '/events',
+  '/integrate': '/integrations',
+  '/use-cases': '/extend',
+  '/integrate/adapters': '/drains',
+  '/integrate/frameworks': '/integrations',
+  '/use-cases/ai-sdk': '/extend/ai-sdk',
+  '/use-cases/better-auth': '/extend/better-auth',
+  '/use-cases/audit': '/audit',
+  '/use-cases/signals': '/signals',
+  '/use-cases/telemetry': '/telemetry',
+}
+
+function toV3(to: string): string {
+  const [path, hash] = to.split('#') as [string, string | undefined]
+  const target = v2Pages[path] ?? path
+  return hash ? `${target}#${hash}` : target
+}
+
+const r = (to: string): RouteRedirect => ({ redirect: { to: toV3(to), statusCode: 301 } })
 
 export const redirects: Record<string, RouteRedirect> = {
+  ...Object.fromEntries(Object.entries(v2Pages).map(([from, to]) => [from, r(to)])),
+
   // `/landing` is the content collection path behind the homepage (rendered at `/` via
   // `app/pages/index.vue`). No Vue page matches `/landing` itself, so it falls through to
   // the raw-markdown mirror and serves `text/markdown` — a near-duplicate of `/` that
@@ -34,9 +155,7 @@ export const redirects: Record<string, RouteRedirect> = {
   // New section roots (no content index page — 404 without an explicit redirect)
   '/start': r('/start/introduction'),
   '/learn': r('/learn/overview'),
-  '/cli': r('/cli/overview'),
   '/integrate': r('/integrate/overview'),
-  '/reference': r('/reference/configuration'),
   '/examples': r('/integrate/frameworks/overview'),
   '/adapters/cloud': r('/integrate/adapters/overview'),
   '/adapters/self-hosted': r('/integrate/adapters/overview'),
