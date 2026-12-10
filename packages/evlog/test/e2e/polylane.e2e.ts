@@ -13,6 +13,7 @@
  */
 import { describe, expect } from 'vitest'
 import { sendBatchToPolylane } from '../../src/adapters/polylane'
+import { defined } from '../helpers/defined'
 import { itWithCorrelationId, makeEvent, readEnv } from './_shared'
 
 const apiKey = readEnv('POLYLANE_TELEMETRY_TOKEN') ?? readEnv('POLYLANE_API_KEY')
@@ -34,7 +35,7 @@ suite(suiteName, () => {
     )
 
     await expect(
-      sendBatchToPolylane(events, { apiKey: apiKey!, dataset, endpoint }),
+      sendBatchToPolylane(events, { apiKey: defined(apiKey, 'Polylane credential'), dataset, endpoint }),
     ).resolves.toBeUndefined()
   }, 30_000)
 })

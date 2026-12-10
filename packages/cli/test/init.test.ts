@@ -731,6 +731,7 @@ describe('evlog.config.ts drains', () => {
   })
 
   it('does not ask for optional POLYLANE_DATASET when POLYLANE_TELEMETRY_TOKEN is set', async () => {
+    vi.stubEnv('POLYLANE_DATASET', '')
     const root = await project({
       'package.json': '{"name":"api"}',
       '.env': 'POLYLANE_TELEMETRY_TOKEN=pl_live_test\n',
