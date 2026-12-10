@@ -1,5 +1,11 @@
 # evlog
 
+## 2.40.1
+
+### Patch Changes
+
+- [#1298](https://github.com/evloghq/evlog/pull/1298) [`e309a3c`](https://github.com/evloghq/evlog/commit/e309a3cba6d9f9555c9c340414a2f7132e555f5c) Thanks [@JustYannicc](https://github.com/JustYannicc)! - The pretty console output now names an error that has no message. An error with an empty `message`, such as a tagged error that carries only its `name`, printed `Unknown error`; it now prints the error's `name`. The wide event itself is unchanged.
+
 ## 2.40.0
 
 ### Minor Changes
