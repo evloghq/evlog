@@ -155,7 +155,6 @@ const env = computed(() => drain.value.env.map(([key, value]) => `${key}=${value
 @keyframes d-tab-in {
   from {
     opacity: 0;
-    filter: blur(2px);
   }
 }
 
