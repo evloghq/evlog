@@ -13,6 +13,7 @@ your users do.
 | `hyperdx.e2e.ts` | HyperDX | **Round-trip** via the sandbox collector (record and `authorization` header), plus a cloud smoke when `HYPERDX_API_KEY` is set. The cloud intake answers 200 even for an invalid key |
 | `datadog.e2e.ts` | Datadog | Smoke (write-only intake), with the gzip body Datadog accepted decoded: `httpStatusCode`, `dd.trace_id`, the 1000-entry split. Local only, see below |
 | `sazabi.e2e.ts` | Sazabi | Smoke (write-only intake). Local only, see below |
+| `polylane.e2e.ts` | Polylane | Smoke (write-only telemetry token). Local only, see below |
 | `axiom.e2e.ts` | Axiom | Round-trip if token has `query:read`, smoke otherwise |
 | `posthog.e2e.ts` | PostHog (OTLP + events API) | Smoke (write-only API) |
 | `sentry.e2e.ts` | Sentry envelope | Smoke (DSN is write-only), including a failed `evlog/effect` unit whose issue and log carry the wide event's trace id |

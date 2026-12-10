@@ -54,6 +54,7 @@ scope.
 - otel (OpenTelemetry trace context, `evlog/otel`)
 - otlp (OTLP drain adapter)
 - playground (the playground app)
+- polylane (Polylane drain adapter)
 - posthog (PostHog drain adapter)
 - react-router (React Router integration)
 - release (release workflow / publishing)

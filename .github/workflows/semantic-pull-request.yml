@@ -63,6 +63,7 @@ jobs:
             otel
             otlp
             playground
+            polylane
             posthog
             react-router
             release
