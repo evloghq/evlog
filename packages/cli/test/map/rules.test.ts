@@ -818,3 +818,19 @@ for (const [id, cases] of Object.entries(CASES) as Array<[CheckId, RuleCases]>) 
     }
   })
 }
+
+describe('auth-identity suggest()', () => {
+  it('never suggests passing createAuthMiddleware directly to defineNitroPlugin', () => {
+    const rule = RULES.find(r => r.id === 'auth-identity')!
+    expect(rule.suggest).toBeDefined()
+    const frameworks = ['nuxt', 'nitro', 'hono', 'express', 'fastify', 'next'] as const
+    for (const framework of frameworks) {
+      const snippet = rule.suggest!({
+        framework,
+        target: { kind: 'handler', path: '/api/users', file: 'server/api/users.ts', sensitivity: { level: 'high', reasons: [] } },
+        project: { catalogs: [], auditCatalogs: [], features: new Set(), pairable: new Set(['better-auth']) },
+      } as never).join('\n')
+      expect(snippet).not.toContain('defineNitroPlugin(createAuthMiddleware')
+    }
+  })
+})

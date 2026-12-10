@@ -32,11 +32,65 @@ export const authIdentityRule = {
     },
   },
 
-  suggest() {
+  suggest({ framework }) {
+    if (framework === 'nitro') {
+      return [
+        'import { definePlugin } from \'nitro\'',
+        'import { createAuthIdentifier } from \'evlog/better-auth\'',
+        '',
+        'export default definePlugin((nitroApp) => {',
+        '  nitroApp.hooks.hook(\'request\', createAuthIdentifier(auth))',
+        '})',
+      ]
+    }
+    if (framework === 'nuxt') {
+      return [
+        'import { createAuthMiddleware } from \'evlog/better-auth\'',
+        '',
+        'const identify = createAuthMiddleware(auth)',
+        '',
+        'export default defineEventHandler(async (event) => {',
+        '  if (event.context.log) await identify(event.context.log, event.headers, event.path)',
+        '})',
+      ]
+    }
+    if (framework === 'hono') {
+      return [
+        'import { createAuthMiddleware } from \'evlog/better-auth\'',
+        '',
+        'const identify = createAuthMiddleware(auth)',
+        'app.use(async (c, next) => {',
+        '  await identify(c.get(\'log\'), c.req.raw.headers, c.req.path)',
+        '  await next()',
+        '})',
+      ]
+    }
+    if (framework === 'express') {
+      return [
+        'import { createAuthMiddleware } from \'evlog/better-auth\'',
+        '',
+        'const identify = createAuthMiddleware(auth)',
+        'app.use(async (req, res, next) => {',
+        '  await identify(req.log, req.headers, req.path)',
+        '  next()',
+        '})',
+      ]
+    }
+    if (framework === 'fastify') {
+      return [
+        'import { createAuthMiddleware } from \'evlog/better-auth\'',
+        '',
+        'const identify = createAuthMiddleware(auth)',
+        'app.addHook(\'onRequest\', async (request) => {',
+        '  await identify(request.evlog, request.headers, request.url)',
+        '})',
+      ]
+    }
     return [
       'import { createAuthMiddleware } from \'evlog/better-auth\'',
       '',
-      'export default defineNitroPlugin(createAuthMiddleware(auth))',
+      'const identify = createAuthMiddleware(auth)',
+      'await identify(useLogger(), request.headers)',
     ]
   },
 
