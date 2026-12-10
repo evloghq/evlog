@@ -26,29 +26,51 @@ function draw(seed: number, rate: number) {
 const draws = levels.map((level, i) => draw(i + 3, level.rate))
 
 const evaluated = ref(0)
+const sweeping = ref(false)
+// How late the sweep starts on the sequencer's clock, so a stalled frame shifts the cells as far as the counters.
+const lag = ref(0)
+let playedAt = 0
+
+// The sequencer's clock starts at the first frame after playback begins or restarts; this callback runs in that same frame.
+function markStart() {
+  requestAnimationFrame((t) => {
+    playedAt = t
+  })
+}
 
 const CELL = 28
+const cellAt = (i: number) => 200 + i * CELL
 
+// The cells fill through CSS transition delays from one state change, so the sweep costs the page nothing per cell.
 const { root, finished, still, playing, duration, replay } = useFigure({
-  steps: Array.from({ length: COUNT }, (_, i) => ({ at: 200 + i * CELL, run: () => {
-    evaluated.value = i + 1
-  } })),
+  steps: [
+    { at: 0, run: () => {
+      lag.value = performance.now() - playedAt
+      sweeping.value = true
+    } },
+    ...Array.from({ length: COUNT }, (_, i) => ({ at: cellAt(i), run: () => {
+      evaluated.value = i + 1
+    } })),
+  ],
   reset: () => {
     evaluated.value = 0
+    sweeping.value = false
+    markStart()
   },
   settle: () => {
     evaluated.value = COUNT
+    sweeping.value = true
   },
 })
+
+watch(playing, (on) => {
+  if (on) markStart()
+}, { flush: 'sync' })
 
 function kept(row: number) {
   return draws[row]!.slice(0, evaluated.value).filter(Boolean).length
 }
 
-function cellClass(row: number, i: number) {
-  if (i >= evaluated.value) return 'bg-transparent ring-(--d-line)'
-  return draws[row]![i] ? 'bg-(--d-signal) ring-transparent' : 'bg-(--d-raised-strong) ring-transparent'
-}
 </script>
 
 <template>
@@ -76,9 +98,15 @@ function cellClass(row: number, i: number) {
           <span
             v-for="i in COUNT"
             :key="i"
-            class="aspect-square max-w-2.5 rounded-[2px] ring-1 transition-[background-color,box-shadow] duration-200 ring-inset"
-            :class="cellClass(row, i - 1)"
-          />
+            class="relative aspect-square max-w-2.5 rounded-[2px] ring-1 ring-(--d-line) ring-inset"
+          >
+            <span
+              class="plinko-fill absolute inset-0 rounded-[2px]"
+              :class="draws[row]![i - 1] ? 'bg-(--d-signal)' : 'bg-(--d-raised-strong)'"
+              :data-on="sweeping"
+              :style="{ '--delay': `${cellAt(i - 1) * FIGURE_PACE - lag}ms` }"
+            />
+          </span>
         </div>
 
         <p class="col-start-2 text-[12.5px] text-dimmed tabular-nums sm:col-start-3 sm:text-right">
@@ -88,3 +116,20 @@ function cellClass(row: number, i: number) {
     </div>
   </DocsFigure>
 </template>
+
+<style scoped>
+.plinko-fill {
+  opacity: 0;
+}
+
+.plinko-fill[data-on='true'] {
+  opacity: 1;
+  transition: opacity 200ms ease var(--delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plinko-fill[data-on='true'] {
+    transition: none;
+  }
+}
+</style>
