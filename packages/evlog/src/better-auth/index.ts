@@ -2,6 +2,22 @@ import type { RequestLogger } from '../types'
 import { matchesPattern } from '../utils'
 
 /**
+ * Minimal session shape returned by Better Auth's `api.getSession`.
+ */
+export interface BetterAuthSession {
+  user: object
+  session: object
+}
+
+/**
+ * Default loose session shape used when no specific Better Auth instance type is inferred.
+ */
+export interface DefaultBetterAuthSession {
+  user: Record<string, unknown>
+  session: Record<string, unknown>
+}
+
+/**
  * Minimal type for the Better Auth instance.
  * Only requires `api.getSession` — compatible with any Better Auth configuration.
  *
@@ -9,22 +25,47 @@ import { matchesPattern } from '../utils'
  * instance is assignable. Record-style headers are normalized internally
  * before being passed to `auth.api.getSession`.
  */
-export interface BetterAuthInstance {
+export interface BetterAuthInstance<TSession extends BetterAuthSession = BetterAuthSession> {
   api: {
     getSession: (opts: {
       headers: Headers
-    }) => Promise<{
-      user: Record<string, unknown>
-      session: Record<string, unknown>
-    } | null>
+    }) => Promise<TSession | null | undefined>
   }
 }
+
+type InferBetterAuthSession<TAuth extends BetterAuthInstance> =
+  NonNullable<Awaited<ReturnType<TAuth['api']['getSession']>>>
 
 /**
  * Headers in any shape commonly produced by HTTP frameworks.
  * Normalized internally to a `Headers` instance before calling Better Auth.
  */
 export type HeadersInput = Headers | Record<string, string | string[] | undefined>
+
+/**
+ * Nitro v2 / H3 v1 request event shape accepted by {@link createAuthIdentifier}.
+ */
+export interface NitroV2AuthEvent {
+  path: string
+  headers: HeadersInput
+  context: { log?: RequestLogger }
+}
+
+/**
+ * Nitro v3 / H3 v2 (`HTTPEvent`) request event shape accepted by {@link createAuthIdentifier}.
+ */
+export interface NitroV3AuthEvent {
+  req: {
+    url: string
+    headers: HeadersInput
+    context?: object
+  }
+}
+
+/**
+ * Event shape accepted by {@link createAuthIdentifier} (Nitro v2 and Nitro v3).
+ */
+export type AuthIdentifierEvent = NitroV2AuthEvent | NitroV3AuthEvent
 
 function toHeaders(input: HeadersInput): Headers {
   if (input instanceof Headers) return input
@@ -61,17 +102,40 @@ export interface AuthSessionData {
   ipAddress?: string
   userAgent?: string
   createdAt?: string
+  /** Admin user ID when the Better Auth `admin` plugin is impersonating this session. */
+  impersonatedBy?: string
+  /** Active organization ID from the Better Auth `organization` plugin. */
+  activeOrganizationId?: string
+  /** Active team ID from the Better Auth `organization` plugin. */
+  activeTeamId?: string
 }
 
-export interface IdentifyOptions {
+export interface IdentifyOptions<TSession extends BetterAuthSession = DefaultBetterAuthSession> {
+  /**
+   * Privacy-first ID-only mode. Emits only `userId` (no `user` object unless
+   * `fields` is set, no `session` metadata unless `session: true`), rejects
+   * email-shaped user IDs, and skips Better Auth anonymous users unless
+   * `skipAnonymous: false`. Pass `minimal: false` to include default `user`
+   * and `session` fields.
+   * @default true
+   */
+  minimal?: boolean
+  /**
+   * Skip identifying users created by Better Auth's `anonymous` plugin
+   * (`user.isAnonymous === true`) so anonymous visitors are not assigned a
+   * `userId` (and do not create person profiles in drains like PostHog).
+   * @default true (`false` when `minimal: false`)
+   */
+  skipAnonymous?: boolean
   /**
    * Whether to mask the user email (e.g. `h***@domain.com`).
+   * Applies when `user.email` is included (`minimal: false` or `fields` includes `'email'`).
    * @default false
    */
   maskEmail?: boolean
   /**
    * Whether to include session metadata on the wide event.
-   * @default true
+   * @default false (`true` when `minimal: false`)
    */
   session?: boolean
   /**
@@ -87,16 +151,16 @@ export interface IdentifyOptions {
    * ```ts
    * identifyUser(log, session, {
    *   extend: (session) => ({
-   *     organization: session.user.activeOrganization,
+   *     organizationId: session.session.activeOrganizationId,
    *     role: session.user.role,
    *   }),
    * })
    * ```
    */
-  extend?: (session: { user: Record<string, unknown>, session: Record<string, unknown> }) => Record<string, unknown> | undefined
+  extend?: (session: TSession) => Record<string, unknown> | undefined
 }
 
-export interface AuthMiddlewareOptions extends IdentifyOptions {
+export interface AuthMiddlewareOptions<TSession extends BetterAuthSession = DefaultBetterAuthSession> extends IdentifyOptions<TSession> {
   /**
    * Route patterns to skip session resolution (glob).
    * @default ['/api/auth/**']
@@ -108,19 +172,42 @@ export interface AuthMiddlewareOptions extends IdentifyOptions {
    */
   include?: string[]
   /**
-   * Called after a user is successfully identified.
-   * Use to add conditional logic based on user data (e.g. force-keep logs for premium users).
+   * Skip session resolution when `userId` is already set on the logger
+   * (for example by a Bearer-token or API-key auth layer).
+   * @default true
    */
-  onIdentify?: (log: RequestLogger, session: { user: Record<string, unknown>, session: Record<string, unknown> }) => void | Promise<void>
+  skipIfIdentified?: boolean
+  /**
+   * Skip calling `auth.api.getSession()` when the request carries none of the
+   * expected credential headers (`cookie`, `authorization`). Pass `false` to
+   * always resolve sessions, or an array of header names to customize which
+   * headers count (e.g. `['cookie', 'x-api-key']`).
+   * @default true
+   */
+  skipWithoutCredentials?: boolean | string[]
+  /**
+   * Called after a user is successfully identified.
+   * Use to add conditional logic based on user data (e.g. tag requests for tail sampling).
+   */
+  onIdentify?: (log: RequestLogger, session: TSession) => void | Promise<void>
   /**
    * Called when no session is found (anonymous request).
    */
   onAnonymous?: (log: RequestLogger) => void | Promise<void>
 }
 
-export type AuthIdentifierOptions = AuthMiddlewareOptions
+export type AuthIdentifierOptions<TSession extends BetterAuthSession = DefaultBetterAuthSession> = AuthMiddlewareOptions<TSession>
 
 const DEFAULT_USER_FIELDS = ['id', 'name', 'email', 'image', 'emailVerified', 'createdAt']
+const DEFAULT_CREDENTIAL_HEADERS = ['cookie', 'authorization']
+
+function isEmailShaped(value: string): boolean {
+  if (/\s/.test(value)) return false
+  const at = value.indexOf('@')
+  if (at <= 0 || value.indexOf('@', at + 1) !== -1) return false
+  const dot = value.lastIndexOf('.')
+  return dot > at + 1 && dot < value.length - 1
+}
 
 const isDev = typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production'
 
@@ -133,9 +220,9 @@ export function maskEmail(email: string): string {
   return `${email[0]}***${email.slice(atIndex)}`
 }
 
-function extractUserData(
+function extractUserData<TSession extends BetterAuthSession>(
   user: Record<string, unknown>,
-  options?: IdentifyOptions,
+  options?: IdentifyOptions<TSession>,
 ): AuthUserData {
   const fields = options?.fields ?? DEFAULT_USER_FIELDS
   const data: Record<string, unknown> = {}
@@ -164,7 +251,9 @@ function extractUserData(
 function extractSessionData(
   session: Record<string, unknown>,
 ): AuthSessionData {
-  const data: AuthSessionData = { id: String(session.id) }
+  const data: AuthSessionData = {
+    id: session.id !== undefined && session.id !== null ? String(session.id) : '',
+  }
 
   if (session.expiresAt) {
     data.expiresAt = session.expiresAt instanceof Date
@@ -178,6 +267,15 @@ function extractSessionData(
       ? session.createdAt.toISOString()
       : String(session.createdAt)
   }
+  if (typeof session.impersonatedBy === 'string' && session.impersonatedBy.length > 0) {
+    data.impersonatedBy = session.impersonatedBy
+  }
+  if (typeof session.activeOrganizationId === 'string' && session.activeOrganizationId.length > 0) {
+    data.activeOrganizationId = session.activeOrganizationId
+  }
+  if (typeof session.activeTeamId === 'string' && session.activeTeamId.length > 0) {
+    data.activeTeamId = session.activeTeamId
+  }
 
   return data
 }
@@ -185,74 +283,102 @@ function extractSessionData(
 /**
  * Identify a user on a wide event from a Better Auth session result.
  *
- * Sets `userId`, `user`, and optionally `session` fields on the logger.
- * Safe by default — only extracts whitelisted fields and never logs passwords or tokens.
- *
- * Returns `true` if the user was identified, `false` if session data was missing.
+ * Sets `userId` by default (`minimal: true`), omitting PII (`user`) and
+ * `session` metadata unless opted in via `minimal: false`, `fields`, or
+ * `session: true`. Surfaces `impersonatedBy` from Better Auth's `admin` plugin
+ * under `auth.impersonatedBy`. Returns `false` if the user ID is missing or
+ * skipped (e.g. anonymous user or email-shaped ID in `minimal` mode).
  *
  * @example
  * ```ts
- * import { identifyUser } from 'evlog/better-auth'
- *
  * const session = await auth.api.getSession({ headers: event.headers })
- * if (session) {
- *   identifyUser(log, session)
- * }
- * ```
- *
- * @example With email masking
- * ```ts
- * identifyUser(log, session, { maskEmail: true })
- * // user.email → "h***@example.com"
- * ```
- *
- * @example With extend for Better Auth plugins
- * ```ts
- * identifyUser(log, session, {
- *   extend: (s) => ({
- *     organization: s.user.activeOrganization,
- *     role: s.user.role,
- *   }),
- * })
+ * if (session) identifyUser(log, session)
  * ```
  */
-export function identifyUser(
+export function identifyUser<TSession extends BetterAuthSession = DefaultBetterAuthSession>(
   log: RequestLogger,
-  session: { user: Record<string, unknown>, session: Record<string, unknown> },
-  options?: IdentifyOptions,
+  session: TSession,
+  options?: IdentifyOptions<TSession>,
 ): boolean {
-  const user = extractUserData(session.user, options)
-  if (!user.id) return false
+  const userRecord = session.user as Record<string, unknown>
+  const sessionRecord = (session.session ?? {}) as Record<string, unknown>
 
-  const includeSession = options?.session !== false
+  const rawId = userRecord.id
+  if (rawId === undefined || rawId === null || rawId === '') return false
+
+  const minimal = options?.minimal ?? true
+  const skipAnonymous = options?.skipAnonymous ?? minimal
+  if (skipAnonymous && userRecord.isAnonymous === true) return false
+
+  const idString = String(rawId)
+  if (minimal && isEmailShaped(idString)) return false
+
+  const includeUser = !minimal || options?.fields !== undefined
+  const includeSession = options?.session ?? !minimal
 
   const data: Record<string, unknown> = {
-    userId: user.id,
-    user,
+    userId: rawId,
   }
 
-  if (includeSession) {
-    data.session = extractSessionData(session.session)
+  if (includeUser) {
+    data.user = extractUserData(userRecord, options)
+  }
+
+  if (includeSession && session.session) {
+    data.session = extractSessionData(sessionRecord)
+  }
+
+  const impersonatedBy = typeof sessionRecord.impersonatedBy === 'string' && sessionRecord.impersonatedBy.length > 0
+    ? sessionRecord.impersonatedBy
+    : undefined
+  if (impersonatedBy && (!minimal || !isEmailShaped(impersonatedBy))) {
+    data.auth = { impersonatedBy }
   }
 
   if (options?.extend) {
     const extra = options.extend(session)
-    if (extra) Object.assign(data, extra)
+    if (extra) {
+      if (data.auth && typeof extra.auth === 'object' && extra.auth !== null && !Array.isArray(extra.auth)) {
+        const { auth: extraAuth, ...rest } = extra
+        Object.assign(data, rest)
+        data.auth = { ...(data.auth as Record<string, unknown>), ...(extraAuth as Record<string, unknown>) }
+      } else {
+        Object.assign(data, extra)
+      }
+    }
   }
 
   log.set(data)
   return true
 }
 
+function normalizePath(input: string): string {
+  let path = input
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    try {
+      path = new URL(path).pathname
+    } catch {
+      // fall through to query/hash stripping
+    }
+  }
+  const queryIndex = path.indexOf('?')
+  const hashIndex = path.indexOf('#')
+  let end = path.length
+  if (queryIndex !== -1 && queryIndex < end) end = queryIndex
+  if (hashIndex !== -1 && hashIndex < end) end = hashIndex
+  return end === path.length ? path : path.slice(0, end)
+}
+
 function shouldResolve(path: string, options?: { exclude?: string[], include?: string[] }): boolean {
+  const pathname = normalizePath(path)
   const exclude = options?.exclude ?? ['/api/auth/**']
   for (const pattern of exclude) {
-    if (matchesPattern(path, pattern)) return false
+    if (matchesPattern(pathname, pattern)) return false
   }
 
   if (options?.include) {
     for (const pattern of options.include) {
-      if (matchesPattern(path, pattern)) return true
+      if (matchesPattern(pathname, pattern)) return true
     }
     return false
   }
@@ -260,48 +386,61 @@ function shouldResolve(path: string, options?: { exclude?: string[], include?: s
   return true
 }
 
+function hasCredentialHeader(headers: HeadersInput, config: boolean | string[] | undefined): boolean {
+  const resolved = config ?? true
+  if (!resolved) return true
+  const names = Array.isArray(resolved) ? resolved : DEFAULT_CREDENTIAL_HEADERS
+  if (names.length === 0) return true
+
+  if (headers instanceof Headers) {
+    return names.some((name) => {
+      const value = headers.get(name)
+      return value !== null && value.trim().length > 0
+    })
+  }
+
+  const targets = new Set(names.map(name => name.toLowerCase()))
+  for (const [key, value] of Object.entries(headers)) {
+    if (!targets.has(key.toLowerCase())) continue
+    if (typeof value === 'string' && value.trim().length > 0) return true
+    if (Array.isArray(value) && value.some(item => item.trim().length > 0)) return true
+  }
+  return false
+}
+
+function isAlreadyIdentified(log: RequestLogger): boolean {
+  if (typeof log.getContext !== 'function') return false
+  const { userId } = log.getContext()
+  return userId !== undefined && userId !== null && userId !== ''
+}
+
 /**
  * Create an async function that resolves a Better Auth session from headers
- * and identifies the user on the logger.
+ * and identifies the user on the logger. Session types are inferred from `auth`.
  *
- * Works with any framework — just pass the auth instance and call the returned
- * function with a logger and headers. Supports `include`/`exclude` route patterns
- * and lifecycle hooks (`onIdentify`, `onAnonymous`).
- *
- * @example Nuxt server middleware
+ * @example
  * ```ts
- * import { createAuthMiddleware } from 'evlog/better-auth'
- *
- * const identify = createAuthMiddleware(auth, {
- *   exclude: ['/api/auth/**', '/api/public/**'],
- * })
- *
- * export default defineEventHandler(async (event) => {
- *   if (!event.context.log) return
- *   await identify(event.context.log, event.headers, event.path)
- * })
- * ```
- *
- * @example Express
- * ```ts
- * const identify = createAuthMiddleware(auth, { maskEmail: true })
- *
- * app.use(async (req, res, next) => {
- *   await identify(req.log, req.headers, req.path)
- *   next()
- * })
+ * const identify = createAuthMiddleware(auth, { exclude: ['/api/auth/**'] })
+ * await identify(event.context.log, event.headers, event.path)
  * ```
  */
-export function createAuthMiddleware(
-  auth: BetterAuthInstance,
-  options?: AuthMiddlewareOptions,
+export function createAuthMiddleware<TAuth extends BetterAuthInstance>(
+  auth: TAuth,
+  options?: AuthMiddlewareOptions<InferBetterAuthSession<TAuth>>,
 ): (log: RequestLogger, headers: HeadersInput, path?: string) => Promise<boolean> {
   return async (log, headers, path?) => {
     if (path && !shouldResolve(path, options)) return false
+    if (options?.skipIfIdentified !== false && isAlreadyIdentified(log)) return false
+
+    if (!hasCredentialHeader(headers, options?.skipWithoutCredentials)) {
+      log.set({ auth: { resolvedIn: 0, identified: false } } as Record<string, unknown>)
+      if (options?.onAnonymous) await options.onAnonymous(log)
+      return false
+    }
 
     const start = Date.now()
     try {
-      const session = await auth.api.getSession({ headers: toHeaders(headers) })
+      const session = await auth.api.getSession({ headers: toHeaders(headers) }) as InferBetterAuthSession<TAuth> | null | undefined
       const resolvedIn = Date.now() - start
 
       if (session) {
@@ -311,6 +450,16 @@ export function createAuthMiddleware(
           if (options?.onIdentify) await options.onIdentify(log, session)
           return true
         }
+        const isAnonymous = (session.user as Record<string, unknown>).isAnonymous === true
+        log.set({
+          auth: {
+            resolvedIn,
+            identified: false,
+            ...(isAnonymous ? { anonymous: true } : {}),
+          },
+        } as Record<string, unknown>)
+        if (options?.onAnonymous) await options.onAnonymous(log)
+        return false
       }
 
       log.set({ auth: { resolvedIn, identified: false } } as Record<string, unknown>)
@@ -327,39 +476,29 @@ export function createAuthMiddleware(
 }
 
 /**
- * Create a Nitro `request` hook that auto-identifies users from Better Auth sessions.
- *
- * Resolves the session from request cookies on every request and sets user/session
- * context on the evlog logger. Skips `/api/auth/**` by default to avoid resolving
- * sessions during auth flows.
+ * Create a Nitro `request` hook that auto-identifies users from Better Auth
+ * sessions. Supports Nitro v2 (`event.context.log`) and Nitro v3 (`event.req.context.log`).
  *
  * @example
  * ```ts
- * // server/plugins/evlog-auth.ts
- * import { createAuthIdentifier } from 'evlog/better-auth'
- * import { auth } from '~/lib/auth'
- *
- * export default defineNitroPlugin((nitroApp) => {
- *   nitroApp.hooks.hook('request', createAuthIdentifier(auth))
- * })
- * ```
- *
- * @example With options
- * ```ts
- * nitroApp.hooks.hook('request', createAuthIdentifier(auth, {
- *   maskEmail: true,
- *   exclude: ['/api/auth/**', '/api/public/**'],
- * }))
+ * nitroApp.hooks.hook('request', createAuthIdentifier(auth))
  * ```
  */
-export function createAuthIdentifier(
-  auth: BetterAuthInstance,
-  options?: AuthIdentifierOptions,
-): (event: { path: string, headers: HeadersInput, context: { log?: RequestLogger } }) => Promise<void> {
+export function createAuthIdentifier<TAuth extends BetterAuthInstance>(
+  auth: TAuth,
+  options?: AuthIdentifierOptions<InferBetterAuthSession<TAuth>>,
+): (event: AuthIdentifierEvent) => Promise<void> {
   const middleware = createAuthMiddleware(auth, options)
 
   return async (event) => {
-    if (!event.context.log) return
-    await middleware(event.context.log, event.headers, event.path)
+    if ('context' in event && event.context?.log) {
+      await middleware(event.context.log, event.headers, event.path)
+      return
+    }
+    if ('req' in event && event.req) {
+      const log = (event.req.context as { log?: RequestLogger } | undefined)?.log
+      if (!log) return
+      await middleware(log, event.req.headers, event.req.url)
+    }
   }
 }
