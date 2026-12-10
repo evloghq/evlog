@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const { align = 'end' } = defineProps<{ align?: 'start' | 'end' }>()
+
 const { versions, current, items } = useDocsVersions()
 
 type VersionItem = (typeof items.value)[number]
@@ -9,9 +11,10 @@ const versionOf = (item: unknown) => item as VersionItem
   <UDropdownMenu
     v-if="versions.length > 1"
     :items
-    :content="{ align: 'end', sideOffset: 6 }"
+    :modal="false"
+    :content="{ align, sideOffset: 6 }"
     :ui="{
-      content: 'min-w-36 rounded-(--d-r-lg) bg-(--ui-bg) ring-(--d-line-strong)',
+      content: 'z-50 min-w-36 rounded-(--d-r-lg) bg-(--ui-bg) ring-(--d-line-strong)',
       group: 'p-1',
       item: 'h-8 items-center rounded-(--d-r-md) px-2 font-mono text-[12.5px] text-muted before:rounded-(--d-r-md) data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
     }"

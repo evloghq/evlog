@@ -34,7 +34,7 @@ function dismiss() {
         <NuxtLink :to="home" aria-label="evlog home" class="rounded-(--d-r-sm)">
           <DocsLogo />
         </NuxtLink>
-        <DocsVersionSelect />
+        <DocsVersionSelect align="start" />
       </div>
       <button
         ref="toggle"
