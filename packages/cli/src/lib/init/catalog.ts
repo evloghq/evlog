@@ -148,10 +148,7 @@ export const DESTINATIONS: readonly Destination[] = [
     hint: 'Wide events into Polylane Telemetry and AI investigations',
     specifier: 'evlog/polylane',
     factory: 'createPolylaneDrain()',
-    env: [
-      { name: 'POLYLANE_TELEMETRY_TOKEN', hint: 'telemetry token from Settings -> Telemetry Tokens' },
-      { name: 'POLYLANE_DATASET', hint: 'optional dataset name, defaults to evlog' },
-    ],
+    env: [{ name: 'POLYLANE_TELEMETRY_TOKEN', hint: 'telemetry token from Settings -> Telemetry Tokens' }],
     docs: '/integrate/adapters/cloud/polylane',
     productionSafe: true,
   },

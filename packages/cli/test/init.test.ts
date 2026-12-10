@@ -730,6 +730,23 @@ describe('evlog.config.ts drains', () => {
     expect(contents).toContain('  drain: createPolylaneDrain(),')
   })
 
+  it('does not ask for optional POLYLANE_DATASET when POLYLANE_TELEMETRY_TOKEN is set', async () => {
+    const root = await project({
+      'package.json': '{"name":"api"}',
+      '.env': 'POLYLANE_TELEMETRY_TOKEN=pl_live_test\n',
+    })
+
+    const plan = await planWiring({
+      root,
+      framework: 'nitro',
+      service: 'api',
+      ...wiring({ devDrain: 'none', prodDrains: ['polylane'] }),
+      nitroMajor: 3,
+    })
+
+    expect(plan.manual.map(step => step.title)).not.toContain('Set the Polylane environment variables')
+  })
+
   it('wires Loki from its catalog entry', async () => {
     const root = await project({ 'package.json': '{"name":"api"}' })
 

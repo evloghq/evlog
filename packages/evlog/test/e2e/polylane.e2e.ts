@@ -11,12 +11,17 @@
  *   - POLYLANE_DATASET (defaults to 'evlog-e2e')
  *   - POLYLANE_ENDPOINT (defaults to 'https://events.polylane.com')
  */
-import { expect } from 'vitest'
+import { describe, expect } from 'vitest'
 import { sendBatchToPolylane } from '../../src/adapters/polylane'
-import { describeIfEnv, itWithCorrelationId, makeEvent, readEnv } from './_shared'
+import { itWithCorrelationId, makeEvent, readEnv } from './_shared'
 
-describeIfEnv('polylane e2e (smoke)', ['POLYLANE_TELEMETRY_TOKEN'], () => {
-  const apiKey = readEnv('POLYLANE_TELEMETRY_TOKEN')!
+const apiKey = readEnv('POLYLANE_TELEMETRY_TOKEN') ?? readEnv('POLYLANE_API_KEY')
+const suite = apiKey ? describe : describe.skip
+const suiteName = apiKey
+  ? 'polylane e2e (smoke)'
+  : 'polylane e2e (smoke) (skipped: missing POLYLANE_TELEMETRY_TOKEN or POLYLANE_API_KEY)'
+
+suite(suiteName, () => {
   const dataset = readEnv('POLYLANE_DATASET') ?? 'evlog-e2e'
   const endpoint = readEnv('POLYLANE_ENDPOINT')
 
@@ -29,7 +34,7 @@ describeIfEnv('polylane e2e (smoke)', ['POLYLANE_TELEMETRY_TOKEN'], () => {
     )
 
     await expect(
-      sendBatchToPolylane(events, { apiKey, dataset, endpoint }),
+      sendBatchToPolylane(events, { apiKey: apiKey!, dataset, endpoint }),
     ).resolves.toBeUndefined()
   }, 30_000)
 })
