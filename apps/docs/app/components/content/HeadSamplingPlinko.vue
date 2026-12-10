@@ -31,6 +31,13 @@ const sweeping = ref(false)
 const lag = ref(0)
 let playedAt = 0
 
+// The sequencer's clock starts at the first frame after playback begins or restarts; this callback runs in that same frame.
+function markStart() {
+  requestAnimationFrame((t) => {
+    playedAt = t
+  })
+}
+
 const CELL = 28
 const cellAt = (i: number) => 200 + i * CELL
 
@@ -48,6 +55,7 @@ const { root, finished, still, playing, duration, replay } = useFigure({
   reset: () => {
     evaluated.value = 0
     sweeping.value = false
+    markStart()
   },
   settle: () => {
     evaluated.value = COUNT
@@ -55,12 +63,8 @@ const { root, finished, still, playing, duration, replay } = useFigure({
   },
 })
 
-// The sequencer's clock starts at the first frame after playback begins; this callback runs in that same frame.
 watch(playing, (on) => {
-  if (!on) return
-  requestAnimationFrame((t) => {
-    playedAt = t
-  })
+  if (on) markStart()
 }, { flush: 'sync' })
 
 function kept(row: number) {
