@@ -40,7 +40,10 @@ overrides:
   # Nuxt 4.x requires @unhead/vue ^3.1.8 internally; some deps (e.g. @nuxt/ui)
   # declare a permissive `^2.0.5 || ^3.0.0` peer range that lets pnpm resolve
   # a stale v2, breaking Nuxt's `legacyPlugins` import at build time.
-  '@unhead/vue': ^3.4.3
+  '@unhead/vue': ^3.5.5
+  # One unhead copy: with two versions, Nitro's trace copied files of both into one package in the
+  # docs server output, and the server failed to start on a missing `unhead/dist/server.mjs`.
+  unhead: ^3.5.5
   # Security fixes for transitive deps whose parents pin a vulnerable version
   # exactly. Each one stays within the pinned major; drop it once the parent
   # ships the fix.
@@ -101,3 +104,6 @@ minimumReleaseAgeExclude:
   - "@sveltejs/kit@3.0.0"
   # Renovate security update: esbuild@0.28.2
   - esbuild@0.28.2
+
+patchedDependencies:
+  nuxt-agent-discovery@0.8.3: patches/nuxt-agent-discovery@0.8.3.patch

@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -35,7 +35,7 @@ function collectContentPaths(dir: string, base = ''): Set<string> {
       continue
 
     const name = stripOrderPrefix(entry.replace(/\.md$/, ''))
-    paths.add(name === 'landing' ? '/' : `${base}/${name}`)
+    paths.add(name === 'index' ? (base || '/') : `${base}/${name}`)
   }
 
   return paths
@@ -91,7 +91,20 @@ describe('docs redirects', () => {
     '/adapters/cloud',
     '/adapters/self-hosted',
     '/use-cases/audit',
-  ])('redirects the bare section root %s', (path) => {
-    expect(redirects).toHaveProperty(path)
+  ])('serves or redirects the bare section root %s', (path) => {
+    expect(contentPaths.has(path) || path in redirects).toBe(true)
+  })
+
+  it('never redirects away from a page that exists', () => {
+    expect(Object.keys(redirects).filter(from => contentPaths.has(from))).toEqual([])
+  })
+
+  // Every URL of the evlog 2 sitemap at the time the docs moved to this app, and the paths evlog's own
+  // messages link to. Search engines and published packages keep sending readers to them.
+  const v2Urls = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'v2-urls.txt'), 'utf8').split('\n').filter(Boolean)
+  const linkedFromPackages = ['/cli/config', '/cli/ci', '/cli/logs', '/cli/init', '/cli/agents', '/nuxthub/retention', '/getting-started/installation', '/reference/migrate-v3', '/use-cases/telemetry/overview', '/use-cases/enrichers', '/reference/agent-skills', '/learn/wide-events', '/integrate/frameworks/overview', '/integrate/adapters/overview', '/extend/custom-framework', '/use-cases/eve', '/use-cases/audit/overview']
+
+  it.each([...new Set([...v2Urls, ...linkedFromPackages])])('%s still leads to a page', (path) => {
+    expect(contentPaths.has(path) || path in redirects).toBe(true)
   })
 })

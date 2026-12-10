@@ -1,68 +1,44 @@
 <script setup lang="ts">
-definePageMeta({
-  colorMode: 'dark',
-  layout: false,
-})
+import { joinURL } from 'ufo'
+// The landing belongs to the site, not to a version: it is read from the version served at the root,
+// so its links always lead to the current docs.
+const { data: page } = await useAsyncData('landing', () => prodContent.get('/'))
+if (!page.value) {
+  throw createError({ statusCode: 404, statusMessage: 'Landing page not found', fatal: true })
+}
 
-// The product, the publisher and the site identity come from `seo.schema` in
-// `app.config.ts`; `useSeo` emits them as one linked graph, plus the canonical
-// and the OG tags. Only what that shape cannot carry is added here.
-const identityFacts = {
+const fm = computed<Record<string, any>>(() => page.value?.data ?? {})
+
+// What the page text does not say: the license, the price, the category and the accounts that are the same
+// product. The FAQ is read back from the accordion the page renders, so the two never disagree.
+const siteUrl = useSiteConfig().url
+const identity = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  // Same `@id` as the node `useSeo` emits, so this merges into it rather than
-  // declaring a second product. Coupled to Docus's `#identity` convention.
-  '@id': 'https://www.evlog.dev/#identity',
+  '@id': `${siteUrl}/#identity`,
+  name: 'evlog',
+  url: siteUrl,
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'Node.js, Bun, Deno, Cloudflare Workers, all major browsers',
+  offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
   license: 'https://github.com/evloghq/evlog/blob/main/LICENSE',
   author: { '@type': 'Person', name: 'HugoRCD', url: 'https://hugorcd.com/' },
+  sameAs: ['https://github.com/evloghq/evlog', 'https://www.npmjs.com/package/evlog', 'https://x.com/hugorcd'],
 }
+const faq = faqSchema(page.value?.nodes)
 
 useHead({
   titleTemplate: '',
-  link: [
-    {
-      rel: 'preload',
-      href: '/fonts/GeistPixel-Line.woff2',
-      as: 'font',
-      type: 'font/woff2',
-      crossorigin: '',
-    },
-  ],
-})
-
-const { data: page } = await useAsyncData('evlog-docs-home', () => {
-  return queryCollection('docs').path('/landing').first()
-}, {
-  getCachedData(key, nuxtApp) {
-    return nuxtApp.payload.data[key] ?? nuxtApp.static.data[key]
-  },
-})
-
-// The FAQ is read back from the accordion the page renders, so an answer edited
-// in `0.landing.md` never disagrees with the one search engines are given. Both
-// shapes go in one call, after the page resolves: the landing's content does not
-// change at runtime, so there is nothing here for a getter to react to.
-const faq = faqSchema(page.value?.body)
-
-useHead({
-  script: [identityFacts, ...(faq ? [faq] : [])]
-    .map(schema => ({ type: 'application/ld+json', innerHTML: JSON.stringify(schema) })),
-})
-
-useSeo({
-  title:
-    page.value?.seo?.title
-    || page.value?.title
-    || `evlog — Digging through logs is not observability. It's hope.`,
-  description:
-    page.value?.seo?.description
-    || page.value?.description
-    || 'A modern TypeScript logger built for everything you ship — scripts, libraries, jobs, edge, requests. Simple logs, wide events, and structured errors in one API.',
-  type: 'website',
-  ogImage: '/og.png',
+  script: [identity, ...(faq ? [faq] : [])].map(schema => ({ type: 'application/ld+json', innerHTML: JSON.stringify(schema) })),
+  link: [{ rel: 'preload', href: '/fonts/GeistPixel-Line.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },],
 })
 
 useSeoMeta({
+  title: () => fm.value.seo?.title || fm.value.title,
+  description: () => fm.value.seo?.description || fm.value.description,
+  ogTitle: () => fm.value.seo?.title || fm.value.title,
+  ogDescription: () => fm.value.seo?.description || fm.value.description,
+  ogImage: joinURL(siteUrl, '/og.png'),
   ogImageWidth: 1200,
   ogImageHeight: 630,
   twitterSite: '@hugorcd',
@@ -71,7 +47,10 @@ useSeoMeta({
 </script>
 
 <template>
-  <main v-if="page">
-    <ContentRenderer :value="page" />
+  <main>
+    <MarkdownDocument
+      v-if="page"
+      :value="page"
+    />
   </main>
 </template>
