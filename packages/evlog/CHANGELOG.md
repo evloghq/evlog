@@ -1,5 +1,49 @@
 # evlog
 
+## 2.40.0
+
+### Minor Changes
+
+- [#1308](https://github.com/evloghq/evlog/pull/1308) [`ce717f7`](https://github.com/evloghq/evlog/commit/ce717f7263437ecb33747fb4539d28a54710a5b9) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `createAuthMiddleware` and `createAuthIdentifier` from `evlog/better-auth` now accept a function that returns the Better Auth instance, or a promise of it, for apps that create Better Auth lazily. The function is called on the first request that needs a session and its result is reused; if it rejects, the next request calls it again.
+
+  ```ts
+  // server/middleware/auth-identify.ts, where useAuth() returns Promise<Auth>
+  const identify = createAuthMiddleware(useAuth, { include: ["/api/**"] });
+
+  export default defineEventHandler(async (event) => {
+    if (!event.context.log) return;
+    await identify(event.context.log, event.headers, event.path);
+  });
+  ```
+
+  `createAuthIdentifier` also accepts an H3 v1 `H3Event` without a cast. Its event `context` was typed `{ log?: RequestLogger }`, so a `H3EventContext` without evlog's augmentation failed with TS2345 ("has no properties in common").
+
+- [#1306](https://github.com/evloghq/evlog/pull/1306) [`b7f3e28`](https://github.com/evloghq/evlog/commit/b7f3e28245e8e490b2e14f51652b977a67a7f660) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds privacy-first identification, performance fast-paths, Better Auth plugin awareness, and Nitro v3 support to `evlog/better-auth`.
+
+  - `minimal: true` emits only `userId` (omitting `user` and `session`), rejects email-shaped user IDs, and skips Better Auth anonymous users (`user.isAnonymous === true`). Use `skipAnonymous` on its own to skip anonymous sessions while keeping full user fields.
+  - `skipWithoutCredentials` skips `auth.api.getSession()` when a request has no `cookie` or `authorization` header (or pass custom header names such as `['cookie', 'x-api-key']`).
+  - `skipIfIdentified` (default `true`) skips session resolution when `userId` is already set on the logger by another auth layer.
+  - `identifyUser` and `createAuthMiddleware` surface `session.impersonatedBy` (admin plugin, also written to `auth.impersonatedBy` in minimal mode), `session.activeOrganizationId`, and `session.activeTeamId` (organization plugin), and infer exact session types from your `auth` instance in `extend` and `onIdentify`.
+  - Fixes `exclude`/`include` route matching on paths with query strings or full URLs, and adds Nitro v3 (`HTTPEvent`) support to `createAuthIdentifier`.
+
+### Patch Changes
+
+- [#1294](https://github.com/evloghq/evlog/pull/1294) [`11890d1`](https://github.com/evloghq/evlog/commit/11890d17cdeb0e70ee2a5c21c0f1fe2a6c59d1d6) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The Datadog drain now keeps each log under Datadog's 1 MB per-log limit. Above that limit Datadog truncates or drops the log and still answers `2xx`, so a large wide event could disappear without an error. A log above 1 MB is now sent without its largest wide-event fields, which are named in `evlogDroppedFields` on the log, and the drain warns in the console.
+
+- [#1253](https://github.com/evloghq/evlog/pull/1253) [`d8891df`](https://github.com/evloghq/evlog/commit/d8891dff2d52a2834d154b03e690475177348e1d) Thanks [@evlogai](https://github.com/apps/evlogai)! - The Datadog drain now writes `dd.span_id` as the decimal 64-bit value of a W3C span id, the form Datadog correlates logs on. Before, the 16-character hex span id was sent as is, so a log carrying a span id did not link to its trace. `dd.trace_id` is unchanged.
+
+- [#1260](https://github.com/evloghq/evlog/pull/1260) [`0f6c4cc`](https://github.com/evloghq/evlog/commit/0f6c4cc6eb0bda0fc6162592462680aaae38949e) Thanks [@HugoRCD](https://github.com/HugoRCD)! - HTTP drains no longer put the backend's response body in a delivery error. Some backends echo the credential they rejected, such as the OpenTelemetry Collector's `bearertokenauth` answering a wrong token with `401 ... Bearer <token>`, so the token was printed with the `[evlog/<name>] Failed to send events` error. Errors now read `OTLP API error: 401 Unauthorized`, with the status and status text only. To read the body while debugging, set `EVLOG_DRAIN_ERROR_BODY=1` in `process.env` (runtimes without `process`, such as browsers, always leave it out): every HTTP drain then appends its first 200 characters to the error, as before.
+
+- [#1296](https://github.com/evloghq/evlog/pull/1296) [`19dc172`](https://github.com/evloghq/evlog/commit/19dc172aa219c5fdcab43cb39437e449ebdeeec3) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The geo enricher no longer reads `x-vercel-ip-country-region-code` into `geo.regionCode`. Vercel does not document that header. On Vercel, `geo.region` already holds the region code: the documented `x-vercel-ip-country-region` header is the region part of the ISO 3166-2 code, such as `CA`. `geo.regionCode` is now set only from a `cf-region-code` header your own middleware adds.
+
+- [#1309](https://github.com/evloghq/evlog/pull/1309) [`4be86db`](https://github.com/evloghq/evlog/commit/4be86dbd857c3f274f5a42c06810c535834e8fe0) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The Nitro plugins (Nitro v2 and v3) now set `event.context.log` (`event.req.context.log` on Nitro v3) before the `request` hook of any plugin in your `plugins/` directory runs. Before, evlog registered its `request` hook only after loading its config, and Nitro does not wait for plugins, so a hook such as `nitroApp.hooks.hook('request', createAuthIdentifier(auth))` ran first, found no logger, and did nothing. The Nitro modules from `evlog/nitro` and `evlog/nitro/v3` also place evlog's plugin before the plugins Nitro scans from `plugins/`; Nuxt already did. A request that arrives while the config is still loading waits for it instead of getting no logger.
+
+- [#1254](https://github.com/evloghq/evlog/pull/1254) [`c59bf00`](https://github.com/evloghq/evlog/commit/c59bf003954395f904ee392b6a2cf8d05231c268) Thanks [@evlogai](https://github.com/apps/evlogai)! - In `mode: 'events'`, the PostHog drain now sends the session id as the `$session_id` property, so the event links to its session replay. The `sessionId` property is still sent as before.
+
+- [#1291](https://github.com/evloghq/evlog/pull/1291) [`b2e5f85`](https://github.com/evloghq/evlog/commit/b2e5f852b902a4aa786e0a01664d65d33c627505) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The Sentry drain now flattens nested wide event fields into dotted log attributes, so `log.set({ cart: { items: 3, coupon: { code: 'WINTER' } } })` reaches Sentry as `cart.items` and `cart.coupon.code`, each searchable and groupable in Explore > Logs. Before, a nested object was sent as one JSON string attribute (`cart`), which Sentry can only match as text. Saved searches or dashboards that filtered on the JSON string need to move to the dotted attribute. Arrays are still sent as JSON strings.
+
+- [#1302](https://github.com/evloghq/evlog/pull/1302) [`a80df49`](https://github.com/evloghq/evlog/commit/a80df49b44e711f3249a1219900aa9ec3c56d9b4) Thanks [@ewwhardik](https://github.com/ewwhardik)! - Widens the optional `h3` peer range to `^1.15.11 || ^2.0.0` so installs resolving `h3` v2 alongside `evlog` no longer report an unmet peer warning.
+
 ## 2.39.0
 
 ### Minor Changes
