@@ -1,3 +1,9 @@
+import { IncomingMessage, ServerResponse } from 'node:http'
+import { Socket } from 'node:net'
+import { fileURLToPath } from 'node:url'
+import { createEvent as createH3V1Event } from 'h3'
+import { H3Event as H3V2Event } from 'nitro/h3'
+import ts from 'typescript'
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { createRequestLogger } from '../../src/logger'
 import type { RequestLogger } from '../../src/types'
@@ -653,6 +659,54 @@ describe('createAuthMiddleware', () => {
     expect(typeof (ctx.auth as Record<string, unknown>).resolvedIn).toBe('number')
   })
 
+  it('resolves a lazy async auth factory once, on the first request that needs a session', async () => {
+    const auth = createMockAuth()
+    const useAuth = vi.fn(() => Promise.resolve(auth))
+    const identify = createAuthMiddleware(useAuth, { include: ['/api/**'] })
+
+    await identify(createMockLogger(), { cookie: 'session=abc' }, '/api/auth/get-session')
+    await identify(createMockLogger(), { cookie: 'session=abc' }, '/about')
+    expect(useAuth).not.toHaveBeenCalled()
+
+    const first = createMockLogger()
+    const second = createMockLogger()
+    await Promise.all([
+      identify(first, { cookie: 'session=abc' }, '/api/users'),
+      identify(second, { cookie: 'session=abc' }, '/api/orders'),
+    ])
+    await identify(createMockLogger(), { cookie: 'session=abc' }, '/api/teams')
+
+    expect(useAuth).toHaveBeenCalledOnce()
+    expect(auth.api.getSession).toHaveBeenCalledTimes(3)
+    expect(first.setCalls[0].userId).toBe('usr_123')
+    expect(second.setCalls[0].userId).toBe('usr_123')
+  })
+
+  it('accepts a sync auth factory', async () => {
+    const auth = createMockAuth()
+    const log = createMockLogger()
+
+    await expect(createAuthMiddleware(() => auth)(log, { cookie: 'session=abc' })).resolves.toBe(true)
+    expect(log.setCalls[0].userId).toBe('usr_123')
+  })
+
+  it('retries a lazy auth factory after it rejects', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const auth = createMockAuth()
+    const useAuth = vi.fn(() => Promise.resolve(auth))
+      .mockImplementationOnce(() => Promise.reject(new Error('secret not ready')))
+    const identify = createAuthMiddleware(useAuth)
+
+    const failed = createMockLogger()
+    await expect(identify(failed, { cookie: 'session=abc' })).resolves.toBe(false)
+    expect(failed.setCalls.at(-1)).toMatchObject({ auth: { identified: false, error: true } })
+
+    const ok = createMockLogger()
+    await expect(identify(ok, { cookie: 'session=abc' })).resolves.toBe(true)
+    expect(useAuth).toHaveBeenCalledTimes(2)
+    expect(ok.setCalls[0].userId).toBe('usr_123')
+  })
+
   it('infers exact session types from the Better Auth instance without casts', async () => {
     interface TypedUser {
       id: string
@@ -829,6 +883,67 @@ describe('createAuthIdentifier', () => {
     expect(auth.api.getSession).not.toHaveBeenCalled()
     expect(log.set).not.toHaveBeenCalled()
   })
+
+  it('reads headers and the normalized path from a real H3 v2 event', async () => {
+    const log = createMockLogger()
+    const auth = createMockAuth()
+    const hook = createAuthIdentifier(auth, { include: ['/api/**'] })
+
+    const event = new H3V2Event(new Request('http://localhost:3000/%61pi/users?page=2', {
+      headers: { cookie: 'session=abc' },
+    }))
+    event.context.log = log
+    await hook(event)
+
+    expect(auth.api.getSession).toHaveBeenCalledOnce()
+    expect(auth.api.getSession.mock.calls[0][0].headers.get('cookie')).toBe('session=abc')
+    expect(log.setCalls[0].userId).toBe('usr_123')
+
+    const authRoute = new H3V2Event(new Request('http://localhost:3000/api/auth/get-session', {
+      headers: { cookie: 'session=abc' },
+    }))
+    authRoute.context.log = log
+    await hook(authRoute)
+
+    expect(auth.api.getSession).toHaveBeenCalledOnce()
+  })
+
+  it('reads headers and path from a real H3 v1 event', async () => {
+    const log = createMockLogger()
+    const auth = createMockAuth()
+    const hook = createAuthIdentifier(auth, { include: ['/api/**'] })
+
+    function h3v1Event(url: string) {
+      const req = new IncomingMessage(new Socket())
+      req.url = url
+      req.headers = { cookie: 'session=abc' }
+      const event = createH3V1Event(req, new ServerResponse(req))
+      event.context.log = log
+      return event
+    }
+
+    await hook(h3v1Event('/api/auth/get-session'))
+    expect(auth.api.getSession).not.toHaveBeenCalled()
+
+    await hook(h3v1Event('/api/users?page=2'))
+    expect(auth.api.getSession).toHaveBeenCalledOnce()
+    expect(auth.api.getSession.mock.calls[0][0].headers.get('cookie')).toBe('session=abc')
+    expect(log.setCalls[0].userId).toBe('usr_123')
+  })
+
+  it('accepts H3 v1 and v2 events and lazy auth in Nitro request hooks without type errors', () => {
+    const packageRoot = fileURLToPath(new URL('../..', import.meta.url))
+    const fixture = fileURLToPath(new URL('../fixtures/better-auth-types.ts', import.meta.url))
+    const config = ts.readConfigFile(`${packageRoot}/tsconfig.json`, ts.sys.readFile)
+    const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, packageRoot)
+    const program = ts.createProgram([fixture], { ...parsed.options, noEmit: true })
+
+    expect(ts.formatDiagnostics(ts.getPreEmitDiagnostics(program), {
+      getCurrentDirectory: () => packageRoot,
+      getCanonicalFileName: file => file,
+      getNewLine: () => '\n',
+    })).toBe('')
+  }, 30_000)
 
   it('skips Nitro v3 HTTPEvent when req.context.log is missing', async () => {
     const auth = createMockAuth()

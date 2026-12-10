@@ -37,6 +37,14 @@ type InferBetterAuthSession<TAuth extends BetterAuthInstance> =
   NonNullable<Awaited<ReturnType<TAuth['api']['getSession']>>>
 
 /**
+ * A Better Auth instance, or a function that returns one (or a promise of one)
+ * for apps that create Better Auth lazily. The function is called on the first
+ * request that needs a session, and its result is reused; a rejected promise
+ * is retried on the next request.
+ */
+export type BetterAuthSource<TAuth extends BetterAuthInstance = BetterAuthInstance> = TAuth | (() => TAuth | Promise<TAuth>)
+
+/**
  * Headers in any shape commonly produced by HTTP frameworks.
  * Normalized internally to a `Headers` instance before calling Better Auth.
  */
@@ -48,7 +56,7 @@ export type HeadersInput = Headers | Record<string, string | string[] | undefine
 export interface NitroV2AuthEvent {
   path: string
   headers: HeadersInput
-  context: { log?: RequestLogger }
+  context: object
 }
 
 /**
@@ -441,7 +449,8 @@ function isAlreadyIdentified(log: RequestLogger): boolean {
  * Create an async function that resolves a Better Auth session from headers
  * and identifies the user on the logger.
  *
- * Works with any framework — just pass the auth instance and call the returned
+ * Works with any framework — just pass the auth instance (or a function that
+ * returns it, see {@link BetterAuthSource}) and call the returned
  * function with a logger and headers. Supports `include`/`exclude` route patterns,
  * credential header fast-path, `minimal` privacy mode, and lifecycle hooks
  * (`onIdentify`, `onAnonymous`). Session types are inferred from `auth`.
@@ -470,9 +479,19 @@ function isAlreadyIdentified(log: RequestLogger): boolean {
  * ```
  */
 export function createAuthMiddleware<TAuth extends BetterAuthInstance>(
-  auth: TAuth,
+  auth: BetterAuthSource<TAuth>,
   options?: AuthMiddlewareOptions<InferBetterAuthSession<TAuth>>,
 ): (log: RequestLogger, headers: HeadersInput, path?: string) => Promise<boolean> {
+  let pending: Promise<TAuth> | undefined
+  const resolveAuth = (): TAuth | Promise<TAuth> => {
+    if (typeof auth !== 'function') return auth
+    pending ??= Promise.resolve(auth()).catch((err: unknown) => {
+      pending = undefined
+      throw err
+    })
+    return pending
+  }
+
   return async (log, headers, path?) => {
     if (path && !shouldResolve(path, options)) return false
     if (options?.skipIfIdentified !== false && isAlreadyIdentified(log)) return false
@@ -485,7 +504,7 @@ export function createAuthMiddleware<TAuth extends BetterAuthInstance>(
 
     const start = Date.now()
     try {
-      const session = await auth.api.getSession({ headers: toHeaders(headers) }) as InferBetterAuthSession<TAuth> | null | undefined
+      const session = await (await resolveAuth()).api.getSession({ headers: toHeaders(headers) }) as InferBetterAuthSession<TAuth> | null | undefined
       const resolvedIn = Date.now() - start
 
       if (session) {
@@ -554,15 +573,18 @@ export function createAuthMiddleware<TAuth extends BetterAuthInstance>(
  * ```
  */
 export function createAuthIdentifier<TAuth extends BetterAuthInstance>(
-  auth: TAuth,
+  auth: BetterAuthSource<TAuth>,
   options?: AuthIdentifierOptions<InferBetterAuthSession<TAuth>>,
 ): (event: AuthIdentifierEvent) => Promise<void> {
   const middleware = createAuthMiddleware(auth, options)
 
   return async (event) => {
-    if ('context' in event && event.context?.log) {
-      await middleware(event.context.log, event.headers, event.path)
-      return
+    if ('context' in event) {
+      const log = (event.context as { log?: RequestLogger } | undefined)?.log
+      if (log) {
+        await middleware(log, event.headers, event.path)
+        return
+      }
     }
     if ('req' in event && event.req) {
       const log = (event.req.context as { log?: RequestLogger } | undefined)?.log
