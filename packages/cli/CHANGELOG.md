@@ -1,5 +1,13 @@
 # @evlog/cli
 
+## 0.13.1
+
+### Patch Changes
+
+- [#1266](https://github.com/evloghq/evlog/pull/1266) [`354cedc`](https://github.com/evloghq/evlog/commit/354cedca886c1197dbb6e46a2b288d6dfacd2d34) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog init` and `evlog agents` no longer rewrite `AGENTS.md` on every run when the skills install fails. The evlog block now names the `review-logging-patterns` skill only once the skills are on disk: it is written without that line and gains it after a successful `npx skills add`. Before, each run wrote the line, the failed install took it out, and the next run put it back, so a repeated `init` reported `AGENTS.md` as patched.
+
+- [#1306](https://github.com/evloghq/evlog/pull/1306) [`b7f3e28`](https://github.com/evloghq/evlog/commit/b7f3e28245e8e490b2e14f51652b977a67a7f660) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Fixes the `auth-identity` suggestion in `evlog map` so it prints valid framework-specific Better Auth wiring instead of `defineNitroPlugin(createAuthMiddleware(auth))`.
+
 ## 0.13.0
 
 ### Minor Changes
