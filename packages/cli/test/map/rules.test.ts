@@ -818,3 +818,49 @@ for (const [id, cases] of Object.entries(CASES) as Array<[CheckId, RuleCases]>) 
     }
   })
 }
+
+describe('auth-identity suggest()', () => {
+  const rule = RULES.find(r => r.id === 'auth-identity')!
+  const target = { kind: 'handler', path: '/api/users', file: 'server/api/users.ts', sensitivity: { level: 'high', reasons: [] } }
+  const makeProject = (deps: string[] = []) => ({
+    dependencies: new Set(deps),
+    catalogs: [],
+    auditCatalogs: [],
+    features: new Set(),
+    pairable: new Set(['better-auth']),
+  })
+
+  it('never suggests passing createAuthMiddleware directly to defineNitroPlugin', () => {
+    expect(rule.suggest).toBeDefined()
+    const frameworks = ['nuxt', 'nitro', 'hono', 'express', 'fastify', 'next', 'tanstack-start'] as const
+    for (const framework of frameworks) {
+      const snippet = rule.suggest!({
+        framework,
+        target,
+        project: makeProject(),
+      } as never).join('\n')
+      expect(snippet).not.toContain('defineNitroPlugin(createAuthMiddleware')
+    }
+  })
+
+  it('suggests Nitro middleware with defineEventHandler for v2 and defineHandler for v3', () => {
+    const v2 = rule.suggest!({ framework: 'nitro', target, project: makeProject(['nitropack']) } as never).join('\n')
+    expect(v2).toContain('defineEventHandler')
+    expect(v2).not.toContain('from \'nitro/h3\'')
+
+    const v3 = rule.suggest!({ framework: 'nitro', target, project: makeProject(['nitro']) } as never).join('\n')
+    expect(v3).toContain('import { defineHandler } from \'nitro/h3\'')
+    expect(v3).toContain('createAuthMiddleware')
+  })
+
+  it('wraps Next.js suggestion in withEvlog and keeps fallback inside a handler', () => {
+    const nextSnippet = rule.suggest!({ framework: 'next', target, project: makeProject(['next']) } as never).join('\n')
+    expect(nextSnippet).toContain('withEvlog')
+    expect(nextSnippet).toContain('useLogger()')
+    expect(nextSnippet).toContain('return Response.json')
+
+    const fallbackSnippet = rule.suggest!({ framework: 'tanstack-start', target, project: makeProject() } as never).join('\n')
+    expect(fallbackSnippet).toContain('import type { RequestLogger } from \'evlog\'')
+    expect(fallbackSnippet).toContain('async function handleRequest')
+  })
+})
