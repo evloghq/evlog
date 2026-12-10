@@ -1,32 +1,98 @@
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core'
 import type { TocLink } from '~/composables/useDocsPage'
+import { TOC_NOTCH, tocRail, tocRows, type TocBox, type TocSpan } from '~/utils/toc'
 
 const props = defineProps<{ links: TocLink[] }>()
 
 const reading = useDocsReading()
 const index = computed(() => props.links.findIndex(link => link.id === reading.value))
+const rows = computed(() => tocRows(props.links))
 
-// The rail steps in one notch per heading level, so a subsection hangs off its section.
-const NOTCH = 12
-const top = computed(() => Math.min(...props.links.map(link => link.depth)))
-const rows = computed(() => props.links.map((link, i) => {
-  const x = Math.min(link.depth - top.value, 1) * NOTCH
-  const before = i ? Math.min(props.links[i - 1]!.depth - top.value, 1) * NOTCH : x
-  return { ...link, x, from: before === x ? undefined : before }
-}))
+// The indicator is a lit stretch of one path traced along the whole rail, so it moves along the rail,
+// notches included, instead of cutting across them.
+const list = useTemplateRef<HTMLElement>('list')
+const boxes = ref<TocBox[]>([])
 
-// One indicator slides along the rail to the heading being read, over the dimmed rail of every row.
-const items: HTMLElement[] = []
-const mounted = ref(false)
+function measure() {
+  const ul = list.value
+  if (!ul) return
+  const origin = ul.getBoundingClientRect().top
+  const els = ul.querySelectorAll<HTMLElement>(':scope > li')
+  if (els.length !== rows.value.length) return
+  boxes.value = [...els].map((el) => {
+    const rect = el.getBoundingClientRect()
+    return { top: rect.top - origin, bottom: rect.bottom - origin }
+  })
+}
+
+useResizeObserver(list, measure)
+
 onMounted(() => {
-  mounted.value = true
+  measure()
+  document.fonts?.ready.then(measure)
 })
+
+const rail = computed(() => tocRail(rows.value, boxes.value))
+const active = computed(() => (rail.value ? rail.value.spans[index.value] : undefined))
+
+// Keep the last dash position so scrolling back above the first heading fades out in place,
+// and only slide once visible so first paint or page switches never fly in from a stale spot.
+const lastSpan = ref<TocSpan>()
+const travels = ref(false)
+let travelFrame = 0
+
+function stopTravel() {
+  if (!travelFrame) return
+  cancelAnimationFrame(travelFrame)
+  travelFrame = 0
+}
+
+function armTravel() {
+  stopTravel()
+  travelFrame = requestAnimationFrame(() => {
+    travelFrame = requestAnimationFrame(() => {
+      travelFrame = 0
+      travels.value = true
+    })
+  })
+}
+
+watch(() => props.links, () => {
+  travels.value = false
+  stopTravel()
+  lastSpan.value = undefined
+  nextTick(measure)
+}, { flush: 'post' })
+
+watch([rail, index], ([nextRail, nextIdx], [prevRail, prevIdx]) => {
+  const span = nextRail?.spans[nextIdx]
+  if (!span) {
+    travels.value = false
+    stopTravel()
+    return
+  }
+  lastSpan.value = span
+  const appeared = prevIdx === undefined || prevIdx === -1 || !prevRail
+  if (appeared) {
+    travels.value = false
+    armTravel()
+  }
+  const scroller = list.value?.closest<HTMLElement>('.d-scroll')
+  const el = list.value?.querySelectorAll<HTMLElement>(':scope > li')[nextIdx]
+  if (scroller && el) scroller.scrollTop += revealDistance(scroller.getBoundingClientRect(), el.getBoundingClientRect())
+})
+
+onBeforeUnmount(stopTravel)
+
 const indicator = computed(() => {
-  const el = mounted.value ? items[index.value] : undefined
-  const row = rows.value[index.value]
-  if (!el || !row) return undefined
-  const notch = row.from === undefined ? 0 : 8
-  return { transform: `translate(${row.x}px, ${el.offsetTop + notch}px)`, height: `${el.offsetHeight - notch}px` }
+  const span = active.value ?? lastSpan.value
+  if (!rail.value || !span) return undefined
+  return {
+    strokeDasharray: `${span.length} ${rail.value.length + 10}`,
+    strokeDashoffset: `${-span.start}`,
+    opacity: active.value ? '1' : '0',
+  }
 })
 
 function go(event: MouseEvent, id: string) {
@@ -34,6 +100,7 @@ function go(event: MouseEvent, id: string) {
   if (!target) return
   event.preventDefault()
   const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  readTo(id)
   target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
   history.replaceState(history.state, '', `#${id}`)
   markArrived(id)
@@ -42,24 +109,34 @@ function go(event: MouseEvent, id: string) {
 
 <template>
   <nav aria-label="On this page" class="text-[13px]/[1.45]">
-    <ul class="relative">
-      <span
-        v-if="indicator"
+    <ul ref="list" class="relative">
+      <svg
+        v-if="rail && indicator"
         aria-hidden="true"
-        class="absolute top-0 left-0 z-10 w-px bg-(--ui-text-highlighted) transition-[transform,height] duration-300 ease-(--d-ease-move) motion-reduce:transition-none"
-        :style="indicator"
-      />
+        class="pointer-events-none absolute top-0 left-0 z-10 overflow-visible"
+        :width="TOC_NOTCH + 1"
+        :height="rail.height"
+        fill="none"
+      >
+        <path
+          :d="rail.d"
+          stroke="var(--ui-text-highlighted)"
+          :class="travels
+            ? 'transition-[stroke-dasharray,stroke-dashoffset,opacity] duration-200 ease-(--d-ease) motion-reduce:transition-none'
+            : 'transition-opacity duration-150 ease-out motion-reduce:transition-none'"
+          :style="indicator"
+        />
+      </svg>
       <li
         v-for="(row, i) in rows"
         :key="row.id"
-        :ref="el => { items[i] = el as HTMLElement }"
         class="relative text-(--d-line-strong)"
       >
         <svg
           v-if="row.from !== undefined"
           aria-hidden="true"
           class="absolute top-0 left-0 h-2 overflow-visible"
-          :width="NOTCH + 1"
+          :width="TOC_NOTCH + 1"
           height="8"
           fill="none"
         >
