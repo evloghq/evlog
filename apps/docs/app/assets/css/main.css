@@ -34,9 +34,10 @@
     @apply bg-default text-default;
   }
 
-  /* The page never pans sideways. `clip` keeps `position: sticky` working and still lets a
-     sideways trackpad swipe navigate back and forward. */
-  html, body {
+  /* The page never pans sideways. Setting `clip` on `body` only (not `html`) lets modal scroll locks
+     (`body { overflow: hidden }`) propagate to the viewport instead of turning `body` into a scroll
+     container that unsticks sticky headers, sidebars and the TOC. */
+  body {
     overflow-x: clip;
   }
 
