@@ -454,6 +454,29 @@ describe('sentry adapter', () => {
       expect(result.event_id).toMatch(/^[a-f0-9]{32}$/)
     })
 
+    it('shows the wide event fields on the issue, except those it carries elsewhere', () => {
+      const result = toSentryErrorEvent(createTestEvent({
+        level: 'error',
+        method: 'POST',
+        path: '/api/checkout',
+        status: 500,
+        traceId,
+        spanId: '00f067aa0ba902b7',
+        version: '1.2.0',
+        cart: { items: 3, total: 9999 },
+        coupon: undefined,
+        error: { name: 'PaymentError', message: 'Card declined', data: { provider: 'stripe' }, why: 'Insufficient funds' },
+      }), { dsn })
+
+      expect(result.contexts.evlog).toEqual({
+        method: 'POST',
+        path: '/api/checkout',
+        status: 500,
+        cart: { items: 3, total: 9999 },
+        error: { name: 'PaymentError', message: 'Card declined', data: { provider: 'stripe' }, why: 'Insufficient funds' },
+      })
+    })
+
     it('sends only the log envelope when issues are off', async () => {
       await sendBatchToSentry([createTestEvent({ level: 'error', traceId })], { dsn })
 

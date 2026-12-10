@@ -59,7 +59,8 @@ export interface SentryErrorEvent {
   exception: { values: Array<{ type: string, value: string, stacktrace?: { frames: SentryStackFrame[] } }> }
   /** Set only when the error has no stack, so grouping ignores ids in the message. */
   fingerprint?: string[]
-  contexts: { trace: { trace_id: string, span_id: string, parent_span_id?: string } }
+  /** `evlog` holds the wide event's fields that the rest of the error event does not carry. */
+  contexts: { trace: { trace_id: string, span_id: string, parent_span_id?: string }, evlog: Record<string, unknown> }
   tags: Record<string, string>
   user?: { id: string }
 }
@@ -273,10 +274,18 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
   }
 }
 
+const ISSUE_EVENT_FIELDS = new Set(['timestamp', 'level', 'service', 'environment', 'version', 'traceId', 'spanId', 'parentSpanId'])
+
+function issueContext(event: WideEvent): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(event).filter(([key]) => !ISSUE_EVENT_FIELDS.has(key)))
+}
+
 /**
  * Convert an `error` or `fatal` wide event to a Sentry error event. The trace
  * context comes from the event's `traceId`, `spanId` and `parentSpanId`, so the
- * issue links to the trace and its logs.
+ * issue links to the trace and its logs. The event's other fields, its `error`
+ * included, ride in the `evlog` context, so the issue shows them without
+ * opening the log.
  */
 export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): SentryErrorEvent {
   const error = getErrorRecord(event)
@@ -316,6 +325,7 @@ export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): Sent
         span_id: nonEmptyString(event.spanId) ?? ids.spanId,
         ...(parentSpanId ? { parent_span_id: parentSpanId } : {}),
       },
+      evlog: issueContext(event),
     },
     tags: { service: event.service, ...config.tags },
     ...(userId ? { user: { id: userId } } : {}),
