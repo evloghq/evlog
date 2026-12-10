@@ -197,7 +197,14 @@ export type AuthIdentifierOptions<TSession extends BetterAuthSession = DefaultBe
 
 const DEFAULT_USER_FIELDS = ['id', 'name', 'email', 'image', 'emailVerified', 'createdAt']
 const DEFAULT_CREDENTIAL_HEADERS = ['cookie', 'authorization']
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function isEmailShaped(value: string): boolean {
+  if (/\s/.test(value)) return false
+  const at = value.indexOf('@')
+  if (at <= 0 || value.indexOf('@', at + 1) !== -1) return false
+  const dot = value.lastIndexOf('.')
+  return dot > at + 1 && dot < value.length - 1
+}
 
 const isDev = typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production'
 
@@ -328,7 +335,7 @@ export function identifyUser<TSession extends BetterAuthSession = DefaultBetterA
   if (skipAnonymous && userRecord.isAnonymous === true) return false
 
   const idString = String(rawId)
-  if (options?.minimal && EMAIL_RE.test(idString)) return false
+  if (options?.minimal && isEmailShaped(idString)) return false
 
   const includeUser = !options?.minimal || options.fields !== undefined
   const includeSession = options?.session ?? !options?.minimal
@@ -348,7 +355,7 @@ export function identifyUser<TSession extends BetterAuthSession = DefaultBetterA
   const impersonatedBy = typeof sessionRecord.impersonatedBy === 'string' && sessionRecord.impersonatedBy.length > 0
     ? sessionRecord.impersonatedBy
     : undefined
-  if (impersonatedBy && (!options?.minimal || !EMAIL_RE.test(impersonatedBy))) {
+  if (impersonatedBy && (!options?.minimal || !isEmailShaped(impersonatedBy))) {
     data.auth = { impersonatedBy }
   }
 

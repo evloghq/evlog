@@ -252,12 +252,17 @@ describe('identifyUser', () => {
     expect((log.setCalls[0].session as Record<string, unknown>).id).toBe('sess_abc')
   })
 
-  it('rejects email-shaped userId in minimal mode', () => {
+  it('rejects email-shaped userId in minimal mode without regex backtracking', () => {
     const log = createMockLogger()
     const session = createMockSession({ user: { id: 'hugo@example.com' } })
 
     expect(identifyUser(log, session, { minimal: true })).toBe(false)
     expect(log.set).not.toHaveBeenCalled()
+
+    const nonEmailLog = createMockLogger()
+    const nonEmailSession = createMockSession({ user: { id: 'alice.smith@localhost' } })
+    expect(identifyUser(nonEmailLog, nonEmailSession, { minimal: true })).toBe(true)
+    expect(nonEmailLog.setCalls[0]).toEqual({ userId: 'alice.smith@localhost' })
   })
 
   it('skips Better Auth anonymous users when skipAnonymous or minimal is true', () => {
