@@ -41,17 +41,34 @@ const base = useTemplateRef('base')
 const source = () => props.code ?? base.value?.textContent ?? ''
 
 const header = computed(() => !grouped && !props.hideHeader && (Boolean(props.filename) || Boolean(commands.value)))
+
+const glint = ref(false)
+let glintTimer: ReturnType<typeof setTimeout> | undefined
+
+function onCopied() {
+  glint.value = false
+  clearTimeout(glintTimer)
+  requestAnimationFrame(() => {
+    glint.value = true
+    glintTimer = setTimeout(() => {
+      glint.value = false
+    }, 660)
+  })
+}
+
+onBeforeUnmount(() => clearTimeout(glintTimer))
 </script>
 
 <template>
   <div
     class="group/pre relative"
     :class="grouped ? '' : 'd-block my-7 overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised)'"
+    :data-copied="glint || undefined"
   >
     <div v-if="header" class="flex h-10 items-center justify-between gap-3 border-b border-(--d-line) pr-1.5" :class="commands ? 'pl-1.5' : 'pl-4'">
       <DocsPmSwitch v-if="commands" />
       <DocsFilename v-else :name="props.filename!" class="min-w-0 truncate font-mono text-[12.5px] text-muted" />
-      <DocsCopyButton :source />
+      <DocsCopyButton :source @copied="onCopied" />
     </div>
 
     <pre
@@ -65,7 +82,7 @@ const header = computed(() => !grouped && !props.hideHeader && (Boolean(props.fi
       v-if="!header && !grouped"
       class="absolute top-2 right-2 rounded-(--d-r-md) bg-(--d-raised) opacity-0 transition-opacity duration-150 group-hover/pre:opacity-100 focus-within:opacity-100"
     >
-      <DocsCopyButton :source />
+      <DocsCopyButton :source @copied="onCopied" />
     </div>
   </div>
 </template>

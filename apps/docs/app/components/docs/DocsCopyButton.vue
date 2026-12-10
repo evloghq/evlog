@@ -8,10 +8,13 @@ const props = withDefaults(defineProps<{
   label?: string
 }>(), { label: 'Copy' })
 
+const emit = defineEmits<{ copied: [] }>()
+
 const { copy, copied } = useClipboard({ copiedDuring: 1600 })
 
 async function run() {
   await copy(await props.source())
+  emit('copied')
 }
 </script>
 

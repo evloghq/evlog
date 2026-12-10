@@ -168,7 +168,8 @@
   --d-raised: #0e0e11;
   --d-raised-strong: #18181c;
   --d-signal: #2853ff;
-  --d-signal-text: #8fa3ff;
+  --d-signal-bright: #4d72ff;
+  --d-signal-text: #6b8cff;
   --d-warn: #e8a54b;
 
   /* What evlog prints to a terminal, in the code theme's colours. */
@@ -185,9 +186,100 @@
   --d-ease-move: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-/* A code block: a lit top edge. */
+/* A code block: a lit top edge, with a brief signal glint sweeping across it on copy. */
 .d-block {
+  position: relative;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
+}
+
+.d-block::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  height: 1px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent 0%, var(--d-signal) 35%, var(--d-signal-text) 55%, transparent 100%);
+  transform: translateX(-100%);
+}
+
+.d-block[data-copied='true']::before {
+  animation: d-copy-glint 620ms var(--d-ease) both;
+}
+
+@keyframes d-copy-glint {
+  0% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+
+  20% {
+    opacity: 0.95;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+/* Link and glossary hover previews: fluid direction-aware rise with a subtle top specular edge. */
+.d-preview-card {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 18px 44px -12px rgb(0 0 0 / 0.78);
+}
+
+.d-preview-card[data-state='open'] {
+  animation: d-preview-in 210ms var(--d-ease) both;
+}
+
+.d-preview-card[data-state='closed'] {
+  animation: d-preview-out 120ms ease-out both;
+}
+
+.d-preview-card[data-side='bottom'] {
+  --d-preview-shift: -5px;
+}
+
+.d-preview-card[data-side='top'] {
+  --d-preview-shift: 5px;
+}
+
+@keyframes d-preview-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateY(var(--d-preview-shift, -4px)) scale(0.975);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@keyframes d-preview-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--d-preview-shift, -4px) * 0.5)) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-block[data-copied='true']::before {
+    animation: none;
+  }
+
+  .d-preview-card[data-state='open'],
+  .d-preview-card[data-state='closed'] {
+    animation: none;
+  }
 }
 
 /* A diff line spans the block's padding. `!important` beats the layer's dark-mode reset of span backgrounds. */
