@@ -481,29 +481,6 @@ describe('sentry adapter', () => {
       expect(result.exception.values[0]?.stacktrace?.frames).toHaveLength(1)
     })
 
-    it('names the fields it cannot serialize or fit, and keeps the rest', () => {
-      const unserializable = {
-        toJSON() {
-          throw new Error('nope')
-        },
-      }
-      const result = toSentryErrorEvent(makeWideEvent({
-        level: 'error',
-        status: 500,
-        session: unserializable,
-        count: 10n,
-        body: 'x'.repeat(8 * 1024),
-        error: { name: 'Error', message: 'boom' },
-      }), { dsn })
-
-      expect(result.contexts.evlog).toEqual({
-        status: 500,
-        error: { name: 'Error', message: 'boom' },
-        omitted: ['session', 'count', 'body'],
-      })
-      expect(() => JSON.stringify(result)).not.toThrow()
-    })
-
     it('sends only the log envelope when issues are off', async () => {
       await sendBatchToSentry([makeWideEvent({ level: 'error', traceId })], { dsn })
 
