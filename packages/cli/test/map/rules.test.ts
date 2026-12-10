@@ -856,8 +856,10 @@ describe('auth-identity suggest()', () => {
     const nextSnippet = rule.suggest!({ framework: 'next', target, project: makeProject(['next']) } as never).join('\n')
     expect(nextSnippet).toContain('withEvlog')
     expect(nextSnippet).toContain('useLogger()')
+    expect(nextSnippet).toContain('return Response.json')
 
     const fallbackSnippet = rule.suggest!({ framework: 'tanstack-start', target, project: makeProject() } as never).join('\n')
+    expect(fallbackSnippet).toContain('import type { RequestLogger } from \'evlog\'')
     expect(fallbackSnippet).toContain('async function handleRequest')
   })
 })

@@ -73,6 +73,7 @@ export const authIdentityRule = {
         '',
         'export const GET = withEvlog(async (request: Request) => {',
         '  await identify(useLogger(), request.headers, new URL(request.url).pathname)',
+        '  return Response.json({ ok: true })',
         '})',
       ]
     }
@@ -109,6 +110,7 @@ export const authIdentityRule = {
       ]
     }
     return [
+      'import type { RequestLogger } from \'evlog\'',
       'import { createAuthMiddleware } from \'evlog/better-auth\'',
       '',
       'const identify = createAuthMiddleware(auth)',
