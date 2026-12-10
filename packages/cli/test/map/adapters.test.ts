@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getFramework } from '../../src/lib/frameworks'
+import { routePath } from '../../src/lib/frameworks/sveltekit/map'
 import type { Framework, RawRouteEntry, ScanContext } from '../../src/lib/map/types'
 
 const tempDirs: string[] = []
@@ -118,6 +119,252 @@ describe('next adapter', () => {
     const routes = await routesOf('next', root)
 
     expect(routes).toEqual([])
+  })
+})
+
+describe('sveltekit adapter', () => {
+  it.each([
+    ['', '/'],
+    ['api/orders', '/api/orders'],
+    ['blog/[slug]', '/blog/:slug'],
+    ['(app)/(admin)/people', '/people'],
+    ['[[lang]]/about', '/:lang?/about'],
+    ['orders/[id=uuid]', '/orders/:id'],
+    ['files/[...path]', '/files/:path*'],
+    ['[[lang=locale]]/[...rest=segments]', '/:lang?/:rest*'],
+    ['[from]-[to]', '/:from-:to'],
+    ['og/intern.png', '/og/intern.png'],
+  ])('maps the route directory %j to %s', (dir, path) => {
+    expect(routePath(dir)).toBe(path)
+  })
+
+  it('lists one entry per method a +server file exports', async () => {
+    const root = await project({
+      'src/routes/(api)/orders/[id]/+server.ts': [
+        'export const GET = async () => new Response()',
+        'export async function DELETE() { return new Response() }',
+        'async function update() { return new Response() }',
+        'export { update as PATCH }',
+        'export const fallback = async () => new Response(null, { status: 405 })',
+      ].join('\n'),
+      'src/routes/.well-known/security.txt/+server.ts': 'export const GET = () => new Response()',
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.method} ${route.path} (${route.kind})`).sort()).toEqual([
+      'DELETE /orders/:id (api)',
+      'GET /.well-known/security.txt (api)',
+      'GET /orders/:id (api)',
+      'PATCH /orders/:id (api)',
+      'null /orders/:id (api)',
+    ])
+  })
+
+  it('lists remote functions built by $app/server, and only those', async () => {
+    const root = await project({
+      'src/routes/blog/data.remote.ts': [
+        'import { command, form, prerender, query as read } from \'$app/server\'',
+        'import { query } from \'./not-kit\'',
+        'export const getPost = read(\'unchecked\', async () => ({}))',
+        'export const getPosts = read.batch(\'unchecked\', async () => () => ({}))',
+        'export const getFeed = read.live(async function* () {})',
+        'export const archive = prerender(async () => [])',
+        'export const createPost = form(\'unchecked\', async () => ({}))',
+        'export const likePost = command(\'unchecked\', async () => {})',
+        'export const lookalike = query(async () => {})',
+        'export const PAGE_SIZE = 20',
+        'export type Post = { id: string }',
+      ].join('\n'),
+      'src/lib/remote.ts': 'import { query } from \'$app/server\'\nexport const whoami = query(async () => null)',
+      'src/lib/cart.remote.ts': [
+        'import * as kit from \'$app/server\'',
+        'const count = kit.query(async () => 0)',
+        'const add = kit.query.batch(\'unchecked\', async () => () => ({}))',
+        'export { count, add as addItems }',
+        'export { helper } from \'./helper\'',
+      ].join('\n'),
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.method} ${route.path} (${route.kind})`).sort()).toEqual([
+      'GET prerender:routes/blog/data#archive (server-action)',
+      'GET query.live:routes/blog/data#getFeed (server-action)',
+      'GET query:lib/cart#count (server-action)',
+      'GET query:lib/remote#whoami (server-action)',
+      'GET query:routes/blog/data#getPost (server-action)',
+      'POST command:routes/blog/data#likePost (server-action)',
+      'POST form:routes/blog/data#createPost (server-action)',
+      'POST query.batch:lib/cart#addItems (server-action)',
+      'POST query.batch:routes/blog/data#getPosts (server-action)',
+    ])
+  })
+
+  it('lists load functions and each form action as its own entry point', async () => {
+    const root = await project({
+      'src/routes/(app)/+layout.server.ts': 'export const load = async ({ locals }) => ({ user: locals.user })',
+      'src/routes/(app)/todos/+server.ts': 'export const GET = () => new Response()',
+      'src/routes/(app)/todos/+page.server.ts': [
+        'export async function load() { return { todos: [] } }',
+        'export const actions = {',
+        '  default: async () => {},',
+        '  create: async () => {},',
+        '  \'mark-done\': async () => {},',
+        '} satisfies Actions',
+      ].join('\n'),
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.method} ${route.path} (${route.kind}) ${route.file}`).sort()).toEqual([
+      'GET /todos (api) src/routes/(app)/todos/+server.ts',
+      'GET layout-load:/ (api) src/routes/(app)/+layout.server.ts',
+      'GET load:/todos (api) src/routes/(app)/todos/+page.server.ts',
+      'POST /todos (server-action) src/routes/(app)/todos/+page.server.ts',
+      'POST /todos?/create (server-action) src/routes/(app)/todos/+page.server.ts',
+      'POST /todos?/mark-done (server-action) src/routes/(app)/todos/+page.server.ts',
+    ])
+  })
+
+  it('reads a load and actions exported in a list, and stands one entry in for actions it cannot enumerate', async () => {
+    const root = await project({
+      'src/routes/cart/+page.server.ts': [
+        'const load = async () => ({})',
+        'const actions = { clear: async () => {} }',
+        'export { load, actions }',
+      ].join('\n'),
+      'src/routes/admin/+page.server.ts': 'export const actions = withAuth({ ban: async () => {} })',
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.method} ${route.path} (${route.kind}) line ${route.handler?.line}`).sort()).toEqual([
+      'GET load:/cart (api) line 1',
+      'POST /admin (server-action) line 1',
+      'POST /cart?/clear (server-action) line 2',
+    ])
+  })
+
+  it('stands one entry in for spread actions and keeps the named ones beside it', async () => {
+    const root = await project({
+      'src/routes/admin/+page.server.ts': [
+        'import { shared } from \'$lib/actions\'',
+        'export const actions = {',
+        '  ...shared,',
+        '  ban: async () => {},',
+        '}',
+      ].join('\n'),
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.method} ${route.path} (${route.kind}) line ${route.handler?.line}`).sort()).toEqual([
+      'POST /admin (server-action) line 2',
+      'POST /admin?/ban (server-action) line 4',
+    ])
+  })
+
+  it('names an action under a string-literal computed key and stands one entry in for any other computed key', async () => {
+    const root = await project({
+      'src/routes/orders/+page.server.ts': [
+        'const key = \'refund\'',
+        'export const actions = {',
+        '  [\'cancel\']: async () => {},',
+        '  [key]: async () => {},',
+        '}',
+      ].join('\n'),
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.method} ${route.path} (${route.kind}) line ${route.handler?.line}`).sort()).toEqual([
+      'POST /orders (server-action) line 2',
+      'POST /orders?/cancel (server-action) line 3',
+    ])
+  })
+
+  it('lists universal loads as page entry points, since they also run in the browser', async () => {
+    const root = await project({
+      'src/routes/blog/+layout.ts': 'export const load = async ({ fetch }) => ({ tags: await fetch(\'/api/tags\') })',
+      'src/routes/blog/+page.ts': 'export async function load({ fetch }) { return { posts: await fetch(\'/api/posts\') } }',
+      'src/routes/blog/+page.server.ts': 'export const load = async () => ({})',
+      'src/routes/about/+page.ts': 'export const prerender = true',
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.method} ${route.path} (${route.kind})`).sort()).toEqual([
+      'GET load:/blog (api)',
+      'null universal-layout-load:/blog (page)',
+      'null universal-load:/blog (page)',
+    ])
+  })
+
+  it('lists pages and the server hooks as the middleware', async () => {
+    const root = await project({
+      'src/routes/+page.svelte': '<h1>Home</h1>',
+      'src/routes/(app)/[[lang]]/about/+page.svelte': '<h1>About</h1>',
+      'src/routes/(app)/print/+page@.svelte': '<h1>Print</h1>',
+      'src/hooks.server/index.ts': 'export const handle = async ({ event, resolve }) => resolve(event)',
+    })
+
+    const routes = await routesOf('sveltekit', root)
+
+    expect(routes.map(route => `${route.path} (${route.kind}) line ${route.handler?.line}`).sort()).toEqual([
+      '* (middleware) line 1',
+      '/ (page) line undefined',
+      '/:lang?/about (page) line undefined',
+      '/print (page) line undefined',
+    ])
+  })
+
+  it.each([
+    ['evlog() as the handle', 'import { evlog } from \'evlog/sveltekit\'\nexport const handle = evlog()'],
+    ['evlog() inside sequence()', 'import { sequence } from \'@sveltejs/kit/hooks\'\nimport { evlog as withEvlog } from \'evlog/sveltekit\'\nexport const handle = sequence(withEvlog(), auth)'],
+    ['createEvlogHooks()', 'import { createEvlogHooks } from \'evlog/sveltekit\'\nexport const { handle, handleError } = createEvlogHooks()'],
+    ['evlog() bound to a const, then sequenced', 'import { evlog } from \'evlog/sveltekit\'\nconst logging = evlog()\nconst app = sequence(logging, auth)\nexport { app as handle }'],
+  ])('resolves the request logger to ambient once hooks.server wires %s', async (_name, source) => {
+    const root = await project({ 'src/hooks.server.ts': source })
+    expect(await requestLoggerOf('sveltekit', root)).toBe('ambient')
+  })
+
+  it.each([
+    [{ kind: 'api', method: 'DELETE', path: '/orders/:id', file: 'src/routes/orders/[id]/+server.ts' }, 'export const DELETE: RequestHandler = async (event) => {'],
+    [{ kind: 'api', method: null, path: '/orders/:id', file: 'src/routes/orders/[id]/+server.ts' }, 'export const fallback: RequestHandler = async (event) => {'],
+    [{ kind: 'api', method: 'GET', path: 'load:/orders/:id', file: 'src/routes/orders/[id]/+page.server.ts' }, 'export const load = async (event) => {'],
+    [{ kind: 'server-action', method: 'POST', path: '/orders/:id?/cancel', file: 'src/routes/orders/[id]/+page.server.ts' }, 'cancel: async (event) => {'],
+    [{ kind: 'server-action', method: 'POST', path: '/orders/:id', file: 'src/routes/orders/[id]/+page.server.ts' }, 'default: async (event) => {'],
+    [{ kind: 'server-action', method: 'GET', path: 'query:lib/orders#listOrders', file: 'src/lib/orders.remote.ts' }, 'export const listOrders = query(async () => {'],
+    [{ kind: 'server-action', method: 'GET', path: 'query.live:lib/orders#watchOrders', file: 'src/lib/orders.remote.ts' }, 'export const watchOrders = query.live(async function* () {'],
+    [{ kind: 'server-action', method: 'GET', path: 'prerender:lib/orders#featuredOrders', file: 'src/lib/orders.remote.ts' }, 'export const featuredOrders = prerender(async () => {'],
+    [{ kind: 'server-action', method: 'POST', path: 'query.batch:lib/orders#getOrders', file: 'src/lib/orders.remote.ts' }, 'export const getOrders = query.batch(\'unchecked\', async (args) => {'],
+    [{ kind: 'server-action', method: 'POST', path: 'form:lib/orders#createOrder', file: 'src/lib/orders.remote.ts' }, 'export const createOrder = form(async () => {'],
+    [{ kind: 'server-action', method: 'POST', path: 'command:lib/orders#archiveOrder', file: 'src/lib/orders.remote.ts' }, 'export const archiveOrder = command(async () => {'],
+    [{ kind: 'middleware', method: null, path: '*', file: 'src/hooks.server.ts' }, 'export const handle: Handle = async ({ event, resolve }) => {'],
+  ] as const)('suggests %o in its own declaration', (route, opening) => {
+    const lines = getFramework('sveltekit').shape.handler({ framework: 'sveltekit', handler: null, ...route }, ['log.set({})'])
+    expect(lines[0]).toBe(opening)
+  })
+
+  it('leaves out a hooks.server whose handle is evlog\'s hook alone, and keeps one that composes it', async () => {
+    const evlogOnly = await project({ 'src/hooks.server.ts': 'import { createEvlogHooks } from \'evlog/sveltekit\'\nexport const { handle, handleError } = createEvlogHooks()' })
+    const evlogMember = await project({ 'src/hooks.server.ts': 'import { createEvlogHooks } from \'evlog/sveltekit\'\nconst evlogHooks = createEvlogHooks()\nexport const handle = evlogHooks.handle\nexport const handleError = withEvlogErrors(appHandleError)' })
+    const composed = await project({ 'src/hooks.server.ts': 'import { evlog } from \'evlog/sveltekit\'\nexport const handle = sequence(evlog(), auth)' })
+    const otherMember = await project({ 'src/hooks.server.ts': 'import { createEvlogHooks } from \'evlog/sveltekit\'\nimport { evlogHooks } from \'./local\'\ncreateEvlogHooks()\nexport const handle = evlogHooks.handle' })
+    expect(await routesOf('sveltekit', evlogOnly)).toEqual([])
+    expect(await routesOf('sveltekit', evlogMember)).toEqual([])
+    expect((await routesOf('sveltekit', composed)).map(route => route.kind)).toEqual(['middleware'])
+    expect((await routesOf('sveltekit', otherMember)).map(route => route.kind)).toEqual(['middleware'])
+  })
+
+  it('stays explicit when the hooks never wire evlog/sveltekit', async () => {
+    const withoutHooks = await project({ 'src/routes/+page.svelte': '<h1>Home</h1>' })
+    const localEvlog = await project({ 'src/hooks.server.ts': 'import { evlog } from \'./local\'\nexport const handle = evlog()' })
+    const unused = await project({ 'src/hooks.server.ts': 'import { evlog } from \'evlog/sveltekit\'\nconst unused = evlog()\nexport const handle = async ({ event, resolve }) => resolve(event)' })
+    expect(await requestLoggerOf('sveltekit', withoutHooks)).toBe('explicit')
+    expect(await requestLoggerOf('sveltekit', localEvlog)).toBe('explicit')
+    expect(await requestLoggerOf('sveltekit', unused)).toBe('explicit')
   })
 })
 

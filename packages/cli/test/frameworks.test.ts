@@ -49,6 +49,19 @@ describe('framework registry', () => {
     for (const id of INIT_FRAMEWORK_IDS) expect(fix).toContain(id)
   })
 
+  it.each([
+    ['/todos?/enter', 'src/routes/todos/+page.server.ts', 'enter: async (event) => {'],
+    ['/todos?/mark-done', 'src/routes/todos/+page.server.ts', '"mark-done": async (event) => {'],
+    ['/todos?/can\'t', 'src/routes/todos/+page.server.ts', '"can\'t": async (event) => {'],
+    ['/:lang?/about?/cancel', 'src/routes/[[lang]]/about/+page.server.ts', 'cancel: async (event) => {'],
+    ['/:lang?/about', 'src/routes/[[lang]]/about/+page.server.ts', 'default: async (event) => {'],
+    ['/:lang?/about', 'src/routes/[lang]/+page.server.ts', 'about: async (event) => {'],
+    ['/?/login', 'src/routes/(auth)/+page.server.ts', 'login: async (event) => {'],
+  ])('names the SvelteKit form action in %s from %s as an object key', (path, file, opening) => {
+    const route = { framework: 'sveltekit', kind: 'server-action', method: 'POST', path, file, handler: null } as const
+    expect(getFramework('sveltekit').shape.handler(route, ['log.set({})'])[0]).toBe(opening)
+  })
+
   it('writes the registry accessor into the AGENTS.md block', () => {
     expect(renderBlock({ framework: 'hono', hasSkills: false })).toContain(getFramework('hono').accessor)
   })

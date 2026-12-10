@@ -248,8 +248,97 @@ const CASES: Record<CheckId, RuleCases> = {
         framework: 'fastify',
         code: 'app.post(\'/x\', async (request) => { const log = request.evlog\nlog.audit?.deny({ action: \'x\' }) })',
       },
+      {
+        name: 'the express logger destructured in the signature',
+        framework: 'express',
+        code: 'app.post(\'/x\', ({ log }, res) => { log.set({ a: 1 })\nres.json({}) })',
+      },
+      {
+        name: 'the express logger destructured off the request',
+        framework: 'express',
+        code: 'app.post(\'/x\', (req, res) => { const { log } = req\nlog.set({ a: 1 })\nres.json({}) })',
+      },
+      {
+        name: 'the fastify logger destructured in the signature',
+        framework: 'fastify',
+        code: 'app.post(\'/x\', async ({ log }) => { log.set({ a: 1 }) })',
+      },
+      {
+        name: 'the fastify logger destructured off the request',
+        framework: 'fastify',
+        code: 'app.post(\'/x\', async (request) => { const { log } = request\nlog.set({ a: 1 }) })',
+      },
+      {
+        name: 'sveltekit locals.log destructured off locals',
+        framework: 'sveltekit',
+        code: 'export const POST = async ({ locals }) => { const { log } = locals\nlog.set({ a: 1 }) }',
+      },
+      {
+        name: 'sveltekit locals.log destructured off event.locals',
+        framework: 'sveltekit',
+        code: 'export const POST = async (event) => { const { log } = event.locals\nlog.set({ a: 1 }) }',
+      },
+      {
+        name: 'sveltekit locals.log destructured in the signature',
+        framework: 'sveltekit',
+        code: 'export const POST = async ({ locals: { log } }) => { log.set({ a: 1 }) }',
+      },
+      {
+        name: 'getRequestEvent() in a remote function, used without being bound',
+        framework: 'sveltekit',
+        code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { getRequestEvent().locals.log.set({ a: 1 }) })',
+      },
+      {
+        name: 'locals destructured off getRequestEvent()',
+        framework: 'sveltekit',
+        code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { const { locals } = getRequestEvent()\nlocals.log.set({ a: 1 }) })',
+      },
+      {
+        name: 'the logger destructured off getRequestEvent().locals',
+        framework: 'sveltekit',
+        code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { const { log } = getRequestEvent().locals\nlog.set({ a: 1 }) })',
+      },
+      {
+        name: 'the logger bound off getRequestEvent().locals.log',
+        framework: 'sveltekit',
+        code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { const log = getRequestEvent().locals.log\nlog.set({ a: 1 }) })',
+      },
+      {
+        name: 'the event from getRequestEvent() bound, then its logger',
+        framework: 'sveltekit',
+        code: 'import { command, getRequestEvent } from \'$app/server\'\nexport const save = command(async () => { const event = getRequestEvent()\nconst log = event.locals.log\nlog.set({ a: 1 }) })',
+      },
+      {
+        name: 'getRequestEvent imported from $app/server under another name',
+        framework: 'sveltekit',
+        code: 'import { command, getRequestEvent as gre } from \'$app/server\'\nexport const save = command(async () => { gre().locals.log.set({ a: 1 }) })',
+      },
     ],
     invalid: [
+      {
+        name: 'a getRequestEvent() the module declares itself',
+        framework: 'sveltekit',
+        code: 'import { command } from \'$app/server\'\nexport const save = command(async () => { getRequestEvent().locals.log.set({ a: 1 }) })\nfunction getRequestEvent() { return { locals: { log: { set() {} } } } }',
+        message: /dark event/,
+      },
+      {
+        name: 'the logger destructured off a getRequestEvent() declared below its use',
+        framework: 'sveltekit',
+        code: 'import { command } from \'$app/server\'\nexport const save = command(async () => { const { log } = getRequestEvent().locals\nlog.set({ a: 1 }) })\nfunction getRequestEvent() { return { locals: { log: { set() {} } } } }',
+        message: /dark event/,
+      },
+      {
+        name: 'a getRequestEvent() imported from somewhere other than $app/server',
+        framework: 'sveltekit',
+        code: 'import { command } from \'$app/server\'\nimport { getRequestEvent } from \'$lib/stub\'\nexport const save = command(async () => { getRequestEvent().locals.log.set({ a: 1 }) })',
+        message: /dark event/,
+      },
+      {
+        name: 'a getRequestEvent() called as a member of another object',
+        framework: 'sveltekit',
+        code: 'import { command } from \'$app/server\'\nimport * as helpers from \'$lib/helpers\'\nexport const save = command(async () => { const { log } = helpers.getRequestEvent().locals\nlog.set({ a: 1 }) })',
+        message: /dark event/,
+      },
       {
         name: 'fastify\'s own request logger, where no evlog plugin was found',
         framework: 'fastify',
@@ -266,6 +355,12 @@ const CASES: Record<CheckId, RuleCases> = {
         name: 'fastify\'s own instance logger is not the request logger',
         framework: 'fastify',
         code: 'const fastify = Fastify()\nfastify.post(\'/x\', async () => { fastify.log.info(\'hit\') })',
+        message: /dark event/,
+      },
+      {
+        name: 'a log destructured off something that is not the request',
+        framework: 'sveltekit',
+        code: 'export const POST = async () => { const { log } = getConfig()\nlog.set({ a: 1 }) }',
         message: /dark event/,
       },
       {

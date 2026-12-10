@@ -91,6 +91,8 @@ export interface CallFact {
    * and `set` is never credited to the logger.
    */
   factory?: string | null
+  /** Full callee of that factory call: `helpers.getRequestEvent` where `factory` is only `getRequestEvent`. */
+  factoryName?: string | null
   /** The chain hangs on `c.get('log')`: Hono's accessor, called without being bound. */
   onContextLogger?: boolean
   /** Member names from the root — `['audit', 'deny']` for `log.audit?.deny()`. */
@@ -300,7 +302,7 @@ function objectPaths(node: Node | undefined, prefix = ''): string[] {
   return paths
 }
 
-type CalleeShape = Pick<CallFact, 'name' | 'member' | 'receiver' | 'root' | 'chain' | 'factory' | 'onContextLogger'>
+type CalleeShape = Pick<CallFact, 'name' | 'member' | 'receiver' | 'root' | 'chain' | 'factory' | 'factoryName' | 'onContextLogger'>
 
 /** Strip the wrapper oxc puts around an optional chain (`a?.b()`). */
 /**
@@ -340,6 +342,20 @@ function unwrapChain(node: Node): Node {
  */
 const CONTEXT_LOGGER_PATH = ['context', 'log'] as const
 
+/** SvelteKit's `getRequestEvent()`: how a remote function, which takes no event, reaches the request. */
+const REQUEST_ACCESSORS = [{ source: '$app/server', name: 'getRequestEvent' }]
+
+/** What the request can hang on: the handler parameters in reach, and the local names request accessors are imported under. */
+interface RequestRoots {
+  parameters: ReadonlySet<string>
+  accessors: ReadonlySet<string>
+}
+
+/** A bare call to an imported request accessor: `getRequestEvent()`, not `helpers.getRequestEvent()`. */
+function isRequestAccessor(callee: string | null | undefined, roots: RequestRoots): boolean {
+  return !!callee && roots.accessors.has(callee)
+}
+
 /** Whether `chain` contains `context.log` as consecutive members. */
 function hasContextLoggerPath(chain: readonly string[]): boolean {
   return chain.some(
@@ -351,17 +367,17 @@ function hasContextLoggerPath(chain: readonly string[]): boolean {
  * Whether a member path is the logger the integration parks on the request
  * object: `req.log` for Express, `request.evlog` for Fastify. The request is
  * whatever the framework handed the handler, so the root has to be a function
- * parameter: `fastify.log` on the instance built at module level is Fastify's
- * own logger, not evlog's, and must not count.
+ * parameter or a request accessor: `fastify.log` on the instance built at module
+ * level is Fastify's own logger, not evlog's, and must not count.
  */
 function isRequestLogger(
-  root: string | null,
+  node: Node,
   path: readonly string[],
   members: readonly string[],
-  parameters: ReadonlySet<string>,
+  roots: RequestRoots,
 ): boolean {
   const member = path.at(-1)
-  return member !== undefined && root !== null && parameters.has(root) && members.includes(member)
+  return member !== undefined && members.includes(member) && hangsOnRequest(node, roots)
 }
 
 /**
@@ -385,12 +401,13 @@ function isEvlogOnlyCall(chain: readonly string[]): boolean {
  * only a call evlog alone answers counts.
  */
 function callsRequestLogger(
-  call: Pick<CallFact, 'root' | 'chain'>,
+  call: Pick<CallFact, 'root' | 'chain' | 'factoryName'>,
   members: readonly string[],
-  parameters: ReadonlySet<string>,
+  roots: RequestRoots,
   registered: boolean,
 ): boolean {
-  if (call.root === null || !parameters.has(call.root)) return false
+  const onRequest = call.root === null ? isRequestAccessor(call.factoryName, roots) : roots.parameters.has(call.root)
+  if (!onRequest) return false
   const index = call.chain.findIndex(name => members.includes(name))
   if (index === -1 || index === call.chain.length - 1) return false
   return registered || isEvlogOnlyCall(call.chain.slice(index + 1))
@@ -428,11 +445,12 @@ function memberPath(node: Node): string[] {
   return path
 }
 
-/** The identifier a member chain hangs on — `req` in `req.context.log` — or `null` when it is not one. */
-function memberRoot(node: Node): string | null {
+/** Whether a member chain hangs on the request: a handler parameter, or a request accessor's result such as `getRequestEvent()`. */
+function hangsOnRequest(node: Node, roots: RequestRoots): boolean {
   let current = unwrapChain(node)
   while (current.type === 'MemberExpression') current = unwrapChain((current as { object: Node }).object)
-  return current.type === 'Identifier' ? current.name : null
+  if (current.type === 'Identifier') return roots.parameters.has(current.name)
+  return current.type === 'CallExpression' && isRequestAccessor(describeCallee((current as { callee: Node }).callee)?.name, roots)
 }
 
 /** Names a function's parameters bind, defaults and destructuring included. */
@@ -475,6 +493,28 @@ function destructuredAs(id: Node, key: string): string | null {
 }
 
 /**
+ * Request-logger members destructured in a signature: `({ log })` off the
+ * request itself, `({ locals: { log } })` one level down.
+ */
+function signatureLoggers(node: Node, members: readonly string[]): string[] {
+  const bindings: string[] = []
+  for (const param of (node as { params: Node[] }).params) {
+    const pattern = param.type === 'AssignmentPattern' ? (param as { left: Node }).left : param
+    if (pattern.type !== 'ObjectPattern') continue
+    const nested = (pattern as { properties: Node[] }).properties
+      .filter(property => property.type === 'Property')
+      .map(property => (property as { value: Node }).value)
+    for (const candidate of [pattern, ...nested]) {
+      for (const member of members) {
+        const binding = destructuredAs(candidate, member)
+        if (binding) bindings.push(binding)
+      }
+    }
+  }
+  return bindings
+}
+
+/**
  * Decode a call's callee into names.
  *
  * Walks the whole member chain so `log.audit?.deny()` is still recognised as a
@@ -504,9 +544,7 @@ function describeCallee(rawCallee: Node): CalleeShape | null {
   if (member === undefined) return null
   const root = current.type === 'Identifier' ? current.name : null
   const receiver = chain.length === 1 ? root : (chain.at(-2) ?? null)
-  const factory = current.type === 'CallExpression'
-    ? (describeCallee((current as { callee: Node }).callee)?.member ?? null)
-    : null
+  const inner = current.type === 'CallExpression' ? describeCallee((current as { callee: Node }).callee) : null
 
   return {
     name: [root, ...chain].filter(Boolean).join('.'),
@@ -514,7 +552,8 @@ function describeCallee(rawCallee: Node): CalleeShape | null {
     receiver,
     root,
     chain,
-    factory,
+    factory: inner?.member ?? null,
+    factoryName: inner?.name ?? null,
     onContextLogger: isContextGetLog(current),
   }
 }
@@ -627,6 +666,8 @@ export function buildFileFacts(
   const contextLoggers: Array<{ binding: string, line: number, unconfirmed: boolean }> = []
   /** Every function parameter in reach: what a request logger may hang on. */
   const parameters = new Set<string>()
+  const accessors = new Set<string>()
+  const roots: RequestRoots = { parameters, accessors }
   const requestLoggerMembers = options.requestLoggerMembers ?? []
   const middlewareRegistered = options.middlewareRegistered ?? false
   const { reach } = options
@@ -634,6 +675,24 @@ export function buildFileFacts(
   const exportedFromFactory: Array<{ names: readonly string[], factory: string }> = []
   /** Source spans in which a failure is caught, handled or surfaced. */
   const guards: SourceRange[] = []
+
+  const readSignature = (node: Node): void => {
+    for (const name of parameterNames(node)) parameters.add(name)
+    const line = lines.lineAt((node as unknown as { start: number }).start)
+    for (const binding of signatureLoggers(node, requestLoggerMembers)) {
+      contextLoggers.push({ binding, line, unconfirmed: !middlewareRegistered })
+    }
+  }
+
+  /* Request accessors are known up front, so a call above the import still reads as one. */
+  for (const statement of parsed.program.body) {
+    if (statement.type !== 'ImportDeclaration') continue
+    const { source, specifiers } = statement as { source: { value: string }, specifiers: Array<{ type: string, imported?: { name?: string, value?: string }, local: { name: string } }> }
+    for (const specifier of specifiers) {
+      const imported = specifier.type === 'ImportSpecifier' ? specifierName(specifier.imported) : undefined
+      if (REQUEST_ACCESSORS.some(accessor => accessor.source === source.value && accessor.name === imported)) accessors.add(specifier.local.name)
+    }
+  }
 
   walkAst(parsed.program, (node) => {
     const reached = !reach || reach.covers(node)
@@ -711,15 +770,13 @@ export function buildFileFacts(
       case 'ClassDeclaration': {
         const { id } = (node as { id?: { name: string } })
         if (id?.name) localDeclarations.add(id.name)
-        if (reached && node.type === 'FunctionDeclaration') {
-          for (const name of parameterNames(node)) parameters.add(name)
-        }
+        if (reached && node.type === 'FunctionDeclaration') readSignature(node)
         break
       }
 
       case 'FunctionExpression':
       case 'ArrowFunctionExpression': {
-        if (reached) for (const name of parameterNames(node)) parameters.add(name)
+        if (reached) readSignature(node)
         break
       }
 
@@ -736,13 +793,27 @@ export function buildFileFacts(
         let init = unwrapChain(declarator.init)
         if (init.type === 'AwaitExpression') init = unwrapChain((init as { argument: Node }).argument)
 
+        /* `const event = getRequestEvent()` binds the request just as a handler parameter does. */
+        if (init.type === 'CallExpression' && isRequestAccessor(describeCallee((init as { callee: Node }).callee)?.name, roots)) {
+          for (const name of patternNames(declarator.id)) parameters.add(name)
+        }
+
+        /* `const { log } = locals` and `const { log } = event.locals`: the logger destructured off the request. */
+        if ((init.type === 'Identifier' || init.type === 'MemberExpression') && hangsOnRequest(init, roots)) {
+          const line = lines.lineAt((init as unknown as { start: number }).start)
+          for (const member of requestLoggerMembers) {
+            const binding = destructuredAs(declarator.id, member)
+            if (binding) contextLoggers.push({ binding, line, unconfirmed: !middlewareRegistered })
+          }
+        }
+
         /* `const log = req.context.log` and `const { log } = req.context`: the
            logger comes off the request, not out of a factory. */
         if (init.type === 'MemberExpression') {
           const path = memberPath(init)
           const line = lines.lineAt((init as unknown as { start: number }).start)
           const onContext = hasContextLoggerPath(path)
-          if (onContext || isRequestLogger(memberRoot(init), path, requestLoggerMembers, parameters)) {
+          if (onContext || isRequestLogger(init, path, requestLoggerMembers, roots)) {
             for (const name of patternNames(declarator.id)) {
               contextLoggers.push({ binding: name, line, unconfirmed: !onContext && !middlewareRegistered })
             }
@@ -908,7 +979,7 @@ export function buildFileFacts(
   }
   /* `event.context.log.set({ … })` — used straight off the request, never bound. */
   if (!loggerInit) {
-    const inline = calls.find(call => hasContextLoggerPath(call.chain) || call.onContextLogger || callsRequestLogger(call, requestLoggerMembers, parameters, middlewareRegistered))
+    const inline = calls.find(call => hasContextLoggerPath(call.chain) || call.onContextLogger || callsRequestLogger(call, requestLoggerMembers, roots, middlewareRegistered))
     if (inline) loggerInit = { line: inline.line, column: 0 }
   }
 
@@ -980,7 +1051,7 @@ export function buildFileFacts(
       if (call.root !== null && loggerBindings.has(call.root)) return true
       /* `useLogger(event).set({ … })`: the chain hangs on the factory call itself. */
       if (call.factory && LOGGER_FACTORIES.includes(call.factory) && resolvesToEvlog(call.factory)) return true
-      return hasContextLoggerPath(call.chain) || call.onContextLogger || callsRequestLogger(call, requestLoggerMembers, parameters, middlewareRegistered)
+      return hasContextLoggerPath(call.chain) || call.onContextLogger || callsRequestLogger(call, requestLoggerMembers, roots, middlewareRegistered)
     }),
     callsTo: name => calls.filter(call => call.member === name),
   }

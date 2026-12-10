@@ -1,4 +1,5 @@
 import { cliErrors } from '../errors'
+import type { InitFramework } from '../frameworks'
 import type { Framework } from '../map/types'
 import {
   availableExtras,
@@ -89,7 +90,7 @@ function splitList(value: string): string[] {
 }
 
 export interface ResolveInput {
-  framework: Framework
+  framework: InitFramework
   defaultService: string
   evlogInstalled: boolean
   /** `--install` (default true); irrelevant when evlog is already there. */

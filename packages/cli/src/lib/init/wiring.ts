@@ -516,7 +516,7 @@ function catalogDir(input: WiringInput): string {
     const useSrc = existsSync(join(input.root, 'src', 'app')) || existsSync(join(input.root, 'src', 'pages'))
     return useSrc ? join('src', 'lib') : 'lib'
   }
-  if (input.framework === 'tanstack-start') return join('src', 'lib')
+  if (input.framework === 'tanstack-start' || input.framework === 'sveltekit') return join('src', 'lib')
   if (input.framework === 'hono') {
     return existsSync(join(input.root, 'src')) ? join('src', 'lib') : 'lib'
   }
@@ -661,6 +661,27 @@ import config from '${evlogConfigImport(input, relativePath)}'
 initLogger(toLoggerConfig(config))
 // and pass toMiddlewareOptions(config) to evlog()`,
     reason: `${relativePath} does not import the config, so the settings in it do not reach the app`,
+  })
+}
+
+/** The files Vite looks for, in the order it tries them. */
+const VITE_CONFIGS = ['vite.config.js', 'vite.config.mjs', 'vite.config.ts', 'vite.config.cjs', 'vite.config.mts', 'vite.config.cts']
+
+/** The plugin order in vite.config.ts varies per template, so this is pasted rather than spliced. */
+export function addVitePluginStep(plan: WiringPlan, input: WiringInput): void {
+  const viteConfig = firstExisting(input.root, VITE_CONFIGS)
+  plan.manual.push({
+    title: 'Add the evlog Vite plugin',
+    file: viteConfig ? relative(input.root, viteConfig) : 'vite.config.ts',
+    snippet: `${viteConfig ? '' : `import { defineConfig } from 'vite'\n`}import evlog from 'evlog/vite'
+
+export default defineConfig({
+  plugins: [
+    evlog(),
+    // …your existing plugins
+  ],
+})`,
+    reason: 'strips log.debug() from production builds and injects source locations',
   })
 }
 
