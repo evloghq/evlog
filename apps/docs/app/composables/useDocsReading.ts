@@ -8,7 +8,34 @@ export function useDocsArrived() {
   return useState<string | undefined>('docs-arrived', () => undefined)
 }
 
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
+
 let arrival: ReturnType<typeof setTimeout> | undefined
+let held = false
+let quietTimer: ReturnType<typeof setTimeout> | undefined
+let maxHoldTimer: ReturnType<typeof setTimeout> | undefined
+
+function releaseHold() {
+  held = false
+  clearTimeout(quietTimer)
+  clearTimeout(maxHoldTimer)
+  quietTimer = undefined
+  maxHoldTimer = undefined
+}
+
+function extendHold() {
+  clearTimeout(quietTimer)
+  quietTimer = setTimeout(releaseHold, 140)
+}
+
+/** Marks `id` as read at once and holds it while a click's smooth scroll runs, releasing immediately on user scroll input. */
+export function readTo(id: string) {
+  useDocsReading().value = id
+  held = true
+  extendHold()
+  clearTimeout(maxHoldTimer)
+  maxHoldTimer = setTimeout(releaseHold, 1200)
+}
 
 export function markArrived(id: string) {
   const arrived = useDocsArrived()
@@ -40,23 +67,59 @@ export function useDocsScrollSpy(ids: MaybeRefOrGetter<string[]>) {
   }
 
   function schedule() {
+    if (held) return extendHold()
     if (!frame) frame = requestAnimationFrame(measure)
+  }
+
+  function onScrollEnd() {
+    if (held) releaseHold()
+  }
+
+  function onUserInput() {
+    if (held) releaseHold()
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    if (!held) return
+    if ((event.target as Element | null)?.closest('nav[aria-label="On this page"]')) return
+    releaseHold()
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (held && SCROLL_KEYS.has(event.key)) releaseHold()
   }
 
   onMounted(() => {
     window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('scrollend', onScrollEnd, { passive: true })
     window.addEventListener('resize', schedule, { passive: true })
+    window.addEventListener('wheel', onUserInput, { passive: true })
+    window.addEventListener('touchstart', onUserInput, { passive: true })
+    window.addEventListener('pointerdown', onPointerDown, { passive: true })
+    window.addEventListener('keydown', onKeyDown, { passive: true })
     measure()
     const id = decodeURIComponent(location.hash.slice(1))
-    if (id && toValue(ids).includes(id)) markArrived(id)
+    if (id && toValue(ids).includes(id)) {
+      reading.value = id
+      markArrived(id)
+    }
   })
 
-  watch(() => toValue(ids), () => nextTick(measure))
+  watch(() => toValue(ids), () => {
+    releaseHold()
+    nextTick(measure)
+  })
 
   onBeforeUnmount(() => {
     window.removeEventListener('scroll', schedule)
+    window.removeEventListener('scrollend', onScrollEnd)
     window.removeEventListener('resize', schedule)
+    window.removeEventListener('wheel', onUserInput)
+    window.removeEventListener('touchstart', onUserInput)
+    window.removeEventListener('pointerdown', onPointerDown)
+    window.removeEventListener('keydown', onKeyDown)
     if (frame) cancelAnimationFrame(frame)
+    releaseHold()
     reading.value = undefined
   })
 }
