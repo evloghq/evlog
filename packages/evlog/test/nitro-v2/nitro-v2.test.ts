@@ -77,6 +77,12 @@ describe.sequential('Nitro v2 server with evlog error handler', () => {
     expect(body).toEqual({ success: true })
   }, 15_000)
 
+  it('creates the request logger before an app plugin\'s request hook runs', async () => {
+    const { body } = await fetchJson('/request-hook-log')
+
+    expect(body).toEqual({ logInAppRequestHook: true })
+  }, 15_000)
+
   it('flushes thrown EvlogError as a serialized JSON response', async () => {
     const { status, body } = await fetchJson('/throws')
 

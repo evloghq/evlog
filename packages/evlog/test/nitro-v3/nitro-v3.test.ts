@@ -344,6 +344,12 @@ describe.sequential('Nitro v3 Server with evlog', () => {
     ]))
   })
 
+  it('creates the request logger before an app plugin\'s request hook runs', async () => {
+    const res = await server.fetch(new Request(new URL('/request-hook-log', server.url)))
+
+    expect(await res.json()).toEqual({ logInAppRequestHook: true })
+  })
+
   it('keeps a drain another plugin set with initLogger during startup', async () => {
     const res = await server.fetch(new Request(new URL('/global-drain', server.url)))
 
