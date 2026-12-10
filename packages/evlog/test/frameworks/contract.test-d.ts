@@ -92,6 +92,7 @@ type NotAFrameworkIntegration =
   | './otlp'
   | './otlp/protobuf'
   | './pipeline'
+  | './polylane'
   | './posthog'
   | './sazabi'
   | './sentry'

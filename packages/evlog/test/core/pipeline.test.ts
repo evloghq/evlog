@@ -3,6 +3,7 @@ import type { DrainContext } from '../../src/types'
 import { createDrainPipeline } from '../../src/pipeline'
 import { createHyperDXDrain } from '../../src/adapters/hyperdx'
 import { createOTLPDrain } from '../../src/adapters/otlp'
+import { createPolylaneDrain } from '../../src/adapters/polylane'
 import { createPostHogDrain } from '../../src/adapters/posthog'
 import { createSazabiDrain } from '../../src/adapters/sazabi'
 import { defineDrain, defineHttpDrain } from '../../src/shared/drain'
@@ -702,6 +703,7 @@ describe('createDrainPipeline', () => {
 
     it.each([
       ['hyperdx', () => createHyperDXDrain({ apiKey: 'k' })],
+      ['polylane', () => createPolylaneDrain({ apiKey: 'k' })],
       ['sazabi', () => createSazabiDrain({ endpoint: 'https://intake.sazabi.com/k' })],
       ['posthog logs', () => createPostHogDrain({ apiKey: 'k' })],
     ])('%s makes one request per pipeline attempt against a 503', async (_name, create) => {

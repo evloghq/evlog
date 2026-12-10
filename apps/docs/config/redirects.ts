@@ -36,6 +36,7 @@ export const v2Pages: Record<string, string> = {
   '/integrate/adapters/cloud/axiom': '/drains/axiom',
   '/integrate/adapters/cloud/better-stack': '/drains/better-stack',
   '/integrate/adapters/cloud/datadog': '/drains/datadog',
+  '/integrate/adapters/cloud/polylane': '/drains/polylane',
   '/integrate/adapters/cloud/posthog': '/drains/posthog',
   '/integrate/adapters/cloud/sazabi': '/drains/sazabi',
   '/integrate/adapters/cloud/sentry': '/drains/sentry',
