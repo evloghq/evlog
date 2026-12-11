@@ -58,7 +58,7 @@ const env = computed(() => drain.value.env.map(([key, value]) => `${key}=${value
 
 <template>
   <figure class="not-prose my-10">
-    <div class="d-block grid overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised) md:grid-cols-[12.5rem_minmax(0,1fr)]">
+    <div class="d-block grid overflow-hidden rounded-(--d-r-lg) bg-(--d-raised) md:grid-cols-[12.5rem_minmax(0,1fr)]">
       <div
         ref="list"
         role="radiogroup"

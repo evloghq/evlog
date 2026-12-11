@@ -182,9 +182,14 @@ onBeforeUnmount(() => {
 
 .emits-out {
   overflow: hidden;
-  border: 1px solid var(--d-line);
-  border-top: 0;
   border-radius: 0 0 var(--d-r-lg) var(--d-r-lg);
+  box-shadow: 0 0 0 1px var(--d-line);
+}
+
+@media (min-resolution: 2dppx) {
+  .emits-out {
+    box-shadow: 0 0 0 0.5px #26262b;
+  }
 }
 
 .emits-wait {

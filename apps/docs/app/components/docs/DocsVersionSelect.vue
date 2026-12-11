@@ -14,7 +14,7 @@ const versionOf = (item: unknown) => item as VersionItem
     :modal="false"
     :content="{ align, sideOffset: 6 }"
     :ui="{
-      content: 'z-50 min-w-36 rounded-(--d-r-lg) bg-(--ui-bg) ring-(--d-line-strong)',
+      content: 'd-float z-50 min-w-36 rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0',
       group: 'p-1',
       item: 'h-8 items-center rounded-(--d-r-md) px-2 font-mono text-[12.5px] text-muted before:rounded-(--d-r-md) data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
     }"
