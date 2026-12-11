@@ -34,6 +34,13 @@
     @apply bg-default text-default;
   }
 
+  /* Reserve the scrollbar gutter natively on `html` while keeping `html` at `overflow: visible`, so
+     modal scroll locks (`body { overflow: hidden }` with `scrollBody: false`) never shift the page
+     horizontally or unstick sticky headers, sidebars and the TOC. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   /* The page never pans sideways. Setting `clip` on `body` only (not `html`) lets modal scroll locks
      (`body { overflow: hidden }`) propagate to the viewport instead of turning `body` into a scroll
      container that unsticks sticky headers, sidebars and the TOC. */
@@ -186,41 +193,41 @@
   --d-ease-move: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-/* A code block: a lit top edge, with a brief signal glint sweeping across it on copy. */
+/* A code block: a lit top edge that softly brightens while its copy confirmation is active. */
 .d-block {
   position: relative;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  transition: border-color 280ms var(--d-ease), box-shadow 280ms var(--d-ease);
 }
 
-.d-block::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 10;
-  height: 1px;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(90deg, transparent 0%, var(--d-signal) 35%, var(--d-signal-text) 55%, transparent 100%);
-  transform: translateX(-100%);
+.d-block:has([data-copied='true']) {
+  border-color: var(--d-line-strong);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 
-.d-block[data-copied='true']::before {
-  animation: d-copy-glint 620ms var(--d-ease) both;
-}
-
-@keyframes d-copy-glint {
-  0% {
+@keyframes d-modal-in {
+  from {
     opacity: 0;
-    transform: translateX(-100%);
+    filter: blur(2px);
+    transform: translateY(-6px) scale(0.98);
   }
 
-  20% {
-    opacity: 0.95;
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@keyframes d-modal-out {
+  from {
+    opacity: 1;
+    transform: none;
   }
 
-  100% {
+  to {
     opacity: 0;
-    transform: translateX(100%);
+    transform: translateY(-3px) scale(0.99);
   }
 }
 
@@ -272,13 +279,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .d-block[data-copied='true']::before {
-    animation: none;
-  }
-
   .d-preview-card[data-state='open'],
   .d-preview-card[data-state='closed'] {
     animation: none;
+  }
+
+  @keyframes d-modal-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes d-modal-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
   }
 }
 

@@ -43,7 +43,7 @@ useSeoMeta({
 </script>
 
 <template>
-  <UApp :locale>
+  <UApp :locale :scroll-body="false">
     <NuxtLoadingIndicator :height="1" color="var(--ui-text-highlighted)" />
 
     <template v-if="isLanding">
