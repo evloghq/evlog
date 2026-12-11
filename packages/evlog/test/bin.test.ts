@@ -7,6 +7,8 @@ import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const bin = fileURLToPath(new URL('../bin/evlog.mjs', import.meta.url))
+const manifest = fileURLToPath(new URL('../package.json', import.meta.url))
+const { version: cliVersion } = JSON.parse(await readFile(new URL('../../cli/package.json', import.meta.url), 'utf8')) as { version: string }
 const run = promisify(execFile)
 
 /* These runs reach the real CLI: with telemetry on it writes its state in the contributor's home. */
@@ -23,10 +25,11 @@ afterEach(async () => {
 async function isolated(): Promise<{ dir: string, log: string, shim: string, env: NodeJS.ProcessEnv, calls: () => Promise<string> }> {
   const dir = await mkdtemp(join(tmpdir(), 'evlog-bin-'))
   tempDirs.push(dir)
-  const shim = join(dir, 'evlog.mjs')
+  const shim = join(dir, 'bin', 'evlog.mjs')
   await cp(bin, shim)
+  await cp(manifest, join(dir, 'package.json'))
   const log = join(dir, 'calls.log')
-  for (const name of ['npx', 'pnpm', 'bunx']) {
+  for (const name of ['npx', 'pnpm', 'bunx', 'yarn']) {
     const fake = join(dir, name)
     await writeFile(fake, `#!/bin/sh\nprintf '%s\\n' "${name} $*" >> "${log}"\nexit 3\n`)
     await chmod(fake, 0o755)
@@ -61,24 +64,25 @@ describe('evlog bin', () => {
     expect(stdout.trim()).toMatch(/^\d+\.\d+\.\d+/)
   })
 
-  it('fetches @evlog/cli with npx when it is not installed', async () => {
+  it('pins the @evlog/cli version released with this evlog', async () => {
+    const { cliVersion: pinned } = JSON.parse(await readFile(manifest, 'utf8')) as { cliVersion: string }
+    expect(pinned).toBe(cliVersion)
+  })
+
+  it.each([
+    ['npm/10.0.0 node/v22.0.0', 'npx --yes'],
+    ['pnpm/10.0.0 npm/? node/v22.0.0', 'pnpm dlx'],
+    ['bun/1.3.0 npm/? node/v24.3.0', 'bunx'],
+    ['yarn/4.9.0 npm/? node/v22.0.0', 'yarn dlx'],
+  ])('fetches the pinned @evlog/cli with the package manager that launched it (%s)', async (agent, command) => {
     const { shim, env, calls } = await isolated()
     const result = await run(process.execPath, [shim, 'map', '--json'], {
       cwd: tmpdir(),
-      env: { ...env, npm_config_user_agent: 'npm/10.0.0 node/v22.0.0' },
+      env: { ...env, npm_config_user_agent: agent },
     }).catch((error: { code: number, stderr: string }) => error)
     expect(result.code).toBe(3)
     expect(result.stderr).toContain('@evlog/cli is not installed')
-    expect(await calls()).toBe('npx --yes @evlog/cli map --json')
-  })
-
-  it('uses the package manager that launched it', async () => {
-    const { shim, env, calls } = await isolated()
-    await run(process.execPath, [shim, 'doctor'], {
-      cwd: tmpdir(),
-      env: { ...env, npm_config_user_agent: 'pnpm/10.0.0 npm/? node/v22.0.0' },
-    }).catch(() => undefined)
-    expect(await calls()).toBe('pnpm dlx @evlog/cli doctor')
+    expect(await calls()).toBe(`${command} @evlog/cli@${cliVersion} map --json`)
   })
 
   it('runs the @evlog/cli of the node_modules/.bin that launched it', async () => {
@@ -116,7 +120,7 @@ describe('evlog bin', () => {
       env: { ...env, npm_config_user_agent: 'pnpm/11.28.3 npm/? node/v24.21.0' },
     }).catch((error: { code: number, stderr: string }) => error)
     expect(result.code).toBe(1)
-    expect(result.stderr).toContain('npx --yes @evlog/cli')
-    expect(await calls()).toBe('pnpm dlx @evlog/cli map --json')
+    expect(result.stderr).toContain(`npx --yes @evlog/cli@${cliVersion} <command>`)
+    expect(await calls()).toBe(`pnpm dlx @evlog/cli@${cliVersion} map --json`)
   })
 })

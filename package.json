@@ -48,7 +48,7 @@
     "typecheck": "turbo run typecheck",
     "automd": "npx automd --config .github/automd.json",
     "changeset": "changeset",
-    "version": "for attempt in 1 2 3; do changeset version && exit 0; sleep 30; done; exit 1",
+    "version": "for attempt in 1 2 3; do changeset version && exec node scripts/sync-cli-version.mjs; sleep 30; done; exit 1",
     "release": "turbo run build --filter='./packages/*' && changeset publish"
   },
   "devDependencies": {
