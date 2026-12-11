@@ -46,7 +46,7 @@ const version = computed(() => [current.value?.label, current.value?.badge].filt
 </script>
 
 <template>
-  <UApp>
+  <UApp :scroll-body="false">
     <DocsShell>
       <div class="mx-auto max-w-[44rem] px-6 pt-20 pb-24 lg:pt-28">
         <p class="font-mono text-[13px] text-dimmed">

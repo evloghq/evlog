@@ -30,12 +30,18 @@ export default defineAppConfig({
     },
     modal: {
       variants: {
-        overlay: { true: { overlay: 'bg-black/60' } },
+        overlay: { true: { overlay: 'bg-black/60 backdrop-blur-[2px]' } },
+        transition: {
+          true: {
+            overlay: 'data-[state=open]:animate-[fade-in_150ms_cubic-bezier(0.23,1,0.32,1)] data-[state=closed]:animate-[fade-out_110ms_ease-out]',
+            content: 'data-[state=open]:animate-[d-modal-in_180ms_cubic-bezier(0.23,1,0.32,1)] data-[state=closed]:animate-[d-modal-out_120ms_ease-out]',
+          },
+        },
       },
     },
     contentSearch: {
       slots: {
-        modal: 'rounded-(--d-r-lg) divide-(--d-line) ring-(--d-line-strong) sm:max-w-2xl',
+        modal: 'rounded-(--d-r-lg) divide-(--d-line) ring-(--d-line-strong) shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_24px_60px_-16px_rgb(0_0_0/0.85)] sm:max-w-2xl',
       },
     },
     commandPalette: {
