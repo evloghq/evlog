@@ -276,9 +276,10 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
 
 /**
  * The event as the issue's `evlog` context, without the fields the issue
- * carries elsewhere. `error.stack` is left out because the issue's frames show
- * it, and `type` becomes `eventType` because Sentry reserves `type` in every
- * context, or `evlogType` when the event already has an `eventType` field.
+ * carries elsewhere. `error` goes through its own `toJSON` when it has one, as
+ * in the log, and its `stack` is left out because the issue's frames show it.
+ * `type` becomes `eventType` because Sentry reserves `type` in every context,
+ * or `evlogType` when the event already has an `eventType` field.
  */
 function issueContext(event: WideEvent): Record<string, unknown> {
   const { timestamp, level, service, environment, version, traceId, spanId, parentSpanId, type, error, ...fields } = event
@@ -291,7 +292,10 @@ function issueContext(event: WideEvent): Record<string, unknown> {
 
 function withoutStack(error: unknown): unknown {
   if (typeof error !== 'object' || error === null) return error
-  const { stack: _stack, ...rest } = error as Record<string, unknown>
+  const { toJSON } = error as { toJSON?: unknown }
+  const serialized: unknown = typeof toJSON === 'function' ? toJSON.call(error) : error
+  if (typeof serialized !== 'object' || serialized === null) return serialized
+  const { stack: _stack, ...rest } = serialized as Record<string, unknown>
   return rest
 }
 
@@ -544,8 +548,9 @@ export async function sendToSentry(event: WideEvent, config: SentryConfig): Prom
  * Send a batch of events to Sentry as structured logs via the Envelope endpoint.
  * With `issues`, `error` and `fatal` events without a 4xx status are also sent
  * as error events, one request at a time after the logs. Only a failed log
- * request rejects: issues are best-effort. An issue Sentry rejects (such as a
- * `400`) is skipped; a transient failure stops the remaining issues of the batch.
+ * request rejects: issues are best-effort. An issue that cannot be serialized,
+ * or that Sentry rejects (such as a `400`), is skipped; a transient failure
+ * stops the remaining issues of the batch.
  *
  * Honours `X-Sentry-Rate-Limits` and `Retry-After` per data category, like the
  * official SDKs. While logs are limited, it rejects with a `DrainDeliveryError`
@@ -582,8 +587,15 @@ export async function sendBatchToSentry(events: WideEvent[], config: SentryConfi
       warnIssuesRateLimited(config.dsn, issues.length - index)
       return
     }
+    let request: HttpDrainRequest
     try {
-      await sendEnvelope(encodeSentryErrorEventRequest(toSentryErrorEvent(event, config), config), config, 'error')
+      request = encodeSentryErrorEventRequest(toSentryErrorEvent(event, config), config)
+    } catch (error) {
+      console.error('[evlog/sentry] Could not serialize an issue, skipped it:', error)
+      continue
+    }
+    try {
+      await sendEnvelope(request, config, 'error')
     } catch (error) {
       if (rateLimitRemaining(config.dsn, 'error') > 0) continue
       if (error instanceof DrainDeliveryError && !error.retryable) {

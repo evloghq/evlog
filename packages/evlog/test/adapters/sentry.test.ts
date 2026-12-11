@@ -481,6 +481,19 @@ describe('sentry adapter', () => {
       expect(result.exception.values[0]?.stacktrace?.frames).toHaveLength(1)
     })
 
+    it('shows an error through its own toJSON, as the log does', () => {
+      class PaymentError extends Error {
+        cardNumber = '4242424242424242'
+        override name = 'PaymentError'
+        toJSON() {
+          return { name: this.name, message: this.message, stack: this.stack }
+        }
+      }
+      const result = toSentryErrorEvent(makeWideEvent({ level: 'error', error: new PaymentError('Card declined') }), { dsn })
+
+      expect(result.contexts.evlog).toEqual({ error: { name: 'PaymentError', message: 'Card declined' } })
+    })
+
     it('keeps an eventType field the event already carries', () => {
       const result = toSentryErrorEvent(makeWideEvent({
         level: 'error',
@@ -636,6 +649,26 @@ describe('sentry adapter', () => {
 
       expect(envelopes().map(e => e.item.type)).toEqual(['log', 'event', 'event', 'event'])
       expect(consoleSpy).toHaveBeenCalledWith('[evlog/sentry] Sentry rejected an issue:', expect.any(DrainDeliveryError))
+    })
+
+    it('skips an issue it cannot serialize and sends the next one', async () => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const cart = { status: 'paid' }
+      Object.defineProperty(cart, 'toJSON', {
+        value() {
+          throw new Error('bad')
+        },
+      })
+
+      await sendBatchToSentry([
+        makeWideEvent({ level: 'error', cart, error: { name: 'Error', message: 'first' } }),
+        makeWideEvent({ level: 'error', error: { name: 'Error', message: 'second' } }),
+      ], { dsn, issues: true })
+
+      const [logs, ...issues] = envelopes()
+      expect(logs?.payload.items).toHaveLength(2)
+      expect(issues.map(e => e.payload.exception.values[0].value)).toEqual(['second'])
+      expect(consoleSpy).toHaveBeenCalledWith('[evlog/sentry] Could not serialize an issue, skipped it:', expect.any(Error))
     })
 
     it('reads issues from the drain config', async () => {
