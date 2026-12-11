@@ -17,7 +17,7 @@ afterEach(async () => {
   await Promise.all(directories.splice(0).map(path => rm(path, { recursive: true, force: true })))
 })
 
-// GitHub as gh-signed-commit sees it: the three requests it makes, answered from a bare repository.
+// GitHub as gh-signed-commit sees it: a ref lookup over REST or GraphQL, then the commit mutation, answered from a bare repository.
 const FAKE_GITHUB = `
 import { execFileSync } from 'node:child_process'
 const repo = process.env.FAKE_GITHUB_REPO
@@ -41,7 +41,14 @@ globalThis.fetch = async (url, init = {}) => {
     catch { return json(404, {}) }
   }
   if (pathname !== '/graphql') return json(500, {})
-  const { input } = JSON.parse(init.body).variables
+  const { query, variables } = JSON.parse(init.body)
+  if (query.startsWith('query ResolveBranch')) {
+    const target = name => { try { return { target: { oid: git(['rev-parse', '--verify', name], { stdio: 'pipe' }) } } } catch { return null } }
+    interlope(variables.branch, 'read')
+    const base = variables.base ? { base: target(variables.base) } : { defaultBranchRef: { name: 'main', ...target('refs/heads/main') } }
+    return json(200, { data: { repository: { branch: target(variables.branch), ...base } } })
+  }
+  const { input } = variables
   const name = 'refs/heads/' + input.branch.branchName
   interlope(name, 'commit')
   if (git(['rev-parse', name]) !== input.expectedHeadOid) return json(200, { errors: [{ message: 'stale head' }] })

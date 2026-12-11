@@ -68,6 +68,10 @@ async function github(gh: GitHubCommand, command: string, input: Omit<Parameters
   return result.stdout
 }
 
+function movedWhilePushing(branch: string, sha: string, landedOn: string, parent: string) {
+  return eviErrors.GIT_PUSH_REFUSED({ message: `${branch} on GitHub moved while this push ran: ${sha.slice(0, 8)} landed on ${landedOn.slice(0, 8)} instead of ${parent.slice(0, 8)}. The push stopped there without moving the local branch onto it. Check the branch on GitHub before pushing again.` })
+}
+
 function shas(output: string): string[] {
   return output.split('\n').map(line => line.trim()).filter(line => SHA.test(line))
 }
@@ -317,13 +321,15 @@ export async function pushSignedBranch(sandbox: GitSandbox, gh: GitHubCommand, {
       const parent = (await git(sandbox, worktree, 'rev-parse HEAD')).trim()
       const result = await gh({ command: args.map(shellQuote).join(' '), description: `Publish ${sha.slice(0, 8)} on ${branch} as a signed commit`, workingDirectory: worktree })
       if (result.exitCode !== 0) {
+        // A commit built on a head another writer moved fails gh-signed-commit's tree check, after it fetched that commit into FETCH_HEAD.
+        const fetched = await sandbox.run({ command: `git -C ${worktree} rev-parse FETCH_HEAD FETCH_HEAD^` })
+        const [landed, landedOn] = fetched.exitCode === 0 ? shas(String(fetched.stdout ?? '')) : []
+        if (landed !== undefined && landedOn !== undefined && landed !== parent && landedOn !== parent) throw movedWhilePushing(branch, sha, landedOn, parent)
         throw eviErrors.GIT_COMMAND_FAILED({ command: 'gh-signed-commit', exitCode: result.exitCode, message: `gh-signed-commit exited ${result.exitCode}: ${runOutput(result)}. ${index} of ${order.length} commits reached GitHub before this one, which may have landed too. The local branch was not moved onto what reached GitHub; git__push again takes it over and publishes the rest.` })
       }
       // gh-signed-commit builds on whatever head it reads from GitHub, so a commit another writer landed first sits underneath.
       const landedOn = (await git(sandbox, worktree, 'rev-parse HEAD^')).trim()
-      if (landedOn !== parent) {
-        throw eviErrors.GIT_PUSH_REFUSED({ message: `${branch} on GitHub moved while this push ran: ${sha.slice(0, 8)} landed on ${landedOn.slice(0, 8)} instead of ${parent.slice(0, 8)}. The push stopped there without moving the local branch onto it. Check the branch on GitHub before pushing again.` })
-      }
+      if (landedOn !== parent) throw movedWhilePushing(branch, sha, landedOn, parent)
     }
     const pushed = (await git(sandbox, worktree, 'rev-parse HEAD')).trim()
     const [pushedTree, localTree] = await Promise.all([git(sandbox, dir, `rev-parse ${pushed}^{tree}`), git(sandbox, dir, `rev-parse ${head}^{tree}`)])
