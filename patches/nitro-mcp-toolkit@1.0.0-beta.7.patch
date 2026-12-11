@@ -1,0 +1,26 @@
+diff --git a/dist/_chunks/handler.mjs b/dist/_chunks/handler.mjs
+index 93e73bfbc444bae25477ae5b10ab6ac565a03249..4c84c4c37d0fd5727e0e0d44eef7dde300326622 100644
+--- a/dist/_chunks/handler.mjs
++++ b/dist/_chunks/handler.mjs
+@@ -1653,7 +1653,7 @@ function serveWithEngine(engine, options, plugins) {
+ 		return onClose(response, () => end(fields));
+ 	} : messaged;
+ 	const fetch = (request, context) => run(explainMissingNode(new H3Event(request, context)));
+-	const serve = (event) => isNodeEvent(event) ? serveNodeEvent(event, fetch) : run(explainMissingNode(event));
++	const serve = (event) => isNodeEvent(event) ? serveNodeEvent(event, fetch) : fetch(event.req, event.context);
+ 	return Object.assign(serve, {
+ 		...oauth ? { oauth } : {},
+ 		fetch,
+diff --git a/dist/_chunks/node-event.mjs b/dist/_chunks/node-event.mjs
+index 97bbc8f837c327ca31709b3d12d92884f57e4ac4..12a1b55e994b83cec682ebaa84d500cc33993fda 100644
+--- a/dist/_chunks/node-event.mjs
++++ b/dist/_chunks/node-event.mjs
+@@ -7,7 +7,7 @@ const PAYLOAD_METHODS = /* @__PURE__ */ new Set([
+ ]);
+ const RAW_BODY = Symbol.for("h3RawBody");
+ function isNodeEvent(event) {
+-	return "node" in event && typeof event.node === "object" && event.node !== null;
++	return "node" in event && typeof event.node === "object" && event.node !== null && typeof event.node.res?.once === "function";
+ }
+ const encoder = new TextEncoder();
+ function bytesOf(chunk) {
