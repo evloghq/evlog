@@ -136,6 +136,8 @@ export default defineNuxtConfig({
     name: 'evlog MCP',
     // `/mcp/deeplink` and `/mcp/badge.svg`, which the MCP page links to.
     install: true,
+    // Expose the published repo-root Agent Skills over SEP-2640 `skill://` resources.
+    skills: ['../../skills'],
   },
 
   // Markdown for agents: content negotiation on every page, `/raw/**`, the `llms.txt` bridge, `sitemap.md`,
