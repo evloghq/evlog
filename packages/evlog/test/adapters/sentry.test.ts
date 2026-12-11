@@ -494,6 +494,17 @@ describe('sentry adapter', () => {
       expect(result.contexts.evlog).toEqual({ error: { name: 'PaymentError', message: 'Card declined' } })
     })
 
+    it('keeps an array an error toJSON returns', () => {
+      class DeclineError extends Error {
+        toJSON() {
+          return [{ code: 'DECLINED' }]
+        }
+      }
+      const result = toSentryErrorEvent(makeWideEvent({ level: 'error', error: new DeclineError('Card declined') }), { dsn })
+
+      expect(result.contexts.evlog).toEqual({ error: [{ code: 'DECLINED' }] })
+    })
+
     it('keeps an eventType field the event already carries', () => {
       const result = toSentryErrorEvent(makeWideEvent({
         level: 'error',
@@ -502,6 +513,17 @@ describe('sentry adapter', () => {
       }), { dsn })
 
       expect(result.contexts.evlog).toEqual({ eventType: 'invoice.paid', evlogType: 'webhook' })
+    })
+
+    it('keeps eventType and evlogType fields the event already carries', () => {
+      const result = toSentryErrorEvent(makeWideEvent({
+        level: 'error',
+        type: 'webhook',
+        eventType: 'invoice.paid',
+        evlogType: 'billing',
+      }), { dsn })
+
+      expect(result.contexts.evlog).toEqual({ eventType: 'invoice.paid', evlogType: 'billing', _evlogType: 'webhook' })
     })
 
     it('sends only the log envelope when issues are off', async () => {

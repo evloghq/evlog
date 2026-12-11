@@ -279,22 +279,30 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
  * carries elsewhere. `error` goes through its own `toJSON` when it has one, as
  * in the log, and its `stack` is left out because the issue's frames show it.
  * `type` becomes `eventType` because Sentry reserves `type` in every context,
- * or `evlogType` when the event already has an `eventType` field.
+ * or the first free key of `evlogType`, `_evlogType`, ... when the event
+ * already has an `eventType` field.
  */
 function issueContext(event: WideEvent): Record<string, unknown> {
   const { timestamp, level, service, environment, version, traceId, spanId, parentSpanId, type, error, ...fields } = event
   return {
     ...fields,
-    ...(type === undefined ? {} : 'eventType' in fields ? { evlogType: type } : { eventType: type }),
+    ...(type === undefined ? {} : { [typeKey(fields)]: type }),
     ...(error === undefined ? {} : { error: withoutStack(error) }),
   }
+}
+
+function typeKey(fields: Record<string, unknown>): string {
+  if (!('eventType' in fields)) return 'eventType'
+  let key = 'evlogType'
+  while (key in fields) key = `_${key}`
+  return key
 }
 
 function withoutStack(error: unknown): unknown {
   if (typeof error !== 'object' || error === null) return error
   const { toJSON } = error as { toJSON?: unknown }
   const serialized: unknown = typeof toJSON === 'function' ? toJSON.call(error) : error
-  if (typeof serialized !== 'object' || serialized === null) return serialized
+  if (typeof serialized !== 'object' || serialized === null || Array.isArray(serialized)) return serialized
   const { stack: _stack, ...rest } = serialized as Record<string, unknown>
   return rest
 }
