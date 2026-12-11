@@ -1,9 +1,4 @@
-import type { H3Event } from 'h3'
-
-/** Set by the Vercel Functions runtime; `waitUntil()` from `@vercel/functions` reads the same one. */
-const VERCEL_REQUEST_CONTEXT = Symbol.for('@vercel/request-context')
-
-type VercelRequestContext = { waitUntil?: (promise: Promise<unknown>) => void }
+import { $fetch } from 'ofetch'
 
 /**
  * Fire a PostHog custom event from the server without holding the response.
@@ -15,11 +10,11 @@ type VercelRequestContext = { waitUntil?: (promise: Promise<unknown>) => void }
  * @param name Event name, e.g. `mcp_tool_called`
  * @param properties Event properties; sent anonymously, no person profile
  */
-export function captureServerEvent(event: H3Event, name: string, properties: Record<string, unknown>): void {
+export function captureServerEvent(event: { waitUntil: (promise: Promise<unknown>) => void }, name: string, properties: Record<string, unknown>): void {
   const key = useRuntimeConfig().public.posthogKey
   if (!key) return
 
-  const delivery = $fetch('https://eu.i.posthog.com/batch/', {
+  event.waitUntil($fetch('https://eu.i.posthog.com/batch/', {
     method: 'POST',
     timeout: 2000,
     body: {
@@ -35,10 +30,5 @@ export function captureServerEvent(event: H3Event, name: string, properties: Rec
     },
   }).catch((error) => {
     console.error('[posthog] server capture failed', error)
-  })
-
-  // Nitro's Vercel preset leaves `event.waitUntil` unbound to the platform, so the runtime's own comes first.
-  const vercel = (globalThis as { [VERCEL_REQUEST_CONTEXT]?: { get?: () => VercelRequestContext | undefined } })[VERCEL_REQUEST_CONTEXT]?.get?.()
-  if (vercel?.waitUntil) vercel.waitUntil(delivery)
-  else event.waitUntil(delivery)
+  }))
 }

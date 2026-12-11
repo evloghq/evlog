@@ -220,8 +220,8 @@ export default defineNuxtModule<DocsOptions>({
         '/.well-known/skills': { isr: true },
         '/.well-known/skills/**': { isr: true },
         // Per-commit artifacts hydrating the client-side search database.
-        '/api/content/blob/*/manifest.json': { isr: true }, // Immutable since SHA-pinned
-        '/api/content/blob/*/snapshot/*': { isr: true }, // Immutable since SHA-pinned
+        '/api/content/blob/:sha/manifest.json': { isr: true }, // Immutable since SHA-pinned
+        '/api/content/blob/:sha/snapshot/**': { isr: true }, // Immutable since SHA-pinned
       }
 
       if (existsSync(contentPath)) {

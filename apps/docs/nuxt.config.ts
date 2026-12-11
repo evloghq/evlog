@@ -134,8 +134,8 @@ export default defineNuxtConfig({
 
   mcp: {
     name: 'evlog MCP',
-    // A browser opening /mcp lands on the page that explains how to connect.
-    browserRedirect: '/reference/mcp',
+    // `/mcp/deeplink` and `/mcp/badge.svg`, which the MCP page links to.
+    install: true,
   },
 
   // Markdown for agents: content negotiation on every page, `/raw/**`, the `llms.txt` bridge, `sitemap.md`,
@@ -194,9 +194,7 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    externals: { inline: ['comark/'] },
-    // MCP tool handlers reach the request through `useEvent()`.
-    experimental: { asyncContext: true },
+    noExternals: ['comark/'],
   },
 
   experimental: {

@@ -1,0 +1,27 @@
+diff --git a/dist/runtime/server/error.js b/dist/runtime/server/error.js
+index 3e8a637e65dd9a5a34f506a0dae78f5338951ffb..0edcb53423e1c1fdb24179145c2151c6513bb562 100644
+--- a/dist/runtime/server/error.js
++++ b/dist/runtime/server/error.js
+@@ -1,12 +1,21 @@
+ import { defineErrorHandler } from "nitro";
++import { getRouteRules } from "nitro/app";
+ import { getRequestHeader } from "nuxt/server";
+ import { getAgentSiteUrl, useAgentDiscoveryConfig } from "./utils/agent-discovery.js";
+ import { getRequestPath } from "./utils/server.js";
+-import { errorMarkdown, prefersMarkdownError, MARKDOWN_VARY } from "../shared/negotiation.js";
++import { errorMarkdown, isRawPath, normalizePathname, prefersMarkdownError, MARKDOWN_VARY } from "../shared/negotiation.js";
+ export default defineErrorHandler(async (error, httpEvent, { defaultHandler }) => {
+   const event = httpEvent;
+   const config = useAgentDiscoveryConfig(event);
+   const path = getRequestPath(event);
++  // A cached route (isr, swr, cache) keys its cache on the path alone, so its error page must be the same for
++  // every client. Nuxt renders its HTML one; agents asking for markdown are redirected to the raw twin before this.
++  const pathname = normalizePathname(path);
++  const { routeRules: rules } = getRouteRules(event.req.method, pathname);
++  if (!pathname.endsWith(".md") && !isRawPath(config, pathname) && (rules.isr || rules.swr || rules.cache)) {
++    event.req.headers.set("accept", "text/html");
++    return;
++  }
+   if (!prefersMarkdownError(config, {
+     method: event.req.method,
+     path,
