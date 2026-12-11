@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/evloghq/evlog/main/assets/evlog-banner.gif" width="100%" alt="evlog — Digging through logs is not observability. It's hope" />
+  <img src="https://raw.githubusercontent.com/evloghq/evlog/main/assets/evlog-banner.gif" width="100%" alt="evlog. Digging through logs is not observability. It's hope" />
 </p>
 
 # @evlog/telemetry
@@ -21,11 +21,11 @@ Ship usage insight without shipping an analytics SDK: wrap your [citty](https://
 
 | Problem | How this package solves it |
 | --- | --- |
-| Per-command analytics boilerplate | `withTelemetry()` walks your citty tree — one event per `run` handler |
+| Per-command analytics boilerplate | `withTelemetry()` walks your citty tree, one event per `run` handler |
 | Leaking paths, tokens, or raw `argv` | Privacy by shape: booleans/numbers captured, strings presence-only unless allowlisted |
 | Short-lived CI runs losing data | Disk-buffered NDJSON outbox; `run()` POSTs after 15 minutes (60 in CI) or 20 queued events |
 | Disclosure drift | `generateDisclosure()` derives markdown + JSON from your runtime config |
-| Ingestion endpoint | `parseIngestBody()` validates POST bodies server-side — tool allowlist, envelope checks, custom key filter |
+| Ingestion endpoint | `parseIngestBody()` validates POST bodies server-side: tool allowlist, envelope checks, custom key filter |
 | Telemetry breaking the host tool | Never throws, never blocks exit; `flush()` hard-capped at 500ms |
 
 Opt-out is first-class: `DO_NOT_TRACK=1` (or `true`, `yes`, `on`), `EVLOG_TELEMETRY=0` (or `false`, `no`, `off`), or a persisted `telemetry disable` that purges undelivered data.

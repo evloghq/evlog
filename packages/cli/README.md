@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/evloghq/evlog/main/assets/evlog-banner.gif" width="100%" alt="evlog — Digging through logs is not observability. It's hope" />
+  <img src="https://raw.githubusercontent.com/evloghq/evlog/main/assets/evlog-banner.gif" width="100%" alt="evlog. Digging through logs is not observability. It's hope" />
 </p>
 
 # @evlog/cli
@@ -40,7 +40,7 @@ pnpm evlog map
 | Command | What it does |
 | --- | --- |
 | `evlog init` | Interactive setup: install, register the framework integration, wire a drain |
-| `evlog init --yes` | Non-interactive — defaults for everything (also implied by `--json`, no TTY, or `CI`) |
+| `evlog init --yes` | Non-interactive: defaults for everything (also implied by `--json`, no TTY, or `CI`) |
 | `evlog init --drain <id>` | Development drain: `fs` (default) or `none` |
 | `evlog init --prod-drain <a,b>` | `axiom`, `otlp`, `posthog`, `sentry`, `better-stack`, `datadog`, `hyperdx`, `sazabi`, `polylane`, `loki`, `clickhouse`. Several fan out. |
 | `evlog init --extras <a,b>` | `enrichers`, `pipeline`, `sampling`, `error-catalog`, `audit-catalog`, `ai`, `better-auth`, `vite` |
@@ -53,10 +53,10 @@ pnpm evlog map
 | `evlog agents --skills <a,b>` | Install only these skills (default: every published one) |
 | `evlog agents --no-skills` | Still write `AGENTS.md`; skip only the skills, so nothing is spawned |
 | `evlog agents --local` | Install the skills into this project instead of for every project (default: global) |
-| `evlog agents --source <url>` | Where the skills are published — a plain http(s) origin (default: `https://www.evlog.dev`) |
+| `evlog agents --source <url>` | Where the skills are published, a plain http(s) origin (default: `https://www.evlog.dev`) |
 | `evlog agents --dry-run` | Print the plan without touching a file or spawning anything |
 | `evlog agents --yes` | Apply without confirming (also implied by `--json`, no TTY, or `CI`) |
-| `evlog map` | Static observability score for the current app — Lighthouse for wide events |
+| `evlog map` | Static observability score for the current app, Lighthouse for wide events |
 | `evlog map <route-or-file>` | Explain one entry point: why it was scanned, each verdict, the shape it could take |
 | `evlog map --all` | Every entry point as a check matrix, grouped by directory |
 | `evlog map --framework <name>` | Override framework detection (`nuxt`, `nitro`, `next`, `tanstack-start`, `hono`, `express`, `fastify`) |
