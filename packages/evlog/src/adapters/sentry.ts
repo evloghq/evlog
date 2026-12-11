@@ -118,6 +118,7 @@ function parseSentryDsn(dsn: string): SentryDsnParts {
   }
 }
 
+// @upstream npm:@sentry/core packages/core/src/api.ts#getEnvelopeEndpointWithUrlEncodedAuth
 function getSentryEnvelopeUrl(dsn: string): { url: string, authHeader: string } {
   const { publicKey, secretKey, projectId, origin, basePath } = parseSentryDsn(dsn)
   const url = `${origin}${basePath}/api/${projectId}/envelope/`
@@ -322,6 +323,8 @@ export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): Sent
   }
 }
 
+// @upstream npm:@sentry/core packages/core/src/logs/envelope.ts#createLogEnvelope
+// @upstream npm:@sentry/core packages/core/src/logs/envelope.ts#createLogContainerEnvelopeItem
 const SENTRY_LOG_ITEM_PREFIX = '{"version":2,"items":['
 const SENTRY_LOG_ITEM_SUFFIX = ']}'
 
@@ -410,6 +413,7 @@ function encodeSentryRequest(logs: string[], config: SentryConfig): HttpDrainReq
 /**
  * Sentry caps a log envelope at 100 logs, and Relay rejects a log item whose
  * payload exceeds 1 MiB: larger batches are split into several envelopes.
+ * @upstream npm:@sentry/core packages/core/src/logs/internal.ts#MAX_LOG_BUFFER_SIZE
  */
 const SENTRY_MAX_LOGS_PER_ENVELOPE = 100
 const SENTRY_MAX_LOG_ITEM_BYTES = 1024 * 1024
@@ -420,6 +424,8 @@ const SENTRY_MAX_LOG_ITEM_BYTES = 1024 * 1024
  * `@sentry/core` (`packages/core/src/utils/ratelimit.ts`): an envelope for a
  * limited category is not sent, because Sentry would drop it.
  * @see https://develop.sentry.dev/sdk/expected-features/rate-limiting/
+ * @upstream npm:@sentry/core packages/core/src/utils/ratelimit.ts#updateRateLimits
+ * @upstream https://develop.sentry.dev/sdk/expected-features/rate-limiting/ "may appear in any response, regardless of status code"
  */
 const rateLimits = new Map<string, Record<string, number>>()
 const warnedIssueLimitUntil = new Map<string, number>()

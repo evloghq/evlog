@@ -125,6 +125,7 @@ function writeKeyValue(writer: ProtoWriter, entry: { key: string, value: OtlpAtt
 }
 
 // Field numbers follow opentelemetry/proto/logs/v1/logs.proto.
+// @upstream npm:@opentelemetry/exporter-logs-otlp-http experimental/packages/otlp-transformer/src/logs/protobuf/logs-serializer.ts#serializeLogRecord
 function writeLogRecord(writer: ProtoWriter, record: OTLPLogRecord): void {
   writer.fixed64(1, BigInt(record.timeUnixNano))
   writer.tag(2, WIRE_VARINT)

@@ -108,6 +108,7 @@ const evlogPlugin: FastifyPluginCallback<EvlogFastifyOptions> = (fastify, option
  *   },
  * })
  * ```
+ * @upstream npm:fastify-plugin index.js#plugin
  */
 export const evlog = Object.assign(evlogPlugin, {
   [Symbol.for('skip-override')]: true,

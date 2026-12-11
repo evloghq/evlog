@@ -24,6 +24,7 @@ export interface DefaultBetterAuthSession {
  * Headers are typed as `Headers` (not a wider union) so a real Better Auth
  * instance is assignable. Record-style headers are normalized internally
  * before being passed to `auth.api.getSession`.
+ * @upstream npm:better-auth packages/better-auth/src/api/routes/session.ts#getSession
  */
 export interface BetterAuthInstance<TSession extends BetterAuthSession = BetterAuthSession> {
   api: {

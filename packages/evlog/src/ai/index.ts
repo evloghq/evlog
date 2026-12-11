@@ -412,6 +412,7 @@ function addUsage(
  * When using `gateway('google/gemini-3-flash')`, the model object has
  * `provider: 'gateway'` and `modelId: 'google/gemini-3-flash'`.
  * This extracts the real provider and model name from the modelId.
+ * @upstream npm:@ai-sdk/gateway packages/gateway/src/gateway-language-model.ts#GatewayLanguageModel.provider
  */
 function resolveProviderAndModel(provider: string, modelId: string): { provider: string, model: string } {
   if (provider !== 'gateway' || !modelId.includes('/')) {

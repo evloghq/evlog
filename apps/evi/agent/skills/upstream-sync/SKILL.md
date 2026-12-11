@@ -11,6 +11,7 @@ The frameworks this app runs on move independently: eve and its satellites (@age
 
 - Installed versions: `apps/evi/package.json`.
 - Latest published versions: `npm view <pkg> version` from the sandbox, or the npm registry page, for `eve`, `@agent-browser/eve`, `@github-tools/eve-extension`, `@vercel/connect`.
+- Code that follows them: `pnpm upstream --json` in `/workspace/repo` reports each `@upstream` marker on `eve` or `@vercel/connect` whose upstream declaration changed between the installed version and the latest release. Read those diffs first: a type change surfaces in typecheck, a shape evlog copied or parses from `unknown` only surfaces here.
 - Release notes: GitHub releases on `vercel/eve`, `vercel-labs/agent-browser`, `vercel-labs/github-tools`, and the `packages/connect` changelog in `vercel/vercel`. For behavior changes, `eve.dev/docs` and the installed `node_modules/eve/docs`.
 
 ## 2. Map onto this repo
