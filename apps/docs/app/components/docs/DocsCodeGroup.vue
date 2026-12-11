@@ -70,32 +70,10 @@ const source = () => {
   const node = tabs.value[active.value]?.node
   return String(node?.props?.code ?? panel.value?.querySelector('pre')?.textContent ?? '')
 }
-
-const block = useTemplateRef('block')
-const glint = ref(false)
-let glintTimer: ReturnType<typeof setTimeout> | undefined
-
-function onCopied() {
-  glint.value = false
-  clearTimeout(glintTimer)
-  nextTick(() => {
-    void block.value?.offsetWidth
-    glint.value = true
-    glintTimer = setTimeout(() => {
-      glint.value = false
-    }, 660)
-  })
-}
-
-onBeforeUnmount(() => clearTimeout(glintTimer))
 </script>
 
 <template>
-  <div
-    ref="block"
-    class="d-block my-7 overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised)"
-    :data-copied="glint || undefined"
-  >
+  <div class="d-block my-7 overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised)">
     <div class="flex h-10 items-center justify-between gap-2 border-b border-(--d-line) pr-1.5 pl-1.5">
       <div
         ref="list"
@@ -123,7 +101,7 @@ onBeforeUnmount(() => clearTimeout(glintTimer))
           <DocsFilename :name="tab.label" />
         </button>
       </div>
-      <DocsCopyButton :source @copied="onCopied" />
+      <DocsCopyButton :source />
     </div>
 
     <div

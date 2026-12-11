@@ -169,11 +169,12 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
   height: 20px;
   margin-left: 6px;
   opacity: 0;
-  transition-property: opacity, color, background-color, transform;
+  transition-property: opacity, color, background-color, box-shadow, transform;
 }
 
 .pe-rows > li:hover .pe-copy,
-.pe-copy:focus-visible {
+.pe-copy:focus-visible,
+.pe-copy[data-copied='true'] {
   opacity: 1;
 }
 
