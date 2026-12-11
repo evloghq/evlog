@@ -419,7 +419,9 @@ jobs:
         run: |
           (cd packages/eve && npm pkg set "devDependencies.eve=$EVE")
           (cd examples/eve && npm pkg set "dependencies.eve=$EVE")
-          pnpm install --no-frozen-lockfile
+          # `setup` already verified the locked graph; disabling minimumReleaseAge here keeps
+          # unrelated floating workspace specs (like `nitro: latest`) from failing the eve swap.
+          pnpm install --no-frozen-lockfile --config.minimum-release-age=0
           for dir in packages/eve examples/eve; do
             echo "$dir: eve $(node -p "require('./$dir/node_modules/eve/package.json').version")" | tee -a "$GITHUB_STEP_SUMMARY"
           done
