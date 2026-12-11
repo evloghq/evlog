@@ -278,13 +278,13 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
  * The event as the issue's `evlog` context, without the fields the issue
  * carries elsewhere. `error.stack` is left out because the issue's frames show
  * it, and `type` becomes `eventType` because Sentry reserves `type` in every
- * context.
+ * context, or `evlogType` when the event already has an `eventType` field.
  */
 function issueContext(event: WideEvent): Record<string, unknown> {
   const { timestamp, level, service, environment, version, traceId, spanId, parentSpanId, type, error, ...fields } = event
   return {
     ...fields,
-    ...(type === undefined ? {} : { eventType: type }),
+    ...(type === undefined ? {} : 'eventType' in fields ? { evlogType: type } : { eventType: type }),
     ...(error === undefined ? {} : { error: withoutStack(error) }),
   }
 }

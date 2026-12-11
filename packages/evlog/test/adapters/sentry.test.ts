@@ -481,6 +481,16 @@ describe('sentry adapter', () => {
       expect(result.exception.values[0]?.stacktrace?.frames).toHaveLength(1)
     })
 
+    it('keeps an eventType field the event already carries', () => {
+      const result = toSentryErrorEvent(makeWideEvent({
+        level: 'error',
+        type: 'webhook',
+        eventType: 'invoice.paid',
+      }), { dsn })
+
+      expect(result.contexts.evlog).toEqual({ eventType: 'invoice.paid', evlogType: 'webhook' })
+    })
+
     it('sends only the log envelope when issues are off', async () => {
       await sendBatchToSentry([makeWideEvent({ level: 'error', traceId })], { dsn })
 
