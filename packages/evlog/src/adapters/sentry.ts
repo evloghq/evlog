@@ -59,7 +59,8 @@ export interface SentryErrorEvent {
   exception: { values: Array<{ type: string, value: string, stacktrace?: { frames: SentryStackFrame[] } }> }
   /** Set only when the error has no stack, so grouping ignores ids in the message. */
   fingerprint?: string[]
-  contexts: { trace: { trace_id: string, span_id: string, parent_span_id?: string } }
+  /** `evlog` holds the wide event's fields that the rest of the error event does not carry. */
+  contexts: { trace: { trace_id: string, span_id: string, parent_span_id?: string }, evlog: Record<string, unknown> }
   tags: Record<string, string>
   user?: { id: string }
 }
@@ -274,9 +275,44 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
 }
 
 /**
+ * The event as the issue's `evlog` context, without the fields the issue
+ * carries elsewhere. `error` goes through its own `toJSON` when it has one, as
+ * in the log, and its `stack` is left out because the issue's frames show it.
+ * `type` becomes `eventType` because Sentry reserves `type` in every context,
+ * or the first free key of `evlogType`, `_evlogType`, ... when the event
+ * already has an `eventType` field.
+ */
+function issueContext(event: WideEvent): Record<string, unknown> {
+  const { timestamp, level, service, environment, version, traceId, spanId, parentSpanId, type, error, ...fields } = event
+  return {
+    ...fields,
+    ...(type === undefined ? {} : { [typeKey(fields)]: type }),
+    ...(error === undefined ? {} : { error: withoutStack(error) }),
+  }
+}
+
+function typeKey(fields: Record<string, unknown>): string {
+  if (!('eventType' in fields)) return 'eventType'
+  let key = 'evlogType'
+  while (key in fields) key = `_${key}`
+  return key
+}
+
+function withoutStack(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return error
+  const { toJSON } = error as { toJSON?: unknown }
+  const serialized: unknown = typeof toJSON === 'function' ? toJSON.call(error) : error
+  if (typeof serialized !== 'object' || serialized === null || Array.isArray(serialized)) return serialized
+  const { stack: _stack, ...rest } = serialized as Record<string, unknown>
+  return rest
+}
+
+/**
  * Convert an `error` or `fatal` wide event to a Sentry error event. The trace
  * context comes from the event's `traceId`, `spanId` and `parentSpanId`, so the
- * issue links to the trace and its logs.
+ * issue links to the trace and its logs. The event's other fields, its `error`
+ * included, ride in the `evlog` context, so the issue shows them without
+ * opening the log.
  */
 export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): SentryErrorEvent {
   const error = getErrorRecord(event)
@@ -316,6 +352,7 @@ export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): Sent
         span_id: nonEmptyString(event.spanId) ?? ids.spanId,
         ...(parentSpanId ? { parent_span_id: parentSpanId } : {}),
       },
+      evlog: issueContext(event),
     },
     tags: { service: event.service, ...config.tags },
     ...(userId ? { user: { id: userId } } : {}),
@@ -519,8 +556,9 @@ export async function sendToSentry(event: WideEvent, config: SentryConfig): Prom
  * Send a batch of events to Sentry as structured logs via the Envelope endpoint.
  * With `issues`, `error` and `fatal` events without a 4xx status are also sent
  * as error events, one request at a time after the logs. Only a failed log
- * request rejects: issues are best-effort. An issue Sentry rejects (such as a
- * `400`) is skipped; a transient failure stops the remaining issues of the batch.
+ * request rejects: issues are best-effort. An issue that cannot be serialized,
+ * or that Sentry rejects (such as a `400`), is skipped; a transient failure
+ * stops the remaining issues of the batch.
  *
  * Honours `X-Sentry-Rate-Limits` and `Retry-After` per data category, like the
  * official SDKs. While logs are limited, it rejects with a `DrainDeliveryError`
@@ -557,8 +595,15 @@ export async function sendBatchToSentry(events: WideEvent[], config: SentryConfi
       warnIssuesRateLimited(config.dsn, issues.length - index)
       return
     }
+    let request: HttpDrainRequest
     try {
-      await sendEnvelope(encodeSentryErrorEventRequest(toSentryErrorEvent(event, config), config), config, 'error')
+      request = encodeSentryErrorEventRequest(toSentryErrorEvent(event, config), config)
+    } catch (error) {
+      console.error('[evlog/sentry] Could not serialize an issue, skipped it:', error)
+      continue
+    }
+    try {
+      await sendEnvelope(request, config, 'error')
     } catch (error) {
       if (rateLimitRemaining(config.dsn, 'error') > 0) continue
       if (error instanceof DrainDeliveryError && !error.retryable) {
