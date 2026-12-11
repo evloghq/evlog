@@ -14,6 +14,20 @@ function routeOf(file: string) {
 
 const routes = new Set(files.map(routeOf))
 
+describe('docs MCP tool examples', () => {
+  const tool = readFileSync(resolve(import.meta.dirname, '../server/mcp/tools/get-page.ts'), 'utf8')
+  const paths = [...tool.matchAll(/e\.g\. (\/[\w/-]+)/g)].map(([, path]) => path!)
+  const [, section] = tool.match(/e\.g\. \["([^"]+)"\]/) ?? []
+
+  it('names a page that exists and a section it has', () => {
+    expect(paths.length).toBeGreaterThan(0)
+    expect(paths.filter(path => !routes.has(path))).toEqual([])
+
+    const file = files.find(file => routeOf(file) === paths[0])!
+    expect(readFileSync(resolve(contentDir, file), 'utf8')).toMatch(new RegExp(`^## ${section}$`, 'm'))
+  })
+})
+
 describe('links between pages', () => {
   it.each(files)('%s links only to pages that exist', (file) => {
     const source = readFileSync(resolve(contentDir, file), 'utf8')
