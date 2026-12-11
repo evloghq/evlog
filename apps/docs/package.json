@@ -21,7 +21,7 @@
     "@number-flow/vue": "^0.5.2",
     "@nuxt/kit": "^4.7.1",
     "@nuxt/ui": "^4.12.0",
-    "@nuxtjs/mcp-toolkit": "^1.0.0-beta.7",
+    "@nuxtjs/mcp-toolkit": "^1.0.0-beta.8",
     "@nuxtjs/robots": "^7.0.2",
     "@nuxtjs/sitemap": "^9.1.0",
     "@sqlite.org/sqlite-wasm": "3.53.4-build2",
