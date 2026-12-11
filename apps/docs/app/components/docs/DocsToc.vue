@@ -130,7 +130,7 @@ function go(event: MouseEvent, id: string) {
       <li
         v-for="(row, i) in rows"
         :key="row.id"
-        class="relative text-(--d-line-strong)"
+        class="relative text-(--d-line-strong) transition-colors duration-150 hover:text-[#62626c]"
       >
         <svg
           v-if="row.from !== undefined"

@@ -127,7 +127,7 @@ function lit(line: { parts: PartId[] }) {
           {{ p.text }}
           <NuxtLink
             :to="prefixLink(p.to, content.routeBase)"
-            class="ml-1 whitespace-nowrap text-highlighted underline decoration-(--d-line-strong) underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-(--d-signal-text)"
+            class="ml-1 whitespace-nowrap text-highlighted underline decoration-(--d-line-strong) underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-(--d-signal-bright)"
           >
             Read {{ p.name }}
           </NuxtLink>

@@ -61,7 +61,6 @@ const groups = computed(() => {
     :search-status="status"
     :navigation
     :groups
-    :transition="false"
     :loading="status === 'loading'"
   />
 </template>

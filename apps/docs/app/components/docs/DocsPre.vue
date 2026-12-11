@@ -63,7 +63,7 @@ const header = computed(() => !grouped && !props.hideHeader && (Boolean(props.fi
 
     <div
       v-if="!header && !grouped"
-      class="absolute top-2 right-2 rounded-(--d-r-md) bg-(--d-raised) opacity-0 transition-opacity duration-150 group-hover/pre:opacity-100 focus-within:opacity-100"
+      class="absolute top-2 right-2 rounded-(--d-r-md) bg-(--d-raised) opacity-0 transition-opacity duration-150 group-hover/pre:opacity-100 focus-within:opacity-100 has-[[data-copied='true']]:opacity-100"
     >
       <DocsCopyButton :source />
     </div>
