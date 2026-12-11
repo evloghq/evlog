@@ -1,18 +1,17 @@
 import { z } from 'zod'
 import { withLeadingSlash } from 'ufo'
-import { useEvent } from 'nitropack/runtime'
 import { getAgentDocument } from '#agent-discovery'
 
 export default defineMcpTool({
   description:
     'Read a documentation page as markdown. Pass the page path from list-pages, e.g. /start/installation. Pass sections to keep only the named `##` headings of a long page.',
-  inputSchema: {
+  inputSchema: z.object({
     path: z.string().describe('Page path, e.g. /start/installation'),
     sections: z.array(z.string()).optional().describe('Titles of the `##` sections to keep, e.g. ["Install"]'),
-  },
-  handler: async ({ path, sections }) => {
+  }),
+  handler: async ({ path, sections }, event) => {
     // The same document `/raw/<path>.md` serves, resolved in-process.
-    const document = await getAgentDocument(useEvent(), withLeadingSlash(path), { sections })
+    const document = await getAgentDocument(event, withLeadingSlash(path), { sections })
     if (!document) {
       return {
         content: [{ type: 'text', text: `Page not found: ${path}. Use list-pages to see available paths.` }],
@@ -26,8 +25,6 @@ export default defineMcpTool({
       }
     }
 
-    return {
-      content: [{ type: 'text', text: document.markdown }],
-    }
+    return document.markdown
   },
 })

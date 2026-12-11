@@ -32,7 +32,6 @@ overrides:
   '@types/react': 19.3.0
   tsdown@0.22.8>rolldown: 1.3.2
   minimark: 0.2.0
-  '@nuxtjs/mcp-toolkit': ^0.24.3
   # One `ai` copy for the whole tree. eve 0.12 needs 7 from the example
   # package, and docus 5.13 compiles against `isStepCount` which 6 does not
   # export.
@@ -84,6 +83,8 @@ minimumReleaseAgeExclude:
   - nuxt-schema-org
   - nuxt-site-config
   - nuxt-site-config-kit
+  # The engine behind @nuxtjs/mcp-toolkit, released with it
+  - nitro-mcp-toolkit
   # Vercel
   - '@vercel/*'
   - '@ai-sdk/*'
@@ -106,4 +107,4 @@ minimumReleaseAgeExclude:
   - esbuild@0.28.2
 
 patchedDependencies:
-  nuxt-agent-discovery@0.8.3: patches/nuxt-agent-discovery@0.8.3.patch
+  nuxt-agent-discovery@0.9.0: patches/nuxt-agent-discovery@0.9.0.patch

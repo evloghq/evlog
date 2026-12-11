@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { useEvent } from 'nitropack/runtime'
 import {
   estimateLogCost,
   EVLOG_EVENT_BYTES,
@@ -23,19 +22,20 @@ Pass a provider id to start from its published list rate, or pass perGb and perM
     idempotentHint: true,
     openWorldHint: false,
   },
-  inputSchema: {
+  inputSchema: z.object({
     requestsPerMonth: z.number().positive().describe('Requests the application serves per month, e.g. 10000000'),
     linesPerRequest: z.number().min(1).default(4).describe('Log lines the current logger writes per request, before evlog'),
     provider: z.enum(PROVIDER_IDS).optional().describe(`Provider whose list rates to start from: ${PROVIDER_IDS.join(', ')}`),
     perGb: z.number().min(0).optional().describe('USD per gigabyte ingested. Overrides the provider rate'),
     perMillionIndexed: z.number().min(0).optional().describe('USD per million events indexed. Overrides the provider rate. Zero for providers that do not meter events'),
     keepPercent: z.number().min(1).max(100).default(100).describe('Percentage of traffic kept after sampling. Applied to both shapes, since any logger can drop events'),
-  },
-  inputExamples: [
-    { requestsPerMonth: 10_000_000, linesPerRequest: 4, provider: 'datadog' },
-    { requestsPerMonth: 300_000_000, linesPerRequest: 7, perGb: 0.5, perMillionIndexed: 0 },
-  ],
-  outputSchema: {
+  }).meta({
+    examples: [
+      { requestsPerMonth: 10_000_000, linesPerRequest: 4, provider: 'datadog' },
+      { requestsPerMonth: 300_000_000, linesPerRequest: 7, perGb: 0.5, perMillionIndexed: 0 },
+    ],
+  }),
+  outputSchema: z.object({
     currency: z.string(),
     before: z.object({ events: z.number(), gb: z.number(), cost: z.number() }),
     after: z.object({ events: z.number(), gb: z.number(), cost: z.number() }),
@@ -50,16 +50,16 @@ Pass a provider id to start from its published list rate, or pass perGb and perM
       perMillionIndexed: z.number(),
       keepPercent: z.number(),
     }),
-  },
-  handler: ({ requestsPerMonth, linesPerRequest, provider, perGb, perMillionIndexed, keepPercent }) => {
+  }),
+  handler: ({ requestsPerMonth, linesPerRequest, provider, perGb, perMillionIndexed, keepPercent }, event) => {
     const preset = LOG_COST_PROVIDERS.find(p => p.id === provider)
     if (provider && !preset) {
-      throw createError({ statusCode: 400, message: `Unknown provider "${provider}". Known: ${PROVIDER_IDS.join(', ')}.` })
+      throw new Error(`Unknown provider "${provider}". Known: ${PROVIDER_IDS.join(', ')}.`)
     }
     const gbRate = perGb ?? preset?.perGb
     const indexedRate = perMillionIndexed ?? preset?.perMillionIndexed
     if (gbRate === undefined || indexedRate === undefined) {
-      throw createError({ statusCode: 400, message: 'Pass a provider, or both perGb and perMillionIndexed.' })
+      throw new Error('Pass a provider, or both perGb and perMillionIndexed.')
     }
 
     const estimate = estimateLogCost({
@@ -70,7 +70,7 @@ Pass a provider id to start from its published list rate, or pass perGb and perM
       keepRatio: keepPercent / 100,
     })
 
-    captureServerEvent(useEvent(), 'mcp_tool_called', {
+    captureServerEvent(event, 'mcp_tool_called', {
       tool: 'estimate-log-cost',
       provider: provider ?? null,
       requests_per_month: requestsPerMonth,
@@ -80,21 +80,19 @@ Pass a provider id to start from its published list rate, or pass perGb and perM
     })
 
     return {
-      structuredContent: {
-        currency: 'USD',
-        before: estimate.before,
-        after: estimate.after,
-        saved: estimate.saved,
-        savedPercent: Math.round(estimate.savedRatio * 100),
-        basis: {
-          pinoLineBytes: PINO_LINE_BYTES,
-          evlogEventBytes: EVLOG_EVENT_BYTES,
-          ratesFrom: preset ? `${preset.name} list rate (${preset.note})` : 'caller-supplied rates',
-          ratesReadOn: PRICES_READ_ON,
-          perGb: gbRate,
-          perMillionIndexed: indexedRate,
-          keepPercent,
-        },
+      currency: 'USD',
+      before: estimate.before,
+      after: estimate.after,
+      saved: estimate.saved,
+      savedPercent: Math.round(estimate.savedRatio * 100),
+      basis: {
+        pinoLineBytes: PINO_LINE_BYTES,
+        evlogEventBytes: EVLOG_EVENT_BYTES,
+        ratesFrom: preset ? `${preset.name} list rate (${preset.note})` : 'caller-supplied rates',
+        ratesReadOn: PRICES_READ_ON,
+        perGb: gbRate,
+        perMillionIndexed: indexedRate,
+        keepPercent,
       },
     }
   },
