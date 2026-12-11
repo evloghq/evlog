@@ -87,6 +87,8 @@ Your AI copilot will thank you.
 npm install evlog
 ```
 
+The Node.js floor and the peer range of each integration are listed on the [compatibility page](https://evlog.dev/start/compatibility).
+
 ## Configure once
 
 Every option lives in `evlog.config.ts` at the root of your app. `npx evlog init` writes it for you:
