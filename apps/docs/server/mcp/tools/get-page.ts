@@ -5,10 +5,10 @@ import { getAgentDocument } from '#agent-discovery'
 
 export default defineMcpTool({
   description:
-    'Read a documentation page as markdown. Pass the page path from list-pages, e.g. /getting-started/installation. Pass sections to keep only the named `##` headings of a long page.',
+    'Read a documentation page as markdown. Pass the page path from list-pages, e.g. /start/installation. Pass sections to keep only the named `##` headings of a long page.',
   inputSchema: {
-    path: z.string().describe('Page path, e.g. /getting-started/installation'),
-    sections: z.array(z.string()).optional().describe('Titles of the `##` sections to keep, e.g. ["Setup"]'),
+    path: z.string().describe('Page path, e.g. /start/installation'),
+    sections: z.array(z.string()).optional().describe('Titles of the `##` sections to keep, e.g. ["Install"]'),
   },
   handler: async ({ path, sections }) => {
     // The same document `/raw/<path>.md` serves, resolved in-process.

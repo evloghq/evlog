@@ -4,7 +4,7 @@ export default defineMcpTool({
   description:
     'Search the documentation. Returns matching sections with their page path and heading anchor.',
   inputSchema: {
-    query: z.string().describe('Search terms, e.g. "github source" or "full text search"'),
+    query: z.string().describe('Search terms, e.g. "tail sampling" or "redact email"'),
   },
   handler: async ({ query }) => {
     const content = await getProdContent()

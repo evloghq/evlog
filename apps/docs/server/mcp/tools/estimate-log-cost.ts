@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { useEvent } from 'nitropack/runtime'
 import {
   estimateLogCost,
   EVLOG_EVENT_BYTES,
@@ -50,7 +51,7 @@ Pass a provider id to start from its published list rate, or pass perGb and perM
       keepPercent: z.number(),
     }),
   },
-  handler: async ({ requestsPerMonth, linesPerRequest, provider, perGb, perMillionIndexed, keepPercent }) => {
+  handler: ({ requestsPerMonth, linesPerRequest, provider, perGb, perMillionIndexed, keepPercent }) => {
     const preset = LOG_COST_PROVIDERS.find(p => p.id === provider)
     if (provider && !preset) {
       throw createError({ statusCode: 400, message: `Unknown provider "${provider}". Known: ${PROVIDER_IDS.join(', ')}.` })
@@ -69,7 +70,7 @@ Pass a provider id to start from its published list rate, or pass perGb and perM
       keepRatio: keepPercent / 100,
     })
 
-    await captureServerEvent('mcp_tool_called', {
+    captureServerEvent(useEvent(), 'mcp_tool_called', {
       tool: 'estimate-log-cost',
       provider: provider ?? null,
       requests_per_month: requestsPerMonth,
