@@ -1,11 +1,31 @@
 <script setup lang="ts">
 import type { NavigationItem } from 'comark-content'
+import { matchingSections } from '~/utils/toc'
 
 const props = defineProps<{
   navigation: NavigationItem[]
 }>()
 
 const { search, status } = useSearch()
+const sections = useDocsSections()
+const reading = useDocsReading()
+const query = ref('')
+const local = computed(() => sections.value.length > 0 && query.value.startsWith('#'))
+let destination: HTMLElement | null = null
+
+function changeScope(event: MouseEvent, onPage: boolean) {
+  if (onPage !== local.value) query.value = onPage ? `#${query.value}` : query.value.slice(1).trimStart()
+  const input = (event.currentTarget as HTMLElement).closest('[role="dialog"]')?.querySelector('input')
+  input?.focus()
+}
+
+function afterClose(event: Event) {
+  if (!destination) return
+  event.preventDefault()
+  jumpToSection(destination)
+  destination.querySelector('a')?.focus({ preventScroll: true })
+  destination = null
+}
 
 const appConfig = useAppConfig()
 
@@ -40,6 +60,23 @@ function browseOnly(query: string, items?: PageItem[]): PageItem[] {
 
 // One group per top-level section, mirroring how `UContentSearch` groups navigation when it can.
 const groups = computed(() => {
+  if (local.value) {
+    return [
+      {
+        id: 'sections',
+        label: 'On this page',
+        ignoreFilter: true,
+        items: matchingSections(sections.value, query.value).map(({ id, text, position }) => ({
+          label: text,
+          prefix: String(position).padStart(2, '0'),
+          suffix: id === reading.value ? 'Reading' : undefined,
+          onSelect: () => {
+            destination = document.getElementById(id)
+          },
+        })),
+      }
+    ]
+  }
   if (props.navigation.some((item) => item.children?.length)) {
     return props.navigation
       .filter((section) => section.children?.length)
@@ -57,10 +94,65 @@ const groups = computed(() => {
 
 <template>
   <LazyUContentSearch
-    :search
+    v-model:search-term="query"
+    :search="local ? undefined : search"
     :search-status="status"
-    :navigation
+    :navigation="local ? [] : navigation"
+    :fuse="local ? { resultLimit: sections.length } : undefined"
+    :content="{ onCloseAutoFocus: afterClose }"
+    :icon="local ? 'i-lucide-list-tree' : 'i-lucide-search'"
     :groups
-    :loading="status === 'loading'"
-  />
+    :loading="!local && status === 'loading'"
+    :class="{ 'd-section-search': local }"
+  >
+    <template #item-trailing>
+      <UIcon name="i-lucide-corner-down-left" aria-hidden="true" class="size-3.5 translate-x-1 text-muted opacity-0 group-data-highlighted:translate-x-0 group-data-highlighted:opacity-100 motion-safe:transition-[opacity,transform] motion-safe:duration-150" />
+    </template>
+    <template #empty>
+      <span v-if="local">No matching headings on this page.</span>
+      <span v-else-if="status === 'loading'">Loading search…</span>
+      <span v-else-if="status === 'error'">Search couldn't load. Clear the search to browse the docs.</span>
+      <span v-else>No matching pages.</span>
+    </template>
+    <template v-if="sections.length" #footer>
+      <div class="flex items-center justify-between gap-2 text-xs text-dimmed">
+        <div role="group" aria-label="Search scope" class="relative grid grid-cols-2">
+          <span aria-hidden="true" class="absolute inset-y-0 left-0 w-1/2 rounded-(--d-r-md) bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': local }" />
+          <button type="button" :aria-pressed="!local" class="relative h-8 px-2 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, false)">
+            All docs
+          </button>
+          <button type="button" :aria-pressed="local" class="relative h-8 px-2 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, true)">
+            <kbd class="mr-1 font-mono" :class="{ 'text-(--d-signal-text)': local }">#</kbd>This page
+          </button>
+        </div>
+        <span class="hidden items-center gap-1 pr-2 sm:flex" aria-hidden="true">
+          <UIcon name="i-lucide-arrow-up-down" /> Navigate
+          <UIcon name="i-lucide-corner-down-left" class="ml-2" /> {{ local ? 'Jump' : 'Open' }}
+        </span>
+      </div>
+    </template>
+  </LazyUContentSearch>
 </template>
+
+<style>
+.d-section-search [data-slot='itemLabelPrefix'] {
+  margin-right: 0.625rem;
+  font: 12px var(--font-mono);
+  color: var(--ui-text-dimmed);
+}
+
+.d-section-search [data-highlighted] [data-slot='itemLabelPrefix'],
+.d-section-search [data-slot='itemLabelSuffix'] {
+  color: var(--d-signal-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .d-section-search [data-slot='group'] {
+    animation: d-sections-in 180ms var(--d-ease);
+  }
+}
+
+@keyframes d-sections-in {
+  from { opacity: 0; transform: translateX(6px); }
+}
+</style>

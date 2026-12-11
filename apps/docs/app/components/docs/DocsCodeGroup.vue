@@ -101,13 +101,10 @@ const source = () => {
           <DocsFilename :name="tab.label" />
         </button>
       </div>
-      <DocsCopyButton :source />
+      <DocsCodeActions :key="active" :target="panel" :source />
     </div>
 
-    <div
-      class="overflow-hidden transition-[height] duration-[280ms] ease-(--d-ease)"
-      :style="{ height: height ? `${height}px` : undefined }"
-    >
+    <div class="d-resize" :style="{ height: height ? `${height}px` : undefined }">
       <div ref="panel" role="tabpanel">
         <div :key="active" :class="switched ? 'd-tab-in' : ''">
           <component :is="tabs[active]?.node" />

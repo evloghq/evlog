@@ -134,8 +134,7 @@ const toc = computed<TocLink[]>(() =>
 const publishEvent = usePublishEvent()
 watchEffect(() => publishEvent(page.value))
 
-const sections = computed(() => toc.value.map(link => link.id))
-useDocsScrollSpy(sections)
+useDocsScrollSpy(toc)
 
 const reading = useDocsReading()
 const section = computed(() => toc.value.find(link => link.id === reading.value))
@@ -225,7 +224,10 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         </span>
       </nav>
 
-      <div class="-mr-2 flex items-center gap-1 text-[12.5px]">
+      <div class="-mr-2 flex shrink-0 items-center gap-1 text-[12.5px]">
+        <ClientOnly v-if="toc.length">
+          <DocsOutline :links="toc" :title="fm.title" />
+        </ClientOnly>
         <DocsCopyButton v-if="content.mode === 'prod'" label="Copy page" :source="copyPage" />
         <NuxtLink
           v-if="editUrl"

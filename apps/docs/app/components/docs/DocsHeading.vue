@@ -64,21 +64,44 @@ function copyLink() {
     :is="`h${props.level}`"
     :id="props.id"
     class="scroll-mt-28 text-highlighted text-balance [&_code]:text-[0.88em]"
-    :class="[classes[props.level], parts.step ? 'flex items-start gap-3' : '']"
+    :class="classes[props.level]"
     :style="{ marginLeft: hang }"
   >
-    <span v-if="parts.step" class="flex h-[1lh] shrink-0 items-center">
-      <span class="d-stepmark grid size-6 place-items-center rounded-full font-mono text-[12px] font-medium tracking-normal">{{ parts.step }}</span>
-    </span>
-    <a v-if="props.id" :href="`#${props.id}`" class="group/h relative" @click="copyLink">
+    <component
+      :is="props.id ? 'a' : 'span'"
+      :href="props.id ? `#${props.id}` : undefined"
+      class="group/h relative"
+      :class="{ 'flex w-fit items-start gap-3': parts.step }"
+      @click="props.id && copyLink()"
+    >
+      <span v-if="parts.step" class="flex h-[1lh] shrink-0 items-center">
+        <span
+          class="d-stepmark d-stack size-6 place-items-center rounded-full font-mono text-[12px] font-medium tracking-normal"
+          :data-landed="landed || undefined"
+          :data-copied="copied || undefined"
+        >
+          <span class="transition-opacity duration-150" :class="{ 'opacity-0': copied }">{{ parts.step }}</span>
+          <svg
+            class="size-6"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="11.5" pathLength="1" transform="rotate(-90 12 12)" />
+            <path d="m7.8 12.3 2.8 2.8 5.8-6.2" pathLength="1" class="d-check" :data-on="copied" stroke-width="1.5" />
+          </svg>
+        </span>
+      </span>
       <span
-        v-if="!parts.step"
+        v-else-if="props.id"
         aria-hidden="true"
-        class="absolute top-0 -left-[0.95em] hidden w-[0.62em] items-center *:[grid-area:1/1] font-normal text-dimmed opacity-0 transition-[opacity,transform,color] duration-200 ease-(--d-ease) group-hover/h:translate-x-0 group-hover/h:opacity-100 sm:grid"
+        class="absolute top-0 -left-[0.95em] hidden w-[0.62em] items-center *:[grid-area:1/1] font-normal text-dimmed opacity-0 transition-[opacity,transform,color] duration-200 ease-(--d-ease) group-hover/h:translate-x-0 group-hover/h:opacity-100 group-focus-visible/h:opacity-100 sm:grid"
         :class="copied || landed ? 'translate-x-0 text-highlighted opacity-100' : 'translate-x-1'"
       >
         <span class="d-xfade" :data-on="!copied">#</span>
-        <svg viewBox="0 0 12 12" class="d-xfade size-[0.6em] self-center" :data-on="copied" fill="none">
+        <svg viewBox="0 0 12 12" class="d-xfade size-[0.6em] self-center text-(--d-out-ok)" :data-on="copied" fill="none">
           <path
             d="M2.5 6.4 4.9 8.7 9.5 3.6"
             stroke="currentColor"
@@ -91,13 +114,13 @@ function copyLink() {
           />
         </svg>
       </span>
-      <component :is="body" :nodes="parts.body" />
+      <span><component :is="body" :nodes="parts.body" /></span>
       <span
-        class="d-xfade pointer-events-none absolute top-1/2 left-full ml-3 -translate-y-1/2 text-[12.5px] font-normal tracking-normal whitespace-nowrap text-dimmed"
+        v-if="props.id"
+        class="d-xfade pointer-events-none absolute bottom-full left-0 mb-1 text-[12.5px]/5 font-normal tracking-normal whitespace-nowrap text-muted"
         :data-on="copied"
         role="status"
       >Link copied</span>
-    </a>
-    <component :is="body" v-else :nodes="parts.body" />
+    </component>
   </component>
 </template>

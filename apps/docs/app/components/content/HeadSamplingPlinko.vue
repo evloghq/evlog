@@ -1,135 +1,159 @@
 <script setup lang="ts">
-interface Level {
-  name: string
-  rate: number
+import NumberFlow from '@number-flow/vue'
+import { sampleBatch, sampleRates, samplingOption } from '~/utils/sampling'
+
+const rates = reactive({ ...sampleRates })
+const level = ref<keyof typeof rates>('info')
+const option = computed(() => samplingOption(rates))
+
+// Keep the same draws through hydration and while the reader compares rates.
+const roll = () => Array.from({ length: 40 }, () => Math.random())
+const draws = useState('sampling-draws', roll)
+const batch = computed(() => sampleBatch(draws.value, rates[level.value]))
+const kept = computed(() => batch.value.filter(event => event.kept).length)
+const probe = ref<number>()
+const inspected = computed(() => probe.value === undefined ? undefined : batch.value[probe.value])
+
+function inspect(event: PointerEvent) {
+  const slider = event.currentTarget as HTMLInputElement
+  probe.value = Math.floor(event.offsetX / slider.clientWidth * batch.value.length)
 }
-
-const COUNT = 40
-
-const levels: Level[] = [
-  { name: 'info', rate: 10 },
-  { name: 'warn', rate: 50 },
-  { name: 'debug', rate: 0 },
-  { name: 'error', rate: 100 },
-]
-
-// A fixed draw per level, so the figure keeps exactly `rate`% and looks the same on every visit.
-function draw(seed: number, rate: number) {
-  const target = Math.round((rate / 100) * COUNT)
-  const order = Array.from({ length: COUNT }, (_, i) => i)
-    .map(i => ({ i, r: Math.abs(Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453) % 1 }))
-    .sort((a, b) => a.r - b.r)
-  const kept = new Set(order.slice(0, target).map(({ i }) => i))
-  return Array.from({ length: COUNT }, (_, i) => kept.has(i))
-}
-
-const draws = levels.map((level, i) => draw(i + 3, level.rate))
-
-const evaluated = ref(0)
-const sweeping = ref(false)
-// How late the sweep starts on the sequencer's clock, so a stalled frame shifts the cells as far as the counters.
-const lag = ref(0)
-let playedAt = 0
-
-// The sequencer's clock starts at the first frame after playback begins or restarts; this callback runs in that same frame.
-function markStart() {
-  requestAnimationFrame((t) => {
-    playedAt = t
-  })
-}
-
-const CELL = 28
-const cellAt = (i: number) => 200 + i * CELL
-
-// The cells fill through CSS transition delays from one state change, so the sweep costs the page nothing per cell.
-const { root, finished, still, playing, duration, replay } = useFigure({
-  steps: [
-    { at: 0, run: () => {
-      lag.value = performance.now() - playedAt
-      sweeping.value = true
-    } },
-    ...Array.from({ length: COUNT }, (_, i) => ({ at: cellAt(i), run: () => {
-      evaluated.value = i + 1
-    } })),
-  ],
-  reset: () => {
-    evaluated.value = 0
-    sweeping.value = false
-    markStart()
-  },
-  settle: () => {
-    evaluated.value = COUNT
-    sweeping.value = true
-  },
-})
-
-watch(playing, (on) => {
-  if (on) markStart()
-}, { flush: 'sync' })
-
-function kept(row: number) {
-  return draws[row]!.slice(0, evaluated.value).filter(Boolean).length
-}
-
 </script>
 
 <template>
   <DocsFigure
-    ref="root"
-    caption="Forty events per level, sampled with the rates above. Blue cells are kept. error is not listed in rates, so every error is kept."
-    :finished
-    :still
-    :playing
-    :duration
-    @replay="replay"
+    data-section="head-sampling-plinko"
+    caption="Each dot is a random draw. Drag the line to keep the dots below it. Point to a dot to see the minimum rate that keeps it."
+    still
   >
-    <div class="flex flex-col gap-5 p-5 sm:p-6">
-      <div
-        v-for="(level, row) in levels"
-        :key="level.name"
-        class="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 sm:grid-cols-[5rem_minmax(0,1fr)_6.5rem]"
-      >
-        <div class="font-mono text-[12.5px]">
-          <span class="text-highlighted">{{ level.name }}</span>
-          <span class="ml-2 text-dimmed tabular-nums">{{ level.rate }}%</span>
-        </div>
-
-        <div class="grid grid-cols-[repeat(20,minmax(0,1fr))] gap-[3px] sm:grid-cols-[repeat(40,minmax(0,1fr))]">
-          <span
-            v-for="i in COUNT"
-            :key="i"
-            class="relative aspect-square max-w-2.5 rounded-[2px] ring-1 ring-(--d-line) ring-inset"
-          >
-            <span
-              class="plinko-fill absolute inset-0 rounded-[2px]"
-              :class="draws[row]![i - 1] ? 'bg-(--d-signal)' : 'bg-(--d-raised-strong)'"
-              :data-on="sweeping"
-              :style="{ '--delay': `${cellAt(i - 1) * FIGURE_PACE - lag}ms` }"
-            />
-          </span>
-        </div>
-
-        <p class="col-start-2 text-[12.5px] text-dimmed tabular-nums sm:col-start-3 sm:text-right">
-          <span class="text-default">{{ kept(row) }}</span> of {{ COUNT }} kept
-        </p>
+    <div class="flex h-12 items-center justify-between border-b border-(--d-line) px-2 text-[12.5px] text-muted">
+      <div role="group" aria-label="Log level" class="flex font-mono">
+        <button
+          v-for="(_, name) in rates"
+          :key="name"
+          type="button"
+          :aria-pressed="level === name"
+          class="h-7 rounded-(--d-r-md) px-2 transition-colors hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted sm:px-3"
+          @click="level = name"
+        >
+          {{ name }}
+        </button>
       </div>
+      <button
+        type="button"
+        class="group inline-flex h-8 items-center gap-1.5 rounded-(--d-r-md) px-2 transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
+        aria-label="New batch"
+        @click="draws = roll()"
+      >
+        <UIcon name="i-lucide-dices" class="size-4 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:rotate-12 motion-safe:group-active:-rotate-45" />
+        <span class="hidden sm:inline">New batch</span>
+      </button>
     </div>
+
+    <div class="flex items-baseline justify-between px-4 pt-3 text-[13px] text-muted tabular-nums">
+      <span><span class="font-mono text-highlighted">{{ rates[level] }}%</span> rate</span>
+      <span aria-hidden="true" class="text-xs" :class="inspected ? 'motion-safe:transition-opacity' : 'opacity-0'">
+        Min. <span class="font-mono" :class="inspected?.kept ? 'text-(--d-signal-text)' : 'text-default'">{{ inspected?.minimum }}%</span>
+      </span>
+      <span><NumberFlow :value="kept" class="font-mono text-highlighted" /> of {{ batch.length }} kept</span>
+    </div>
+    <div class="plot relative mx-4 my-5 h-32" :style="{ '--rate': `${rates[level]}%` }">
+      <div class="absolute inset-0 flex" aria-hidden="true">
+        <div
+          v-for="(event, i) in batch"
+          :key="i"
+          class="draw relative flex-1"
+          :data-kept="event.kept"
+          :data-probe="probe === i || undefined"
+          :style="{ '--point': `${event.draw * 100}%` }"
+        >
+          <span />
+        </div>
+      </div>
+      <div class="limit absolute inset-x-0 h-px bg-(--d-signal-text)" aria-hidden="true">
+        <span class="absolute top-1/2 left-1/2 grid h-4 w-7 -translate-1/2 place-items-center rounded-full bg-(--d-signal) text-white">
+          <UIcon name="i-lucide-chevrons-up-down" class="size-3.5" />
+        </span>
+      </div>
+      <input
+        v-model.number="rates[level]"
+        type="range"
+        min="0"
+        max="100"
+        class="absolute -top-2 left-0 h-[calc(100%+16px)] w-full cursor-ns-resize touch-pan-x opacity-0 [direction:rtl] [writing-mode:vertical-lr]"
+        :aria-label="`${level} sampling rate`"
+        :aria-valuetext="`${rates[level]}%, ${kept} of ${batch.length} kept`"
+        @pointerdown="inspect"
+        @pointermove="inspect"
+        @pointerleave="probe = undefined"
+      >
+    </div>
+
+    <DocsLiveOption :option :highlight="level" :changed="option !== samplingOption(sampleRates)" @reset="Object.assign(rates, sampleRates)" />
   </DocsFigure>
 </template>
 
 <style scoped>
-.plinko-fill {
-  opacity: 0;
+.plot {
+  background: repeating-linear-gradient(to top, var(--d-line) 0 1px, transparent 1px 25%);
+  border-top: 1px solid var(--d-line);
 }
 
-.plinko-fill[data-on='true'] {
-  opacity: 1;
-  transition: opacity 200ms ease var(--delay);
+.plot::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--rate);
+  background: color-mix(in srgb, var(--d-signal) 10%, transparent);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .plinko-fill[data-on='true'] {
-    transition: none;
+.draw span {
+  position: absolute;
+  left: 50%;
+  bottom: var(--point);
+  translate: -50% 50%;
+  width: min(6px, 74%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ui-text-dimmed);
+}
+
+.draw[data-kept='true'] span {
+  background: var(--d-signal-text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--d-signal) 24%, transparent);
+}
+
+.draw[data-probe]::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: min(var(--rate), var(--point));
+  top: calc(100% - max(var(--rate), var(--point)));
+  border-left: 1px dashed var(--ui-text-muted);
+}
+
+.draw[data-probe] span {
+  scale: 1.35;
+  outline: 1px solid var(--ui-text-highlighted);
+  outline-offset: 2px;
+}
+
+.limit { bottom: var(--rate); }
+
+.plot:has(:focus-visible) .limit > span {
+  outline: 2px solid var(--ui-text-highlighted);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .draw span {
+    transition: bottom 460ms var(--d-ease), scale 140ms, background-color 140ms, box-shadow 180ms;
   }
+
+  .plot:not(:active)::before { transition: height 260ms var(--d-ease); }
+  .plot:not(:active) .limit { transition: bottom 260ms var(--d-ease); }
+  .limit > span { transition: transform 200ms var(--d-ease); }
+  .plot:hover .limit > span { transform: scale(1.16); }
+  .plot:active .limit > span { transform: scale(0.94); }
 }
 </style>

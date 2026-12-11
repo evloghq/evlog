@@ -41,12 +41,18 @@ export default defineAppConfig({
     },
     contentSearch: {
       slots: {
-        modal: 'd-float rounded-(--d-r-lg) divide-(--d-line) bg-[#101013] shadow-none ring-0 [--d-float-shadow:0_24px_60px_-16px_rgb(0_0_0/0.85)] sm:max-w-2xl',
+        modal: 'd-float rounded-(--d-r-lg) divide-(--d-line) bg-[#101013] shadow-none ring-0 [--d-float-shadow:0_24px_60px_-16px_rgb(0_0_0/0.85)]',
+      },
+      variants: {
+        fullscreen: { false: { modal: 'sm:max-w-2xl' } },
       },
     },
     commandPalette: {
       slots: {
-        root: 'divide-(--d-line)',
+        root: 'flex-1 divide-(--d-line)',
+        content: 'flex-1',
+        empty: 'm-auto text-pretty',
+        footer: 'shrink-0',
         close: 'rounded-(--d-r-md) text-dimmed hover:bg-transparent hover:text-highlighted',
         label: 'font-normal text-dimmed',
         item: 'before:rounded-(--d-r-md) data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',

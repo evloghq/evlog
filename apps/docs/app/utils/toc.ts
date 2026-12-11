@@ -25,6 +25,14 @@ export interface TocRail {
   spans: TocSpan[]
 }
 
+export function matchingSections(links: TocLink[], query: string) {
+  const words = query.slice(1).trim().toLowerCase().split(/\s+/)
+  return links.flatMap((link, index) => {
+    const text = `${link.text} ${link.id}`.toLowerCase()
+    return words.every(word => text.includes(word)) ? [{ ...link, position: index + 1 }] : []
+  })
+}
+
 /** Positions each TOC entry on the outer rail or one notch in for nested headings. */
 export function tocRows(links: TocLink[]): TocRow[] {
   if (!links.length) return []

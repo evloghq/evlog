@@ -46,23 +46,19 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
 </script>
 
 <template>
-  <div class="pe not-prose" :data-state="state" :style="{ '--took': `${drawTime(served?.ms ?? 0)}ms` }">
+  <div class="pe not-prose" :data-state="state">
     <p class="pe-head">
       <span class="min-w-0 break-words">
-        <span aria-hidden="true" class="text-dimmed">GET&nbsp;</span>
+        <span aria-hidden="true" class="text-dimmed">{{ arrived ? 'NAV' : 'GET' }}&nbsp;</span>
         <template v-for="(segment, i) in segments" :key="segment.name">
           <span aria-hidden="true" class="text-dimmed">/</span>
           <NuxtLink v-if="segment.to" :to="segment.to" class="text-muted transition-colors duration-150 hover:text-highlighted">{{ segment.name }}</NuxtLink>
           <span v-else :class="i === segments.length - 1 ? 'text-default' : 'text-muted'">{{ segment.name }}</span>
         </template>
       </span>
-      <span class="pe-res d-xfade" :data-on="Boolean(served)" aria-hidden="true">
-        <template v-if="served">
-          <span :class="served.status < 400 ? 'text-(--d-out-ok)' : 'text-(--d-out-error)'">{{ served.status }}</span>
-          <span class="text-dimmed"> in {{ formatTook(served.ms) }}</span>
-        </template>
+      <span class="pe-res">
+        <DocsPageTiming v-if="served" :request="served" :navigation="arrived" />
       </span>
-      <span v-if="served" class="sr-only">This page was served with status {{ served.status }} in {{ formatTook(served.ms) }}.</span>
       <i class="pe-rule" aria-hidden="true" />
     </p>
 
@@ -96,14 +92,14 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 16px;
+  gap: 0 10px;
   padding-bottom: 9px;
   font: 12.5px/20px var(--font-mono);
 }
 
 /* Holds its place before the answer is known, so the line never wraps when it arrives. */
 .pe-res {
-  min-width: 11ch;
+  min-width: calc(12ch + 20px);
   margin-left: auto;
   text-align: right;
   white-space: nowrap;
@@ -114,30 +110,31 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
   inset: auto 0 0;
   height: 1px;
   background: var(--d-line-strong);
-  transform-origin: left;
+  overflow: hidden;
 }
 
-/* After a navigation the rule draws for as long as the request took, then the answer lands. */
-.pe[data-state='wait'] .pe-rule {
-  transform: scaleX(0);
+@media (prefers-reduced-motion: no-preference) {
+  .pe[data-state='run'] .pe-rule::after {
+    content: '';
+    display: block;
+    width: 48%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, var(--d-signal-text), transparent);
+    animation: pe-rule 540ms cubic-bezier(0.32, 0, 0.3, 1) both;
+  }
+
+  .pe-res:has(button) {
+    animation: pe-arrive 240ms var(--d-ease);
+  }
 }
 
-.pe[data-state='run'] .pe-rule {
-  animation: pe-rule var(--took) linear both;
-}
-
-.pe[data-state='run'] .pe-res {
-  transition-delay: var(--took);
-}
-
-.pe[data-state='static'] .pe-res {
-  filter: none;
-  transform: none;
-  transition: opacity 200ms ease;
+@keyframes pe-arrive {
+  from { opacity: 0; transform: translateX(-4px); }
 }
 
 @keyframes pe-rule {
-  from { transform: scaleX(0); }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(210%); }
 }
 
 .pe-rows {
@@ -181,17 +178,6 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
 @media (hover: none) {
   .pe-copy {
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pe[data-state] .pe-rule {
-    transform: none;
-    animation: none;
-  }
-
-  .pe[data-state] .pe-res {
-    transition-delay: 0s;
   }
 }
 </style>

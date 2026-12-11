@@ -167,7 +167,7 @@ const selected = computed({
           {{ tab.framework?.label ?? tab.label }}
         </span>
       </USelectMenu>
-      <DocsCopyButton :source="copySource" />
+      <DocsCodeActions :key="selected" :target="body" :source="copySource" />
     </div>
 
     <div class="d-resize" :style="{ height: height ? `${height}px` : undefined }">
