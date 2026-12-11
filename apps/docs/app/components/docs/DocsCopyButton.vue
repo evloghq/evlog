@@ -11,13 +11,20 @@ const props = withDefaults(defineProps<{
 const { copy, copied } = useClipboard({ copiedDuring: 1600 })
 const button = useTemplateRef<HTMLButtonElement>('button')
 
+let pulsedBlock: HTMLElement | undefined
+
 async function run() {
   await copy(await props.source())
   const block = button.value?.closest<HTMLElement>('.d-block')
-  if (block) playCopySheen(block, button.value ?? undefined)
+  if (block) {
+    pulsedBlock = block
+    playCopySheen(block, button.value ?? undefined)
+  }
 }
 
-onBeforeUnmount(stopCopySheen)
+onBeforeUnmount(() => {
+  if (pulsedBlock) stopCopySheen(pulsedBlock)
+})
 </script>
 
 <template>

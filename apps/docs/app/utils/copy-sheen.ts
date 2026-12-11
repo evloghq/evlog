@@ -78,9 +78,12 @@ void main() {
   float offset = dist - front;
 
   float env = smoothstep(0.0, 0.14, progress) * (1.0 - smoothstep(0.58, 1.0, progress));
-  float rim_wave = exp(-pow(offset / rim_w, 2.0)) * env;
-  float surf_wave = exp(-pow(offset / surf_w, 2.0)) * env;
-  float core_wave = exp(-pow(offset / (surf_w * 0.42), 2.0)) * env;
+  float rim_n = offset / rim_w;
+  float surf_n = offset / surf_w;
+  float core_n = offset / (surf_w * 0.42);
+  float rim_wave = exp(-(rim_n * rim_n)) * env;
+  float surf_wave = exp(-(surf_n * surf_n)) * env;
+  float core_wave = exp(-(core_n * core_n)) * env;
 
   float tallness = smoothstep(95.0 * dpr, 360.0 * dpr, size.y);
   float calm = mix(1.0, 0.26, tallness);
@@ -89,12 +92,13 @@ void main() {
     ? normalize(q) * sign(from_center)
     : q.x > q.y ? vec2(sign(from_center.x), 0.0) : vec2(0.0, sign(from_center.y));
   float facing = 0.76 - 0.24 * normal.y;
-  float hairline = exp(-pow(depth / (1.05 * dpr), 2.0));
+  float hairline_n = depth / (1.05 * dpr);
+  float hairline = exp(-(hairline_n * hairline_n));
   float bevel = exp(-depth / (3.4 * dpr));
   float rim = facing * mix(bevel, hairline, 0.68) * rim_wave;
 
   float div_dist = abs(p.y - divider_y);
-  float div_mask = step(1.0, divider_y) * smoothstep(2.0 * dpr, 0.0, div_dist) * smoothstep(0.0, 4.0 * dpr, depth);
+  float div_mask = step(1.0, divider_y) * (1.0 - smoothstep(0.0, 2.0 * dpr, div_dist)) * smoothstep(0.0, 4.0 * dpr, depth);
   float divider = div_mask * rim_wave * 0.42;
 
   float surface = (core_wave * 0.055 + surf_wave * 0.045) * calm;
@@ -129,6 +133,7 @@ interface PulseContext {
 }
 
 let cachedContext: PulseContext | null | undefined
+let activeTarget: HTMLElement | undefined
 let cancelActive: (() => void) | undefined
 
 function getPulseContext(): PulseContext | null {
@@ -197,7 +202,8 @@ function headerDividerY(block: HTMLElement, trigger?: HTMLElement): number {
   return Number.parseFloat(getComputedStyle(row).borderBottomWidth) > 0 ? row.offsetHeight : 0
 }
 
-export function stopCopySheen() {
+export function stopCopySheen(target?: HTMLElement) {
+  if (target && activeTarget !== target) return
   cancelActive?.()
 }
 
@@ -261,12 +267,14 @@ export function playCopySheen(block: HTMLElement, trigger?: HTMLElement) {
     rafId = requestAnimationFrame(tick)
   })
 
+  activeTarget = block
   cancelActive = () => {
     cancelAnimationFrame(rafId)
     ctx?.canvas.remove()
     block.style.transform = ''
     block.style.transformOrigin = ''
     block.style.willChange = ''
+    activeTarget = undefined
     cancelActive = undefined
   }
 }
