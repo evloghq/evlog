@@ -18,7 +18,7 @@ const open = ref(false)
     :open-delay="150"
     :close-delay="120"
     :content="{ side: 'top', align: 'start', sideOffset: 8, collisionPadding: 16 }"
-    :ui="{ content: 'd-preview-card w-72 overflow-hidden rounded-[12px] border border-[#2a2a30] bg-[#111114] p-0 ring-0 origin-(--reka-popover-content-transform-origin)' }"
+    :ui="{ content: 'd-preview-card w-72 overflow-hidden rounded-(--d-r-lg) bg-[#101013] p-0 shadow-none ring-0 origin-(--reka-popover-content-transform-origin)' }"
   >
     <NuxtLink
       :to="href"
@@ -28,21 +28,21 @@ const open = ref(false)
     </NuxtLink>
 
     <template #content>
-      <div class="px-4 pt-3.5 pb-3 text-[13px]/[1.55]">
-        <p class="text-[13.5px] font-medium text-[#f0f0f2]">
+      <div class="px-3.5 pt-3 pb-2.5 text-[12.5px]/[1.55]">
+        <p class="text-[13.5px] font-medium tracking-[-0.01em] text-highlighted">
           {{ entry.term }}
         </p>
-        <p class="mt-1 text-[#a3a3ad]">
+        <p class="mt-1 text-muted">
           {{ entry.text }}
         </p>
       </div>
       <NuxtLink
         :to="href"
-        class="group/term flex items-center justify-between border-t border-[#1c1c20] px-4 py-2.5 text-[12.5px] transition-colors duration-150 hover:bg-(--d-raised-strong)"
+        class="group/term flex items-center justify-between border-t border-white/[0.06] px-3.5 py-2 text-[12px] transition-colors duration-150 hover:bg-white/[0.03]"
         @click="open = false"
       >
-        <code class="font-mono text-[12px] text-[#d4d4d9] transition-colors duration-150 group-hover/term:text-highlighted">{{ entry.code }}</code>
-        <span class="inline-flex items-center gap-1 text-[#6b6b74] transition-colors duration-150 group-hover/term:text-highlighted">
+        <code class="font-mono text-[11.5px] text-default transition-colors duration-150 group-hover/term:text-highlighted">{{ entry.code }}</code>
+        <span class="inline-flex items-center gap-1 text-dimmed transition-colors duration-150 group-hover/term:text-highlighted">
           Read more
           <span aria-hidden="true" class="transition-[translate,color] duration-200 ease-(--d-ease) group-hover/term:translate-x-0.5 group-hover/term:text-(--d-signal-bright)">›</span>
         </span>
