@@ -107,5 +107,4 @@ minimumReleaseAgeExclude:
   - esbuild@0.28.2
 
 patchedDependencies:
-  nitro-mcp-toolkit@1.0.0-beta.7: patches/nitro-mcp-toolkit@1.0.0-beta.7.patch
   nuxt-agent-discovery@0.9.0: patches/nuxt-agent-discovery@0.9.0.patch
