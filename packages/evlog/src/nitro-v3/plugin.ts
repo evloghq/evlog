@@ -52,7 +52,7 @@ function resolveRequestId(event: HTTPEvent, ctx: Record<string, unknown>): strin
 }
 
 /** Route filters are for request logs: a request that recorded an audit still emits it. */
-function shouldEmitRequest(ctx: { _evlogShouldEmit?: unknown }, log: RequestLogger): boolean {
+function shouldEmitRequest(ctx: Record<string, unknown>, log: RequestLogger): boolean {
   return ctx._evlogShouldEmit === true || log.getContext().audit !== undefined
 }
 
