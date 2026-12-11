@@ -27,7 +27,9 @@ When you already know the system is wired and just need to remember the API:
 | Recording a state change | add `changes: auditDiff(before, after)` |
 | Free-form detail (resource name, environment) | add `metadata: { ... }` |
 | Centralised typed action vocabulary | `defineAuditCatalog('billing', { INVOICE_REFUND: { target: 'invoice' } })`, or `defineAuditAction('invoice.refund', { target: 'invoice' })` for one-offs |
-| Store audits | `auditOnly(drain)` around the drain that writes them |
+| Store audits in the app's database | `const auditLog = createAuditLog({ store: sqlAuditStore({ dialect, query }), retention: '30d' })`, then register `auditLog.drain` |
+| Show a tenant its trail | `auditLog.list({ tenantId, cursor, action, outcome, actor, target })` |
+| Store audits in a vendor dataset or a journal | `auditOnly(drain)` around the drain that writes them |
 | Send each tenant's records to their endpoint | `relayAudit({ cursor, read, send, save })` with `sendAuditWebhook` from `evlog/webhook` |
 | Asserting audits in tests | `mockAudit()`, then `assertAudit()` or `toIncludeAuditOf()` |
 
@@ -84,7 +86,8 @@ The request's own wide event is emitted separately and carries no `audit` field.
 | Building block                              | Role                                                                | Required?               |
 | ------------------------------------------- | ------------------------------------------------------------------- | ----------------------- |
 | `log.audit()` / `audit()` / `withAudit()`   | Record one action as its own event                                  | Yes                     |
-| `auditOnly(drain)`                          | Makes a drain the audit store: audit records only, identities kept  | Yes                     |
+| `createAuditLog({ store, retention })`      | Stores records in the app's database, lists one tenant's records, deletes expired ones | Recommended |
+| `auditOnly(drain)`                          | Makes a drain the audit store: audit records only, identities kept  | For other stores        |
 | `auditEnricher({ tenantId })`               | Fills `tenantId` from the request when the call left it empty       | Optional                |
 | `signed(drain, ...)`                        | Adds tamper-evident integrity (HMAC or hash-chain)                  | Optional (compliance)   |
 | `relayAudit()` + `evlog/webhook`            | Forwards each tenant's stored records to an endpoint they own       | Optional (customers)    |
@@ -101,7 +104,7 @@ Make these explicit and write them down somewhere a security reviewer can find. 
 | --------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | **FS** (`evlog/fs` + `signed`)    | Self-hosted, simple, you control the disk         | Manual rotation/backup; single-process unless you persist hash-chain `state` externally     |
 | **Dedicated Axiom dataset**       | You already use Axiom                             | Easy queries, separate retention/billing; cost scales with volume                           |
-| **Postgres / Neon / Aurora**      | You want SQL queries, joins with app data         | Need a schema, indexes, retention job; `audit.id` as primary key prevents duplicates        |
+| **Postgres / SQLite / D1** (`createAuditLog` + `sqlAuditStore`) | Tenants read their trail in your UI; SQL queries | One `evlog_audit` table, created on first query or by your migration; `list()` and retention included |
 | **S3 + Object Lock**              | Append-only WORM compliance (HIPAA / FINRA)       | Read latency; pair with a queryable mirror (Athena)                                         |
 | **Multiple drains**                | Different audiences (engineers ↔ legal)           | Use `auditOnly` per drain; drains fail in isolation by design                                 |
 
@@ -137,7 +140,7 @@ An action that touches several tenants is one call per tenant. A record that lis
 
 When every audit of a request belongs to one tenant that the request itself names (a subdomain per workspace), `auditEnricher({ tenantId: ctx => resolveTenant(ctx) })` fills it instead. The resolver sees `ctx.request` and `ctx.headers`, not the request's wide event. Never resolve it from a header the client controls.
 
-Then filter every read on `audit.tenantId`: the list API, exports and relays. Use one drain per tenant only when hard isolation is required.
+Then filter every read on `audit.tenantId`: the list API, exports and relays. `auditLog.list()` requires a `tenantId` and returns only that tenant's records. Use one drain per tenant only when hard isolation is required.
 
 ### 4. Stored before or after the response?
 
@@ -169,7 +172,7 @@ Messages are signed [Standard Webhooks](https://www.standardwebhooks.com). The r
 
 ### 6. Retention
 
-Pick a window per drain and document it. Enforce at the drain layer, not in app code, because the drain already has audited mechanisms for it (lifecycle policies, `DELETE` jobs, dataset retention).
+Pick a window per drain and document it. Enforce it in the store: `createAuditLog({ retention })` deletes its own expired records, and other drains have their own mechanisms (lifecycle policies, `DELETE` jobs, dataset retention).
 
 | Framework | Typical retention                                                   |
 | --------- | ------------------------------------------------------------------- |
@@ -180,8 +183,9 @@ Pick a window per drain and document it. Enforce at the drain layer, not in app 
 
 How to enforce per drain:
 
+- **`createAuditLog`**: `retention: '30d'`. The drain starts deleting expired records, 1,000 per statement, at most once an hour after a write, without waiting for it; call `auditLog.prune()` from a scheduled task when the window must hold to the hour.
 - **FS**: `createFsDrain({ maxFiles })` + a daily compactor.
-- **Postgres**: `DELETE FROM audit_events WHERE timestamp < now() - interval '7 years'` on a cron.
+- **Your own Postgres table**: `DELETE FROM audit_events WHERE timestamp < now() - interval '7 years'` on a cron.
 - **Axiom / Datadog / Loki**: dataset-level retention policy.
 
 ### 7. GDPR vs append-only
@@ -198,25 +202,37 @@ A built-in `cryptoShredding` helper is on the roadmap; until then, encrypt in a 
 
 ### Step 1: Wire the pipeline (one-time)
 
-The wiring shape is the same in every framework: a main drain, plus your audit store wrapped in `auditOnly()`. `log.audit()` records `requestId`, `traceId`, IP and user agent itself, so no enricher is required.
+The wiring shape is the same in every framework: a main drain, plus the audit store. `log.audit()` records `requestId`, `traceId`, IP and user agent itself, so no enricher is required.
 
-The minimal Nuxt / Nitro setup looks like this:
+When the app has a SQL database, the audit store is `createAuditLog()`. It runs every statement through the app's existing driver and creates its `evlog_audit` table on first query (`createTable: false` when a migration owns it):
 
 ```ts
-// server/plugins/evlog.ts
-import { auditOnly, signed } from 'evlog'
-import { createAxiomDrain } from 'evlog/axiom'
-import { createFsDrain } from 'evlog/fs'
+// server/utils/audit.ts
+import { createAuditLog, sqlAuditStore } from 'evlog'
 
-export default defineNitroPlugin((nitroApp) => {
-  nitroApp.hooks.hook('evlog:drain', createAxiomDrain({ dataset: 'logs' }))
-  nitroApp.hooks.hook('evlog:drain', auditOnly(
-    signed(createFsDrain({ dir: '.audit/' }), { strategy: 'hash-chain' }),
-  ))
+export const auditLog = createAuditLog({
+  store: sqlAuditStore({ dialect: 'postgres', query: (sql, params) => pool.query(sql, params).then(r => r.rows) }),
+  retention: '30d',
 })
 ```
 
-Wrap only stores you control in `auditOnly`: it receives emails, IPv4 addresses and phone numbers unmasked. Every other drain gets them masked.
+The minimal Nuxt / Nitro setup registers it next to the main drain:
+
+```ts
+// server/plugins/evlog.ts
+import { createAxiomDrain } from 'evlog/axiom'
+
+export default defineNitroPlugin((nitroApp) => {
+  nitroApp.hooks.hook('evlog:drain', createAxiomDrain({ dataset: 'logs' }))
+  nitroApp.hooks.hook('evlog:drain', auditLog.drain)
+})
+```
+
+The tenant's audit page reads it back with `auditLog.list({ tenantId: team.id, cursor })`, which returns `{ records, nextCursor, total }`, newest first. Filters match `action`, `outcome`, `actor` and `target` exactly, never `metadata`: record what a team filters on as the target.
+
+The drain tries each write three times, then hands the error and the record to `onError(error, record)` and returns without throwing: `await log.audit()` still resolves and the action goes through without its record. Wire `onError` to an alert, and keep the record to write again with `store.write(record)`, which ignores an `id` it already has. Give the database pool a connection and statement timeout, or a hung write holds the request.
+
+For a vendor dataset or a signed journal, wrap that drain in `auditOnly()` instead. Wrap only stores you control: like `auditLog.drain`, it receives emails, IPv4 addresses and phone numbers unmasked. Every other drain gets them masked.
 
 For Hono, Express, Next.js, or standalone scripts / workers, see [`references/framework-wiring.md`](references/framework-wiring.md). The pattern is identical. Only the framework integration helper changes.
 
@@ -394,7 +410,7 @@ it('denies refund for non-owners and records the denial', async () => {
 
 Walk through this with a security stakeholder before declaring the system production-ready (the same checklist powers the review mode below):
 
-- [ ] The audit store is wrapped in `auditOnly()` and keyed on `audit.id`.
+- [ ] The audit store is `createAuditLog()`, or a drain wrapped in `auditOnly()` and keyed on `audit.id`.
 - [ ] `log.audit()` is awaited wherever the trail is read right after the action.
 - [ ] Every authorisation check has a paired `log.audit.deny()` (greppable).
 - [ ] Every mutating endpoint either uses `withAudit()` or calls `log.audit()` explicitly.
@@ -418,7 +434,7 @@ Find where the logger is initialised and where drains / enrichers are registered
 
 ```bash
 rg -n "initLogger|defineNitroPlugin|createLogger|evlog:enrich|evlog:drain" --type ts
-rg -n "auditEnricher|auditOnly|signed\(|relayAudit|createWebhookDrain" --type ts
+rg -n "createAuditLog|auditEnricher|auditOnly|signed\(|relayAudit|createWebhookDrain" --type ts
 ```
 
 Flag if:
@@ -496,7 +512,7 @@ Then map each finding to the relevant step in the buildout above (e.g. P0 → St
 - **Trusting a forged client address.** `context.ip` is the first `X-Forwarded-For` entry, which the client sets unless a proxy in front of the app overwrites the header (Vercel does). When the app resolves the address with its own proxy rules, pass it: `log.audit({ ..., context: { ip } })`.
 - **Faking the actor type.** `actor.type: 'user'` for cron jobs gets flagged in audits. Use `'system'`, `'api'`, or `'agent'` accurately.
 - **Single global secret with no rotation.** HMAC keys must rotate; without a `keyId`, old events become unverifiable after rotation.
-- **One drain that fails takes audits down.** Drains must fail in isolation. Separate `evlog:drain` hooks and `composeDrains([...])` from `evlog/toolkit` do this; a hand-written `Promise.all` must not throw on a single rejection.
+- **One drain that fails takes audits down.** Drains must fail in isolation. Nitro runs `evlog:drain` hooks one after another, and a hook that throws skips every hook registered after it, so a hand-written hook catches its own errors. `auditLog.drain` never throws, and `composeDrains([...])` from `evlog/toolkit` isolates each drain it holds; a hand-written `Promise.all` must not throw on a single rejection.
 
 ## Glossary
 

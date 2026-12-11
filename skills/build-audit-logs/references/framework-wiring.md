@@ -1,6 +1,6 @@
 # Framework Wiring
 
-The audit pipeline is the same shape in every framework: a main drain, plus the audit store wrapped in `auditOnly()`. `log.audit()` records the request context itself. Pick the section that matches the user's stack.
+The audit pipeline is the same shape in every framework: a main drain, plus the audit store. The examples use a signed journal wrapped in `auditOnly()`, and `auditLog.drain` from `createAuditLog()` goes in the same place. `log.audit()` records the request context itself. Pick the section that matches the user's stack.
 
 ## Hono
 

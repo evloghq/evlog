@@ -449,6 +449,7 @@
   },
   "devDependencies": {
     "@codspeed/vitest-plugin": "^5.7.1",
+    "@electric-sql/pglite": "^0.5.16",
     "@loglayer/transport-pino": "^3.3.0",
     "@logtape/logtape": "^2.4.1",
     "@nestjs/common": "^12.2.0",
