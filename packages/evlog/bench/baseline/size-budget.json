@@ -6,5 +6,5 @@
     "create-logger": { "gzip": 13600, "reference": 13250 },
     "hono": { "gzip": 16600, "reference": 16037 }
   },
-  "unpacked": { "bytes": 985000, "reference": 908448 }
+  "unpacked": { "bytes": 1000000, "reference": 908448 }
 }

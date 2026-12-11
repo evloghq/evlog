@@ -35,6 +35,8 @@ export type {
   WithAuditContext,
   WithAuditOptions,
 } from './audit'
+export { createAuditLog, memoryAuditStore, sqlAuditStore } from './audit-log'
+export type { AuditLog, AuditLogOptions, AuditPage, AuditQuery, AuditStore, SqlAuditStoreOptions } from './audit-log'
 export {
   defineAuditCatalog,
   defineError,

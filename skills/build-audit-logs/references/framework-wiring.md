@@ -1,6 +1,6 @@
 # Framework Wiring
 
-The audit pipeline is the same shape in every framework: a main drain, plus the audit store wrapped in `auditOnly()`. `log.audit()` records the request context itself. Pick the section that matches the user's stack.
+The audit pipeline is the same shape in every framework: a main drain, plus the audit store. The examples use a signed journal wrapped in `auditOnly()`, and `auditLog.drain` from `createAuditLog()` goes in the same place. `log.audit()` records the request context itself. Pick the section that matches the user's stack.
 
 Use the middleware examples below for `log.audit()`. For `withAudit()` or `audit()`, also register the drain on the global logger. In Hono or Express, call `initLogger({ drain })` at startup with the same drain function. In Next.js, [load the shared config from instrumentation.ts](https://v3.evlog.dev/integrations/next#start-the-logger-from-evlogconfigts). Check both paths against the destination.
 
