@@ -1,4 +1,5 @@
 import type { NavigationItem } from 'comark-content'
+import type { NitroRuntimeHooks } from 'nitropack/types'
 import type { LLMsSection } from 'nuxt-llms'
 
 /**
@@ -9,7 +10,7 @@ import type { LLMsSection } from 'nuxt-llms'
  * `llms-full.txt` from the same content adapter.
  */
 export default defineNitroPlugin((nitroApp) => {
-  nitroApp.hooks.hook('llms:generate', async (event, options) => {
+  const addSections: NitroRuntimeHooks['llms:generate'] = async (event, options) => {
     const site = getSiteConfig(event)
     const appConfig = useAppConfig(event)
     const siteName = appConfig.seo?.siteName || site.name || options.title || ''
@@ -30,7 +31,11 @@ export default defineNitroPlugin((nitroApp) => {
     if (extraLinks?.length) {
       options.sections.push({ title: 'Optional', links: extraLinks })
     }
-  })
+  }
+
+  nitroApp.hooks.hook('llms:generate', addSections)
+  // `llms-full.txt` concatenates the pages its sections link, so it needs the same sections.
+  nitroApp.hooks.hook('llms:generate:full', addSections)
 })
 
 /** The landing page and the top-level pages that belong to no section. */
