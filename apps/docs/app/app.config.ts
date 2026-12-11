@@ -41,7 +41,7 @@ export default defineAppConfig({
     },
     contentSearch: {
       slots: {
-        modal: 'rounded-(--d-r-lg) divide-(--d-line) ring-(--d-line-strong) shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_24px_60px_-16px_rgb(0_0_0/0.85)] sm:max-w-2xl',
+        modal: 'd-float rounded-(--d-r-lg) divide-(--d-line) bg-[#101013] shadow-none ring-0 [--d-float-shadow:0_24px_60px_-16px_rgb(0_0_0/0.85)] sm:max-w-2xl',
       },
     },
     commandPalette: {

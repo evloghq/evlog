@@ -21,7 +21,7 @@ defineExpose({ frame })
 
 <template>
   <figure class="d-figure not-prose my-10">
-    <div ref="frame" class="d-figure-frame d-block relative overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised)">
+    <div ref="frame" class="d-figure-frame d-block relative overflow-hidden rounded-(--d-r-lg) bg-(--d-raised)">
       <slot />
 
       <!-- Drawn on the frame's own bottom edge, like the reading progress on the top bar's hairline. -->

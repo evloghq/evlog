@@ -56,7 +56,7 @@ const frameworkOf = (item: unknown) => (item as { framework: Framework }).framew
     :ui="{
       base: 'group/fw flex h-9 w-full items-center gap-2 rounded-(--d-r-md) px-2.5 text-left text-[13.5px]',
       trailing: 'hidden',
-      content: 'w-(--reka-combobox-trigger-width) max-h-[min(28rem,var(--reka-combobox-content-available-height,28rem))] rounded-(--d-r-lg) bg-(--ui-bg) ring-(--d-line-strong)',
+      content: 'd-float w-(--reka-combobox-trigger-width) max-h-[min(28rem,var(--reka-combobox-content-available-height,28rem))] rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0',
       input: 'border-b border-(--d-line) [&_input]:h-10 [&_input]:text-[13px] [&_[data-slot=leadingIcon]]:size-3.5',
       viewport: 'd-scroll',
       group: 'p-1',

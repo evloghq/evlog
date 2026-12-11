@@ -46,7 +46,7 @@ const header = computed(() => !grouped && !props.hideHeader && (Boolean(props.fi
 <template>
   <div
     class="group/pre relative"
-    :class="grouped ? '' : 'd-block my-7 overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised)'"
+    :class="grouped ? '' : 'd-block my-7 overflow-hidden rounded-(--d-r-lg) bg-(--d-raised)'"
   >
     <div v-if="header" class="flex h-10 items-center justify-between gap-3 border-b border-(--d-line) pr-1.5" :class="commands ? 'pl-1.5' : 'pl-4'">
       <DocsPmSwitch v-if="commands" />
