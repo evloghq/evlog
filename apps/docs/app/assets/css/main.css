@@ -231,9 +231,23 @@
   }
 }
 
-/* Link and glossary hover previews: fluid direction-aware rise with a subtle top specular edge. */
+/* Link and glossary hover previews: fluid direction-aware rise with a single hairline frame. */
 .d-preview-card {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 18px 44px -12px rgb(0 0 0 / 0.78);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 0 0 2px rgb(0 0 0 / 0.4),
+    0 14px 36px -10px rgb(0 0 0 / 0.72),
+    0 4px 12px -4px rgb(0 0 0 / 0.48);
+}
+
+@media (min-resolution: 2dppx) {
+  .d-preview-card {
+    box-shadow:
+      0 0 0 0.5px rgb(255 255 255 / 0.13),
+      0 0 0 1px rgb(0 0 0 / 0.55),
+      0 14px 36px -10px rgb(0 0 0 / 0.72),
+      0 4px 12px -4px rgb(0 0 0 / 0.48);
+  }
 }
 
 .d-preview-card[data-state='open'] {
