@@ -115,7 +115,9 @@ export default defineMcpTool({
       : await searchDocSections(await getProdContent(), trimmedQuery!, limit)
 
     if (!hits.length) {
-      return `No ${version} docs results for "${trimmedQuery}". Read evlog://docs/index to browse all pages.`
+      return isRemote && versionEntry?.url
+        ? `No ${version} docs results for "${trimmedQuery}". Browse ${version} pages at ${versionEntry.url}/llms.txt.`
+        : `No ${version} docs results for "${trimmedQuery}". Read evlog://docs/index to browse all pages.`
     }
 
     return hits

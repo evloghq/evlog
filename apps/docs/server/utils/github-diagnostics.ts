@@ -53,6 +53,27 @@ const REPO_SLUG = 'evloghq/evlog'
 
 const diagnosticsCache = createStorage({ driver: refCacheDriver(GITHUB_DIAGNOSTICS_TTL) })
 
+interface TimedCacheEntry<T> {
+  value: T
+  expiresAt: number
+}
+
+async function readTimedCache<T>(key: string): Promise<T | null> {
+  const entry = await diagnosticsCache.getItem<TimedCacheEntry<T>>(key)
+  if (!entry || typeof entry.expiresAt !== 'number' || entry.expiresAt <= Date.now()) {
+    return null
+  }
+  return entry.value
+}
+
+async function writeTimedCache<T>(key: string, value: T): Promise<void> {
+  const entry: TimedCacheEntry<T> = {
+    value,
+    expiresAt: Date.now() + GITHUB_DIAGNOSTICS_TTL * 1000,
+  }
+  await diagnosticsCache.setItem(key, entry, { ttl: GITHUB_DIAGNOSTICS_TTL }).catch(() => {})
+}
+
 interface GithubApiRelease {
   tag_name: string
   prerelease: boolean
@@ -73,12 +94,19 @@ interface GithubApiIssue {
 }
 
 type DiagnosticsLoader = () => Promise<GithubDiagnosticsData>
+type SingleIssueLoader = (issueNumber: number) => Promise<EvlogIssueSummary | null>
 
 let customDiagnosticsLoader: DiagnosticsLoader | undefined
+let customSingleIssueLoader: SingleIssueLoader | undefined
 
 /** Override the GitHub loader in tests so offline suites stay deterministic. */
 export function setGithubDiagnosticsLoader(loader?: DiagnosticsLoader): void {
   customDiagnosticsLoader = loader
+}
+
+/** Override single-issue `#number` lookups in tests. */
+export function setGithubIssueLoader(loader?: SingleIssueLoader): void {
+  customSingleIssueLoader = loader
 }
 
 function resolveGithubToken(): string | undefined {
@@ -131,12 +159,24 @@ export function summarizeReleases(releases: readonly GithubApiRelease[]): EvlogR
   }
 }
 
+function toIssueSummary(issue: GithubApiIssue): EvlogIssueSummary {
+  return {
+    number: issue.number,
+    title: issue.title,
+    state: issue.state,
+    labels: (issue.labels ?? []).map(label => typeof label === 'string' ? label : (label.name ?? '')).filter(Boolean),
+    url: issue.html_url,
+    updatedAt: issue.updated_at,
+    excerpt: cleanIssueExcerpt(issue.body),
+  }
+}
+
 /** Fetch and 5-minute-cache evlog GitHub releases and issues. */
 export async function loadGithubDiagnostics(): Promise<GithubDiagnosticsData> {
   if (customDiagnosticsLoader) return customDiagnosticsLoader()
 
   const cacheKey = `github:diagnostics:${REPO_SLUG}`
-  const cached = await diagnosticsCache.getItem<GithubDiagnosticsData>(cacheKey)
+  const cached = await readTimedCache<GithubDiagnosticsData>(cacheKey)
   if (cached) return cached
 
   const headers = githubHeaders()
@@ -154,21 +194,13 @@ export async function loadGithubDiagnostics(): Promise<GithubDiagnosticsData> {
 
     const issues: EvlogIssueSummary[] = rawIssues
       .filter(issue => !issue.pull_request)
-      .map(issue => ({
-        number: issue.number,
-        title: issue.title,
-        state: issue.state,
-        labels: (issue.labels ?? []).map(label => typeof label === 'string' ? label : (label.name ?? '')).filter(Boolean),
-        url: issue.html_url,
-        updatedAt: issue.updated_at,
-        excerpt: cleanIssueExcerpt(issue.body),
-      }))
+      .map(toIssueSummary)
 
     const data: GithubDiagnosticsData = {
       releases: summarizeReleases(rawReleases),
       issues,
     }
-    await diagnosticsCache.setItem(cacheKey, data, { ttl: GITHUB_DIAGNOSTICS_TTL }).catch(() => {})
+    await writeTimedCache(cacheKey, data)
     return data
   } catch {
     return {
@@ -176,6 +208,29 @@ export async function loadGithubDiagnostics(): Promise<GithubDiagnosticsData> {
       issues: [],
       githubUnavailable: true,
     }
+  }
+}
+
+/** Fetch one specific GitHub issue by number when it is outside the recent 100-item pool. */
+export async function fetchSingleEvlogIssue(issueNumber: number): Promise<EvlogIssueSummary | null> {
+  if (customSingleIssueLoader) return customSingleIssueLoader(issueNumber)
+  if (customDiagnosticsLoader) return null
+
+  const cacheKey = `github:issue:${REPO_SLUG}:${issueNumber}`
+  const cached = await readTimedCache<EvlogIssueSummary | null>(cacheKey)
+  if (cached !== null) return cached
+
+  try {
+    const raw = await $fetch<GithubApiIssue>(`https://api.github.com/repos/${REPO_SLUG}/issues/${issueNumber}`, {
+      headers: githubHeaders(),
+      timeout: 4500,
+    })
+    if (raw.pull_request) return null
+    const summary = toIssueSummary(raw)
+    await writeTimedCache(cacheKey, summary)
+    return summary
+  } catch {
+    return null
   }
 }
 
@@ -202,7 +257,7 @@ const RUNTIME_TRAPS: readonly RuntimeTrap[] = [
     message: 'Effect integration: evlog/effect targets Effect 4 (^4.1.2). Pass disableLogger: true on routerLayer, yield* EvlogLogger inside effects, and use withLogger() for nested work.',
   },
   {
-    keywords: ['elysia', 'elysia2', '2.0'],
+    keywords: ['elysia', 'elysia2', 'elysia 2'],
     message: 'Elysia 2.x (#1049): check the linked GitHub issue for Elysia 2 compatibility notes before upgrading from Elysia 1.x.',
   },
   {
@@ -300,12 +355,20 @@ export function matchEvlogIssues(
   return scored.slice(0, limit).map(entry => entry.issue)
 }
 
+function matchesKeyword(haystack: string, tokens: ReadonlySet<string>, keyword: string): boolean {
+  if (keyword.includes(' ')) {
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`).test(haystack)
+  }
+  return tokens.has(keyword)
+}
+
 export function matchRuntimeTraps(input: DiagnoseIssueInput): string[] {
   const haystack = [input.query, input.framework, input.adapter].filter(Boolean).join(' ').toLowerCase()
   const tokens = new Set(tokenizeSearchText(haystack))
 
   return RUNTIME_TRAPS
-    .filter(trap => trap.keywords.some(kw => tokens.has(kw) || haystack.includes(kw)))
+    .filter(trap => trap.keywords.some(kw => matchesKeyword(haystack, tokens, kw)))
     .map(trap => trap.message)
 }
 
@@ -315,7 +378,18 @@ export async function diagnoseEvlogIssue(
   data?: GithubDiagnosticsData,
 ): Promise<DiagnoseIssueResult> {
   const diagnostics = data ?? await loadGithubDiagnostics()
-  const issues = matchEvlogIssues(diagnostics.issues, input).map(issue => ({
+  let matched = matchEvlogIssues(diagnostics.issues, input)
+
+  const exactNumberMatch = /^#?(\d+)$/.exec(input.query.trim())
+  if (exactNumberMatch && !matched.length && !diagnostics.githubUnavailable && !data) {
+    const fetched = await fetchSingleEvlogIssue(Number(exactNumberMatch[1]))
+    const state = input.state ?? 'all'
+    if (fetched && (state === 'all' || fetched.state === state)) {
+      matched = [fetched]
+    }
+  }
+
+  const issues = matched.map(issue => ({
     number: issue.number,
     title: issue.title,
     state: issue.state,

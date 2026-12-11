@@ -20,6 +20,27 @@ export interface ExtractedSections {
 const REMOTE_VERSION_TTL = 300
 const remoteVersionCache = createStorage({ driver: refCacheDriver(REMOTE_VERSION_TTL) })
 
+interface TimedCacheEntry<T> {
+  value: T
+  expiresAt: number
+}
+
+async function readTimedCache<T>(key: string): Promise<T | null> {
+  const entry = await remoteVersionCache.getItem<TimedCacheEntry<T>>(key)
+  if (!entry || typeof entry.expiresAt !== 'number' || entry.expiresAt <= Date.now()) {
+    return null
+  }
+  return entry.value
+}
+
+async function writeTimedCache<T>(key: string, value: T): Promise<void> {
+  const entry: TimedCacheEntry<T> = {
+    value,
+    expiresAt: Date.now() + REMOTE_VERSION_TTL * 1000,
+  }
+  await remoteVersionCache.setItem(key, entry, { ttl: REMOTE_VERSION_TTL }).catch(() => {})
+}
+
 function slugifyHeading(title: string): string {
   return title
     .toLowerCase()
@@ -118,12 +139,15 @@ export function extractMarkdownSections(markdown: string, requestedSections?: re
 
   for (const block of blocks) {
     const lowerTitle = block.title.toLowerCase()
+    let blockMatched = false
     for (const item of normalizedWanted) {
       if (lowerTitle === item.lower || (item.slug && block.slug === item.slug)) {
-        matchedBlocks.push(block)
         matchedWanted.add(item.raw)
-        break
+        blockMatched = true
       }
+    }
+    if (blockMatched) {
+      matchedBlocks.push(block)
     }
   }
 
@@ -256,12 +280,12 @@ export function parseLlmsTxtIndex(llmsTxt: string): { pages: DocPageEntry[], sec
 export async function fetchRemoteVersionIndex(baseUrl: string): Promise<{ pages: DocPageEntry[], sections: SearchSection[] }> {
   const origin = baseUrl.replace(/\/+$/, '')
   const key = `remote-version:llms:${encodeURIComponent(origin)}`
-  const cached = await remoteVersionCache.getItem<{ pages: DocPageEntry[], sections: SearchSection[] }>(key)
+  const cached = await readTimedCache<{ pages: DocPageEntry[], sections: SearchSection[] }>(key)
   if (cached) return cached
 
   const text = await $fetch<string>(`${origin}/llms.txt`, { responseType: 'text', timeout: 5000 })
   const parsed = parseLlmsTxtIndex(text)
-  await remoteVersionCache.setItem(key, parsed, { ttl: REMOTE_VERSION_TTL }).catch(() => {})
+  await writeTimedCache(key, parsed)
   return parsed
 }
 
@@ -270,12 +294,12 @@ export async function fetchRemoteVersionPage(baseUrl: string, path: string): Pro
   const origin = baseUrl.replace(/\/+$/, '')
   const normalized = path === '/' ? '/index' : path.replace(/\/+$/, '')
   const key = `remote-version:page:${encodeURIComponent(origin)}:${encodeURIComponent(normalized)}`
-  const cached = await remoteVersionCache.getItem<string>(key)
+  const cached = await readTimedCache<string>(key)
   if (cached) return cached
 
   try {
     const markdown = await $fetch<string>(`${origin}/raw${normalized}.md`, { responseType: 'text', timeout: 5000 })
-    await remoteVersionCache.setItem(key, markdown, { ttl: REMOTE_VERSION_TTL }).catch(() => {})
+    await writeTimedCache(key, markdown)
     return markdown
   } catch (error: unknown) {
     const status = (error as { statusCode?: number, response?: { status?: number } })?.statusCode

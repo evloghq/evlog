@@ -4,19 +4,85 @@ import { loadGithubDiagnostics, matchEvlogIssues, type GithubDiagnosticsData } f
 
 const OPTIONAL_ENV_VARS = new Set(['OTEL_SERVICE_NAME', 'POSTHOG_HOST', 'DATADOG_SITE'])
 
-const INLINE_ENV_OPTION_PATTERNS: Record<string, RegExp> = {
-  AXIOM_DATASET: /\bdataset\s*:/,
-  AXIOM_API_KEY: /\bapiKey\s*:/,
-  OTEL_EXPORTER_OTLP_ENDPOINT: /\bendpoint\s*:/,
-  POSTHOG_API_KEY: /\bapiKey\s*:/,
-  SENTRY_DSN: /\bdsn\s*:/,
-  BETTER_STACK_API_KEY: /\bapiKey\s*:/,
-  DATADOG_API_KEY: /\bapiKey\s*:/,
-  HYPERDX_API_KEY: /\bapiKey\s*:/,
-  SAZABI_INTAKE_URL: /\b(?:intakeUrl|endpoint)\s*:/,
-  POLYLANE_TELEMETRY_TOKEN: /\b(?:token|telemetryToken)\s*:/,
-  LOKI_ENDPOINT: /\b(?:endpoint|url)\s*:/,
-  CLICKHOUSE_ENDPOINT: /\b(?:endpoint|url)\s*:/,
+// Exact env var aliases read by packages/evlog/src/adapters/*.ts.
+const ACCEPTED_ENV_ALIASES: Record<string, readonly string[]> = {
+  AXIOM_DATASET: ['NUXT_AXIOM_DATASET', 'AXIOM_DATASET'],
+  AXIOM_API_KEY: ['NUXT_AXIOM_API_KEY', 'AXIOM_API_KEY', 'NUXT_AXIOM_TOKEN', 'AXIOM_TOKEN'],
+  OTEL_EXPORTER_OTLP_ENDPOINT: ['NUXT_OTLP_ENDPOINT', 'OTEL_EXPORTER_OTLP_LOGS_ENDPOINT', 'OTEL_EXPORTER_OTLP_ENDPOINT', 'OTLP_ENDPOINT'],
+  HYPERDX_API_KEY: ['NUXT_HYPERDX_API_KEY', 'HYPERDX_API_KEY'],
+  SAZABI_INTAKE_URL: ['NUXT_SAZABI_INTAKE_URL', 'SAZABI_INTAKE_URL'],
+  POLYLANE_TELEMETRY_TOKEN: ['NUXT_POLYLANE_TELEMETRY_TOKEN', 'POLYLANE_TELEMETRY_TOKEN', 'NUXT_POLYLANE_API_KEY', 'POLYLANE_API_KEY'],
+  POSTHOG_API_KEY: ['NUXT_POSTHOG_API_KEY', 'POSTHOG_API_KEY'],
+  SENTRY_DSN: ['NUXT_SENTRY_DSN', 'SENTRY_DSN'],
+  BETTER_STACK_API_KEY: ['NUXT_BETTER_STACK_API_KEY', 'BETTER_STACK_API_KEY', 'NUXT_BETTER_STACK_SOURCE_TOKEN', 'BETTER_STACK_SOURCE_TOKEN'],
+  DATADOG_API_KEY: ['NUXT_DATADOG_API_KEY', 'DATADOG_API_KEY', 'DD_API_KEY'],
+  LOKI_ENDPOINT: ['NUXT_LOKI_ENDPOINT', 'LOKI_ENDPOINT', 'LOKI_URL'],
+  CLICKHOUSE_ENDPOINT: ['NUXT_CLICKHOUSE_ENDPOINT', 'CLICKHOUSE_ENDPOINT', 'CLICKHOUSE_URL'],
+}
+
+// Exact inline config option names accepted by packages/evlog/src/adapters/*.ts.
+const INLINE_ENV_OPTION_KEYS: Record<string, readonly string[]> = {
+  AXIOM_DATASET: ['dataset'],
+  AXIOM_API_KEY: ['apiKey', 'token'],
+  OTEL_EXPORTER_OTLP_ENDPOINT: ['endpoint'],
+  POSTHOG_API_KEY: ['apiKey'],
+  SENTRY_DSN: ['dsn'],
+  BETTER_STACK_API_KEY: ['apiKey', 'sourceToken'],
+  DATADOG_API_KEY: ['apiKey'],
+  HYPERDX_API_KEY: ['apiKey'],
+  SAZABI_INTAKE_URL: ['endpoint'],
+  POLYLANE_TELEMETRY_TOKEN: ['apiKey'],
+  LOKI_ENDPOINT: ['endpoint'],
+  CLICKHOUSE_ENDPOINT: ['endpoint'],
+}
+
+const ENV_READ_RE = /^(?:(?:process|Bun)\.env\b|import\.meta\.env\b|Deno\.env\.get\b)/
+
+function extractFactoryCallArgs(snippet: string, factoryName: string): string[] {
+  const args: string[] = []
+  const callRe = new RegExp(`\\b${factoryName}\\s*\\(`, 'g')
+  let match: RegExpExecArray | null
+  while ((match = callRe.exec(snippet)) !== null) {
+    const start = match.index + match[0].length
+    let depth = 1
+    let quote: string | null = null
+    let i = start
+    while (i < snippet.length && depth > 0) {
+      const ch = snippet[i]!
+      if (quote) {
+        if (ch === '\\') {
+          i += 2
+          continue
+        }
+        if (ch === quote) quote = null
+      } else if (ch === '\'' || ch === '"' || ch === '`') {
+        quote = ch
+      } else if (ch === '(') {
+        depth++
+      } else if (ch === ')') {
+        depth--
+        if (depth === 0) break
+      }
+      i++
+    }
+    args.push(snippet.slice(start, i))
+  }
+  return args
+}
+
+function hasInlineNonEnvOption(callArgs: readonly string[], optionKeys: readonly string[]): boolean {
+  if (!callArgs.length || !optionKeys.length) return false
+  const optionRe = new RegExp(`\\b(?:${optionKeys.join('|')})\\s*:\\s*([^,}\\n)]+)`, 'g')
+  for (const slice of callArgs) {
+    let match: RegExpExecArray | null
+    while ((match = optionRe.exec(slice)) !== null) {
+      const value = match[1]!.trim()
+      if (value && !ENV_READ_RE.test(value)) {
+        return true
+      }
+    }
+  }
+  return false
 }
 
 export interface CatalogAdapterEnv {
@@ -84,13 +150,10 @@ interface ParsedSemver {
 }
 
 const SEMVER_RE = /(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/
+const UPPER_BOUND_SPEC_RE = /^(<=?)\s*(.+)$/
 
-export function parseSemver(input: string): ParsedSemver | null {
-  const trimmed = input.trim()
-  if (!trimmed || /^(?:workspace:|catalog:|file:|link:|git|https?:|latest|beta|next|canary|\*)/i.test(trimmed)) {
-    return null
-  }
-  const match = SEMVER_RE.exec(trimmed)
+function parseSemverCore(input: string): ParsedSemver | null {
+  const match = SEMVER_RE.exec(input.trim())
   if (!match) return null
   return {
     major: Number(match[1]),
@@ -98,6 +161,18 @@ export function parseSemver(input: string): ParsedSemver | null {
     patch: match[3] !== undefined ? Number(match[3]) : 0,
     prerelease: match[4] ? match[4].split('.') : [],
   }
+}
+
+export function parseSemver(input: string): ParsedSemver | null {
+  const trimmed = input.trim()
+  if (
+    !trimmed
+    || UPPER_BOUND_SPEC_RE.test(trimmed)
+    || /^(?:workspace:|catalog:|file:|link:|git|https?:|latest|beta|next|canary|\*)/i.test(trimmed)
+  ) {
+    return null
+  }
+  return parseSemverCore(trimmed)
 }
 
 function compareIdentifiers(a: string, b: string): number {
@@ -129,13 +204,21 @@ export function compareSemver(a: ParsedSemver, b: ParsedSemver): number {
   return 0
 }
 
-function satisfiesComparator(version: ParsedSemver, token: string): boolean {
-  const match = /^(>=|<=|>|<|\^|~|=)?\s*(.+)$/.exec(token.trim())
-  if (!match) return true
-  const op = match[1] ?? '='
-  const bound = parseSemver(match[2]!)
-  if (!bound) return true
+interface ParsedComparator {
+  op: string
+  bound: ParsedSemver
+}
 
+function parseComparator(token: string): ParsedComparator | null {
+  const match = /^(>=|<=|>|<|\^|~|=)?\s*(.+)$/.exec(token.trim())
+  if (!match) return null
+  const bound = parseSemverCore(match[2]!)
+  if (!bound) return null
+  return { op: match[1] ?? '=', bound }
+}
+
+function satisfiesComparator(version: ParsedSemver, comparator: ParsedComparator): boolean {
+  const { op, bound } = comparator
   const cmp = compareSemver(version, bound)
   switch (op) {
     case '>=': return cmp >= 0
@@ -156,17 +239,52 @@ function satisfiesComparator(version: ParsedSemver, token: string): boolean {
   }
 }
 
+function sameReleaseTuple(a: ParsedSemver, b: ParsedSemver): boolean {
+  return a.major === b.major && a.minor === b.minor && a.patch === b.patch
+}
+
+function upperBoundContradictsBranch(upperOp: '<' | '<=', upper: ParsedSemver, comparators: readonly ParsedComparator[]): boolean {
+  for (const { op, bound } of comparators) {
+    if (op !== '>=' && op !== '>' && op !== '^' && op !== '~' && op !== '=') continue
+    const cmp = compareSemver(upper, bound)
+    if (upperOp === '<' && cmp <= 0) return true
+    if (upperOp === '<=' && (op === '>' ? cmp <= 0 : cmp < 0)) return true
+  }
+  return false
+}
+
 /** Evaluate a concrete or minimum-bound semver spec against a standard npm range expression. */
 export function satisfiesSemverRange(versionSpec: string, range: string): boolean | null {
+  const branches = range
+    .split('||')
+    .map(part => part.trim().split(/\s+/).filter(Boolean).map(parseComparator).filter((item): item is ParsedComparator => item !== null))
+    .filter(branch => branch.length > 0)
+
+  const upperMatch = UPPER_BOUND_SPEC_RE.exec(versionSpec.trim())
+  if (upperMatch) {
+    const upper = parseSemverCore(upperMatch[2]!)
+    if (!upper) return null
+    const op = upperMatch[1] as '<' | '<='
+    if (branches.length > 0 && branches.every(branch => upperBoundContradictsBranch(op, upper, branch))) {
+      return false
+    }
+    return null
+  }
+
   const version = parseSemver(versionSpec)
   if (!version) return null
 
-  const branches = range.split('||').map(part => part.trim()).filter(Boolean)
-  for (const branch of branches) {
-    const comparators = branch.split(/\s+/).filter(Boolean)
-    if (comparators.every(token => satisfiesComparator(version, token))) {
-      return true
+  for (const comparators of branches) {
+    if (!comparators.every(comparator => satisfiesComparator(version, comparator))) continue
+    // npm prerelease rule: a prerelease version only satisfies a branch when at least one
+    // comparator in that branch declares a prerelease tag on the same [major, minor, patch] tuple.
+    if (
+      version.prerelease.length > 0
+      && !comparators.some(comparator => comparator.bound.prerelease.length > 0 && sameReleaseTuple(version, comparator.bound))
+    ) {
+      continue
     }
+    return true
   }
   return false
 }
@@ -222,6 +340,10 @@ export async function auditEvlogProject(
   const warnings: string[] = []
   const peerIssues: AuditProjectResult['peerIssues'] = []
   const missingEnv: string[] = []
+
+  if (diagnostics.githubUnavailable) {
+    warnings.push('Live GitHub release and issue lookup was unavailable; latestEvlog falls back to the bundled version and relatedIssues may be incomplete.')
+  }
 
   // 1. Node.js engine check.
   if (input.nodeVersion) {
@@ -328,8 +450,17 @@ export async function auditEvlogProject(
     warnings.push('`createFsDrain` with both `maxFiles` and `maxSizePerFile` hits open rotation issue #1279.')
   }
 
-  // 5. Required adapter env vars (skip optional vars, inline options, and provided envNames).
+  // 5. Required adapter env vars (recognize accepted aliases and factory-scoped inline options).
   const providedEnv = new Set((input.envNames ?? []).map(name => name.trim()))
+  if (providedEnv.has('AXIOM_TOKEN') || providedEnv.has('NUXT_AXIOM_TOKEN')) {
+    const msg = 'Axiom `token` / `AXIOM_TOKEN` is deprecated in v2 and removed in v3; use `apiKey` / `AXIOM_API_KEY`.'
+    if (!blockers.includes(msg) && !warnings.includes(msg)) recordDeprecation(msg)
+  }
+  if (providedEnv.has('BETTER_STACK_SOURCE_TOKEN') || providedEnv.has('NUXT_BETTER_STACK_SOURCE_TOKEN')) {
+    const msg = 'Better Stack `sourceToken` / `BETTER_STACK_SOURCE_TOKEN` is deprecated in v2 and removed in v3; use `apiKey` / `BETTER_STACK_API_KEY`.'
+    if (!blockers.includes(msg) && !warnings.includes(msg)) recordDeprecation(msg)
+  }
+
   const detectedAdapters: string[] = []
   if (snippet) {
     for (const destination of catalog.destinations) {
@@ -340,11 +471,13 @@ export async function auditEvlogProject(
       if (!matched) continue
 
       detectedAdapters.push(destination.id)
+      const callArgs = factoryName ? extractFactoryCallArgs(snippet, factoryName) : []
       for (const envVar of destination.env) {
         if (!envVar.required) continue
-        if (providedEnv.has(envVar.name) || snippet.includes(envVar.name)) continue
-        const inlinePattern = INLINE_ENV_OPTION_PATTERNS[envVar.name]
-        if (inlinePattern?.test(snippet)) continue
+        const acceptedNames = ACCEPTED_ENV_ALIASES[envVar.name] ?? [envVar.name]
+        if (acceptedNames.some(alias => providedEnv.has(alias))) continue
+        const optionKeys = INLINE_ENV_OPTION_KEYS[envVar.name] ?? []
+        if (hasInlineNonEnvOption(callArgs, optionKeys)) continue
         if (!missingEnv.includes(envVar.name)) {
           missingEnv.push(envVar.name)
         }

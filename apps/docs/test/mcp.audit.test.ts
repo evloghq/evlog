@@ -4,13 +4,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMcpHandler, type McpHandler, type McpSkill } from 'nitro-mcp-toolkit'
 import { auditMcpHandler, structuredOf, textOf } from 'nitro-mcp-toolkit/testing'
 import { extractMarkdownSections, parseLlmsTxtIndex, suggestDocPaths, type DocPageEntry } from '../server/utils/docs-lookup'
-import { satisfiesSemverRange } from '../server/utils/evlog-catalog'
+import { parseSemver, satisfiesSemverRange } from '../server/utils/evlog-catalog'
 import {
   cleanIssueExcerpt,
+  matchRuntimeTraps,
   setGithubDiagnosticsLoader,
+  setGithubIssueLoader,
+  summarizeReleases,
   type GithubDiagnosticsData,
 } from '../server/utils/github-diagnostics'
 import { rankDocSections, type SearchSection } from '../server/utils/search'
+
+const mockFetch = vi.fn()
+vi.mock('ofetch', () => ({
+  $fetch: (...args: unknown[]) => mockFetch(...args),
+}))
 
 const contentDir = resolve(import.meta.dirname, '../content')
 const skillsDir = resolve(import.meta.dirname, '../../../skills')
@@ -205,6 +213,8 @@ describe('evlog.dev MCP v2 strict audit gate', () => {
 
   afterEach(() => {
     setGithubDiagnosticsLoader(undefined)
+    setGithubIssueLoader(undefined)
+    mockFetch.mockReset()
   })
 
   it('passes auditMcpHandler({ strict: true }) under the 2,000-token catalog budget', async () => {
@@ -269,6 +279,8 @@ describe('evlog.dev MCP v2 tool contracts', () => {
 
   afterEach(() => {
     setGithubDiagnosticsLoader(undefined)
+    setGithubIssueLoader(undefined)
+    mockFetch.mockReset()
   })
 
   it('lookup-evlog-docs handles BM25 search, h2/h3 extraction, non-silent section mismatch, and fuzzy 404 suggestions', async () => {
@@ -307,6 +319,63 @@ describe('evlog.dev MCP v2 tool contracts', () => {
     const empty = await callTool(handler, 'lookup-evlog-docs', {})
     expect(empty.isError).toBe(true)
     expect(textOf(empty)).toContain('Provide either query or path')
+  })
+
+  it('lookup-evlog-docs handles remote v3 page reads, search, 0-hit message, and 404 recovery', async () => {
+    const handler = buildTestHandler()
+    const v3Llms = [
+      '## Start',
+      '- [Installation](https://v3.evlog.dev/raw/start/installation.md): Install evlog v3 on Node 22+',
+      '- [Migration](https://v3.evlog.dev/raw/start/migration.md): Upgrade from evlog v2 to v3',
+    ].join('\n')
+    const v3Install = [
+      '---',
+      'title: Installation',
+      '---',
+      '## Install',
+      'pnpm add evlog@beta',
+      '## Requirements',
+      'Node 22+',
+    ].join('\n')
+
+    mockFetch.mockImplementation((url: string) => {
+      if (url === 'https://v3.evlog.dev/llms.txt') return Promise.resolve(v3Llms)
+      if (url === 'https://v3.evlog.dev/raw/start/installation.md') return Promise.resolve(v3Install)
+      const err = new Error('Not Found') as Error & { statusCode: number }
+      err.statusCode = 404
+      return Promise.reject(err)
+    })
+
+    const v3Page = await callTool(handler, 'lookup-evlog-docs', {
+      path: '/start/installation',
+      sections: ['Install'],
+      version: 'v3',
+    })
+    expect(v3Page.isError).toBeFalsy()
+    expect(textOf(v3Page)).toContain('pnpm add evlog@beta')
+    expect(textOf(v3Page)).not.toContain('Node 22+')
+
+    const v3Search = await callTool(handler, 'lookup-evlog-docs', {
+      query: 'upgrade migration',
+      version: 'v3',
+    })
+    expect(v3Search.isError).toBeFalsy()
+    expect(textOf(v3Search)).toContain('/start/migration')
+
+    const v3NoHits = await callTool(handler, 'lookup-evlog-docs', {
+      query: 'quantum toaster',
+      version: 'v3',
+    })
+    expect(v3NoHits.isError).toBeFalsy()
+    expect(textOf(v3NoHits)).toContain('https://v3.evlog.dev/llms.txt')
+    expect(textOf(v3NoHits)).not.toContain('evlog://docs/index')
+
+    const v3NotFound = await callTool(handler, 'lookup-evlog-docs', {
+      path: '/getting-started/installation',
+      version: 'v3',
+    })
+    expect(v3NotFound.isError).toBe(true)
+    expect(textOf(v3NotFound)).toContain('/start/installation')
   })
 
   it('audit-evlog-project checks peerDeps, separates v2 warnings from v3 blockers, handles inline/optional env vars, and links live issues', async () => {
@@ -376,6 +445,67 @@ describe('evlog.dev MCP v2 tool contracts', () => {
     expect(v2.warnings.some(w => w.includes('evlog/browser'))).toBe(true)
   })
 
+  it('audit-evlog-project scopes inline adapter options, ignores process.env reads without envNames, honors env aliases, and warns when GitHub is unavailable', async () => {
+    const handler = buildTestHandler()
+
+    // Inline Axiom apiKey must NOT suppress missing POSTHOG_API_KEY, and process.env.POSTHOG_API_KEY
+    // in configSnippet must NOT suppress missing POSTHOG_API_KEY when envNames omits it.
+    const scopedRes = await callTool(handler, 'audit-evlog-project', {
+      dependencies: { evlog: '^2.40.1' },
+      target: 'v2-latest',
+      configSnippet: `
+        import { createAxiomDrain } from 'evlog/axiom'
+        import { createPostHogDrain } from 'evlog/posthog'
+        import { createLokiDrain } from 'evlog/loki'
+        import { createPolylaneDrain } from 'evlog/polylane'
+        createAxiomDrain({ dataset: 'prod', apiKey: 'xaat-demo' })
+        createPostHogDrain({ apiKey: process.env.POSTHOG_API_KEY })
+        createLokiDrain({ url: 'http://loki:3100' })
+        createPolylaneDrain({ telemetryToken: 'ignored' })
+      `,
+      envNames: [],
+    })
+    const scoped = structuredOf<{ missingEnv: string[] }>(scopedRes)
+    expect(scoped.missingEnv).not.toContain('AXIOM_API_KEY')
+    expect(scoped.missingEnv).not.toContain('AXIOM_DATASET')
+    expect(scoped.missingEnv).toContain('POSTHOG_API_KEY')
+    // `url` and `telemetryToken` are not valid evlog config keys (`endpoint` and `apiKey` are).
+    expect(scoped.missingEnv).toContain('LOKI_ENDPOINT')
+    expect(scoped.missingEnv).toContain('POLYLANE_TELEMETRY_TOKEN')
+
+    // Accepted adapter env var aliases suppress missingEnv.
+    const aliasRes = await callTool(handler, 'audit-evlog-project', {
+      dependencies: { evlog: '^2.40.1' },
+      target: 'v2-latest',
+      configSnippet: `
+        import { createPostHogDrain } from 'evlog/posthog'
+        import { createDatadogDrain } from 'evlog/datadog'
+        import { createLokiDrain } from 'evlog/loki'
+        import { createPolylaneDrain } from 'evlog/polylane'
+        createPostHogDrain({})
+        createDatadogDrain({})
+        createLokiDrain({ endpoint: 'http://loki:3100' })
+        createPolylaneDrain({ apiKey: 'pl-demo' })
+      `,
+      envNames: ['NUXT_POSTHOG_API_KEY', 'DD_API_KEY'],
+    })
+    const aliased = structuredOf<{ missingEnv: string[] }>(aliasRes)
+    expect(aliased.missingEnv).toEqual([])
+
+    // GitHub unavailability surfaces a warning instead of failing silently.
+    setGithubDiagnosticsLoader(() => Promise.resolve({
+      releases: { evlog: 'evlog@2.40.1' },
+      issues: [],
+      githubUnavailable: true,
+    }))
+    const degradedRes = await callTool(handler, 'audit-evlog-project', {
+      dependencies: { evlog: '^2.40.1' },
+      target: 'v2-latest',
+    })
+    const degraded = structuredOf<{ warnings: string[] }>(degradedRes)
+    expect(degraded.warnings.some(w => w.includes('GitHub'))).toBe(true)
+  })
+
   it('diagnose-evlog-issue returns stable + beta releases, 500-char excerpts, exact issue lookups, and filters noise', async () => {
     const handler = buildTestHandler()
 
@@ -393,6 +523,25 @@ describe('evlog.dev MCP v2 tool contracts', () => {
     expect(exactData.issues).toHaveLength(1)
     expect(exactData.issues[0]!.number).toBe(1279)
     expect(exactData.issues[0]!.excerpt).toContain('Workaround: omit maxSizePerFile')
+
+    // Exact #number outside recent pool falls back to single-issue lookup
+    setGithubIssueLoader((num) => {
+      if (num !== 462) return Promise.resolve(null)
+      return Promise.resolve({
+        number: 462,
+        title: 'Older closed issue outside the recent 100 pool',
+        state: 'closed',
+        labels: ['bug'],
+        url: 'https://github.com/evloghq/evlog/issues/462',
+        updatedAt: '2026-01-15T10:00:00Z',
+        excerpt: 'Fixed in evlog@2.12.0.',
+      })
+    })
+    const older = await callTool(handler, 'diagnose-evlog-issue', { query: '#462' })
+    const olderData = structuredOf<{ issues: Array<{ number: number, state: string }> }>(older)
+    expect(olderData.issues).toHaveLength(1)
+    expect(olderData.issues[0]!.number).toBe(462)
+    expect(olderData.issues[0]!.state).toBe('closed')
 
     // Unrelated query returns 0 issues instead of padding with noise
     const noise = await callTool(handler, 'diagnose-evlog-issue', {
@@ -414,6 +563,14 @@ describe('evlog.dev MCP v2 tool contracts', () => {
     expect(missingRate.isError).toBe(true)
     expect(textOf(missingRate)).toContain('No rate to price against')
 
+    const partialCustomRate = await callTool(handler, 'estimate-log-cost', {
+      requestsPerMonth: 10_000_000,
+      perGb: 0.5,
+    })
+    expect(partialCustomRate.isError).toBe(true)
+    expect(textOf(partialCustomRate)).toContain('No rate to price against')
+    expect(textOf(partialCustomRate)).toContain('Fix:')
+
     const priced = await callTool(handler, 'estimate-log-cost', {
       requestsPerMonth: 10_000_000,
       linesPerRequest: 4,
@@ -426,7 +583,7 @@ describe('evlog.dev MCP v2 tool contracts', () => {
 })
 
 describe('pure helper edge cases', () => {
-  it('extractMarkdownSections ignores headings inside code fences and deduplicates nested h3 under matched h2', () => {
+  it('extractMarkdownSections ignores headings inside code fences, deduplicates nested h3, and marks equivalent aliases matched', () => {
     const md = [
       '---',
       'title: "Demo"',
@@ -445,15 +602,48 @@ describe('pure helper edge cases', () => {
     expect(both.matched).toBe(true)
     expect(both.headings).toEqual(['## Install', '### pnpm', '## Next'])
     expect(both.markdown.match(/pnpm add evlog/g)?.length).toBe(1)
+
+    const duplicateRequest = extractMarkdownSections(md, ['Install', '## Install'])
+    expect(duplicateRequest.matched).toBe(true)
+    expect(duplicateRequest.unmatched).toEqual([])
+    expect(duplicateRequest.markdown.match(/## Install/g)?.length).toBe(1)
   })
 
-  it('satisfiesSemverRange evaluates caret, tilde, OR branches, and prereleases accurately', () => {
-    expect(satisfiesSemverRange('3.0.260311-beta', '>=3.0.260311-beta <4.0.0-0')).toBe(true)
+  it('satisfiesSemverRange evaluates caret, tilde, OR branches, upper-bound specs, and npm prerelease rules accurately', () => {
+    expect(satisfiesSemverRange('3.0.260311-beta', '>=3.0.0-0 <4.0.0-0 || >=3.0.260311-beta <4.0.0-0')).toBe(true)
+    expect(satisfiesSemverRange('4.2.0-beta.1', '^4.1.2')).toBe(false)
     expect(satisfiesSemverRange('^3.19.0', '^4.1.2')).toBe(false)
     expect(satisfiesSemverRange('^2.0.0', '^1.15.11 || ^2.0.0')).toBe(true)
     expect(satisfiesSemverRange('^8.0.0', '^7.0.0 || ^8.0.0')).toBe(true)
     expect(satisfiesSemverRange('>=18.0.0', '>=22.0.0')).toBe(false)
+    expect(satisfiesSemverRange('<22', '>=22.0.0')).toBe(false)
+    expect(satisfiesSemverRange('<=20', '>=22.0.0')).toBe(false)
+    expect(satisfiesSemverRange('<22', '>=18.0.0')).toBeNull()
+    expect(parseSemver('<22')).toBeNull()
     expect(satisfiesSemverRange('workspace:*', '>=2.0.0')).toBeNull()
+  })
+
+  it('matchRuntimeTraps avoids substring false positives while matching exact tokens and multi-word phrases', () => {
+    expect(matchRuntimeTraps({ query: 'client disconnected while reading offset' })).toEqual([])
+    expect(matchRuntimeTraps({ query: 'h3 2.0 middleware setup' })).toEqual([])
+    expect(matchRuntimeTraps({ query: 'evlog/fs maxFiles rotation' }).some(t => t.includes('#1279'))).toBe(true)
+    expect(matchRuntimeTraps({ query: 'two majors installed in node_modules' }).some(t => t.includes('pnpm why'))).toBe(true)
+  })
+
+  it('summarizeReleases picks latest published stable and prerelease tags while ignoring drafts', () => {
+    const summary = summarizeReleases([
+      { tag_name: 'evlog@2.99.0', prerelease: false, draft: true },
+      { tag_name: 'evlog@3.0.0-beta.6', prerelease: true, draft: false },
+      { tag_name: 'evlog@2.40.1', prerelease: false, draft: false },
+      { tag_name: '@evlog/cli@1.0.0-beta.4', prerelease: true, draft: false },
+      { tag_name: '@evlog/cli@0.13.1', prerelease: false, draft: false },
+    ])
+    expect(summary).toEqual({
+      evlog: 'evlog@2.40.1',
+      evlogBeta: 'evlog@3.0.0-beta.6',
+      cli: '@evlog/cli@0.13.1',
+      cliBeta: '@evlog/cli@1.0.0-beta.4',
+    })
   })
 
   it('parseLlmsTxtIndex parses remote /raw/*.md links and rankDocSections scores exact phrase matches first', () => {
