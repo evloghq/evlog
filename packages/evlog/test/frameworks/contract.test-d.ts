@@ -101,9 +101,44 @@ type NotAFrameworkIntegration =
   | './toolkit/storage'
   | './vite'
 
+type UseLoggerOf<TModule> = TModule extends { useLogger: infer TUseLogger } ? TUseLogger : undefined
+
+/**
+ * Each integration's `useLogger` export (`undefined` when it has none) and the type of its request logger.
+ * `log: undefined` marks an integration whose types never show the logger with `fork`: SvelteKit's
+ * `event.locals.log` is typed by the app, and Next.js only has `useLogger()`.
+ */
+interface Surfaces {
+  './effect': { useLogger: typeof effectUseLogger, log: EvlogLogger['Service'] }
+  './elysia': { useLogger: typeof elysiaUseLogger, log: ReturnType<typeof elysiaEvlog>['~Singleton']['derive']['log'] }
+  './express': { useLogger: typeof expressUseLogger, log: NonNullable<ExpressRequest['log']> }
+  './fastify': { useLogger: typeof fastifyUseLogger, log: FastifyRequest['evlog'] }
+  './hono': { useLogger: typeof honoUseLogger, log: EvlogVariables['Variables']['log'] }
+  './nestjs': { useLogger: typeof nestUseLogger, log: NonNullable<IncomingMessage['log']> }
+  './next': { useLogger: typeof nextUseLogger, log: undefined }
+  './nitro': { useLogger: typeof nitroV3UseLogger, log: ReturnType<typeof nitroV3UseLogger> }
+  './nitro/v2': { useLogger: typeof nitroV2UseLogger, log: ReturnType<typeof nitroV2UseLogger> }
+  './nuxt': { useLogger: typeof nuxtUseLogger, log: ReturnType<typeof nuxtUseLogger> }
+  './orpc': { useLogger: typeof orpcUseLogger, log: EvlogOrpcContext['log'] }
+  './react-router': { useLogger: typeof reactRouterUseLogger, log: typeof loggerContext extends RouterContext<infer TLog> ? TLog : never }
+  './sveltekit': { useLogger: typeof sveltekitUseLogger, log: undefined }
+  './workers': { useLogger: UseLoggerOf<typeof workers>, log: WorkersRequestLogger }
+}
+
+type WithoutUseLogger = { [K in keyof Surfaces]: Surfaces[K]['useLogger'] extends () => AuditableLogger ? never : K }[keyof Surfaces]
+type WithoutFork = { [K in keyof Surfaces]: Surfaces[K]['log'] extends ForkableLogger | undefined ? never : K }[keyof Surfaces]
+type ForkNotTyped = { [K in keyof Surfaces]: Surfaces[K]['log'] extends undefined ? K : never }[keyof Surfaces]
+
 describe('integration contract', () => {
   it('classifies every package export, so a new integration gets a row', () => {
     expectTypeOf<keyof typeof pkg.exports>().toEqualTypeOf<FrameworkIntegration | NotAFrameworkIntegration>()
+    expectTypeOf<keyof Surfaces>().toEqualTypeOf<FrameworkIntegration>()
+  })
+
+  it('sanctions exactly two exceptions: Workers and Effect have no `useLogger()`, Effect has no `log.fork()`', () => {
+    expectTypeOf<WithoutUseLogger>().toEqualTypeOf<'./workers' | './effect'>()
+    expectTypeOf<WithoutFork>().toEqualTypeOf<'./effect'>()
+    expectTypeOf<ForkNotTyped>().toEqualTypeOf<'./next' | './sveltekit'>()
   })
 })
 
