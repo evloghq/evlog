@@ -165,7 +165,7 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
       forkable.set({ status })
     }
 
-    const retentionStatus = status ?? (error ? extractErrorStatus(error) : undefined)
+    const retentionStatus = error ? extractErrorStatus(error) : status
     const durationMs = elapsedMs(startTime)
     let forceKeep: boolean
     if (baseOptions.keep || pluginRunner.hasKeep) {

@@ -106,7 +106,8 @@ describe('renderBlock', () => {
   it('routes Workers deferred work through the global drain and names the package manager in commands', () => {
     const block = renderBlock({ framework: null, hasSkills: false })
 
-    expect(block).toContain('createLogger({ _parentRequestId })')
+    expect(block).toContain('createRequestLogger({ operation, waitUntil: ctx.waitUntil.bind(ctx) })')
+    expect(block).toContain('_parentRequestId')
     expect(block).toContain('ctx.waitUntil()')
     expect(block).toContain('initWorkersLogger({ drain })')
     expect(block).toContain('`pnpm evlog map --no-write` (or `npx evlog map --no-write`)')

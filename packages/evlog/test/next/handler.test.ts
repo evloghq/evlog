@@ -713,6 +713,40 @@ describe('withEvlog', () => {
     expect(event.status).toBe(200)
   })
 
+  it('gives stream errors precedence over response status for retention on handlers called without a Request', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({
+      pretty: false,
+      drain: drainMock,
+      sampling: {
+        rates: { error: 0 },
+        keep: [{ status: 500 }],
+      },
+    })
+
+    const handler = withEvlog(() => {
+      const stream = new ReadableStream<Uint8Array>({
+        pull() {
+          throw new Error('stream aborted mid-response')
+        },
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    })
+
+    const response = await handler()
+    await expect(response.text()).rejects.toThrow('stream aborted mid-response')
+    await vi.waitFor(() => {
+      expect(drainMock).toHaveBeenCalledTimes(1)
+    })
+
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.level).toBe('error')
+    expect((event.error as { message: string }).message).toBe('stream aborted mid-response')
+  })
+
   it('defers emit for streaming responses until the body completes (#321)', async () => {
     const drainMock = vi.fn()
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
