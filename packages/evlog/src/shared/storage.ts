@@ -37,5 +37,15 @@ export function createLoggerStorage(contextHint: string, id: string = contextHin
     return logger
   }
 
-  return { storage, useLogger }
+  /**
+   * Non-throwing twin of {@link useLogger}. Returns the active request logger
+   * or `undefined` when called outside a request context.
+   */
+  function getLogger<T extends object = Record<string, unknown>>(): AuditableLogger<T> | undefined
+  // eslint-disable-next-line no-redeclare -- TypeScript overload implementation.
+  function getLogger(): AuditableLogger | undefined {
+    return storage.getStore()
+  }
+
+  return { storage, useLogger, getLogger }
 }

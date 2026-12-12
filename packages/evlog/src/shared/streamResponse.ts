@@ -24,12 +24,15 @@ export function isStreamingResponse(response: Response): boolean {
 export function shouldDeferEmitForResponse(response: Response): boolean {
   if (!response.body) return false
 
+  // Re-wrapping a response with `content-encoding` in `new Response(stream, { headers })`
+  // can corrupt the body when the runtime yields decoded bytes from `response.body`.
+  if (response.headers.has('content-encoding')) return false
+
   const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
 
   if (contentType.includes('text/event-stream')) return true
   if (contentType.includes('application/x-ndjson')) return true
   if (response.headers.has('x-vercel-ai-ui-message-stream')) return true
-  if (response.headers.get('transfer-encoding')?.toLowerCase().includes('chunked')) return true
 
   return false
 }
@@ -113,9 +116,12 @@ export function bindStreamingResponseLifecycle(
   )
   if (!body) return response
 
+  const headers = new Headers(response.headers)
+  headers.delete('transfer-encoding')
+
   return new Response(body, {
     status: response.status,
     statusText: response.statusText,
-    headers: response.headers,
+    headers,
   })
 }

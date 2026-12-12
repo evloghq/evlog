@@ -2,12 +2,12 @@ import { log } from '../logger'
 import { createError, createEvlogError } from '../error'
 import type { NextEvlogOptions } from './types'
 import { createWithEvlog } from './handler'
-import { useLogger } from './storage'
+import { getLogger, useLogger } from './storage'
 
 export type { NextEvlogOptions, EvlogMiddlewareConfig } from './types'
 
 export { evlogMiddleware } from './middleware'
-export { useLogger } from './storage'
+export { getLogger, useLogger } from './storage'
 export { log } from '../logger'
 export { createError, createEvlogError } from '../error'
 
@@ -46,6 +46,7 @@ export function createEvlog(options: NextEvlogOptions = {}) {
   return {
     withEvlog,
     useLogger,
+    getLogger,
     log,
     createError,
     createEvlogError,

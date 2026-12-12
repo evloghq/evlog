@@ -81,7 +81,12 @@ async function emitWithTailSampling(
   const runner = getGlobalPluginRunner()
   if (runner.hasKeep) await runner.runKeep(tailCtx)
 
-  const emittedEvent = log.emit({ _forceKeep: tailCtx.shouldKeep, _durationMs: durationMs })
+  const defaultLevel = status >= 500 ? 'error' as const : undefined
+  const emittedEvent = log.emit({
+    _forceKeep: tailCtx.shouldKeep,
+    _durationMs: durationMs,
+    ...(defaultLevel ? { _defaultLevel: defaultLevel } : {}),
+  })
   ctx._evlogEmitted = true
   return emittedEvent
 }

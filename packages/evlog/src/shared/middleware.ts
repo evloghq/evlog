@@ -383,7 +383,12 @@ export function createMiddlewareLogger(options: MiddlewareLoggerOptions): Middle
     } else {
       forceKeep = shouldKeep({ status: resolvedStatus, duration: durationMs, path })
     }
-    const emittedEvent = requestLogger.emit({ _forceKeep: forceKeep, _durationMs: durationMs })
+    const defaultLevel = resolvedStatus !== undefined && resolvedStatus >= 500 ? 'error' as const : undefined
+    const emittedEvent = requestLogger.emit({
+      _forceKeep: forceKeep,
+      _durationMs: durationMs,
+      ...(defaultLevel ? { _defaultLevel: defaultLevel } : {}),
+    })
 
     if (emittedEvent) {
       if (options.enrich || options.drain || pluginRunner.hasEnrich || pluginRunner.hasDrain || getGlobalDrain() || hasWideEventPublisher()) {

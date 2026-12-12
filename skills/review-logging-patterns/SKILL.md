@@ -240,7 +240,7 @@ export const checkout = withEvlog(async (formData: FormData) => {
 })
 ```
 
-In Next.js and React codebases running `eslint-plugin-react-hooks` or Biome React rules, calling `useLogger()` inside a non-component helper can trigger `rules-of-hooks`. Alias the import (`import { useLogger as getRequestLogger } from '@/lib/evlog'`) at that call site.
+In Next.js and React codebases running `eslint-plugin-react-hooks` or Biome React rules, calling `useLogger()` inside a non-component helper can trigger `rules-of-hooks`. Use `getLogger()` (non-throwing, returns `undefined` outside a request context) or alias `useLogger` at that call site.
 
 **Step 4: Middleware** (optional, sets `x-request-id` + timing headers):
 

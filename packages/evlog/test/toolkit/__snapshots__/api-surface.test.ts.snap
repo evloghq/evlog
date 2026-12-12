@@ -129,6 +129,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./elysia": [
     "evlog",
+    "getLogger",
     "useLogger",
   ],
   "./enrichers": [
@@ -148,10 +149,12 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./express": [
     "evlog",
+    "getLogger",
     "useLogger",
   ],
   "./fastify": [
     "evlog",
+    "getLogger",
     "useLogger",
   ],
   "./fs": [
@@ -163,6 +166,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./hono": [
     "evlog",
+    "getLogger",
     "useLogger",
   ],
   "./http": [
@@ -194,6 +198,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./nestjs": [
     "EvlogModule",
+    "getLogger",
     "useLogger",
   ],
   "./next": [
@@ -201,6 +206,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "createEvlog",
     "createEvlogError",
     "evlogMiddleware",
+    "getLogger",
     "log",
     "useLogger",
   ],
@@ -237,6 +243,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   "./nuxt": [],
   "./orpc": [
     "evlog",
+    "getLogger",
     "useLogger",
     "withEvlog",
   ],
@@ -270,6 +277,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./react-router": [
     "evlog",
+    "getLogger",
     "loggerContext",
     "useLogger",
   ],
@@ -298,6 +306,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "createEvlogHooks",
     "evlog",
     "evlogHandleError",
+    "getLogger",
     "useLogger",
   ],
   "./toolkit": [

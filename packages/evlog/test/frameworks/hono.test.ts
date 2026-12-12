@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { initLogger } from '../../src/logger'
 import { createError } from '../../src/error'
 import { parseError } from '../../src/runtime/utils/parseError'
-import { evlog, useLogger, type EvlogVariables } from '../../src/hono/index'
+import { evlog, getLogger, useLogger, type EvlogVariables } from '../../src/hono/index'
 import {
   assertDrainCalledWith,
   assertEnrichBeforeDrain,
@@ -243,6 +243,21 @@ describe('evlog/hono', () => {
     const res = await app.request('/_internal/probe')
     expect(res.status).toBe(200)
     expect(ran).toBe(true)
+  })
+
+  it('getLogger() returns undefined outside context and the active logger inside', async () => {
+    expect(getLogger()).toBeUndefined()
+    let inside = false
+    const app = new Hono<EvlogVariables>()
+    app.use(evlog())
+    app.get('/api/get-logger', (c) => {
+      inside = getLogger() === c.get('log')
+      return c.json({ ok: true })
+    })
+
+    await app.request('/api/get-logger')
+    expect(inside).toBe(true)
+    expect(getLogger()).toBeUndefined()
   })
 
   it('keeps the documented onError handler working with enabled: false', async () => {
