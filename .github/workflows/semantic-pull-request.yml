@@ -54,6 +54,7 @@ jobs:
             fs
             hono
             hyperdx
+            iii
             loki
             nestjs
             next

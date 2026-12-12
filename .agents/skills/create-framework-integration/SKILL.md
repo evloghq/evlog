@@ -11,7 +11,7 @@ Add a new framework integration to evlog. The recommended path is the **manifest
 
 ## Two paths
 
-- **Manifest mode** (preferred, ~30–80 lines of glue). Call `defineFrameworkIntegration({ name, extractRequest, attachLogger, storage? })` once at module level, then write a tiny middleware that calls `integration.start(ctx, options)` and runs the framework's `next()` inside `runWith`. Reference implementations: all of `packages/evlog/src/{hono,express,fastify,elysia,nestjs,orpc,react-router,sveltekit,workers}/index.ts` use it.
+- **Manifest mode** (preferred, ~30–80 lines of glue). Call `defineFrameworkIntegration({ name, extractRequest, attachLogger, storage? })` once at module level, then write a tiny middleware that calls `integration.start(ctx, options)` and runs the framework's `next()` inside `runWith`. Reference implementations: all of `packages/evlog/src/{hono,express,fastify,elysia,iii,nestjs,orpc,react-router,sveltekit,workers}/index.ts` use it.
 - **Custom mode**: use `createMiddlewareLogger` directly when the framework's lifecycle doesn't fit a standard middleware. Current custom-mode integrations: Next.js (`src/next/`), Nitro v2/v3 (`src/nitro/`, `src/nitro-v3/`), Eve (`src/eve/`).
 
 Manifest mode now covers all classic HTTP frameworks. Use custom mode only when you can't extract a request synchronously at the start of the lifecycle (server actions, module-level hooks, agent turns).
@@ -20,10 +20,10 @@ Manifest mode now covers all classic HTTP frameworks. Use custom mode only when 
 
 Every framework integration must expose:
 
-1. `evlog()` middleware/plugin accepting the full `BaseEvlogOptions` (`drain`, `enrich`, `keep`, `include`, `exclude`, `routes`, `plugins`)
+1. `evlog()` middleware/plugin accepting the full `BaseEvlogOptions` (`drain`, `enrich`, `keep`, `include`, `exclude`, `routes`, `plugins`). Exception: iii, where a client wrapper (`withEvlog(iii)`) takes its place because the SDK has no hook around a worker's handlers
 2. `useLogger()` (ALS-backed). Two sanctioned exceptions: Workers (ALS needs a compat flag there; `defineWorkerFetch` attaches the logger instead) and Effect (the logger is the `EvlogLogger` service in the Effect context)
 3. `log.fork()` support (automatic when `storage` is provided to the manifest)
-4. The framework-native accessor (`c.get('log')`, `req.log`, `event.locals.log`, …)
+4. The framework-native accessor (`c.get('log')`, `req.log`, `event.locals.log`, …). Exception: iii, whose handlers get no context object to carry one
 
 ## PR Title
 
@@ -45,7 +45,7 @@ feat({framework}): add {Framework} middleware integration
 | 6 | `apps/docs/content/4.integrate/frameworks/{NN}.{framework}.md` | Create framework docs page |
 | 7 | `apps/docs/content/4.integrate/frameworks/00.overview.md` | Add table row + card |
 | 8 | `apps/docs/content/1.start/3.installation.md` | Add card in "Choose Your Framework" |
-| 9 | `apps/docs/content/0.landing.md` | Add framework code snippet slot |
+| 9 | `apps/docs/content/index.md` | Add framework code snippet slot |
 | 10 | `apps/docs/app/components/features/FeatureFrameworks.vue` | Add framework tab |
 | 11 | `skills/review-logging-patterns/SKILL.md` | Add framework setup section + update frontmatter description |
 | 12 | `packages/evlog/README.md` | Add framework section + row in the Framework Support table |
@@ -215,7 +215,7 @@ Two non-negotiables:
 
 On top of the matrix, cover the framework-specific surface:
 
-1. Framework-native accessor returns the logger (`c.get('log')`, `req.log`, …)
+1. Framework-native accessor returns the logger (`c.get('log')`, `req.log`, …), or `useLogger()` where there is none (iii)
 2. Error handling. Errors captured, event has error level + details, error re-thrown
 3. Route filtering. Skipped routes don't create a logger, skip drain/enrich
 4. Context accumulation. `logger.set()` data appears in the emitted event
@@ -274,7 +274,7 @@ links:
 
 ## Step 7: Landing Page
 
-In `apps/docs/content/0.landing.md`, find the `FeatureFrameworks` MDC section (slots `#nuxt`, `#nextjs`, `#hono`, …) and add a new slot:
+In `apps/docs/content/index.md`, find the `FeatureFrameworks` MDC section (slots `#nuxt`, `#nextjs`, `#hono`, …) and add a new slot:
 
 ```markdown
   #{framework}
@@ -315,7 +315,7 @@ Create `examples/{framework}/` with a runnable app demonstrating all evlog featu
 
 The app must include:
 
-1. **`evlog()` middleware** with `drain` (PostHog) and `enrich` callbacks
+1. **`evlog()` middleware** with `drain` (PostHog) and `enrich` callbacks (`withEvlog(worker, { drain, enrich })` on iii)
 2. **Health route**: basic `log.set()` usage
 3. **Data route**: context accumulation with user/business data, using `useLogger()` in a service function, or the integration's own accessor when it has no ALS
 4. **Error route**: `createError()` with status/why/fix/link

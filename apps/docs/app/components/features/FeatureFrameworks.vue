@@ -27,6 +27,7 @@ const frameworkRows = [
     { name: 'Elysia', icon: 'i-custom-elysia', tab: 10 },
     { name: 'oRPC', icon: 'i-lucide-network', tab: 13 },
     { name: 'Effect', icon: 'i-simple-icons-effect', tab: 14 },
+    { name: 'iii', icon: 'i-custom-iii', tab: 15 },
     { name: 'Cloudflare', icon: 'i-simple-icons-cloudflare', tab: 11 },
     { name: 'Script', icon: 'i-lucide-terminal', tab: 12 },
     { name: 'Vite', icon: 'i-custom-vite', link: '/reference/vite-plugin' },
@@ -154,6 +155,9 @@ const frameworkRows = [
       </div>
       <div v-if="activeTab === 14" class="landing-code">
         <slot name="effect" />
+      </div>
+      <div v-if="activeTab === 15" class="landing-code">
+        <slot name="iii" />
       </div>
     </Motion>
   </section>

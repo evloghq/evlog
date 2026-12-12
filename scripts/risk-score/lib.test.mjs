@@ -33,6 +33,12 @@ describe('assessRisk', () => {
     expect(result.explanations.join('\n')).not.toMatch(/No changeset|No test changed/)
   })
 
+  it('counts the iii integration under evlog integrations', () => {
+    const result = assessRisk({ title: 'fix(iii): x', files: [file('packages/evlog/src/iii/index.ts')] })
+    expect(area(result, 'evlog integrations').explanation).toContain('iii/index.ts')
+    expect(area(result, 'evlog core')).toBeUndefined()
+  })
+
   it('rates adapter changes High for delivery', () => {
     const result = assessRisk({
       title: 'fix(axiom): retry on 429',

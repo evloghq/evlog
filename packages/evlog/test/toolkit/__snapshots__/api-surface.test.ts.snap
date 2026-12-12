@@ -176,6 +176,11 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "sendToHyperDX",
     "toHyperDXOTLPConfig",
   ],
+  "./iii": [
+    "createIIIDrain",
+    "useLogger",
+    "withEvlog",
+  ],
   "./loki": [
     "buildLokiPayload",
     "createLokiDrain",

@@ -43,7 +43,7 @@ packages/evlog/            Main package
   src/adapters/            Drain adapters (Axiom, OTLP, HyperDX, Sazabi, Polylane, PostHog, Sentry, Better Stack, Datadog, Loki, ClickHouse, fs, memory)
   src/enrichers/           Built-in enrichers (UserAgent, Geo, RequestSize, TraceContext)
   src/runtime/             Runtime code (client/, server/, utils/)
-  src/<framework>/         One dir per framework integration (hono/, next/, sveltekit/, nestjs/, express/, fastify/, elysia/, orpc/, react-router/, workers/, eve/, better-auth/)
+  src/<framework>/         One dir per framework integration (hono/, next/, sveltekit/, nestjs/, express/, fastify/, elysia/, orpc/, react-router/, workers/, eve/, iii/, better-auth/)
   test/                    Tests
 packages/cli/              @evlog/cli — the CLI behind the `evlog` executable that `evlog` ships (`pnpm cli` runs it from source)
 packages/nuxthub/          @evlog/nuxthub
@@ -66,7 +66,7 @@ skills/                     Published skills (analyze-logs, build-audit-logs, re
 - `README.md` at root is a **symlink** to `packages/evlog/README.md`. Edit the source directly.
 - `evlog/toolkit` is the public entrypoint for `src/shared/`. Never use `evlog/shared`.
 - `evlog/browser` is deprecated, use `evlog/http` instead.
-- Every framework integration exposes the **same contract**: `evlog()` middleware, `useLogger()`, `log.fork()`, and the full `BaseEvlogOptions` surface. Framework-native accessors (`c.get('log')`, `req.log`, `event.locals.log`, `context.get(loggerContext)`) stay alongside it. They are the idiomatic path inside handlers, `useLogger()` is for the layers underneath. When adding an integration, provide both.
+- Every framework integration exposes the **same contract**: `evlog()` middleware, `useLogger()`, `log.fork()`, and the full `BaseEvlogOptions` surface. Framework-native accessors (`c.get('log')`, `req.log`, `event.locals.log`, `context.get(loggerContext)`) stay alongside it. They are the idiomatic path inside handlers, `useLogger()` is for the layers underneath. When adding an integration, provide both. `evlog/iii` has no `evlog()` and no native accessor: the SDK has no hook around a worker's handlers and a handler gets no context object, so `withEvlog(iii)` wraps the client and `useLogger()` is the accessor.
 - `useLogger()` is backed by `AsyncLocalStorage`. On Cloudflare Workers that needs the `nodejs_compat` / `nodejs_als` flag, so `evlog/workers` deliberately has no `useLogger()` and passes the logger as the handler's fourth argument instead. `evlog/effect` has no ALS `useLogger()` either: the logger travels in the Effect context as the `EvlogLogger` service (`yield* EvlogLogger`, `useLogger<T>()` as an Effect), and background work is a nested `withLogger` rather than `log.fork()`.
 - New export? Update `packages/evlog/package.json` exports, its `typesVersions`, and `packages/evlog/tsdown.config.ts`. A subpath missing from `typesVersions` resolves at runtime and fails to type-check. `packages/evlog/test/toolkit/entrypoint-registry.test.ts` catches the mismatch without a build.
 - Creating a new adapter, enricher, or framework integration? Read the matching skill at `.agents/skills/` **before starting**:
