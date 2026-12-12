@@ -16,11 +16,7 @@ onBeforeUnmount(() => stop())
   <section id="onboard" ref="root" class="sec" data-section="landing-onboard">
     <div class="wrap">
       <header class="sh g12">
-        <p class="lbl">
-          <NuxtLink to="/cli/init">
-            Agent setup
-          </NuxtLink>
-        </p>
+        <LandingTopic topic="onboard" />
         <h2>Your agent sets up evlog</h2>
         <p class="lede">
           <code>npx evlog init</code> wires evlog in and writes its logging rules into AGENTS.md, so your agent puts each request's context on one event and gives every error a why and a fix. When a request fails in development, the agent reads that event from <code>.evlog/logs</code>.

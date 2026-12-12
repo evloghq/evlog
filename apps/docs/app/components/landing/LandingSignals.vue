@@ -62,11 +62,7 @@ onBeforeUnmount(() => {
   <section id="signals" ref="root" class="sec" data-section="landing-signals">
     <div class="wrap">
       <header class="sh g12">
-        <p class="lbl">
-          <NuxtLink to="/use-cases/signals/overview">
-            Signals
-          </NuxtLink>
-        </p>
+        <LandingTopic topic="signals" />
         <h2>Did checkout actually create an order?</h2>
         <p class="lede">
           A signal asks a model a question about each matching event. Here, it checks for failed purchases even when the server returns <code>200 OK</code>. You can filter your logs by the answer.

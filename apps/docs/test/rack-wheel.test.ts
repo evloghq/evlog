@@ -2,6 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { createRackWheel } from '../app/utils/landing/rack-wheel'
 
 describe('rack wheel gestures', () => {
+  it('ignores an empty trackpad event before the first movement', () => {
+    const wheel = createRackWheel()
+    const event = { preventDefault: vi.fn(), deltaMode: 0, deltaX: 0, deltaY: 0, timeStamp: 0 }
+    expect(wheel(event, true)).toBe(0)
+    expect(wheel({ ...event, timeStamp: 12, deltaY: 72 }, true)).toBe(1)
+    expect(event.preventDefault).toHaveBeenCalledTimes(1)
+  })
+
   it('responds to consecutive wheel notches and a reversal over the same card', () => {
     const wheel = createRackWheel()
     const preventDefault = vi.fn()

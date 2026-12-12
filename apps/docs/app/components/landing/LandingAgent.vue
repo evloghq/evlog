@@ -18,11 +18,7 @@ onBeforeUnmount(() => stop())
 <template>
   <section id="agent" ref="root" class="sec wrap" data-section="landing-agent">
     <header class="sh g12">
-      <p class="lbl">
-        <NuxtLink to="/cli/logs">
-          Coding agents
-        </NuxtLink>
-      </p>
+      <LandingTopic topic="agent" />
       <h2>Why did checkout slow down?</h2>
       <p class="lede">
         Your agent runs <code>evlog logs slow</code> and finds that all 2,914 slow checkouts missed the tax cache. The fix is one line in the cache key.

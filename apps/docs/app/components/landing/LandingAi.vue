@@ -14,11 +14,7 @@ onBeforeUnmount(() => stop())
   <section id="ai" ref="root" class="sec" data-section="landing-ai">
     <div class="wrap">
       <header class="sh g12">
-        <p class="lbl">
-          <NuxtLink to="/use-cases/ai-sdk/overview">
-            AI SDK
-          </NuxtLink>
-        </p>
+        <LandingTopic topic="ai" />
         <h2>See what the model did and what it&nbsp;cost</h2>
         <p class="lede">
           The assistant told the customer the refund went through. Its event shows <code>refundOrder</code> failing after 4.81&nbsp;s, and what the three model calls&nbsp;cost.

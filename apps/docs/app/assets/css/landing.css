@@ -100,69 +100,15 @@
 .lp .ln:hover::after { transform: none; }
 .lp .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.lp .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  flex: none;
-  height: 46px;
-  padding: 0 18px 0 21px;
-  border-radius: 15px;
-  background: linear-gradient(#fff9, transparent) #e1e6ef;
-  color: #101218;
-  box-shadow: inset 0 1px 1px white, inset 0 -1px 2px #192d502e, 0 2px 4px #0005;
-  font: 610 15px/20px var(--font-sans);
-  letter-spacing: -.022em;
-  white-space: nowrap;
-  transition: background-color .2s, box-shadow .2s, scale .2s var(--ease);
-}
-.lp .btn:hover { background-color: #fff; }
-.lp .btn:active { background-color: #ccd2dd; scale: .98; }
-.lp .btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--accent); }
-.lp .btn svg { display: block; flex: none; }
-.lp .btn .ar { width: 16px; height: 16px; margin-left: auto; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease); }
-.lp .btn .ar path { stroke-width: 1.65; }
-.lp .btn:hover .ar { transform: translateX(2px); }
-.lp .btn.ghost { padding-left: var(--sp12); background: rgba(255, 255, 255, .03); color: var(--fg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
-.lp .btn.ghost:hover { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
-.lp .btn.ghost:active { background: rgba(255, 255, 255, .09); }
-.lp .btn.ghost:focus-visible { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 0 0 2px var(--ground), 0 0 0 3px var(--accent); }
-.lp .btn .gh { width: 16px; height: 16px; fill: currentColor; }
-.lp .btn.sm { height: 32px; padding: 0 var(--sp12); }
+.lp .brand { color: var(--fg); font: 500 22px/1 var(--sans); letter-spacing: -.06em; }
 
-/* The command is a field: the surface, a 1 px light ring, the prompt dim, the command in Commit Mono, and a copy button
-   inside the right edge. Its width is set, so it lands on whole pixels without a script, and copying never resizes it:
-   the icon turns into a check and "Copied" rises above the button as an overlay. */
-.lp .cmd { position: relative; display: inline-flex; align-items: center; flex: none; width: 216px; height: 36px; padding: 0 var(--sp4) 0 var(--sp12); border-radius: var(--r-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); font: var(--t-cmd); color: var(--fg); white-space: nowrap; }
-.lp .cmd .p { margin-right: var(--sp8); color: var(--fg-3-lift); user-select: none; }
-.lp .cmd .c { font: inherit; color: var(--fg); }
-.lp .cmd .cp { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-left: auto; border-radius: var(--r-sm); color: var(--fg-3); transition: color .15s var(--ease), background-color .15s var(--ease); }
-.lp .cmd .cp:hover { color: var(--fg); background: rgba(255, 255, 255, .06); }
-.lp .cmd .cp:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--accent); }
-.lp .cmd .cp svg { grid-area: 1 / 1; display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; transition: opacity .15s var(--ease), transform .2s var(--ease); }
-.lp .cmd .i-ok { opacity: 0; transform: scale(.5); }
-.lp .cmd.done .cp { color: var(--fg); }
-.lp .cmd.done .i-copy { opacity: 0; transform: scale(.5); }
-.lp .cmd.done .i-ok { opacity: 1; transform: none; }
-.lp .cmd .tip { position: absolute; right: 0; bottom: calc(100% + var(--sp8)); display: flex; align-items: center; height: 28px; padding: 0 var(--sp8); border-radius: var(--r-sm); background: var(--surface-3); box-shadow: var(--shadow-pop); font: 500 12px/20px var(--sans); color: var(--fg); opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity .15s var(--ease), transform .2s var(--ease); }
-.lp .cmd.done .tip { opacity: 1; transform: none; }
-
-/* the wordmark is a placeholder until the logo is redrawn */
-.lp .brand { display: inline-flex; align-items: center; gap: var(--sp8); }
-.lp .sym { width: 16px; height: 16px; flex: none; }
-.lp .sym .dot { fill: var(--accent); }
-.lp .sym .ring { fill: none; stroke: var(--accent-ring); }
-.lp .wm { font: 500 16px/26px var(--sans); letter-spacing: -.02em; }
-
-.lp .nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 64px; }
-.lp .menu { display: flex; gap: var(--sp32); font: var(--t-ui); }
-.lp .nav .end { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp24); font: var(--t-ui); }
+.lp { --nav-height: 56px; }
+.lp main :is(.sec, :focus-visible) { scroll-margin-top: var(--nav-height); }
 
 /* ── the hero's type and actions; the model, its overlay and the event slot are in LandingHero.vue ── */
 .lp h1 { font: var(--t-display); letter-spacing: var(--tr-display); white-space: nowrap; }
 .lp .sub { font: var(--t-body); color: var(--fg-2); }
 .lp .sub b { font-weight: inherit; color: var(--fg); }
-.lp .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp12); margin-top: var(--sp32); }
 
 /* The event: evlog's pretty output, with every line on the tree. The rules are drawn, not typed: 1 px on whole pixels,
    --ind per level, a stub to the middle of each row. The first trunk starts on the line the event hangs from. The
@@ -226,8 +172,7 @@
 @media (max-width: 860px) {
   .lp { --cols: 4; --gut: 16px; --pad: 20px; --section: var(--sp64); --fig: var(--sp48);
     --t-display: 300 44px/48px var(--sans); --tr-display: -.035em; --t-title: 300 32px/36px var(--sans); --tr-title: -.025em; }
-  .lp .nav { grid-template-columns: 1fr auto; height: 56px; }
-  .lp .menu, .lp .nav .end .ln { display: none; }
+  .lp { --nav-height: 52px; }
   .lp .tree > li:first-child::before { top: -4px; }
   .lp main { --section: var(--sp48); --fig: var(--sp24); --t-title: 400 32px/36px var(--sans); --t-head: 400 20px/26px var(--sans); }
   .lp .sh h2, .lp .sh .lede { grid-column: 1 / -1; }

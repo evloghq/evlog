@@ -35,11 +35,7 @@ onBeforeUnmount(() => {
 <template>
   <section id="pr" ref="root" class="sec wrap" data-section="landing-pr">
     <div class="g12 sh">
-      <p class="lbl">
-        <NuxtLink to="/cli/ci">
-          Pull requests
-        </NuxtLink>
-      </p>
+      <LandingTopic topic="pr" />
       <h2>Logging gaps fail the check</h2>
       <p class="lede">
         A teammate adds a refund route and forgets to log it. On each pull request, <code>evlog map</code> scores every entry point in the app. A new handler that moves money without <code>log.audit()</code> pulls the score under your <code>min-score</code>, and the check fails before anyone&nbsp;merges.

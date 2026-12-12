@@ -28,11 +28,7 @@ onBeforeUnmount(() => {
 <template>
   <section id="audit" ref="root" class="sec wrap" data-section="landing-audit">
     <div class="g12 sh">
-      <p class="lbl">
-        <NuxtLink to="/use-cases/audit/overview">
-          Audit logs
-        </NuxtLink>
-      </p>
+      <LandingTopic topic="audit" />
       <h2>Who refunded order ord_8812?</h2>
       <p class="lede">
         Finance found a 129.00 EUR refund and needs to know who issued it and why. <code>log.audit()</code> adds the action, its actor and its target to the request’s own wide event. Wrapped in <code>signed()</code>, the drain hashes each audit event with the hash of the one before it, so a row edited or deleted later breaks the&nbsp;chain.

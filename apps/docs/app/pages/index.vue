@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { joinURL } from 'ufo'
-import { afterFonts, clearLandingFlags, landingFlags, wholeWidth } from '~/utils/landing/dom'
+import { clearLandingFlags, landingFlags } from '~/utils/landing/dom'
 import '~/assets/css/landing.css'
 
 // The landing belongs to the site, not to a version: its title and description are read from the version served at
@@ -63,22 +63,15 @@ if (import.meta.client) landingFlags(document, navigator)
 const now = useState('landing-now', () => Date.now())
 const today = computed(() => new Date(now.value).toISOString().slice(0, 10))
 const yesterday = computed(() => new Date(now.value - 86_400_000).toISOString().slice(0, 10))
-const root = useTemplateRef<HTMLElement>('root')
-let stop = () => {}
-// a label's width is fractional; each button is widened to the next whole pixel once the fonts are in, so its trailing
-// icon and everything after it in the row stay on the device grid
 onMounted(() => {
   now.value = Date.now()
-  stop = afterFonts(() => wholeWidth(root.value!.querySelectorAll<HTMLElement>('main .btn')))
 })
-onBeforeUnmount(() => {
-  stop()
-  clearLandingFlags()
-})
+onBeforeUnmount(clearLandingFlags)
 </script>
 
 <template>
-  <div ref="root" class="lp">
+  <div class="lp">
+    <LandingHeader />
     <LandingHero />
     <main>
       <LandingCore />

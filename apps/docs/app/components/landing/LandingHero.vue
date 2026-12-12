@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { usePreferredReducedMotion } from '@vueuse/core'
+import { useIntersectionObserver, usePreferredReducedMotion } from '@vueuse/core'
 import { createRackWheel } from '~/utils/landing/rack-wheel'
 
 const demos = [
@@ -84,57 +84,38 @@ function select(index: number) {
 }
 
 const wheel = createRackWheel()
+let screenVisible = false
+useIntersectionObserver(display, ([entry]) => {
+  screenVisible = entry?.intersectionRatio === 1
+}, { threshold: 1 })
 
-// During hydration Vue can attach the hero listeners before it sets the rack refs.
 function scrollRack(event: WheelEvent) {
-  if (event.ctrlKey || event.metaKey || event.shiftKey || !display.value || !deck.value) return
+  if (event.ctrlKey || event.metaKey || event.shiftKey || !event.cancelable) return
   const next = selected.value + Math.sign(event.deltaY)
-  const screen = display.value.getBoundingClientRect()
-  const step = wheel(event, event.cancelable && !!(event.target as Element).closest('.deck, .scroll-hint')
-    && next >= 0 && next < demos.length && screen.top >= 0 && screen.bottom <= window.innerHeight)
-  if (step) select(selected.value + step)
+  if (wheel(event, screenVisible && next >= 0 && next < demos.length)) select(next)
 }
 
 function reflect(event: PointerEvent) {
   if (event.pointerType === 'touch' || motion.value === 'reduce' || !deck.value || !light.value) return
   const { left, top, width, height } = deck.value.getBoundingClientRect()
-  const x = Math.atan(2 * (event.clientX - left) / width - 1)
-  const y = Math.atan(2 * (event.clientY - top) / height - 1)
-  light.value.style.transform = `translate3d(${x * 29 + 7}%, ${y * 31}%, 0)`
+  const x = (event.clientX - left) / width - 0.5
+  const y = (event.clientY - top) / height - 0.5
+  light.value.style.transform = `translate3d(${x * 90}%, ${y * 62}%, 0)`
 }
 </script>
 
 <template>
-  <section class="hero" data-section="landing-hero" @wheel="scrollRack" @pointermove="reflect">
-    <header class="nav wrap">
-      <a class="brand" href="#" aria-label="evlog">
-        <svg class="sym" viewBox="0 0 16 16" aria-hidden="true"><circle class="ring" cx="8" cy="8" r="6.5" /><circle class="dot" cx="8" cy="8" r="3" /></svg>
-        <span class="wm">evlog</span>
-      </a>
-      <nav class="end">
-        <NuxtLink class="ln" to="/start/introduction">
-          Docs
-        </NuxtLink>
-        <NuxtLink class="ln" to="/cli/overview">
-          CLI
-        </NuxtLink>
-        <a class="ln" href="https://github.com/evloghq/evlog">GitHub ↗</a>
-      </nav>
-    </header>
+  <section class="hero" data-section="landing-hero">
     <div class="copy wrap">
       <h1>
-        <span><span>Observability</span><br>for you<br>and your agents</span>
+        <span><span>Observability</span><br>for you<br class="wide"> and <br class="narrow">your agents</span>
       </h1>
       <p class="sub">
         Debug production without piecing together scattered logs. evlog captures the user, timing, and errors in <a href="#core">one wide event per request</a>.
       </p>
-      <div class="actions">
-        <NuxtLink class="btn" to="/start/quick-start">
-          Fix your logs<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12m-5-5 5 5-5 5" /></svg>
-        </NuxtLink>
-        <LandingCommand agent />
-        <LandingCommand />
-      </div>
+      <LandingActions agent>
+        Fix your logs
+      </LandingActions>
     </div>
     <figure class="rack" aria-label="Explore evlog examples">
       <div class="chassis" aria-hidden="true">
@@ -154,6 +135,8 @@ function reflect(event: PointerEvent) {
         ref="deck"
         class="deck"
         :style="{ '--direction': direction, '--selected': selected }"
+        @wheel="scrollRack"
+        @pointermove="reflect"
         @keydown.up.prevent="select(selected - 1)"
         @keydown.down.prevent="select(selected + 1)"
         @keydown.home.prevent="select(0)"
@@ -220,7 +203,7 @@ function reflect(event: PointerEvent) {
           </div>
         </div>
       </div>
-      <figcaption class="scroll-hint">
+      <figcaption class="scroll-hint" @wheel="scrollRack">
         <svg viewBox="0 0 12 18" aria-hidden="true">
           <rect x=".75" y=".75" width="10.5" height="16.5" rx="5.25" />
           <path d="M6 4.5v3" />
@@ -237,14 +220,13 @@ function reflect(event: PointerEvent) {
   position: relative;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto 1fr;
+  padding-top: var(--sp80);
   min-height: clamp(650px, 96svh, 920px);
 }
-.lp .hero .nav { position: relative; z-index: 1; height: 80px; grid-template-columns: 1fr auto; }
-.lp .hero .nav .end .ln { display: inline-block; }
 .lp .hero .copy { position: relative; z-index: 1; align-self: center; padding-bottom: var(--sp80); pointer-events: none; }
 .lp .hero .copy > :not(.actions) { width: fit-content; pointer-events: auto; }
 .lp .hero h1 { font-size: min(6.15vw, 86px); font-weight: 400; line-height: 1.025; letter-spacing: -.065em; }
+.lp .hero h1 .narrow { display: none; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* With negative tracking, the final y and s extend beyond the gradient's clip. */
   .lp .hero h1 span { padding-inline-end: .1em; }
@@ -266,69 +248,8 @@ function reflect(event: PointerEvent) {
 .lp .hero .sub { margin-top: 26px; max-width: min(41vw, 448px); font-size: 18px; line-height: 1.55; letter-spacing: -.018em; text-wrap: balance; }
 .lp .hero .sub a { color: var(--fg); }
 .lp .hero .sub a:hover { text-decoration: underline #94b5ff; text-underline-offset: .2em; }
-.lp .hero .actions { gap: 0 20px; margin-top: 28px; }
+.lp .hero .actions { margin-top: 28px; }
 .lp .hero .actions > * { pointer-events: auto; }
-.lp .hero .btn { gap: 10px; height: 40px; padding: 0 15px 0 17px; font-size: 14px; border-radius: 13px; }
-.lp .hero .btn:focus-visible, .lp .hero .cmd:has(:focus-visible) { outline: 2px solid #90baff; outline-offset: 3px; }
-.lp .hero .cmd {
-  width: auto;
-  height: 40px;
-  padding: 0 23px 0 0;
-  font-size: 13px;
-  color: #abb1be;
-  background: none;
-  box-shadow: none;
-  transition: color .2s;
-}
-.lp .hero .cmd.prompt {
-  font: 540 14px/20px var(--font-sans);
-  letter-spacing: -.022em;
-  color: #d6dae2;
-}
-.lp .hero .cmd:hover, .lp .hero .cmd:hover .cp { color: white; }
-.lp .hero .cmd .c { color: inherit; }
-.lp .hero .cmd .p { display: none; }
-.lp .hero .cmd .cp {
-  position: absolute;
-  inset: 0;
-  justify-items: end;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  color: #989fac;
-}
-.lp .hero .cmd .cp :is(path, rect) { stroke-width: 1.25; }
-.lp .hero .cmd.done .cp { color: #a7d7ff; }
-.lp .hero .cmd .cp:hover, .lp .hero .cmd .cp:focus-visible { background: none; box-shadow: none; }
-.lp .hero .cmd .tip {
-  left: 50%;
-  right: auto;
-  translate: -50% 0;
-  width: max-content;
-  justify-content: center;
-  bottom: auto;
-  top: 100%;
-  gap: 5px;
-  height: 32px;
-  padding: 0 10px;
-  color: #e1e5ed;
-  letter-spacing: -.01em;
-  background: #17191e;
-  border-radius: 9px;
-  box-shadow: inset 0 0 0 1px #ffffff14, 0 4px 12px #0005;
-}
-.lp .hero .prompt .tip { min-width: 192px; }
-.lp .hero .tip svg { font-size: 14px; }
-.lp .hero .tip svg:first-child { color: #f09a74; }
-.lp .hero .tip svg:last-child { color: #c0b9fc; margin-right: 5px; }
-.lp .hero .cmd:has(:focus-visible) .tip { opacity: 1; transform: none; }
-@media (hover: hover) {
-  .lp .hero .cmd:hover .tip { opacity: 1; transform: none; transition-delay: .16s; }
-}
-@media (min-width: 1000px) {
-  .lp .hero .cmd + .cmd { margin-left: 20px; }
-  .lp .hero .cmd + .cmd::before { content: ""; position: absolute; left: -20px; width: 1px; height: 14px; background: #ffffff2e; }
-}
 @media (min-width: 861px) {
   .lp .hero::after {
     content: "";
@@ -415,8 +336,13 @@ function reflect(event: PointerEvent) {
   to { transform: translateX(37%); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .lp .rack .softbox { transition: transform .32s var(--ease), opacity .5s; }
-  .lp .hero:hover .softbox { opacity: 1; }
+  .lp .rack .softbox {
+    inset: 12% 18% 12% 32%;
+    background-size: 200% 132%;
+    background-position: center;
+    transition: opacity .18s;
+  }
+  .lp .rack:has(.deck:hover) .softbox { opacity: 1; }
 }
 .lp .rack .deck {
   position: absolute;
@@ -596,34 +522,22 @@ function reflect(event: PointerEvent) {
 @keyframes wheel-hint { 50% { transform: translateY(3px); opacity: .55; } }
 @keyframes readout { from { transform: translateY(calc(.8cqw * var(--direction))); opacity: .5; } }
 
-@media (min-width: 861px) and (max-width: 999px) {
-  .lp .hero .actions { max-width: 40vw; }
-}
 @media (max-width: 860px) {
-  .lp .hero { --rack: clamp(580px, 164vw, 880px); display: block; min-height: 0; }
-  .lp .hero .nav { height: 64px; }
-  .lp .hero .copy { padding-block: clamp(40px, 7vh, 72px) 0; }
-  .lp .hero h1 { font-size: min(12.3vw, 76px); }
-  .lp .hero .sub { max-width: 380px; font: var(--t-body); margin-top: var(--sp20); }
-  .lp .hero .actions { margin-top: var(--sp24); column-gap: 16px; }
-  .lp .hero .btn { padding: 0 14px; gap: var(--sp8); }
+  .lp .hero { --rack: clamp(568px, 158vw, 880px); display: block; min-height: 0; padding-top: var(--nav-height); }
+  .lp .hero .copy { display: grid; justify-items: center; text-align: center; padding-block: clamp(32px, 5svh, 56px) 0; }
+  .lp .hero h1 { font-size: min(13.6vw, 76px); }
+  .lp .hero h1 .wide { display: none; }
+  .lp .hero h1 .narrow { display: inline; }
+  .lp .hero .sub { max-width: 420px; font: var(--t-body); margin-top: var(--sp20); }
+  .lp .hero .actions { margin-top: var(--sp24); }
+  .lp .hero .actions .prompt + .cmd { justify-self: center; color: var(--fg-2); }
   .lp .hero .rack {
     position: relative;
-    left: calc(50% - .54 * var(--rack));
+    left: calc(50% - .563 * var(--rack));
     top: auto;
-    margin-top: calc(-.07 * var(--rack));
+    margin-top: calc(-.09 * var(--rack));
   }
-  .lp .rack .scroll-hint { top: 90%; left: 54%; }
+  .lp .rack .scroll-hint { top: 90%; left: 56.3%; }
   .lp .rack .chassis { mask-image: linear-gradient(transparent 8%, black 24% 78%, transparent 98%); }
-}
-@media (max-width: 360px) {
-  .lp .hero .rack { left: calc(50% - .57 * var(--rack)); }
-  .lp .rack .scroll-hint { left: 57%; }
-  .lp .hero .actions { column-gap: 10px; }
-  .lp .hero .btn { padding: 0 10px; gap: 5px; font-size: 13px; }
-  .lp .hero .cmd.prompt { font-size: 13px; }
-}
-@media (max-width: 999px) {
-  .lp .hero .prompt .tip { top: auto; bottom: 100%; height: 26px; }
 }
 </style>

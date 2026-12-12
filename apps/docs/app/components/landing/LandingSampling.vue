@@ -71,11 +71,7 @@ const number = new Intl.NumberFormat('en-US')
   <section id="sampling" class="sec" data-section="landing-sampling">
     <div class="wrap">
       <div class="g12 sh">
-        <p class="lbl">
-          <NuxtLink to="/learn/sampling">
-            Sampling
-          </NuxtLink>
-        </p>
+        <LandingTopic topic="sampling" />
         <h2>Send less, keep the request you&nbsp;needed</h2>
         <p class="lede">
           <code>info: 10</code> sends about one healthy request in ten. <code>keep</code> sees the outcome first, so a request that failed or took 1&nbsp;s or more is always sent, and a signal’s <code>keep</code> adds the 200 that only looked&nbsp;fine.

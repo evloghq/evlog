@@ -1,48 +1,49 @@
 <script setup lang="ts">
-import { afterFonts, revealInView, spaces, wholeWidth } from '~/utils/landing/dom'
+import { afterFonts, spaces, wholeWidth } from '~/utils/landing/dom'
 
+const fields = [
+  { key: 'user', value: 'usr_c7ee', detail: 'Free plan', line: 6 },
+  { key: 'cart', value: '3 items', detail: '95.00 total', line: 9 },
+  { key: 'tax', value: 'DE', detail: '19% VAT', line: 12 },
+]
+const pinned = ref('')
+const preview = ref<string>()
 const root = useTemplateRef<HTMLElement>('root')
-const stops: (() => void)[] = []
+let stop = () => {}
+
+function previewField(event: PointerEvent) {
+  if (event.pointerType !== 'touch' && event.target instanceof Element) {
+    preview.value = event.target.closest<HTMLElement>('[data-k]')?.dataset.k
+  }
+}
 
 onMounted(() => {
   const el = root.value!
-  // pointing at a log.set() line or at its field marks the pair in both panels
-  const marks = [...el.querySelectorAll<HTMLElement>('.m')]
-  for (const m of marks) {
-    m.addEventListener('pointerenter', () => {
-      el.dataset.k = m.dataset.k
-      for (const o of marks) o.classList.toggle('on', o.dataset.k === m.dataset.k)
-    })
-    m.addEventListener('pointerleave', () => {
-      delete el.dataset.k
-    })
-  }
   // a name sets its item's width; whole pixels keep every mark after it on the device grid
-  stops.push(afterFonts(() => wholeWidth(el.querySelectorAll<HTMLElement>('.fw li'))))
-  stops.push(revealInView(el, el.querySelector('.cf')!, 0.4))
+  stop = afterFonts(() => wholeWidth(el.querySelectorAll<HTMLElement>('.fw li')))
 })
-onBeforeUnmount(() => {
-  for (const stop of stops) stop()
-})
+onBeforeUnmount(() => stop())
 </script>
 
 <template>
   <section id="core" ref="root" class="sec" data-section="landing-core">
     <div class="wrap">
       <header class="sh g12">
-        <p class="lbl">
-          <NuxtLink to="/learn/wide-events">
-            Wide events
-          </NuxtLink>
-        </p>
+        <LandingTopic topic="core" />
         <h2>One wide event per&nbsp;request</h2>
         <p class="lede">
           Each <code>log.set()</code> adds context to the same event. If payment fails, <code>createError()</code> puts the reason and the fix alongside the user, cart, and tax rate.
         </p>
       </header>
 
-      <div class="fig g12 cf">
-        <div class="ed" aria-label="server/api/checkout.post.ts, a Nuxt route">
+      <div
+        class="fig g12 cf"
+        :data-active="pinned || preview"
+        @pointerover="previewField"
+        @pointerleave="preview = undefined"
+        @keydown.esc="pinned = ''"
+      >
+        <div class="ed" aria-label="Nuxt checkout handler">
           <div class="bar">
             <i aria-hidden="true" />server/api/checkout.post.ts <span>3 log.set() calls</span>
           </div>
@@ -50,6 +51,31 @@ onBeforeUnmount(() => {
         </div>
 
         <aside id="errors" class="tm" aria-label="The dev terminal: the one event this request printed">
+          <div class="request" data-focal>
+            <div class="route">
+              <strong>POST</strong> /api/checkout
+              <span>402</span> 1.20s
+            </div>
+            <div class="fields" role="group" aria-label="Highlight a field in the handler and terminal">
+              <p>Card declined by issuer</p>
+              <button
+                v-for="field in fields"
+                :key="field.key"
+                type="button"
+                :data-k="field.key"
+                :aria-pressed="pinned === field.key"
+                @focus="preview = field.key"
+                @blur="preview = undefined"
+                @pointerdown="preview = undefined"
+                @click="pinned = pinned === field.key ? '' : field.key"
+              >
+                <b>{{ field.key }}</b>
+                <span>{{ field.value }}</span>
+                <span>{{ field.detail }}</span>
+                <span>L{{ field.line }}</span>
+              </button>
+            </div>
+          </div>
           <div class="bar">
             <svg
               width="16"
@@ -61,37 +87,7 @@ onBeforeUnmount(() => {
             ><path d="m2 4 4 4-4 4M8 12h6" /></svg>
             pnpm dev <span>1 wide event</span>
           </div>
-          <div class="request" data-focal>
-            <p class="result-line">
-              <strong>POST</strong> /api/checkout
-            </p>
-            <span>14:02:02.082 · shop · eu-west-1 · 1.20s</span>
-          </div>
-          <dl class="fields">
-            <div class="m" data-k="user">
-              <dt>user</dt><dd>usr_c7ee <span>free plan</span></dd>
-            </div>
-            <div class="m" data-k="cart">
-              <dt>cart</dt><dd>3 items <span>95.00 total</span></dd>
-            </div>
-            <div class="m" data-k="tax">
-              <dt>tax</dt><dd>DE <span>19% rate</span></dd>
-            </div>
-          </dl>
-          <div class="reason">
-            <p class="result-line">
-              <strong>402</strong> Payment failed
-            </p>
-            <p>PAYMENT_DECLINED · checkout.post.ts:16</p>
-            <dl>
-              <dt>Why</dt><dd>Card declined by issuer</dd>
-              <dt>Fix</dt><dd>Try a different payment method</dd>
-            </dl>
-          </div>
-          <details>
-            <summary>Full terminal output</summary>
-            <pre class="out"><span class="tl" style="--hang:5"><span class="d">14:02:02.082</span> <span class="e">ERROR</span> <span class="k">[shop]</span> POST /api/checkout <span class="e">402</span> <span class="d">in 1.20s</span></span><span class="tl" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">error:</span> <span class="e">Payment failed</span></span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="s" style="--c:5" />  <span class="t">│  ├─</span> <span class="d">at Object.handler (server/api/checkout.post.ts:16)</span></span><span class="tl" style="--hang:10"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="r g" style="--c:13" />  <span class="t">│  │  </span><span class="d">{{ spaces(1) }}</span> <span class="d">15</span> <span class="t">┃</span> <span class="d">  if (payment.declined) {</span></span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="r g" style="--c:13" />  <span class="t">│  │  </span><span class="e">❯</span> <span class="e">16</span> <span class="t">┃</span> <span class="d">    throw createError({</span></span><span class="tl" style="--hang:10"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="r g" style="--c:13" />  <span class="t">│  │  </span><span class="d">{{ spaces(1) }}</span> <span class="d">17</span> <span class="t">┃</span> <span class="d">      status: 402,</span></span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="s" style="--c:5" />  <span class="t">│  ├─</span> <span class="d">Code:</span> PAYMENT_DECLINED</span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="s" style="--c:5" />  <span class="t">│  ├─</span> <span class="why">Why:</span> Card declined by issuer</span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r e" style="--c:5" /><i class="s" style="--c:5" />  <span class="t">│  └─</span> <span class="fix">Fix:</span> Try a different payment method</span><span class="tl" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">requestId:</span> 3e414dd1-2445-4b97-96c0-626fcb24bc25</span><span class="tl m" data-k="user" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">user:</span> id=usr_c7ee plan=free</span><span class="tl m" data-k="cart" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">cart:</span> items=3 total=95.00</span><span class="tl m" data-k="tax" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">tax:</span> country=DE rate=0.19</span><span class="tl" style="--hang:5"><i class="r e" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">└─</span> <span class="k">region:</span> eu-west-1</span></pre>
-          </details>
+          <pre class="out"><span class="tl" style="--hang:5"><span class="d">14:02:02.082</span> <span class="e">ERROR</span> <span class="k">[shop]</span> POST /api/checkout <span class="e">402</span> <span class="d">in 1.20s</span></span><span class="tl" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">error:</span> <span class="e">Payment failed</span></span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="s" style="--c:5" />  <span class="t">│  ├─</span> <span class="d">at Object.handler (server/api/checkout.post.ts:16)</span></span><span class="tl" style="--hang:10"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="r g" style="--c:13" />  <span class="t">│  │  </span><span class="d">{{ spaces(1) }}</span> <span class="d">15</span> <span class="t">┃</span> <span class="d">  if (payment.declined) {</span></span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="r g" style="--c:13" />  <span class="t">│  │  </span><span class="e">❯</span> <span class="e">16</span> <span class="t">┃</span> <span class="d">    throw createError({</span></span><span class="tl" style="--hang:10"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="r g" style="--c:13" />  <span class="t">│  │  </span><span class="d">{{ spaces(1) }}</span> <span class="d">17</span> <span class="t">┃</span> <span class="d">      status: 402,</span></span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="s" style="--c:5" />  <span class="t">│  ├─</span> <span class="d">Code:</span> PAYMENT_DECLINED</span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r" style="--c:5" /><i class="s" style="--c:5" />  <span class="t">│  ├─</span> <span class="why">Why:</span> Card declined by issuer</span><span class="tl" style="--hang:8"><i class="r" style="--c:2" /><i class="r e" style="--c:5" /><i class="s" style="--c:5" />  <span class="t">│  └─</span> <span class="fix">Fix:</span> Try a different payment method</span><span class="tl" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">requestId:</span> 3e414dd1-2445-4b97-96c0-626fcb24bc25</span><span class="tl m" data-k="user" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">user:</span> id=usr_c7ee plan=free</span><span class="tl m" data-k="cart" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">cart:</span> items=3 total=95.00</span><span class="tl m" data-k="tax" style="--hang:5"><i class="r" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">├─</span> <span class="k">tax:</span> country=DE rate=0.19</span><span class="tl" style="--hang:5"><i class="r e" style="--c:2" /><i class="s" style="--c:2" />  <span class="t">└─</span> <span class="k">region:</span> eu-west-1</span></pre>
         </aside>
       </div>
 
@@ -109,25 +105,40 @@ onBeforeUnmount(() => {
 .lp #core {
   .cf { --lh: 22px; }
 
-  .ed, .tm { --fg-3: var(--fg-3-lift); border-radius: var(--r-lg); }
-  .ed { grid-column: 1 / span 6; align-self: start; background: var(--surface); box-shadow: var(--shadow-panel); }
-  .tm { --pi: var(--sp20); grid-column: 7 / span 6; align-self: start; background: var(--surface-2); box-shadow: var(--shadow-pop); font: var(--t-code); color: var(--fg-2); scroll-margin-top: var(--sp32); }
-  .request, .reason { padding: var(--pi); }
-  .result-line { margin-bottom: var(--sp4); }
-  .fields .m, .reason dl { display: grid; grid-template-columns: 7ch 1fr; align-items: baseline; gap: var(--sp4) var(--sp12); }
-  .fields .m { position: relative; padding: var(--sp8) var(--pi); }
-  .fields dd { font: var(--t-cmd); color: var(--fg); }
-  .fields dd span { color: var(--fg-2); font: var(--t-ui); white-space: nowrap; }
-  .fields dd span::before { content: '·'; margin: 0 var(--sp8) 0 var(--sp4); color: var(--fg-3); }
-  .reason strong, .reason dt:first-child { color: var(--diff-del-fg); }
-  .reason dl { margin-top: var(--sp12); }
-  .reason dd { font: var(--t-body); color: var(--fg); }
-  .reason dt:last-of-type { color: var(--diff-add-fg); }
-  details { border-top: 1px solid var(--edge); }
-  summary { padding: var(--sp16) var(--pi); cursor: pointer; font: var(--t-ui); color: var(--ink-blue); }
-  summary:hover { color: var(--fg); }
+  .ed, .tm { --fg-3: var(--fg-3-lift); --pi: var(--sp20); border-radius: var(--r-lg); font: var(--t-code); color: var(--fg-2); }
+  .ed { grid-column: 1 / span 6; background: var(--surface); box-shadow: var(--shadow-panel); }
+  .tm { grid-column: 7 / span 6; display: flex; flex-direction: column; background: var(--surface-2); box-shadow: var(--shadow-pop); scroll-margin-top: calc(var(--nav-height) + var(--sp16)); }
+  .request {
+    flex: 1;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    background: var(--surface);
+  }
+  .route { display: flex; align-items: center; gap: var(--sp8); padding: 0 var(--pi); height: 44px; box-shadow: inset 0 -1px var(--rule-2); }
+  .route strong { font-weight: 400; color: var(--ink-blue); }
+  .route span { margin-left: auto; color: var(--diff-del-fg); }
+  .fields { display: grid; align-content: center; padding: 14px var(--pi); }
+  .fields p { margin-bottom: 10px; font: 400 20px/26px var(--sans); letter-spacing: -.03em; color: var(--fg); }
+  .fields button {
+    display: grid;
+    grid-template-columns: 23% 30% 1fr auto;
+    align-items: center;
+    text-align: left;
+    min-height: 44px;
+    margin-inline: -8px;
+    padding-inline: 8px;
+    border-radius: var(--r-sm);
+    transition: background-color .18s;
+  }
+  .fields b { color: var(--key); font-weight: 400; }
+  .fields b + span { color: var(--fg); }
+  .fields span:last-child { color: var(--fg-3); }
+  .fields button[aria-pressed=true] { box-shadow: inset 2px 0 var(--key); }
+  .cf[data-active] .fields button { background: color-mix(in srgb, var(--key) calc(8% * var(--highlight, 1)), transparent); }
 
-  .bar { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); box-shadow: inset 0 -1px var(--rule-2); font: var(--t-code); color: var(--fg-2); white-space: nowrap; }
+  .bar { display: flex; align-items: center; gap: var(--sp8); height: 44px; padding: 0 var(--sp16); box-shadow: inset 0 -1px var(--rule-2); font: var(--t-code); color: var(--fg-2); white-space: nowrap; }
+  .tm .bar { border-top: 1px solid var(--edge); }
   .bar span { margin-left: auto; color: var(--ink-blue); }
   .bar i { width: 20px; height: 13px; flex: none; background: var(--fg-3); -webkit-mask: url(/landing/frameworks/nuxt-mark.svg) center / contain no-repeat; mask: url(/landing/frameworks/nuxt-mark.svg) center / contain no-repeat; }
 
@@ -162,17 +173,20 @@ onBeforeUnmount(() => {
 
   /* the mapping: a band behind a log.set() line and behind the field it became, with the system's focus rail */
   .m { isolation: isolate; }
-  .m[data-k="user"] { --key: var(--ink-blue); --delay: .1s; }
-  .m[data-k="cart"] { --key: #c5a6ff; --delay: .3s; }
-  .m[data-k="tax"] { --key: #6edaca; --delay: .5s; }
+  [data-k="user"] { --key: var(--ink-blue); }
+  [data-k="cart"] { --key: #c5a6ff; }
+  [data-k="tax"] { --key: #6edaca; }
   .m::before, .m::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--bx, 0px); }
   .m::before { right: var(--bx, 0px); z-index: -1; background: color-mix(in srgb, var(--key) 7%, transparent); }
   .m::after { width: 2px; background: var(--key); }
   .tl.m { --bx: calc(-1 * var(--sp20)); }
-  .cl.m .hk, .cl.m .fn, .tl.m .k, .fields dt { color: var(--key); }
-  /* pointing at one pair leaves only that pair marked; a brighter band would take the punctuation under 6:1 */
-  .m::before, .m::after { transition: opacity .2s var(--ease); }
-  &[data-k] .m:not(.on)::before, &[data-k] .m:not(.on)::after { opacity: 0; }
+  .cl.m .hk, .cl.m .fn, .tl.m .k { color: var(--key); }
+  .m::before, .m::after { opacity: var(--highlight, 1); transition: opacity .2s var(--ease); }
+  .cf[data-active="user"] [data-k]:not([data-k="user"]),
+  .cf[data-active="cart"] [data-k]:not([data-k="cart"]),
+  .cf[data-active="tax"] [data-k]:not([data-k="tax"]) {
+    --highlight: 0;
+  }
 
   .fw { margin-top: var(--fig); padding-top: var(--sp24); box-shadow: inset 0 1px var(--rule); }
   .fw p { font: var(--t-ui); color: var(--fg-2); }
@@ -182,24 +196,20 @@ onBeforeUnmount(() => {
   /* the mark's box is whole pixels; the mark sits inside it on half pixels */
   .fw li i { flex: none; width: var(--bw); height: 20px; background: var(--fg-3); -webkit-mask: var(--src) var(--mx) var(--my) / var(--w) var(--h) no-repeat; mask: var(--src) var(--mx) var(--my) / var(--w) var(--h) no-repeat; }
 
-  .mo &:not(.in) .m::before, .mo &:not(.in) .m::after { opacity: 0; }
-  .mo &.in:not([data-k]) .m::before, .mo &.in:not([data-k]) .m::after { transition-delay: var(--delay); }
-
   @media (max-width: 1263px) {
     .cf { --lh: 20px; }
     .src, .out { font: var(--t-code); }
   }
   @media (max-width: 1180px) {
     .bar { padding: 0 var(--sp12); }
-    .tm { --pi: var(--sp16); }
+    .tm, .ed { --pi: var(--sp16); }
     .out { padding: var(--sp12) var(--sp12) var(--sp16); white-space: normal; }
     .tl { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: calc(var(--hang) * 1ch); text-indent: calc(-1 * var(--hang) * 1ch); }
     .tl.m { --bx: calc(-1 * var(--sp12)); }
   }
   @media (max-width: 860px) {
     .ed, .tm { grid-column: 1 / -1; }
-    .ed { grid-row: 2; margin-top: var(--sp16); }
-    .tm { grid-row: 1; }
+    .tm { margin-top: var(--sp16); }
     .fw ul { gap: var(--sp16) var(--sp24); }
   }
   @media (max-width: 420px) {

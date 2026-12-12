@@ -9,6 +9,7 @@ export function createRackWheel() {
   let slowing = false
 
   return (event: RackWheel, canStep: boolean) => {
+    if (!event.deltaX && !event.deltaY) return 0
     const gap = event.timeStamp - lastWheel
     const delta = event.deltaY
     const speed = Math.abs(delta)

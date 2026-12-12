@@ -129,11 +129,7 @@ onBeforeUnmount(() => {
   <section id="drains" ref="root" class="sec" data-section="landing-drains">
     <div class="wrap">
       <div class="g12 sh">
-        <p class="lbl">
-          <NuxtLink to="/extend/drain-pipeline">
-            Drains
-          </NuxtLink>
-        </p>
+        <LandingTopic topic="drains" />
         <h2>Send each event to the tools you already&nbsp;use</h2>
         <p class="lede">
           You choose what each tool gets: every event to Axiom and to <code>.evlog/logs</code> for your coding agent, only errors to Sentry. Each drain retries on its own, so a 429 from Axiom holds its events until <code>Retry-After</code> and no response&nbsp;waits.
