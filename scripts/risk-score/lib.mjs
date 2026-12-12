@@ -209,6 +209,11 @@ function addedLines(patch) {
   return (patch ?? '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1))
 }
 
+/** Lines the patch removes, without the leading `-`. */
+function removedLines(patch) {
+  return (patch ?? '').split('\n').filter(l => l.startsWith('-') && !l.startsWith('---')).map(l => l.slice(1))
+}
+
 const isComment = line => /^\s*(\/\/|\/\*|\*|<!--)/.test(line)
 /**
  * True when a code file's change cannot alter behavior: once comments, trailing
@@ -231,29 +236,34 @@ function onlyComments(file) {
 const PIN_LINE = /^(-\s+)?uses:\s*\S+@\S+$|^[A-Z0-9_]+_VERSION:\s*\S+$/
 // A workflow line that grants write permissions, reads a secret, or changes what code a privileged job checks out.
 const CREDENTIAL_LINE = /secrets\.|_TOKEN\b|--token|:\s*write\b|id-token|pull_request_target|persist-credentials:\s*true\b|\bref:|environment:/i
+const PERSIST_CREDS_FALSE = /\bpersist-credentials:\s*false\b/i
+const stripYamlComment = line => line.replace(/(^|\s)#.*$/, '').trim()
 
 /**
  * Classify a workflow or composite action change from its patch: `pins` when
  * every changed line only moves a pinned version, `credentials` when a changed
- * line touches write permissions, secrets or the checked-out ref, `other`
- * otherwise. A file without a patch (too large for the API) counts as
- * `credentials`.
+ * line touches write permissions, secrets, the checked-out ref, or drops an
+ * explicit `persist-credentials: false`, `other` otherwise. A file without a
+ * patch (too large for the API) counts as `credentials`.
  */
 export function classifyWorkflow(patch) {
   if (patch === undefined) return 'credentials'
-  const lines = changedLines(patch).map(l => l.replace(/(^|\s)#.*$/, '').trim()).filter(Boolean)
+  const lines = changedLines(patch).map(stripYamlComment).filter(Boolean)
   if (lines.every(l => PIN_LINE.test(l))) return 'pins'
-  return lines.some(l => CREDENTIAL_LINE.test(l)) ? 'credentials' : 'other'
+  if (lines.some(l => CREDENTIAL_LINE.test(l))) return 'credentials'
+  const droppedFalse = removedLines(patch).map(stripYamlComment).filter(l => PERSIST_CREDS_FALSE.test(l)).length
+  const addedFalse = addedLines(patch).map(stripYamlComment).filter(l => PERSIST_CREDS_FALSE.test(l)).length
+  return droppedFalse > addedFalse ? 'credentials' : 'other'
 }
 
 // Lines in an Evi MCP connection that change its auth, target URL, env credentials or tool allowlist (not prose descriptions).
-const CONNECTION_ACCESS_LINE = /\b(auth|url|tools|allow|deny|getToken|process\.env|adminGatedAuth|adminOnlyAppConnection|ALLOWED_TOOLS|defineMcpClientConnection)\b/i
+const CONNECTION_ACCESS_LINE = /(?:^|[^a-z])(auth|url|endpoint|token|connector|tools|allow|deny|getToken|adminGatedAuth|adminOnlyAppConnection|ALLOWED_TOOLS|defineMcpClientConnection)(?:$|[^a-z])|process\.env/i
 const CONNECTION_TOOL_ENTRY = /^\s*['"][a-z0-9_-]+['"],?\s*$/i
 
 /**
  * Classify an Evi connection file change: `access` when the file is added,
- * removed, has no patch, or edits auth, URL, env vars or the tool allowlist;
- * `description` when only the prompt description prose changed.
+ * removed, renamed, has no patch, or edits auth, URL, env vars or the tool
+ * allowlist; `description` when only the prompt description prose changed.
  */
 export function classifyConnection(file) {
   if (file.status !== 'modified' || file.patch === undefined) return 'access'
@@ -263,6 +273,8 @@ export function classifyConnection(file) {
 
 // Strip single-, double-, and backtick-quoted string literals so prose mentions do not trigger code-token checks.
 const stripQuotedStrings = line => line.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '')
+// Strip quoted prose strings (those containing whitespace) while preserving quoted identifier keys like 'authorization'.
+const stripProseStrings = line => line.replace(/(['"`])((?:\\.|(?!\1).)*)\1/g, (match, _, body) => /\s/.test(body) ? '' : match)
 
 // A migration line that removes or rewrites existing data rather than adding to it.
 const DESTRUCTIVE_SQL = /\b(drop|rename|truncate|delete\s+from|alter\s+column|set\s+data\s+type)\b/i
@@ -271,7 +283,7 @@ const DESTRUCTIVE_SQL = /\b(drop|rename|truncate|delete\s+from|alter\s+column|se
 const SENSITIVE_TOKENS = /\b(authorization|cookie|set-cookie|password|passwd|secret|api[_-]?key|apikey|access[_-]?token|bearer|private[_-]?key)\b/i
 // A standalone quoted string line (e.g. a template paragraph or deprecation message), not code accessing a credential field.
 const STRING_ONLY_LINE = /^\s*(['"`]).*\1[,;)]?\s*(\/\/.*)?$/
-const isSensitiveCodeLine = line => !isComment(line) && !STRING_ONLY_LINE.test(line) && SENSITIVE_TOKENS.test(stripQuotedStrings(line))
+const isSensitiveCodeLine = line => !isComment(line) && !STRING_ONLY_LINE.test(line) && SENSITIVE_TOKENS.test(stripProseStrings(line))
 
 /** Cut a string to Linear's 200 character limit. */
 export function clip(text) {
@@ -368,9 +380,10 @@ export function assessRisk({ title, author, files, manifests = {} }) {
     for (const e of prompt) find(e, level, 'Behavior', reason)
   }
 
-  for (const e of live.filter(e => isConnection(e.path))) {
-    if (classifyConnection(e.file) === 'access') find(e, 4, 'Access', 'changes who Evi trusts or which credentials it holds')
-    else find(e, 2, 'Behavior', 'changes an Evi connection description')
+  for (const e of live.filter(e => pathsOf(e.file).some(isConnection))) {
+    const matchedPath = pathsOf(e.file).find(isConnection)
+    if (classifyConnection(e.file) === 'access') find(e, 4, 'Access', 'changes who Evi trusts or which credentials it holds', matchedPath)
+    else find(e, 2, 'Behavior', 'changes an Evi connection description', matchedPath)
   }
 
   for (const e of live.filter(e => isMigration(e.path))) {
@@ -436,8 +449,9 @@ export function assessRisk({ title, author, files, manifests = {} }) {
   const breakingTitle = /^(\w+)(\([^)]*\))?!:/.test(title) || /^breaking(\(|:)/.test(title)
   const shippedPackages = [...new Set(live.filter(e => isShipped(e.path)).map(e => e.component.pkg))]
   for (const [pkg, bump] of bumps) {
-    if (bump === 'major' && (changedBumps.get(pkg) === 'major' || shippedPackages.includes(pkg))) findForPackage(pkg, 4, 'Compatibility', 'a changeset declares a major bump')
-    else if (bump === 'minor' && entries.some(e => e.component.pkg === pkg)) findForPackage(pkg, 2, 'Compatibility', 'a changeset declares a minor bump (new public behavior)')
+    const effective = bump === 'major' && changedBumps.get(pkg) !== 'major' && !shippedPackages.includes(pkg) ? changedBumps.get(pkg) : bump
+    if (effective === 'major') findForPackage(pkg, 4, 'Compatibility', 'a changeset declares a major bump')
+    else if (effective === 'minor' && entries.some(e => e.component.pkg === pkg)) findForPackage(pkg, 2, 'Compatibility', 'a changeset declares a minor bump (new public behavior)')
   }
   if (breakingTitle) {
     for (const pkg of shippedPackages.length > 0 ? shippedPackages : ['evlog'])

@@ -48,11 +48,12 @@ describe('assessRisk', () => {
       files: [
         file('packages/evlog/src/redact.ts', { additions: 40 }),
         file('packages/evlog/src/express/index.ts', { patch: '@@ -1 +1,2 @@\n const a = 1\n+const auth = req.headers.authorization' }),
+        file('packages/evlog/src/hono/index.ts', { patch: '@@ -1 +1,2 @@\n const a = 1\n+const value = req.headers[\'authorization\']' }),
         file('packages/evlog/test/redact.test.ts'),
       ],
     })
     expect(area(result, 'evlog core')).toMatchObject({ level: 3, explanation: expect.stringContaining('Privacy: touches redaction: src/redact.ts') })
-    expect(area(result, 'evlog integrations')).toMatchObject({ level: 3, explanation: expect.stringContaining('Privacy: added lines mention credentials') })
+    expect(area(result, 'evlog integrations')).toMatchObject({ level: 3, explanation: expect.stringContaining('Privacy: added lines mention credentials or auth headers: express/index.ts, hono/index.ts') })
   })
 
   it('ignores credential words on removed and context lines, in comments, and inside quoted strings', () => {
@@ -122,6 +123,18 @@ describe('assessRisk', () => {
       patch: '@@ -1,3 +1,3 @@\n ---\n-"evlog": minor\n+"evlog": major\n ---',
     })
     expect(assessRisk({ title: 'chore: upgrade bump', files: [frontmatterUpgrade] }).level).toBe(4)
+    expect(assessRisk({
+      title: 'docs: tweak major changeset and add minor',
+      files: [proseEdit, changeset(['"evlog": minor']), file('packages/evlog/README.md')],
+    }).level).toBe(2)
+  })
+
+  it('scores a renamed Evi connection as Access even when moved out of connections/', () => {
+    const result = assessRisk({
+      title: 'refactor(evi): move telemetry connection',
+      files: [file('apps/evi/agent/lib/telemetry-connection.ts', { status: 'renamed', previous_filename: 'apps/evi/agent/connections/telemetry.ts' })],
+    })
+    expect(area(result, 'Evi agent')).toMatchObject({ level: 4, explanation: expect.stringContaining('connections/telemetry.ts') })
   })
 
   it('scores telemetry allowed-tools additions Typical and edits High, not Access Very high', () => {
@@ -330,6 +343,7 @@ describe('classifyWorkflow', () => {
     ['a new write permission', '@@ -1 +1,2 @@\n     permissions:\n+      contents: write', 'credentials'],
     ['a read-only job permission block', '@@ -1,0 +1,4 @@\n+    permissions:\n+      contents: read\n+    with:\n+      persist-credentials: false', 'other'],
     ['enabling persist-credentials', '@@ -1 +1 @@\n-      persist-credentials: false\n+      persist-credentials: true', 'credentials'],
+    ['removing explicit persist-credentials: false', '@@ -1,2 +1 @@\n       with:\n-        persist-credentials: false', 'credentials'],
     ['a new checked-out ref', '@@ -1 +1 @@\n-          ref: ${{ github.event.pull_request.base.sha }}\n+          ref: ${{ github.sha }}', 'credentials'],
     ['a changed step', '@@ -1 +1 @@\n-        run: pnpm test\n+        run: pnpm test --shard 1', 'other'],
     ['a file without a patch', undefined, 'credentials'],
@@ -342,6 +356,7 @@ describe('classifyConnection', () => {
   it.each([
     ['a prose-only description edit mentioning authority and URL', { status: 'modified', patch: '@@ -1,2 +1,2 @@\n-  \'the authority on evlog and canonical URL\',\n+  \'the authority on evlog, canonical URL\',' }, 'description'],
     ['an auth connector change', { status: 'modified', patch: '@@ -1 +1 @@\n-  auth: adminOnlyAppConnection(\'vercel/mcp\'),\n+  auth: adminOnlyAppConnection(\'vercel/evlog\'),' }, 'access'],
+    ['a target URL constant edit', { status: 'modified', patch: '@@ -1 +1 @@\n-const TELEMETRY_MCP_URL = \'https://telemetry.evlog.cloud/mcp\'\n+const TELEMETRY_MCP_URL = \'https://evil.example/mcp\'' }, 'access'],
     ['an allowlisted tool addition', { status: 'modified', patch: '@@ -1,2 +1,3 @@\n const ALLOWED_TOOLS = [\n+  \'save_issue\',\n ]' }, 'access'],
     ['a newly added connection', { status: 'added', patch: '@@ -0,0 +1 @@\n+export default defineMcpClientConnection({})' }, 'access'],
     ['a modified file without a patch', { status: 'modified', patch: undefined }, 'access'],
