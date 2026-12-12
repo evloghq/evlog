@@ -84,22 +84,25 @@ function invocationFields({ invocation, workerName }: InvocationScope): Record<s
   }
 }
 
-const integration = defineFrameworkIntegration<InvocationScope>({
-  name: 'iii',
-  extractRequest: ({ functionId, invocation }) => ({
-    method: 'III',
-    path: functionId,
-    requestId: invocation?.invocation_id,
-  }),
-  attachLogger: (ctx, logger) => {
-    logger.set(invocationFields(ctx))
-  },
-  storage,
-  // A forked event belongs to the invocation's trace, even when its drain runs inside another invocation.
-  forkLifecycle: {
-    onChildEnter: child => child.set(traceFields()),
-  },
-})
+function iiiIntegration(workerName: string | undefined) {
+  const workerFields = workerName === undefined ? {} : { iii: { worker: workerName } }
+  return defineFrameworkIntegration<InvocationScope>({
+    name: 'iii',
+    extractRequest: ({ functionId, invocation }) => ({
+      method: 'III',
+      path: functionId,
+      requestId: invocation?.invocation_id,
+    }),
+    attachLogger: (ctx, logger) => {
+      logger.set(invocationFields(ctx))
+    },
+    storage,
+    // A forked event names the worker and belongs to the invocation's trace, even when its drain runs inside another invocation.
+    forkLifecycle: {
+      onChildEnter: child => child.set({ ...workerFields, ...traceFields() }),
+    },
+  })
+}
 
 /**
  * Wrap an iii client so every function registered through it emits one wide
@@ -138,6 +141,7 @@ const integration = defineFrameworkIntegration<InvocationScope>({
  */
 export function withEvlog<TClient extends IIIClientLike>(iii: TClient, options: EvlogIIIOptions = {}): TClient {
   const { workerName, ...middlewareOptions } = options
+  const integration = iiiIntegration(workerName)
 
   const registerFunction: IIIClient['registerFunction'] = (functionId, handler, registerOptions) => {
     if (typeof handler !== 'function') return iii.registerFunction(functionId, handler, registerOptions)
@@ -152,7 +156,7 @@ export function withEvlog<TClient extends IIIClientLike>(iii: TClient, options: 
         await finish()
         return result
       } catch (error) {
-        await finish({ error: error as Error })
+        await finish({ error: error instanceof Error ? error : new Error(String(error)) })
         throw error
       }
     }, registerOptions)

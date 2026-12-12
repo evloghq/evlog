@@ -340,6 +340,19 @@ describe('evlog/iii', () => {
     expect(event.error).toMatchObject({ message: 'Out of stock', why: 'No units left' })
   })
 
+  it('records a thrown value that is not an Error as a failed invocation', async () => {
+    const { drain } = createPipelineSpies()
+    register('orders::reject', () => Promise.reject(0), { drain })
+
+    const { error } = await engine.invoke('orders::reject', {})
+
+    expect(error).toBeDefined()
+    await waitForDrainCalls(drain, 1, WAIT.timeout)
+    const event = defined(findEventViaDrain(drain, e => e.path === 'orders::reject'), 'failed event')
+    expect(event.level).toBe('error')
+    expect(event.error).toMatchObject({ message: '0' })
+  })
+
   it('runs a function left out by exclude without an event', async () => {
     const { drain } = createPipelineSpies()
     const handler = vi.fn(() => 'pong')
@@ -424,6 +437,7 @@ describe('evlog/iii', () => {
     const child = defined(findEventViaDrain(drain, e => e.operation === 'reindex'), 'forked event')
     expect(child.reindexed).toBe(true)
     expect(child._parentRequestId).toBe(invocationId)
+    expect(child.iii).toEqual({ worker: 'orders' })
   })
 
   it('passes the caller metadata and the registration options through', async () => {

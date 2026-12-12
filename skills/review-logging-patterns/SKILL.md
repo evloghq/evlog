@@ -883,10 +883,10 @@ iii.registerFunction('orders::create', async ({ sku }: { sku: string }) => {
 
 The handler gets its payload and the caller's metadata but no context object, so `useLogger()` (ALS-backed, with `log.fork()`) is the accessor in handlers and in the code underneath. A thrown error lands on the event and is re-thrown. The caller sees only `invocation_failed: <message>`, while `why` and `fix` stay on the callee's event. `createIIIDrain(iii)` calls the engine's `engine::log::*` function for each event's level through the client, in the event's trace, so `engine::logs::list` returns it by `trace_id`. The engine stamps its own receive time and records `fatal` as `error`, so the event's `timestamp` and `level` stay in the record's data. `{ mode: 'opentelemetry' }` emits through the SDK's OpenTelemetry logger instead, under the SDK's service name rather than the event's, and sends nothing when the worker runs with OpenTelemetry off or loads another copy of `@iii-dev/helpers`.
 
-Full pipeline with drain, enrich, and tail sampling (`include`, `exclude` and `routes` match function ids):
+Full pipeline with drain, enrich, and tail sampling (`include`, `exclude` and `routes` match function ids). Register functions on the client it returns:
 
 ```typescript
-withEvlog(worker, {
+const iii = withEvlog(worker, {
   workerName: 'orders',
   exclude: ['orders::health'],
   routes: { 'payments::*': { service: 'payments' } },
