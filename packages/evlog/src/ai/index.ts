@@ -368,6 +368,9 @@ export interface AILogger {
    * Each invocation receives a fresh snapshot (same shape as `getMetadata`).
    * Returns an unsubscribe function.
    *
+   * With a resolver, the callback only receives updates for the request
+   * active when `onUpdate` is called. Outside a request it is a no-op.
+   *
    * @example Stream incremental usage updates to the client
    * ```ts
    * const ai = createAILogger(log)

@@ -102,6 +102,16 @@ describe('renderBlock', () => {
     expect(block).toContain('target.id')
     expect(block).not.toContain('—')
   })
+
+  it('routes Workers deferred work through the global drain and names the package manager in commands', () => {
+    const block = renderBlock({ framework: null, hasSkills: false })
+
+    expect(block).toContain('createLogger({ _parentRequestId })')
+    expect(block).toContain('ctx.waitUntil()')
+    expect(block).toContain('initWorkersLogger({ drain })')
+    expect(block).toContain('`pnpm evlog map --no-write` (or `npx evlog map --no-write`)')
+    expect(block).toContain('`pnpm evlog doctor` (or `npx evlog doctor`)')
+  })
 })
 
 describe('upsertBlock', () => {

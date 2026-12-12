@@ -681,6 +681,38 @@ describe('withEvlog', () => {
     expect(drainCtx.headers['content-type']).toBe('application/json')
   })
 
+  it('defers emit for streaming responses from a handler called without a Request', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    let closeStream!: () => void
+    const handler = withEvlog(() => {
+      const log = defined(evlogStorage.getStore(), 'request logger')
+      const { stream, close } = createDeferredStream()
+      closeStream = close
+      queueMicrotask(() => {
+        log.set({ ai: { calls: 1, totalTokens: 42 } })
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    })
+
+    const response = await handler()
+    expect(drainMock).not.toHaveBeenCalled()
+
+    closeStream()
+    await expect(response.text()).resolves.toBe('hello world')
+    await vi.waitFor(() => {
+      expect(drainMock).toHaveBeenCalledTimes(1)
+    })
+
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.ai).toEqual({ calls: 1, totalTokens: 42 })
+    expect(event.status).toBe(200)
+  })
+
   it('defers emit for streaming responses until the body completes (#321)', async () => {
     const drainMock = vi.fn()
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})

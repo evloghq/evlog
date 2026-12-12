@@ -4,6 +4,7 @@ import { extractErrorStatus } from '../shared/errors'
 import { defineFrameworkIntegration } from '../shared/integration'
 import { pickBaseEvlogOptions, resolveMiddlewarePluginRunner, runEnrichAndDrain } from '../shared/middleware'
 import type { MiddlewareLoggerOptions } from '../shared/middleware'
+import { finishWithResponse } from '../shared/finishResponse'
 import { attachForkToLogger } from '../shared/fork'
 import { getVercelWaitUntil } from '../shared/shutdown'
 import { hasWideEventPublisher } from '../shared/wideEventChannel'
@@ -153,7 +154,10 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
   const forkable = attachForkToLogger(evlogStorage, logger, middlewareOptions)
   const startTime = Date.now()
 
-  async function finalizeAction(opts?: { status?: number, error?: Error }): Promise<void> {
+  async function finalizeAction(
+    opts?: { status?: number, error?: Error },
+    drainWaitUntil?: (promise: Promise<unknown>) => void,
+  ): Promise<void> {
     const { status, error } = opts ?? {}
     if (error) {
       forkable.error(error)
@@ -183,7 +187,8 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
     const emittedEvent = forkable.emit({ _forceKeep: forceKeep, _durationMs: durationMs })
     if (emittedEvent) {
       if (baseOptions.enrich || baseOptions.drain || pluginRunner.hasEnrich || pluginRunner.hasDrain || getGlobalDrain() || hasWideEventPublisher()) {
-        await runEnrichAndDrain(emittedEvent, middlewareOptions, undefined, status, pluginRunner, drainWindow)
+        const drainOptions = drainWaitUntil ? { ...middlewareOptions, waitUntil: drainWaitUntil } : middlewareOptions
+        await runEnrichAndDrain(emittedEvent, drainOptions, undefined, status, pluginRunner, drainWindow)
       } else {
         outputWideEvent(emittedEvent)
       }
@@ -193,8 +198,7 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
   try {
     const result = await evlogStorage.run(forkable, () => handler(...args))
     if (!explicitAction && result instanceof Response) {
-      await finalizeAction({ status: result.status })
-      return result as Awaited<TReturn>
+      return await finishWithResponse(result, result.status, waitUntil, finalizeAction) as Awaited<TReturn>
     }
     forkable.set({ source })
     await finalizeAction()
