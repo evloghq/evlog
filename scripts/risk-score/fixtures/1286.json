@@ -1,0 +1,45 @@
+{
+ "number": 1286,
+ "title": "feat(evi): report Evi's tasks on the OSS board",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": "apps/evi/.env.example",
+   "status": "modified",
+   "additions": 5,
+   "deletions": 0
+  },
+  {
+   "filename": "apps/evi/agent/connections/board.ts",
+   "status": "added",
+   "additions": 38,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,38 @@\n+import { defineMcpClientConnection } from 'eve/connections'\n+import { adminGatedAuth } from '../lib/connect'\n+import { eviErrors } from '../lib/errors'\n+\n+/**\n+ * Task claims and reports only. Repository, rule and harness management stay\n+ * with the maintainer, and `manage_tasks` is described as queue-only.\n+ */\n+const ALLOWED_TOOLS: string[] = [\n+  'board_digest',\n+  'list_tasks',\n+  'start_task',\n+  'log_work',\n+  'finish_task',\n+  'manage_tasks',\n+]\n+\n+const OSS_BOARD_INSTRUCTIONS = [\n+  '**OSS board connection (board__*, admin only; find the tools with one `eve__search` for `board__`): the maintainer\\'s task board, shared with his other agents (Grok Bot, Amp, Claude Code).**',\n+  '',\n+  '- `start_task` with `repo` (owner/repo), `harness: \\'evi\\'`, a short `title` and a one-paragraph `brief` creates and claims a task; pass `taskId` instead to claim a queued one. It returns `taskId`, `token` and `epoch`, which `log_work` and `finish_task` need, and a `fleetContext`: follow its `pinnedRules`, and stop to report when `collisionWarnings` or `activeSiblingTasks` cover the same work.',\n+  '- `log_work` records a milestone on your task: a PR opened (pass `prUrl`), a blocker.',\n+  '- `finish_task` closes it with `outcome` (`done`, `failed`, `abandoned`, `handed_off`), a `summary`, and the `prUrl` when there is one. A run that found nothing finishes as `abandoned` with one line saying why.',\n+  '- `list_tasks` with `state: \\'ready\\'` lists queued tasks other agents left for you; `board_digest` shows what is active, waiting for approval, or ready to merge across repos.',\n+  '- `manage_tasks` with `action: \\'queue\\'` hands a finding that needs a decision or prose to the maintainer or another agent. Search `list_tasks` first. Never cancel, reopen or unblock a task you did not create.',\n+].join(String.fromCharCode(10))\n+\n+export default defineMcpClientConnection({\n+  url: 'https://board.hugorcd.com/mcp',\n+  description: OSS_BOARD_INSTRUCTIONS,\n+  tools: { allow: ALLOWED_TOOLS },\n+  auth: adminGatedAuth(() => ({\n+    getToken: () => {\n+      const token = process.env.OSS_BOARD_TOKEN\n+      return token ? Promise.resolve({ token }) : Promise.reject(eviErrors.OSS_BOARD_NOT_CONFIGURED())\n+    },\n+  })),\n+})"
+  },
+  {
+   "filename": "apps/evi/agent/instructions/board.ts",
+   "status": "added",
+   "additions": 13,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,13 @@\n+import { defineDynamic, defineInstructions } from 'eve/instructions'\n+import { canAccessAdminTools } from '../lib/trust'\n+\n+const BOARD = `## The OSS board\n+\n+Every scheduled run, and every task that ends in a write (a branch, a pull request, an issue, a Linear document), is reported on the maintainer's OSS board. Load the \\`board\\` skill before the first write, or at the start of a scheduled run, and follow it. A question you answer in conversation is not a task.`\n+\n+/** Only sessions that hold the board credential get the rule; the others could not follow it. */\n+export default defineDynamic(ctx =>\n+  canAccessAdminTools(ctx.session.auth.current)\n+    ? defineInstructions({ content: BOARD })\n+    : null,\n+)"
+  },
+  {
+   "filename": "apps/evi/agent/lib/errors.ts",
+   "status": "modified",
+   "additions": 5,
+   "deletions": 0,
+   "patch": "@@ -57,6 +57,11 @@ export const eviErrors = defineErrorCatalog('evi', {\n     message: ({ responseStatus }: { responseStatus: number }) => `AI Gateway API error (${responseStatus})`,\n   },\n \n+  OSS_BOARD_NOT_CONFIGURED: {\n+    message: 'OSS_BOARD_TOKEN is not set.',\n+    fix: 'Set OSS_BOARD_TOKEN on the deployment.',\n+  },\n+\n   CAPTURE_ORIGIN_REFUSED: { status: 403, message: 'The URL is outside the allowed capture origins.' },\n   CAPTURE_PROBE_MISSING: {\n     message: 'The browser returned no target probe. The page did not load, or the expression failed.',"
+  },
+  {
+   "filename": "apps/evi/agent/skills/board/SKILL.md",
+   "status": "added",
+   "additions": 34,
+   "deletions": 0
+  }
+ ],
+ "manifests": {}
+}

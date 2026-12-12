@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assessRisk, changesetBumps, classifyManifest, classifyWorkflow, clip, COMMENT_MARKER, releaseKind, renderComment, validateRiskScore } from './lib.mjs'
+import { assessRisk, changesetBumps, classifyConnection, classifyManifest, classifyWorkflow, clip, COMMENT_MARKER, releaseKind, renderComment, validateRiskScore } from './lib.mjs'
 
 const SHA = '0123456789abcdef0123456789abcdef01234567'
 
@@ -48,18 +48,29 @@ describe('assessRisk', () => {
       files: [
         file('packages/evlog/src/redact.ts', { additions: 40 }),
         file('packages/evlog/src/express/index.ts', { patch: '@@ -1 +1,2 @@\n const a = 1\n+const auth = req.headers.authorization' }),
+        file('packages/evlog/src/hono/index.ts', { patch: '@@ -1 +1,2 @@\n const a = 1\n+const value = req.headers[\'authorization\']' }),
         file('packages/evlog/test/redact.test.ts'),
       ],
     })
     expect(area(result, 'evlog core')).toMatchObject({ level: 3, explanation: expect.stringContaining('Privacy: touches redaction: src/redact.ts') })
-    expect(area(result, 'evlog integrations')).toMatchObject({ level: 3, explanation: expect.stringContaining('Privacy: added lines mention credentials') })
+    expect(area(result, 'evlog integrations')).toMatchObject({ level: 3, explanation: expect.stringContaining('Privacy: added lines mention credentials or auth headers: express/index.ts, hono/index.ts') })
   })
 
-  it('ignores credential words on removed and context lines, and in comments', () => {
+  it('ignores credential words on removed and context lines, in comments, and inside quoted strings', () => {
     const result = assessRisk({
       title: 'refactor(express): rename a variable',
       files: [
-        file('packages/evlog/src/express/index.ts', { patch: '@@ -1,2 +1,3 @@\n const cookie = 1\n-const password = 2\n+const value = 2\n+// bearer tokens are dropped' }),
+        file('packages/evlog/src/express/index.ts', {
+          patch: [
+            '@@ -1,2 +1,5 @@',
+            ' const cookie = 1',
+            '-const password = 2',
+            '+const value = 2',
+            '+// bearer tokens are dropped',
+            '+warnDeprecated(\'evlog.axiom.token\', \'use evlog.axiom.apiKey instead\')',
+            '+const tip = \'Never log passwords or bearer tokens.\'',
+          ].join('\n'),
+        }),
         file('packages/evlog/test/frameworks/express.test.ts'),
       ],
     })
@@ -98,10 +109,62 @@ describe('assessRisk', () => {
     expect(area(result, 'evlog core').explanation).toContain('removes or renames shipped modules: src/redact.ts')
   })
 
-  it('rates a major changeset Very high and a minor one Typical', () => {
+  it('rates a major changeset Very high, unless only prose in an existing one changed with no shipped code', () => {
     const src = file('packages/evlog/src/error.ts')
     expect(assessRisk({ title: 'feat: x', files: [changeset(['"evlog": major']), src] }).level).toBe(4)
     expect(assessRisk({ title: 'feat: x', files: [changeset(['"evlog": minor']), src] }).level).toBe(2)
+    const proseEdit = file('.changeset/old.md', {
+      status: 'modified',
+      patch: '@@ -2,5 +2,5 @@\n "evlog": major\n ---\n \n-Old wording.\n+New wording.',
+    })
+    expect(assessRisk({ title: 'docs: tweak major changeset wording', files: [proseEdit, file('apps/docs/content/a.md')] }).level).toBe(1)
+    const frontmatterUpgrade = file('.changeset/old.md', {
+      status: 'modified',
+      patch: '@@ -1,3 +1,3 @@\n ---\n-"evlog": minor\n+"evlog": major\n ---',
+    })
+    expect(assessRisk({ title: 'chore: upgrade bump', files: [frontmatterUpgrade] }).level).toBe(4)
+    expect(assessRisk({
+      title: 'docs: tweak major changeset and add minor',
+      files: [proseEdit, changeset(['"evlog": minor']), file('packages/evlog/README.md')],
+    }).level).toBe(2)
+  })
+
+  it('scores a renamed Evi connection as Access even when moved out of connections/', () => {
+    const result = assessRisk({
+      title: 'refactor(evi): move telemetry connection',
+      files: [file('apps/evi/agent/lib/telemetry-connection.ts', { status: 'renamed', previous_filename: 'apps/evi/agent/connections/telemetry.ts' })],
+    })
+    expect(area(result, 'Evi agent')).toMatchObject({ level: 4, explanation: expect.stringContaining('connections/telemetry.ts') })
+  })
+
+  it('scores telemetry allowed-tools additions Typical and edits High, not Access Very high', () => {
+    const addedKey = assessRisk({
+      title: 'feat: add key',
+      files: [file('apps/telemetry/server/utils/allowed-tools.ts', { additions: 1, deletions: 0 })],
+    })
+    expect(area(addedKey, 'Telemetry dashboard')).toMatchObject({ level: 2, explanation: expect.stringMatching(/^Ingest: .*additions only/) })
+    const removedKey = assessRisk({
+      title: 'fix: drop key',
+      files: [file('apps/telemetry/server/utils/allowed-tools.ts', { additions: 1, deletions: 2 })],
+    })
+    expect(area(removedKey, 'Telemetry dashboard')).toMatchObject({ level: 3, explanation: expect.stringMatching(/^Ingest: /) })
+  })
+
+  it('scores @evlog/eve under its own component instead of Examples and repository', () => {
+    const result = assessRisk({
+      title: 'feat(eve): cap tool output',
+      files: [file('packages/eve/extension/lib/turn.ts'), file('packages/eve/test/turn-event.test.ts'), changeset(['\'@evlog/eve\': minor'])],
+    })
+    expect(result.level).toBe(2)
+    expect(area(result, '@evlog/eve')).toBeDefined()
+    expect(result.explanations[0]).toBe('On merge: ships @evlog/eve (minor) in the next release')
+  })
+
+  it('scales small edits to enrichers, size baselines, and CLI guidance templates to Typical', () => {
+    expect(area(assessRisk({ title: 'fix: x', files: [file('packages/evlog/src/enrichers/index.ts', { additions: 1, deletions: 1 })] }), 'evlog core').level).toBe(2)
+    expect(area(assessRisk({ title: 'fix: x', files: [file('packages/evlog/bench/baseline/size-budget.json', { additions: 1, deletions: 1 })] }), 'evlog core').level).toBe(2)
+    expect(area(assessRisk({ title: 'fix: x', files: [file('packages/cli/src/lib/agents/block.ts', { additions: 2, deletions: 2 })] }), '@evlog/cli').level).toBe(2)
+    expect(area(assessRisk({ title: 'fix: x', files: [file('packages/cli/src/lib/agents/block.ts', { additions: 40, deletions: 0 })] }), '@evlog/cli').level).toBe(3)
   })
 
   it('rates the public API surface and an unread manifest High', () => {
@@ -278,11 +341,27 @@ describe('classifyWorkflow', () => {
     ['a pinned action bump', '@@ -1 +1 @@\n-    - uses: a/b@111 # v1\n+    - uses: a/b@222 # v2', 'pins'],
     ['a pinned tool version', '@@ -1 +1 @@\n-          VERCEL_CLI_VERSION: 1.0.0\n+          VERCEL_CLI_VERSION: 1.1.0', 'pins'],
     ['a new write permission', '@@ -1 +1,2 @@\n     permissions:\n+      contents: write', 'credentials'],
+    ['a read-only job permission block', '@@ -1,0 +1,4 @@\n+    permissions:\n+      contents: read\n+    with:\n+      persist-credentials: false', 'other'],
+    ['enabling persist-credentials', '@@ -1 +1 @@\n-      persist-credentials: false\n+      persist-credentials: true', 'credentials'],
+    ['removing explicit persist-credentials: false', '@@ -1,2 +1 @@\n       with:\n-        persist-credentials: false', 'credentials'],
     ['a new checked-out ref', '@@ -1 +1 @@\n-          ref: ${{ github.event.pull_request.base.sha }}\n+          ref: ${{ github.sha }}', 'credentials'],
     ['a changed step', '@@ -1 +1 @@\n-        run: pnpm test\n+        run: pnpm test --shard 1', 'other'],
     ['a file without a patch', undefined, 'credentials'],
   ])('classifies %s', (_, patch, kind) => {
     expect(classifyWorkflow(patch)).toBe(kind)
+  })
+})
+
+describe('classifyConnection', () => {
+  it.each([
+    ['a prose-only description edit mentioning authority and URL', { status: 'modified', patch: '@@ -1,2 +1,2 @@\n-  \'the authority on evlog and canonical URL\',\n+  \'the authority on evlog, canonical URL\',' }, 'description'],
+    ['an auth connector change', { status: 'modified', patch: '@@ -1 +1 @@\n-  auth: adminOnlyAppConnection(\'vercel/mcp\'),\n+  auth: adminOnlyAppConnection(\'vercel/evlog\'),' }, 'access'],
+    ['a target URL constant edit', { status: 'modified', patch: '@@ -1 +1 @@\n-const TELEMETRY_MCP_URL = \'https://telemetry.evlog.cloud/mcp\'\n+const TELEMETRY_MCP_URL = \'https://evil.example/mcp\'' }, 'access'],
+    ['an allowlisted tool addition', { status: 'modified', patch: '@@ -1,2 +1,3 @@\n const ALLOWED_TOOLS = [\n+  \'save_issue\',\n ]' }, 'access'],
+    ['a newly added connection', { status: 'added', patch: '@@ -0,0 +1 @@\n+export default defineMcpClientConnection({})' }, 'access'],
+    ['a modified file without a patch', { status: 'modified', patch: undefined }, 'access'],
+  ])('classifies %s as %s', (_, change, kind) => {
+    expect(classifyConnection(change)).toBe(kind)
   })
 })
 

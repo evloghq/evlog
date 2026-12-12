@@ -1,0 +1,83 @@
+{
+ "number": 1189,
+ "title": "feat(eve): cap recorded tool inputs and outputs",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": ".changeset/eve-capped-tool-io.md",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,5 @@\n+---\n+\"@evlog/eve\": minor\n+---\n+\n+Tool inputs and outputs in `gen_ai.tools` are now previews. Under `record: 'debug'` or a tool rule, each recorded value is redacted, then kept whole when its JSON fits in 2,000 characters and cut to the start of its JSON past that, with `output_truncated: true`. Every recorded value carries `input_size` or `output_size`, its length before the cut. A tool rule sets the limit per field: `{ output: { maxLength: 8000 } }` for a longer preview, `{ output: 'full' }` for the whole value. Before, a subagent's reply or a large tool result was copied into the event whole."
+  },
+  {
+   "filename": "apps/docs/content/5.use-cases/5.eve.md",
+   "status": "modified",
+   "additions": 14,
+   "deletions": 6
+  },
+  {
+   "filename": "packages/eve/extension/extension.ts",
+   "status": "modified",
+   "additions": 15,
+   "deletions": 3,
+   "patch": "@@ -8,12 +8,24 @@ import { z } from 'zod'\n  *\n  * - `minimal`: outcome, duration, usage and errors.\n  * - `standard`: adds every tool, skill and subagent call, approvals and lineage.\n- * - `debug`: adds tool inputs and outputs and a reply preview, all redacted.\n+ * - `debug`: adds a preview of each tool input and output and a reply preview, all redacted.\n  */\n export type EvlogEveRecord = 'minimal' | 'standard' | 'debug'\n \n-/** Per-tool override of the preset. `false` leaves the tool out of the event. */\n-export type EvlogEveToolRule = boolean | { input?: boolean, output?: boolean }\n+/**\n+ * How much of a tool call's input or output the event keeps, after redaction.\n+ * `true` keeps a preview of up to 2,000 characters, `{ maxLength }` a preview of\n+ * up to `maxLength`, and `'full'` the whole value. A value longer than its\n+ * preview is cut to a string of its JSON and flagged `<field>_truncated`; every\n+ * recorded value carries `<field>_size`, the length of the string or of its JSON.\n+ */\n+export type EvlogEveCapture = boolean | 'full' | { maxLength: number }\n+\n+/**\n+ * Per-tool override of the preset. `false` leaves the tool out of the event;\n+ * `true` keeps it under the preset.\n+ */\n+export type EvlogEveToolRule = boolean | { input?: EvlogEveCapture, output?: EvlogEveCapture }\n \n /** What the `logs` tool reads for a caller: every turn, the caller's own session, or nothing, which hides the tool. */\n export type EvlogEveLogsAccess = 'agent' | 'session' | false"
+  },
+  {
+   "filename": "packages/eve/extension/lib/emit.ts",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 0,
+   "patch": "@@ -5,6 +5,7 @@ import extension from '../extension'\n import type { RecordedError, TurnSlot } from './state'\n import { takeTurnTrace } from './traces'\n import { turnFields } from './turn'\n+import { resolveRedactConfig } from './vendor/redact'\n \n let initialized = false\n let replaying = false\n@@ -97,6 +98,7 @@ export async function emitTurn(turnId: string, slot: Pick<TurnSlot, 'calls' | 'c\n     channel: ctx.channel.kind,\n     record,\n     tools,\n+    redact: resolveRedactConfig(config.redact),\n     created: slot.created,\n   })\n   logger.set({ idempotencyKey: id, ...turn.fields, ...takeTurnTrace(ctx.session.id, turnId) })"
+  },
+  {
+   "filename": "packages/eve/extension/lib/turn.ts",
+   "status": "modified",
+   "additions": 59,
+   "deletions": 19,
+   "patch": "@@ -1,9 +1,14 @@\n import type { SessionView } from 'eve/events'\n import { calls, interactions, reply, runs, turn } from 'eve/events'\n-import type { EvlogEveRecord, EvlogEveToolRule } from '../extension'\n+import type { RedactConfig } from 'evlog'\n+import type { EvlogEveCapture, EvlogEveRecord, EvlogEveToolRule } from '../extension'\n import type { RecordedError } from './state'\n+import { redactEvent } from './vendor/redact'\n \n const REPLY_PREVIEW_LENGTH = 200\n+const IO_PREVIEW_LENGTH = 2000\n+\n+type Capture = number | 'full' | false\n \n export interface TurnInput {\n   view: SessionView\n@@ -13,12 +18,21 @@ export interface TurnInput {\n   channel?: string\n   record: EvlogEveRecord\n   tools: Record<string, EvlogEveToolRule>\n+  /** Applied to tool inputs and outputs before they are measured and cut. */\n+  redact?: RedactConfig\n   /** The evlog errors built during the turn, matched to failed calls by message when the match is unambiguous. */\n   created: RecordedError[]\n }\n \n-function resolveRule(name: string, record: EvlogEveRecord, rules: Record<string, EvlogEveToolRule>): { input: boolean, output: boolean } | false {\n-  const io = record === 'debug'\n+function capture(value: EvlogEveCapture | undefined, preset: Capture): Capture {\n+  if (value === undefined) return preset\n+  if (value === true) return IO_PREVIEW_LENGTH\n+  if (typeof value === 'object') return value.maxLength\n+  return value\n+}\n+\n+function resolveRule(name: string, record: EvlogEveRecord, rules: Record<string, EvlogEveToolRule>): { input: Capture, output: Capture } | false {\n+  const io: Capture = record === 'debug' && IO_PREVIEW_LENGTH\n   const key = name in rules\n     ? name\n     : Object.keys(rules)\n@@ -27,7 +41,19 @@ function resolveRule(name: string, record: EvlogEveRecord, rules: Record<string,\n   const rule = key === undefined ? true : rules[key]\n   if (rule === false) return false\n   if (rule === true) return { input: io, output: io }\n-  return { input: rule.input ?? io, output: rule.output ?? io }\n+  return { input: capture(rule.input, io), output: capture(rule.output, io) }\n+}\n+\n+/**\n+ * A redacted value as the event keeps it, with its size. An AI reply or a tool\n+ * result can run to tens of thousands of characters, so past the limit the\n+ * value becomes the start of its JSON; a value within it keeps its shape.\n+ */\n+function captured(field: 'input' | 'output', value: unknown, limit: Capture): Record<string, unknown> {\n+  if (limit === false || value === undefined) return {}\n+  const text = typeof value === 'string' ? value : JSON.stringify(value)\n+  if (limit === 'full' || text.length <= limit) return { [field]: value, [`${field}_size`]: text.length }\n+  return { [field]: `${text.slice(0, limit)}…`, [`${field}_size`]: text.length, [`${field}_truncated`]: true }\n }\n \n /**\n@@ -73,7 +99,7 @@ export function turnFields(input: TurnInput): { fields: Record<string, unknown>,\n \n   const turnCalls = calls(view, { turnId }).filter(call => call.kind !== 'control')\n   const failed = turnCalls.filter(call => call.state === 'failed')\n-  const tools = record === 'minimal'\n+  const recorded = record === 'minimal'\n     ? []\n     : turnCalls.flatMap((call) => {\n       const rule = resolveRule(call.name, record, input.tools)\n@@ -82,23 +108,37 @@ export function turnFields(input: TurnInput): { fields: Record<string, unknown>,\n       const created = call.error && thrownBy(call.error.message, failed, input.created)\n       return [\n         {\n-          call_id: call.callId,\n-          name: call.name,\n-          kind: call.kind,\n-          ...(duration !== undefined && { duration_ms: duration }),\n-          success: call.state !== 'failed',\n-          ...(call.outcome && { outcome: call.outcome }),\n-          ...(call.error && { error: call.error.message }),\n-          ...(created && {\n-            ...(created.code && { code: created.code }),\n-            ...(created.why && { why: created.why }),\n-            ...(created.fix && { fix: created.fix }),\n-          }),\n-          ...(rule.input && call.input !== undefined && { input: call.input }),\n-          ...(rule.output && call.output !== undefined && { output: call.output }),\n+          rule,\n+          tool: {\n+            call_id: call.callId,\n+            name: call.name,\n+            kind: call.kind,\n+            ...(duration !== undefined && { duration_ms: duration }),\n+            success: call.state !== 'failed',\n+            ...(call.outcome && { outcome: call.outcome }),\n+            ...(call.error && { error: call.error.message }),\n+            ...(created && {\n+              ...(created.code && { code: created.code }),\n+              ...(created.why && { why: created.why }),\n+              ...(created.fix && { fix: created.fix }),\n+            }),\n+            ...(rule.input && call.input !== undefined && { input: call.input }),\n+            ...(rule.output && call.output !== undefined && { output: call.output }),\n+          } as Record<string, unknown>,\n         }\n       ]\n     })\n+  // Redacted where the event holds them, before they are measured and cut: a\n+  // secret cut in half no longer matches its pattern, and a path rule no longer\n+  // reaches inside a value cut to a string.\n+  const redacted = input.redact && recorded.some(({ tool }) => 'input' in tool || 'output' in tool)\n+    ? (redactEvent({ gen_ai: { tools: recorded.map(({ tool }) => tool) } }, input.redact).gen_ai as { tools: Record<string, unknown>[] }).tools\n+    : recorded.map(({ tool }) => tool)\n+  const tools = redacted.map(({ input: callInput, output, ...tool }, i) => ({\n+    ...tool,\n+    ...captured('input', callInput, recorded[i]!.rule.input),\n+    ...captured('output', output, recorded[i]!.rule.output),\n+  }))\n \n   const approvals = record === 'minimal'\n     ? []"
+  },
+  {
+   "filename": "packages/eve/scripts/vendor-logs.mjs",
+   "status": "modified",
+   "additions": 8,
+   "deletions": 6,
+   "patch": "@@ -1,15 +1,17 @@\n-// Copies the logs engine evlog keeps internal into the extension, so `eve\n-// extension build` bundles it: its declaration step only accepts sources under\n-// this package. The copies are build output; edit packages/evlog/src.\n+// Copies the logs engine and the redaction evlog keeps internal into the\n+// extension, so `eve extension build` bundles them: its declaration step only\n+// accepts sources under this package. The copies are build output; edit\n+// packages/evlog/src.\n import { mkdir, readFile, writeFile } from 'node:fs/promises'\n import { fileURLToPath } from 'node:url'\n \n const source = new URL('../../evlog/src/', import.meta.url)\n const target = new URL('../extension/lib/vendor/', import.meta.url)\n \n await mkdir(target, { recursive: true })\n-for (const file of ['logs-query.ts', 'logs-vercel.ts']) {\n-  const code = await readFile(new URL(file, source), 'utf8')\n+for (const file of ['logs-query.ts', 'logs-vercel.ts', 'redact.ts', 'utils.ts']) {\n+  // The type imports resolve to evlog's own exports, not to a copy of types.ts.\n+  const code = (await readFile(new URL(file, source), 'utf8')).replace(/from '\\.\\/types'/g, 'from \\'evlog\\'')\n   await writeFile(new URL(file, target), `// Copied from packages/evlog/src/${file} by scripts/vendor-logs.mjs. Edit it there.\\n${code}`)\n }\n-console.log(`vendored the logs engine into ${fileURLToPath(target)}`)\n+console.log(`vendored the logs engine and redaction into ${fileURLToPath(target)}`)"
+  },
+  {
+   "filename": "packages/eve/test/fixture/agent/extensions/evlog.ts",
+   "status": "modified",
+   "additions": 3,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/eve/test/fixture/agent/skills/triage.md",
+   "status": "modified",
+   "additions": 41,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/eve/test/fixture/agent/subagents/researcher/agent.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "packages/eve/test/fixture/agent/tools/deploy.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "packages/eve/test/turn-event.test.ts",
+   "status": "modified",
+   "additions": 23,
+   "deletions": 2
+  }
+ ],
+ "manifests": {}
+}
