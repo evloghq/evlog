@@ -8,9 +8,9 @@ const props = defineProps<{ id?: string, level: 2 | 3 | 4 }>()
 const slots = defineSlots<{ default?:() => Child[] }>()
 
 const classes = {
-  2: 'mt-14 mb-4 text-[22px]/[1.3] font-semibold tracking-[-0.018em]',
-  3: 'mt-10 mb-3 text-[17px]/[1.4] font-semibold tracking-[-0.01em]',
-  4: 'mt-8 mb-2 text-[15px]/6 font-semibold',
+  2: 'mt-16 mb-4 pt-6 border-t border-(--d-line) first-of-type:mt-12 first-of-type:pt-0 first-of-type:border-t-0 text-[22px]/[1.28] font-[580] tracking-[-0.02em]',
+  3: 'mt-10 mb-3 text-[16.5px]/[1.38] font-[560] tracking-[-0.012em]',
+  4: 'mt-8 mb-2 text-[14.5px]/6 font-[560] tracking-[-0.005em]',
 }
 
 // A slot forwarded by DocsH2 arrives wrapped in a fragment.

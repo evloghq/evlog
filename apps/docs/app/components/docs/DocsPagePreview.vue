@@ -29,10 +29,16 @@ useEventListener('scroll', close, { passive: true })
         >
           <p class="flex items-center justify-between gap-2 text-[13.5px] font-medium tracking-[-0.01em] text-highlighted">
             <span class="truncate">{{ preview.title }}</span>
-            <span aria-hidden="true" class="shrink-0 text-dimmed transition-[translate,color] duration-200 ease-(--d-ease) group-hover/head:translate-x-0.5 group-hover/head:text-(--d-signal-bright)">›</span>
+            <span class="flex shrink-0 items-center gap-1.5">
+              <span v-if="preview.readingMinutes" class="font-mono text-[11px] font-normal text-dimmed">{{ preview.readingMinutes }}m</span>
+              <span aria-hidden="true" class="text-dimmed transition-[translate,color] duration-200 ease-(--d-ease) group-hover/head:translate-x-0.5 group-hover/head:text-(--d-signal-bright)">›</span>
+            </span>
           </p>
           <p v-if="preview.description" class="mt-1 line-clamp-2 text-[12.5px]/[1.55] text-muted">
             {{ preview.description }}
+          </p>
+          <p v-if="preview.excerpt" class="mt-1.5 line-clamp-2 border-l border-(--d-line-strong) pl-2 text-[12px]/[1.5] text-dimmed">
+            {{ preview.excerpt }}
           </p>
         </NuxtLink>
 

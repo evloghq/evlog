@@ -20,12 +20,14 @@ export function useFigure(opts: UseFigureOptions) {
   const finished = ref(false)
   const still = ref(false)
   const playing = ref(false)
+  const paused = ref(false)
 
   const steps = opts.steps.map(step => ({ ...step, at: Math.round(step.at * FIGURE_PACE) })).sort((a, b) => a.at - b.at)
   const end = (steps.at(-1)?.at ?? 0) + 400
   function finish() {
     finished.value = true
     playing.value = false
+    paused.value = false
   }
   steps.push({ at: end, run: finish })
 
@@ -34,6 +36,7 @@ export function useFigure(opts: UseFigureOptions) {
     totalDuration: end + 20,
     onReset: () => {
       finished.value = false
+      paused.value = false
       opts.reset()
     },
   })
@@ -52,6 +55,7 @@ export function useFigure(opts: UseFigureOptions) {
     observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) {
         playing.value = true
+        paused.value = false
         sequence.start()
         observer?.disconnect()
       }
@@ -67,12 +71,35 @@ export function useFigure(opts: UseFigureOptions) {
     finish()
   }
 
+  function pause() {
+    if (!playing.value || paused.value) return
+    sequence.pause()
+    paused.value = true
+  }
+
+  function resume() {
+    if (!playing.value || !paused.value) return
+    sequence.resume()
+    paused.value = false
+  }
+
+  function togglePlay() {
+    if (still.value) return
+    if (playing.value) {
+      if (paused.value) resume()
+      else pause()
+    } else {
+      replay()
+    }
+  }
+
   function replay() {
     playing.value = true
+    paused.value = false
     sequence.restart()
   }
 
-  return { root, finished, still, playing, duration: end, replay, stop }
+  return { root, finished, still, playing, paused, duration: end, replay, stop, pause, resume, togglePlay }
 }
 
 /** A reader can take over the timeline at any step and hold it there until replay. */
@@ -95,8 +122,13 @@ export function useFigureSteps(count: number) {
 
   function inspect(index: number) {
     figure.stop()
-    current.value = index
+    current.value = Math.max(0, Math.min(count - 1, index))
   }
 
-  return { ...figure, current, inspect }
+  function stepBy(delta: number, max = count - 1) {
+    figure.stop()
+    current.value = Math.max(0, Math.min(max, current.value + delta))
+  }
+
+  return { ...figure, current, inspect, stepBy }
 }
