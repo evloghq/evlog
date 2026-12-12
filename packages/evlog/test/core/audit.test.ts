@@ -1,4 +1,8 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFsDrain, readFsLogs } from '../../src/adapters/fs'
 import {
   AUDIT_SCHEMA_VERSION,
   AuditDeniedError,
@@ -527,6 +531,97 @@ describe('signed() — hmac', () => {
     const drain = signed(() => {}, { strategy: 'hmac', secret: 's' })
     await expect(drain(createDrainCtx())).resolves.toBeUndefined()
   })
+
+  it('produces the same signature after a JSONL round-trip via createFsDrain', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'evlog-signed-hmac-'))
+    try {
+      const log = createRequestLogger({ method: 'POST', path: '/api/invoices/refund' })
+      log.audit({
+        action: 'invoice.refund',
+        actor: { type: 'user', id: 'usr_123', email: 'alice@example.com' },
+        target: { type: 'invoice', id: 'inv_1842' },
+        outcome: 'success',
+        reason: 'Customer requested refund',
+      })
+      const emitted = defined(log.emit(), 'emitted event')
+      const opts = { strategy: 'hmac' as const, secret: 'topsecret' }
+
+      await signed(createFsDrain({ dir }), opts)({ event: structuredClone(emitted) })
+
+      const rows: WideEvent[] = []
+      for await (const row of readFsLogs({ dir })) rows.push(row)
+      expect(rows).toHaveLength(1)
+
+      const persisted = defined(rows[0], 'persisted row')
+      const storedSignature = defined((persisted.audit as AuditFields).signature, 'stored signature')
+
+      const recomputed: WideEvent[] = []
+      await signed((ctx) => {
+        recomputed.push(ctx.event)
+      }, opts)({ event: structuredClone(persisted) })
+
+      const recomputedSignature = (defined(recomputed[0], 'recomputed event').audit as AuditFields).signature
+      expect(recomputedSignature).toBe(storedSignature)
+
+      const tampered = structuredClone(persisted)
+      ;(tampered.audit as AuditFields).outcome = 'denied'
+      await signed((ctx) => {
+        recomputed.push(ctx.event)
+      }, opts)({ event: tampered })
+      expect((defined(recomputed[1], 'tampered event').audit as AuditFields).signature).not.toBe(storedSignature)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('produces the same signature across JSON round-trips with undefined, functions, symbols, Date, toJSON, and class instances', async () => {
+    class Meta {
+      z = 1
+      a = 2
+      empty = undefined
+    }
+    const opts = { strategy: 'hmac' as const, secret: 'topsecret' }
+    const original: WideEvent = {
+      timestamp: '2026-04-24T12:00:00.000Z',
+      level: 'info',
+      service: 'test',
+      environment: 'test',
+      extra: undefined,
+      fn: (() => {}) as unknown,
+      sym: Symbol('x') as unknown,
+      tags: ['a', undefined, () => {}, Symbol('y'), null] as unknown[],
+      when: new Date('2026-01-01T00:00:00.000Z'),
+      meta: new Meta(),
+      custom: {
+        toJSON(key: string) {
+          return { received: key, b: 2, a: 1, dropped: undefined }
+        },
+      },
+      omittedByToJson: {
+        toJSON() {
+          return undefined
+        },
+      },
+      audit: buildAuditFields({
+        action: 'invoice.refund',
+        actor: { type: 'user', id: 'usr_123' },
+        target: { type: 'invoice', id: 'inv_1842' },
+      }),
+    }
+
+    const signedEvents: WideEvent[] = []
+    const drain = signed((ctx) => {
+      signedEvents.push(ctx.event)
+    }, opts)
+
+    await drain({ event: original })
+    const storedSignature = defined((defined(signedEvents[0], 'signed event').audit as AuditFields).signature, 'stored signature')
+
+    const reloaded = JSON.parse(JSON.stringify(signedEvents[0])) as WideEvent
+    await drain({ event: reloaded })
+    const recomputedSignature = (defined(signedEvents[1], 'reloaded event').audit as AuditFields).signature
+    expect(recomputedSignature).toBe(storedSignature)
+  })
 })
 
 describe('signed() — hash-chain', () => {
@@ -549,6 +644,56 @@ describe('signed() — hash-chain', () => {
     expect(a1.hash).toBeDefined()
     expect(a2.hash).toBeDefined()
     expect(a3.hash).toBeDefined()
+  })
+
+  it('produces the same hash chain after a JSONL round-trip via createFsDrain', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'evlog-signed-chain-'))
+    try {
+      const log1 = createRequestLogger({ method: 'POST', path: '/api/invoices/refund' })
+      log1.audit({
+        action: 'invoice.refund',
+        actor: { type: 'user', id: 'usr_123', email: 'alice@example.com' },
+        target: { type: 'invoice', id: 'inv_1842' },
+        outcome: 'success',
+        reason: 'Customer requested refund',
+      })
+      const log2 = createRequestLogger({ method: 'POST', path: '/api/invoices/refund' })
+      log2.audit.deny('Insufficient permissions', {
+        action: 'invoice.refund',
+        actor: { type: 'user', id: 'usr_456' },
+        target: { type: 'invoice', id: 'inv_1842' },
+      })
+
+      const writer = signed(createFsDrain({ dir }), { strategy: 'hash-chain' })
+      await writer({ event: structuredClone(defined(log1.emit(), 'event 1')) })
+      await writer({ event: structuredClone(defined(log2.emit(), 'event 2')) })
+
+      const rows: WideEvent[] = []
+      for await (const row of readFsLogs({ dir })) rows.push(row)
+      expect(rows).toHaveLength(2)
+
+      const stored = rows.map(row => ({
+        prevHash: (row.audit as AuditFields).prevHash,
+        hash: defined((row.audit as AuditFields).hash, 'stored hash'),
+      }))
+      expect(stored[0]?.prevHash).toBeUndefined()
+      expect(stored[1]?.prevHash).toBe(stored[0]?.hash)
+
+      const replayed: WideEvent[] = []
+      const verifier = signed((ctx) => {
+        replayed.push(ctx.event)
+      }, { strategy: 'hash-chain' })
+      for (const row of rows) {
+        await verifier({ event: structuredClone(row) })
+      }
+
+      expect((defined(replayed[0], 'replayed 1').audit as AuditFields).prevHash).toBeUndefined()
+      expect((defined(replayed[0], 'replayed 1').audit as AuditFields).hash).toBe(stored[0]?.hash)
+      expect((defined(replayed[1], 'replayed 2').audit as AuditFields).prevHash).toBe(stored[0]?.hash)
+      expect((defined(replayed[1], 'replayed 2').audit as AuditFields).hash).toBe(stored[1]?.hash)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   it('persists chain head via state.save', async () => {
@@ -620,6 +765,31 @@ describe('idempotency key', () => {
     if (t1 === t2) {
       expect((e1.audit as AuditFields).idempotencyKey).toBe((e2.audit as AuditFields).idempotencyKey)
     }
+  })
+
+  it('keeps existing deterministic keys with and without target', () => {
+    const withoutTarget: WideEvent = {
+      timestamp: '2026-04-24T12:00:00.000Z',
+      level: 'info',
+      service: 'test',
+      environment: 'test',
+      audit: buildAuditFields({ action: 'cron.cleanup', actor: { type: 'system', id: 'cron' } }),
+    }
+    const withTarget: WideEvent = {
+      timestamp: '2026-04-24T12:00:00.000Z',
+      level: 'info',
+      service: 'test',
+      environment: 'test',
+      audit: buildAuditFields({
+        action: 'invoice.refund',
+        actor: { type: 'user', id: 'u1' },
+        target: { type: 'invoice', id: 'inv_1' },
+      }),
+    }
+    finalizeAudit(withoutTarget)
+    finalizeAudit(withTarget)
+    expect((withoutTarget.audit as AuditFields).idempotencyKey).toBe('eb6d413904c56c77ca3a4a132e9a6eed')
+    expect((withTarget.audit as AuditFields).idempotencyKey).toBe('ed4943bd5fcae9a3daeda2471e377829')
   })
 })
 
