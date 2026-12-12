@@ -31,7 +31,7 @@ evlog is a TypeScript logging library built on wide events and structured errors
 
 ### The draft PR
 
-- Branch `feat/landing-redesign` on `evloghq/evlog`, a draft PR into `main`. Link: see the PR list on the repo (the PR body has before/after screenshots).
+- Branch `feat/landing-redesign` on `evloghq/evlog`, draft PR [#1347](https://github.com/evloghq/evlog/pull/1347) into `main` (the PR body has screenshots).
 - The landing is `apps/docs/app/pages/index.vue` and its components. Read `AGENTS.md` at the repo root and `apps/docs/AGENTS.md` before changing anything: they carry hard rules on comments, prose, tests and PRs.
 - The hero renders with vgpu 0.6 (`vgpu`, `@vgpu/wgsl`), Hugo's own WebGPU library, and falls back to a static poster.
 
