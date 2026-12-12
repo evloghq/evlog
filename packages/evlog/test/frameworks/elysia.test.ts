@@ -102,6 +102,27 @@ describe('evlog/elysia', () => {
     expect(event.duration).toBeDefined()
   })
 
+  it('emits event with the status of a returned Response object', async () => {
+    const { drain } = createPipelineSpies()
+    const app = new Elysia()
+      .use(evlog({ drain }))
+      .post('/api/chat', () => new Response(JSON.stringify({ error: 'rate limited' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json' },
+      }))
+
+    const res = await request(app, '/api/chat', { method: 'POST' })
+    expect(res.status).toBe(429)
+    await waitForDrainCalls(drain)
+
+    assertHttpEventEmitted(drain, {
+      path: '/api/chat',
+      method: 'POST',
+      status: 429,
+      level: 'info',
+    })
+  })
+
   it('accumulates context set by route handler', async () => {
     const { drain } = createPipelineSpies()
     const app = new Elysia()
