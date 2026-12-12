@@ -22,9 +22,14 @@ export const headerExamples = {
   },
 }
 
-const enrichers = [createUserAgentEnricher(), createGeoEnricher(), createRequestSizeEnricher(), createTraceContextEnricher()]
+export const headerEnrichers = [
+  { header: 'user-agent', name: 'createUserAgentEnricher', enrich: createUserAgentEnricher() },
+  { header: 'x-vercel-ip-country', name: 'createGeoEnricher', enrich: createGeoEnricher() },
+  { header: 'content-length', name: 'createRequestSizeEnricher', enrich: createRequestSizeEnricher() },
+  { header: 'traceparent', name: 'createTraceContextEnricher', enrich: createTraceContextEnricher() },
+] as const
 
-export function enrichHeaders(input: typeof headerExamples.Desktop) {
+export function enrichHeaders(input: typeof headerExamples.Desktop, disabled?: ReadonlySet<keyof typeof input>) {
   const headers = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== ''))
   const event: WideEvent & { userAgent?: UserAgentInfo, geo?: GeoInfo, requestSize?: RequestSizeInfo, traceContext?: TraceContextInfo } = {
     timestamp: '2026-01-15T10:30:00.000Z',
@@ -35,7 +40,9 @@ export function enrichHeaders(input: typeof headerExamples.Desktop) {
     path: '/api/checkout',
     status: 200,
   }
-  for (const enrich of enrichers) enrich({ event, headers })
+  for (const { header, enrich } of headerEnrichers) {
+    if (!disabled?.has(header)) enrich({ event, headers })
+  }
   const fields = {
     'x-vercel-ip-country': { key: 'geo.country', value: event.geo?.country },
     'user-agent': { key: 'userAgent.device.type', value: event.userAgent?.device?.type },

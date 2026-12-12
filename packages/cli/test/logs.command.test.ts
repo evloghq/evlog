@@ -755,6 +755,31 @@ describe('logs command', () => {
     expect(process.exitCode).toBeUndefined()
   })
 
+  it('--follow --json keeps --expect and the query filters on appended events', async () => {
+    const cwd = await makeSink()
+    const file = join(cwd, '.evlog', 'logs', '2026-10-01.jsonl')
+    const first = event({ environment: 'production', requestId: 'first' })
+    const last = event({ environment: 'production', requestId: 'last' })
+    await appendFile(file, `${JSON.stringify(first)}\n`)
+
+    const out = captureStdout()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const run = runCommand(logs, { rawArgs: ['--cwd', cwd, '--follow', '--json', '--expect', 'production', '--level', 'info', '--since', '2026-10-01'] })
+    try {
+      // The tailer schedules its first poll after recording the current file sizes.
+      await vi.waitUntil(() => vi.getTimerCount() > 0)
+      const appended = [event({}), { ...last, level: 'warn' }, { ...last, timestamp: '2026-09-30T23:59:59Z' }, last]
+      await appendFile(file, `${appended.map(row => JSON.stringify(row)).join('\n')}\n`)
+      await vi.advanceTimersToNextTimerAsync()
+      await vi.waitUntil(() => vi.getTimerCount() > 0)
+    } finally {
+      process.emit('SIGINT', 'SIGINT')
+      vi.useRealTimers()
+      await run
+    }
+    expect(out.join('').trim().split('\n').map(line => JSON.parse(line))).toEqual([first, last])
+  })
+
   it('a bad flag is a usage error, before any file is read', async () => {
     const cwd = await makeSink()
     const out = captureStdout()

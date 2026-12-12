@@ -32,6 +32,11 @@ describe('slugOf', () => {
   it('keeps underscores, as the renderer does', () => {
     expect(slugOf('AI fields under `gen_ai`')).toBe('ai-fields-under-gen_ai')
   })
+
+  it('prefixes headings that start with a digit, as Comark does', () => {
+    expect(slugOf('3. Wire your framework')).toBe('_3-wire-your-framework')
+    expect(slugOf('Nitro 3')).toBe('nitro-3')
+  })
 })
 
 describe('corpusFindings', () => {

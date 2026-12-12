@@ -1,8 +1,35 @@
-import { describe, expect, it } from 'vitest'
-import type { HtmlTagDescriptor, Plugin } from 'vite'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { build, createServer } from 'vite'
+import type { HtmlTagDescriptor, InlineConfig, Plugin } from 'vite'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defined } from '../helpers/defined'
+import { getFetchCall, getFetchJson, mockFetch } from '../helpers/fetch'
 import { callConfigResolved, getPluginHook } from '../helpers/vite'
 import { createClientInjectPlugin } from '../../src/vite/client-inject'
+import evlog from '../../src/vite/index'
+
+const page = '<html><head><script type="module" src="/main.js"></script></head></html>'
+
+async function createApp() {
+  const root = await mkdtemp(join(tmpdir(), 'evlog-vite-client-'))
+  onTestFinished(() => rm(root, { recursive: true, force: true }))
+  await writeFile(join(root, 'index.html'), page)
+  await writeFile(join(root, 'main.js'), `import { log } from 'evlog/client'
+log.info({ action: 'checkout_opened' })`)
+
+  return {
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    resolve: { alias: { 'evlog/client': join(import.meta.dirname, '../../src/client.ts') } },
+    plugins: evlog({
+      client: { service: 'web', console: false, transport: { enabled: true, endpoint: '/api/logs' } },
+    }),
+  } satisfies InlineConfig
+}
 
 async function runTransformIndexHtml(
   plugin: Plugin,
@@ -15,6 +42,46 @@ async function runTransformIndexHtml(
 }
 
 describe('vite client-inject plugin', () => {
+  it('posts the first app log through the configured transport in a Vite build', async () => {
+    const config = await createApp()
+    await build({ ...config, build: { modulePreload: false } })
+    const dist = join(config.root, 'dist')
+    const html = await readFile(join(dist, 'index.html'), 'utf8')
+    expect(html).not.toContain('evlog/client')
+    const entry = defined(html.match(/<script[^>]+src="([^"]+)"/)?.[1], 'built entry')
+
+    const fetch = mockFetch()
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('document', {})
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    })
+    await import(pathToFileURL(join(dist, entry)).href)
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(getFetchCall(fetch)).toMatchObject({ url: '/api/logs', init: { method: 'POST' } })
+    expect(getFetchJson(fetch)).toMatchObject({ service: 'web', action: 'checkout_opened' })
+  })
+
+  it('resolves the same client module before the app in Vite dev', async () => {
+    const server = await createServer({
+      ...await createApp(),
+      server: { middlewareMode: true, hmr: false, watch: null, preTransformRequests: false },
+      optimizeDeps: { noDiscovery: true },
+    })
+    onTestFinished(() => server.close())
+    const html = await server.transformIndexHtml('/index.html', page)
+    expect(html).not.toContain('evlog/client')
+    const src = defined(html.match(/src="([^"]*html-proxy[^"]*)"/)?.[1], 'client initializer')
+    expect(html.indexOf(src)).toBeLessThan(html.indexOf('/main.js'))
+
+    const init = await server.transformRequest(src.replaceAll('&amp;', '&'))
+    const app = await server.transformRequest('/main.js')
+    const clientUrl = defined(app?.code.match(/from ["'](\/[^"']+)["']/)?.[1], 'resolved client URL')
+    expect(init?.code).toContain(clientUrl)
+  })
+
   it('injects script tag with initLog call', async () => {
     const plugin = createClientInjectPlugin({ service: 'my-app' })
     const result = await runTransformIndexHtml(plugin)

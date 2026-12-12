@@ -1,7 +1,6 @@
 import type { TocLink } from '~/composables/useDocsPage'
 
-export const TOC_NOTCH = 12
-export const TOC_NOTCH_HEIGHT = 8
+export const TOC_NOTCH = 10
 
 export interface TocRow extends TocLink {
   x: number
@@ -11,18 +10,6 @@ export interface TocRow extends TocLink {
 export interface TocBox {
   top: number
   bottom: number
-}
-
-export interface TocSpan {
-  start: number
-  length: number
-}
-
-export interface TocRail {
-  d: string
-  length: number
-  height: number
-  spans: TocSpan[]
 }
 
 export function matchingSections(links: TocLink[], query: string) {
@@ -44,36 +31,15 @@ export function tocRows(links: TocLink[]): TocRow[] {
   })
 }
 
-/** Traces one continuous SVG path along the notched TOC rail and returns each row's dash span. */
-export function tocRail(rows: TocRow[], boxes: TocBox[]): TocRail | undefined {
+export function tocRail(rows: TocRow[], boxes: TocBox[]) {
   if (!rows.length || boxes.length !== rows.length) return undefined
-  let d = ''
-  let length = 0
-  let cx = 0
-  let cy = 0
-
-  const spans = rows.map((row, i) => {
-    const { top: y0, bottom: y1 } = boxes[i]!
-    const x = row.x + 0.5
-    if (!i) {
-      cx = x
-      cy = y0
-      d = `M${cx} ${cy}`
-    }
-    if (row.from !== undefined) {
-      const ny = Math.min(y0 + TOC_NOTCH_HEIGHT, y1)
-      length += Math.hypot(x - cx, ny - cy)
-      cx = x
-      cy = ny
-      d += ` L${cx} ${cy}`
-    }
-    const start = length
-    const seg = Math.max(0, y1 - cy)
-    length += seg
-    cy = y1
-    d += ` L${cx} ${cy}`
-    return { start, length: seg }
+  const height = boxes.at(-1)!.bottom
+  if (!height) return undefined
+  let d = `M${rows[0]!.x + 0.5} 0`
+  rows.forEach((row, i) => {
+    if (row.from === undefined) return
+    const { top } = boxes[i]!
+    d += ` V${top - 6} L${row.x + 0.5} ${top + 6}`
   })
-
-  return { d, length, height: boxes.at(-1)!.bottom, spans }
+  return { d: `${d} V${height}`, height }
 }

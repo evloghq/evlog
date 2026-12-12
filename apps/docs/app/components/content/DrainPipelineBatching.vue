@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useFigureSteps } from '../../composables/useFigure'
 import { pipelineDemo, pipelineDemoDefaults } from '../../utils/pipelineDemo'
+import DocsFigure from '../docs/DocsFigure.vue'
+import DocsFigureSteps from '../docs/DocsFigureSteps.vue'
 
 defineProps<{ compact?: boolean }>()
 

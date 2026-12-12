@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useFigureSteps } from '../../composables/useFigure'
+import DocsFigure from '../docs/DocsFigure.vue'
+import DocsFigureSteps from '../docs/DocsFigureSteps.vue'
+
 interface Line {
   ms: number
   msg: string

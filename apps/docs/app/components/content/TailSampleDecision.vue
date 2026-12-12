@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import NumberFlow from '@number-flow/vue'
 import { tailDecisions, tailDefaults, tailOption } from '../../utils/sampling'
+import DocsFigure from '../docs/DocsFigure.vue'
+import DocsLiveOption from '../docs/DocsLiveOption.vue'
 
 const settings = reactive({ ...tailDefaults })
 const rows = computed(() => tailDecisions(settings))

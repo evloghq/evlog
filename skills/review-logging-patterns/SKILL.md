@@ -104,8 +104,7 @@ After fixing, propose making the score durable. This is where the CLI earns its 
 
 ```bash
 # in CI, after pnpm add -D @evlog/cli (pinned by the lockfile; ask first)
-pnpm exec evlog map --min-score 80   # absolute gate: exits 1 below the threshold
-pnpm exec evlog map --baseline       # ratchet: exits 1 if this PR made things worse
+pnpm exec evlog map --baseline --min-score 80  # exit 1 on regression or a score below 80
 ```
 
 `--baseline` compares the fresh scan against the committed `evlog.map.json`, **per entry point and per requirement**, so a refactor that instruments one route and breaks another fails even if the total score is unchanged. Disabling a passing check with a comment counts as a regression too. New uninstrumented routes are listed as `NEW AND DARK` without failing. Workflow: commit `evlog.map.json` once, add the `--baseline` run to CI, then re-run `map` without `--baseline` to accept an intentional change. Docs: https://www.evlog.dev/cli/ci
@@ -366,6 +365,7 @@ import { defineConfig } from 'nitro'
 import evlog from 'evlog/nitro'
 
 export default defineConfig({
+  serverDir: './',
   modules: [evlog({ env: { service: 'my-api' } })],
 })
 ```

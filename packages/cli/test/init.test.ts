@@ -6,6 +6,7 @@ import { runCommand } from 'citty'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import init from '../src/commands/init'
 import { createContext } from '../src/core/context'
+import { DEFAULT_SOURCE } from '../src/lib/agents/skills'
 import { VERSION } from '../src/lib/constants'
 import type { CliContext } from '../src/core/context'
 import { readConfig, RuntimeValue } from '../src/lib/config/read'
@@ -737,7 +738,7 @@ describe('runInit — agent guidelines', () => {
     const result = await runInit(fakeContext(cwd), undefined, { agentGuide: true, install: false, dryRun: true, yes: true })
 
     expect(result.agentGuide?.status).toBe('pending')
-    expect(result.agentGuide?.command).toContain('npx --yes skills add')
+    expect(result.agentGuide?.command).toContain(`npx --yes skills add ${DEFAULT_SOURCE} `)
     expect(skills.calls).toBe(0)
     expect(existsSync(join(cwd, 'AGENTS.md'))).toBe(false)
   })

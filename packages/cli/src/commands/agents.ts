@@ -2,6 +2,7 @@ import { EXIT_FAIL } from '../core/output'
 import { formatAgentsReport } from '../lib/agents/report'
 import { runAgents } from '../lib/agents/run'
 import type { AgentsOptions, AgentsResult } from '../lib/agents/run'
+import { DEFAULT_SOURCE } from '../lib/agents/skills'
 import { defineEvlogCommand, failWith } from '../lib/command'
 import { canPrompt } from '../lib/init/prompts'
 
@@ -31,7 +32,7 @@ export default defineEvlogCommand('agents', {
     // citty negations: declared positive so `--no-skills` works.
     skills: { type: 'string', default: '', description: 'Skills to install, comma-separated (--no-skills for the AGENTS.md block alone)' },
     local: { type: 'boolean', description: 'Install the skills into this project instead of for every project' },
-    source: { type: 'string', description: 'Where the skills are published (default: https://www.evlog.dev)' },
+    source: { type: 'string', description: `Where the skills are published (default: ${DEFAULT_SOURCE})` },
     yes: { type: 'boolean', alias: 'y', description: 'Apply without confirming' },
     dryRun: { type: 'boolean', description: 'Show what would change without writing anything' },
   },

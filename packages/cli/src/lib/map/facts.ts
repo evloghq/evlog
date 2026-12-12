@@ -65,6 +65,7 @@ export interface FileFacts {
   inlineErrors: readonly InlineErrorFact[]
   /** Catalog names declared here — `billing` for `defineErrorCatalog('billing', …)`. */
   catalogsDeclared: readonly string[]
+  resolvesToEvlog: (name: string) => boolean
   /** Calls on a known evlog logger, e.g. `loggerCalls('audit')`. */
   loggerCalls: (member: string) => readonly CallFact[]
   /** Calls by normalized callee name, e.g. `callsTo('createError')`. */
@@ -576,7 +577,7 @@ function statementHandlesError(statement: Node): boolean {
  * Collect the facts for one parsed file in a single AST pass.
  *
  * @param options.evlogAutoImports - evlog identifiers the framework injects
- * without an import (Nuxt/Nitro). An auto-import only counts when the file does
+ * without an import (Nuxt). An auto-import only counts when the file does
  * not declare the same name itself, so a local `function useLogger()` stub is
  * not mistaken for evlog's.
  * @param options.evlogBarrels - local modules that re-export evlog, keyed by
@@ -982,6 +983,7 @@ export function buildFileFacts(
     names,
     inlineErrors,
     catalogsDeclared,
+    resolvesToEvlog,
     /* Matches anywhere in the chain so `log.audit()` and `log.audit?.deny()`
        both count as audit calls, and reads the logger straight off the request
        context for handlers that never bind it — `req.context.log.set({ … })`,

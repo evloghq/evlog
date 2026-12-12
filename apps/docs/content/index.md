@@ -149,10 +149,10 @@ A modern TypeScript logger built for everything you ship. Simple logs, wide even
   Performance
 
   #title
-  Add logging, :br not overhead
+  Time to write :br one JSON record
 
   #description
-  Zero runtime dependencies in the core package. Accumulate context and emit one event per operation. Inspect the benchmark workloads and measure your payload, output, and drain configuration before estimating production cost.
+  Each logger builds one record and writes a JSON line to a stream that discards it. Compare the same workload on two Node.js versions. The times exclude network delivery.
   :::
 
   :::features-feature-frameworks
@@ -526,7 +526,7 @@ A modern TypeScript logger built for everything you ship. Simple logs, wide even
     await newDb.upsert({ id: user.id, email: user.email, plan: user.plan })
   }
 
-  log.set({ migrated: users.length, status: 'complete' })
+  log.set({ migrated: users.length, outcome: 'complete' })
   log.emit()
   ```
 
@@ -550,7 +550,7 @@ Before you install
     No, and you keep the platform you already pay for. evlog produces the events, a drain ships them: Axiom, Datadog, Sentry, Better Stack, PostHog, Loki, ClickHouse, OTLP, or the filesystem. Changing provider is a drain swap, not an architecture change, because your handlers never name a destination. If you are building the platform rather than buying one, that same pipeline is where you plug in. See [how a drain keeps the destination out of your code](/drains).
     ::
     ::accordion-item{label="Will it cost me more to ship these logs?"}
-    It usually costs less. One request leaves one event instead of four lines, which measures **56% fewer bytes and 75% fewer events** on the checkout shape in the [log cost guide](/reference/performance), because the level, timestamp, host and request bindings stop repeating on every line. Which of those two numbers moves your bill depends on your provider: most charge per GB ingested, so you save on bytes, while a provider that also bills per million events indexed rewards the event count instead. Then [sampling](/events/sampling) drops what you were never going to read and force-keeps errors and slow requests. Price it against your own traffic on [which number moves your bill](/reference/performance).
+    The checkout in the [log cost guide](/reference/cost#where-the-byte-counts-come-from) produces one event instead of four lines. That's **56% fewer bytes and 75% fewer events** because the level, timestamp, host and request fields appear once. Ingestion costs depend on bytes. If your provider also charges for indexing, the event count matters too. Try your traffic and [sampling](/events/sampling) rates in the [monthly bill calculator](/reference/cost).
     ::
     ::accordion-item{label="How much work is it to adopt?"}
     You migrate one handler at a time. Two calls are worth learning: `log.set()`, which adds context to the event in flight, and `createError()`, which attaches a `why` and a `fix` to an error instead of a bare stack. See [how much of this you need on day one](/start/quick-start), or [what evlog is](/start/introduction) if you want the shape before the code.

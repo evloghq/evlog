@@ -13,6 +13,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.resetModules()
   vi.doUnmock(['nitro', 'runtime-config'].join('/'))
   vi.doUnmock(['nitropack', 'runtime', 'internal', 'config'].join('/'))
@@ -89,6 +90,17 @@ describe('nitroConfigBridge — active runtime', () => {
     expect(config).toEqual({ env: { service: 'svc-v3' } })
     const probed = importSpy.mock.calls.map(call => call[0])
     expect(probed).toContain('nitro/runtime-config')
+  })
+
+  it('reads live drain settings from the server plugin even with an inlined logger config', async () => {
+    const { bridge, importSpy } = await loadBridgeWithMocks()
+    const runtime = { evlog: { fs: { maxFiles: 3 } }, axiom: { dataset: 'shop' } }
+    globalThis.__EVLOG_CONFIG__ = { silent: true }
+    vi.stubGlobal(Symbol.for('evlog.config.runtime'), () => runtime)
+
+    expect(await bridge.getNitroRuntimeConfigRecord()).toEqual(runtime)
+    expect(await bridge.resolveEvlogConfigForNitroPlugin()).toEqual({ silent: true })
+    expect(importSpy).not.toHaveBeenCalled()
   })
 
   it('returns the build-time inlined __EVLOG_CONFIG__ without probing', async () => {

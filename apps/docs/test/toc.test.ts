@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchingSections, TOC_NOTCH, TOC_NOTCH_HEIGHT, tocRail, tocRows } from '../app/utils/toc'
+import { matchingSections, TOC_NOTCH, tocRail, tocRows } from '../app/utils/toc'
 
 describe('search within a page', () => {
   const headings = [
@@ -41,7 +41,7 @@ describe('tocRows', () => {
 })
 
 describe('tocRail', () => {
-  it('traces a continuous notched path with exact Euclidean segment lengths', () => {
+  it('centers both turns on the row boundaries even when a nested link wraps', () => {
     const rows = tocRows([
       { id: 'h2-a', text: 'A', depth: 2 },
       { id: 'h3-a', text: 'A1', depth: 3 },
@@ -56,27 +56,8 @@ describe('tocRail', () => {
     ]
 
     const rail = tocRail(rows, boxes)!
-    const notchLen = Math.hypot(TOC_NOTCH, TOC_NOTCH_HEIGHT)
-
-    expect(rail.d).toBe(
-      'M0.5 0 L0.5 28.85 L12.5 36.85 L12.5 57.7 L12.5 105.4 L0.5 113.4 L0.5 134.25',
-    )
-    expect(rail.height).toBeCloseTo(134.25, 6)
-    expect(rail.spans[0]!.start).toBeCloseTo(0, 6)
-    expect(rail.spans[0]!.length).toBeCloseTo(28.85, 6)
-
-    // Row 1 starts right after the diagonal notch from x=0 to x=12.
-    expect(rail.spans[1]!.start).toBeCloseTo(28.85 + notchLen, 6)
-    expect(rail.spans[1]!.length).toBeCloseTo(28.85 - TOC_NOTCH_HEIGHT, 6)
-
-    // Row 2 continues vertically on x=12 with no notch.
-    expect(rail.spans[2]!.start).toBeCloseTo(rail.spans[1]!.start + rail.spans[1]!.length, 6)
-    expect(rail.spans[2]!.length).toBeCloseTo(105.4 - 57.7, 6)
-
-    // Row 3 returns across the diagonal notch from x=12 to x=0.
-    expect(rail.spans[3]!.start).toBeCloseTo(rail.spans[2]!.start + rail.spans[2]!.length + notchLen, 6)
-    expect(rail.spans[3]!.length).toBeCloseTo(28.85 - TOC_NOTCH_HEIGHT, 6)
-    expect(rail.length).toBeCloseTo(rail.spans[3]!.start + rail.spans[3]!.length, 6)
+    expect(rail.d).toBe('M0.5 0 V22.85 L10.5 34.85 V99.4 L0.5 111.4 V134.25')
+    expect(rail.height).toBe(134.25)
   })
 
   it('returns undefined when boxes are missing or do not match rows', () => {

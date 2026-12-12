@@ -156,27 +156,27 @@ A built-in `cryptoShredding` helper is on the roadmap; until then, encrypt in a 
 
 The wiring shape is the same in every framework: register `auditEnricher()` so `event.audit.context` gets `requestId`, `traceId`, `ip`, `userAgent`, and (if configured) `tenantId` automatically, then add a main drain plus an audit-only drain.
 
-The minimal Nuxt / Nitro setup looks like this:
+On Nuxt and Nitro, use the shared config. The `evlog:drain` request hook alone misses the separate events emitted by `audit()` and `withAudit()`.
 
 ```ts
-// server/plugins/evlog.ts
-import { auditEnricher, auditOnly, signed } from 'evlog'
+// evlog.config.ts
+import { auditEnricher, auditOnly, defineEvlog, signed } from 'evlog'
 import { createAxiomDrain } from 'evlog/axiom'
 import { createFsDrain } from 'evlog/fs'
+import { composeDrains } from 'evlog/toolkit'
 
-export default defineNitroPlugin((nitroApp) => {
-  const auditSink = auditOnly(
-    signed(createFsDrain({ dir: '.audit/' }), { strategy: 'hash-chain' }),
-    { await: true },
-  )
-  const main = createAxiomDrain({ dataset: 'logs' })
-
-  nitroApp.hooks.hook('evlog:enrich', auditEnricher({
+export default defineEvlog({
+  service: 'my-app',
+  enrich: auditEnricher({
     tenantId: ctx => ctx.headers?.['x-tenant-id'],
-  }))
-  nitroApp.hooks.hook('evlog:drain', async (ctx) => {
-    await Promise.all([main(ctx), auditSink(ctx)])
-  })
+  }),
+  drain: composeDrains([
+    createAxiomDrain({ dataset: 'logs' }),
+    auditOnly(
+      signed(createFsDrain({ dir: '.audit/' }), { strategy: 'hash-chain' }),
+      { await: true },
+    ),
+  ]),
 })
 ```
 
@@ -383,7 +383,7 @@ Flag if:
 - An audit-only drain exists but is not wrapped in `auditOnly(...)` → main events leak into the audit dataset (privacy & cost incident).
 - Only one drain → no tamper-evident copy. Acceptable only if the single drain is WORM (S3 Object Lock, BigQuery append-only, Postgres immutable).
 - `signed()` is used without a persisted `state` while running multiple processes → hash-chain breaks across restarts / instances.
-- `await: true` is missing on the audit-only drain → events may be lost on crash.
+- Check a success and a denial in the destination. `await: true` waits for the drain callback, which can return before a buffered write reaches storage.
 
 ### Pass 2: Coverage (call sites)
 

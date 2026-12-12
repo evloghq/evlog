@@ -34,7 +34,7 @@ function nitroStub() {
   }
 }
 
-async function nuxtBundledConfig(options: Record<string, unknown>): Promise<string> {
+async function nuxtBundledConfig(options: Record<string, unknown>, runtimeConfig = { public: {} }): Promise<string> {
   const moduleDefinition = (await import('../../src/nuxt/module')).default as unknown as {
     setup: (options: Record<string, unknown>, nuxt: unknown) => void
   }
@@ -42,7 +42,7 @@ async function nuxtBundledConfig(options: Record<string, unknown>): Promise<stri
   const hook = vi.fn()
   moduleDefinition.setup(options, {
     hook,
-    options: { dev: false, rootDir, buildDir: join(rootDir, '.nuxt'), runtimeConfig: { public: {} } },
+    options: { dev: false, rootDir, buildDir: join(rootDir, '.nuxt'), runtimeConfig },
   })
   const [, nitroConfigHook] = hook.mock.calls.find(([name]) => name === 'nitro:config')!
   const nitroConfig: { replace?: Record<string, string> } = {}
@@ -61,6 +61,27 @@ function warnsWhenLoggerStartsFrom(literal: string): boolean {
 describe('config baked into a nitro bundle', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['v2', nitroV2Module],
+    ['v3', nitroV3Module],
+  ] as const)('nitro %s preserves runtime drain options separately from the logger literal', (_, module) => {
+    const nitro = nitroStub()
+    nitro.options.runtimeConfig.evlog = { fs: { maxFiles: 2 } }
+    module({ silent: true }).setup(nitro as never)
+
+    expect(nitro.options.runtimeConfig.evlog).toMatchObject({ fs: { maxFiles: 2 }, silent: true })
+    expect(JSON.parse(nitro.options.replace.__EVLOG_CONFIG__)).not.toHaveProperty('fs')
+  })
+
+  it('nuxt preserves server drain options without copying them into the logger literal or public config', async () => {
+    const runtimeConfig = { public: {}, evlog: { fs: { maxFiles: 2 } } }
+    const literal = await nuxtBundledConfig({ silent: true }, runtimeConfig)
+
+    expect(runtimeConfig.evlog).toMatchObject({ fs: { maxFiles: 2 }, silent: true })
+    expect(runtimeConfig.public).not.toHaveProperty('evlog.fs')
+    expect(JSON.parse(literal)).not.toHaveProperty('fs')
   })
 
   it('nitro v2: a silent app does not warn about a drain before the plugin runs', () => {

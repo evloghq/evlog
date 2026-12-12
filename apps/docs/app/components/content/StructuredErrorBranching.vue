@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { checkoutBranches, checkoutFailures, checkoutPreview } from '../../utils/errorBranches'
+import DocsFigure from '../docs/DocsFigure.vue'
 
 const name = useId()
 const selected = ref(0)

@@ -258,7 +258,7 @@ export default definePlugin(async (nitroApp) => {
   setActiveNitroRuntime('v3')
   const evlogConfig = withEvlogFileConfig(await resolveEvlogConfigForNitroPlugin())
 
-  const redact = normalizeRedactConfig(evlogConfig?.redact as boolean | Record<string, unknown> | undefined)
+  const redact = evlogConfig?.redact
 
   registerPrettyErrorSnippetReader(readCodeSnippetFromDisk)
 
@@ -271,7 +271,7 @@ export default definePlugin(async (nitroApp) => {
     sampling: evlogConfig?.sampling,
     minLevel: evlogConfig?.minLevel,
     stringify: evlogConfig?.stringify,
-    redact,
+    redact: typeof redact === 'object' ? normalizeRedactConfig(redact as Record<string, unknown>) : redact,
     // Nitro does not await plugins, so a plugin that ran before this one settled
     // may already have set a drain; `initLogger` would clear it.
     drain: getGlobalDrain(),

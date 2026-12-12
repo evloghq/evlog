@@ -1,6 +1,6 @@
 # Framework Wiring
 
-The audit pipeline is the same shape in every framework: register `auditEnricher()`, wire a main drain, and add an audit-only drain. Pick the section that matches the user's stack.
+Use the middleware examples below for `log.audit()`. For `withAudit()` or `audit()`, also register the drain on the global logger. In Hono or Express, call `initLogger({ drain })` at startup with the same drain function. In Next.js, [load the shared config from instrumentation.ts](https://v3.evlog.dev/integrations/next#start-the-logger-from-evlogconfigts). Check both paths against the destination.
 
 ## Hono
 
@@ -92,7 +92,7 @@ audit({
 
 ## Notes that apply everywhere
 
-- Failure isolation between drains comes from `initLogger({ drain: [...] })` invoking each drain independently. If you instead use `Promise.all`, a single rejection takes the others down. Wrap in `Promise.allSettled` and log failures, or stick with the array form.
-- `await: true` on `auditOnly` makes the wrapped drain block the request until the event is flushed. Use it for the tamper-evident drain so you don't lose audits on crash; the queryable drain can stay async.
-- An audit recorded inside `log.fork()` is drained by the child event, not the request. `await log.fork(label, fn)` when that audit must be written before the handler returns. An unawaited fork still drains, and on `waitUntil` runtimes it is registered with `waitUntil` when `log.fork()` is called.
+- Use `composeDrains` from `evlog/toolkit` to isolate failures. `Promise.all` rejects as soon as one drain rejects, even if another is still running.
+- `await: true` makes `auditOnly` wait for its wrapped drain. A pipeline can resolve when it queues the event. A runtime with `waitUntil` can send the response before the drain finishes.
+- `await log.fork(label, fn)` waits for the child event's drain callback. It doesn't confirm delivery. To commit the action and the audit row together, write both in one database transaction.
 - For multi-process deployments behind hash-chain, persist `state.{load,save}` (Redis is the common choice) so the chain survives restarts and rolling deploys.
