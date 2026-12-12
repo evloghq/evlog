@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { pipelineDemo, pipelineDemoDefaults } from '~/utils/pipelineDemo'
+import { pipelineDemo, pipelineDemoDefaults } from '../../utils/pipelineDemo'
 
 defineProps<{ compact?: boolean }>()
 

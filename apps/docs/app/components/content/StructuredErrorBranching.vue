@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { checkoutBranches, checkoutFailures, checkoutPreview } from '~/utils/errorBranches'
+import { checkoutBranches, checkoutFailures, checkoutPreview } from '../../utils/errorBranches'
 
 const name = useId()
 const selected = ref(0)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { redactionPreview } from '~/utils/redaction'
+import { redactionPreview } from '../../utils/redaction'
 
 const original = ref(false)
 const paths = ref<string[]>([])

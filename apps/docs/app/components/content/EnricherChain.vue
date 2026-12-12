@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { enrichHeaders, headerExamples } from '~/utils/headersDemo'
+import { enrichHeaders, headerExamples } from '../../utils/headersDemo'
 
 const choices = [
   { label: 'Country', header: 'x-vercel-ip-country' },

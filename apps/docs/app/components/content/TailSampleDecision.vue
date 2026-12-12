@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import NumberFlow from '@number-flow/vue'
-import { tailDecisions, tailDefaults, tailOption } from '~/utils/sampling'
+import { tailDecisions, tailDefaults, tailOption } from '../../utils/sampling'
 
 const settings = reactive({ ...tailDefaults })
 const rows = computed(() => tailDecisions(settings))
