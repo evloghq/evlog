@@ -1,0 +1,51 @@
+{
+ "number": 1353,
+ "title": "fix: restore Next non-Request parity and Workers deferred emit guidance",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": ".changeset/next-non-http-parity-and-workers-guidance.md",
+   "status": "added",
+   "additions": 7,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,7 @@\n+---\n+\"evlog\": patch\n+\"@evlog/cli\": patch\n+---\n+\n+- Restores `include`/`exclude` filtering (preserving `log.audit()` on filtered handlers), `routes` service overrides (`getServiceForPath`), and plugin `onRequestStart`/`onRequestFinish` lifecycle hooks for `evlog/next` handlers called without a `Request`.\n+- Clarifies in `evlog agents` guidance that standalone Cloudflare Workers deferred loggers must record errors with `log.error(error)` and call `log.emit()` in `finally`."
+  },
+  {
+   "filename": "packages/cli/src/lib/agents/block.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1,
+   "patch": "@@ -52,7 +52,7 @@ export function renderBlock(input: BlockInput): string {\n     '- Group related fields into objects. Never flat abbreviations like `{ uid, n, t }`.',\n     '- Never pass a raw body (`log.set({ user: body })` leaks passwords). List fields explicitly.',\n     '- Total request duration is computed at emit; time individual upstream or model hops by hand when you need per-hop numbers.',\n-    '- For deferred or `waitUntil` work tied to a request, use `log.fork(\\'label\\', fn)` when your integration provides it instead of mutating the request logger after the response. On Cloudflare Workers, create a separate `createRequestLogger({ operation, waitUntil: ctx.waitUntil.bind(ctx) })`, set `_parentRequestId`, and register the work with `ctx.waitUntil()`. That logger emits through the global drain, so configure the drain with `initWorkersLogger({ drain })`: a drain passed only to `withEvlog(handler, { drain })` never sees it.',\n+    '- For deferred or `waitUntil` work tied to a request, use `log.fork(\\'label\\', fn)` when your integration provides it instead of mutating the request logger after the response. On Cloudflare Workers, create a separate `createRequestLogger({ operation, waitUntil: ctx.waitUntil.bind(ctx) })`, set `_parentRequestId`, record errors with `log.error(error)` and call `log.emit()` in `finally`, and register the work with `ctx.waitUntil()`. That logger emits through the global drain, so configure the drain with `initWorkersLogger({ drain })`: a drain passed only to `withEvlog(handler, { drain })` never sees it.',\n     '- `log.debug()` is for step detail and is stripped from production builds.',\n     '- In tests, silence console output with `initLogger({ silent: true })`, not `enabled: false`, when you still want events to drain or reach `useLogger()`.',\n     '',"
+  },
+  {
+   "filename": "packages/cli/test/agents.test.ts",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/evlog/src/next/handler.ts",
+   "status": "modified",
+   "additions": 76,
+   "deletions": 6,
+   "patch": "@@ -1,3 +1,4 @@\n+import type { AuditInput, AuditMethod } from '../audit'\n import { createLogger, getGlobalDrain, initLogger, isEnabled, isLoggerLocked, noopLogger, outputWideEvent, shouldKeep } from '../logger'\n import type { DrainWindow } from '../logger'\n import { extractErrorStatus } from '../shared/errors'\n@@ -6,6 +7,7 @@ import { pickBaseEvlogOptions, resolveMiddlewarePluginRunner, runEnrichAndDrain\n import type { MiddlewareLoggerOptions } from '../shared/middleware'\n import { finishWithResponse } from '../shared/finishResponse'\n import { attachForkToLogger } from '../shared/fork'\n+import { getServiceForPath, shouldLog } from '../shared/routes'\n import { getVercelWaitUntil } from '../shared/shutdown'\n import { hasWideEventPublisher } from '../shared/wideEventChannel'\n import { elapsedMs } from '../utils'\n@@ -131,6 +133,59 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(\n   const operation = handlerOptions?.operation || handler.name || undefined\n   const explicitAction = handlerOptions?.operation !== undefined || handlerOptions?.source !== undefined\n   const source = handlerOptions?.source ?? 'server-action'\n+  const path = operation ? `action:${operation}` : '/'\n+  const middlewareOptions: MiddlewareLoggerOptions = {\n+    ...baseOptions,\n+    method: 'ACTION',\n+    path,\n+    requestId,\n+    waitUntil,\n+  }\n+  const routeService = getServiceForPath(path, baseOptions.routes)\n+\n+  if (!shouldLog(path, baseOptions.include, baseOptions.exclude)) {\n+    const pendingAudits: Array<Promise<void>> = []\n+    const audit = ((input: AuditInput) => {\n+      const auditLogger = createLogger({\n+        requestId,\n+        ...(operation ? { operation } : {}),\n+        ...(explicitAction ? { source } : {}),\n+      }, { _deferDrain: true })\n+      if (routeService) auditLogger.set({ service: routeService })\n+      auditLogger.audit(input)\n+      const event = auditLogger.emit()\n+      if (event) {\n+        const delivery = runEnrichAndDrain(event, middlewareOptions, undefined).catch((err) => {\n+          console.error('[evlog] audit drain failed:', err)\n+        })\n+        if (waitUntil) {\n+          waitUntil(delivery)\n+        } else {\n+          pendingAudits.push(delivery)\n+        }\n+      }\n+    }) as AuditMethod\n+    audit.deny = (reason, input) => audit({ ...input, outcome: 'denied', reason })\n+    const filteredLogger = waitUntil\n+      ? {\n+        ...noopLogger,\n+        audit,\n+        fork: ((label, fn) => {\n+          const lifetime = noopLogger.fork(label, fn)\n+          waitUntil(lifetime)\n+          return lifetime\n+        }) as typeof noopLogger.fork,\n+      }\n+      : { ...noopLogger, audit }\n+    try {\n+      return await evlogStorage.run(filteredLogger, () => handler(...args)) as Awaited<TReturn>\n+    } finally {\n+      if (pendingAudits.length > 0) {\n+        await Promise.all(pendingAudits)\n+      }\n+    }\n+  }\n+\n   const drainWindow: DrainWindow = { started: false }\n \n   const initialContext: Record<string, unknown> = {\n@@ -139,18 +194,22 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(\n   }\n \n   const logger = createLogger(initialContext, { _deferDrain: true, _drainWindow: drainWindow })\n+  if (routeService) {\n+    logger.set({ service: routeService })\n+  }\n   const pluginRunner = resolveMiddlewarePluginRunner(baseOptions)\n   if (pluginRunner.hasExtendLogger) {\n     pluginRunner.applyExtendLogger(logger)\n   }\n \n-  const middlewareOptions: MiddlewareLoggerOptions = {\n-    ...baseOptions,\n-    method: 'ACTION',\n-    path: operation ? `action:${operation}` : '/',\n-    requestId,\n-    waitUntil,\n+  const requestInfo = { method: middlewareOptions.method, path, requestId }\n+  if (pluginRunner.hasRequestLifecycle) {\n+    pluginRunner.runOnRequestStart({\n+      logger,\n+      request: requestInfo,\n+    })\n   }\n+\n   const forkable = attachForkToLogger(evlogStorage, logger, middlewareOptions)\n   const startTime = Date.now()\n \n@@ -198,6 +257,17 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(\n         outputWideEvent(emittedEvent)\n       }\n     }\n+\n+    if (pluginRunner.hasRequestLifecycle) {\n+      pluginRunner.runOnRequestFinish({\n+        logger,\n+        request: requestInfo,\n+        event: emittedEvent,\n+        status: retentionStatus,\n+        durationMs,\n+        error,\n+      })\n+    }\n   }\n \n   try {"
+  },
+  {
+   "filename": "packages/evlog/test/next/handler.test.ts",
+   "status": "modified",
+   "additions": 92,
+   "deletions": 0
+  },
+  {
+   "filename": "skills/review-logging-patterns/SKILL.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  }
+ ],
+ "manifests": {}
+}

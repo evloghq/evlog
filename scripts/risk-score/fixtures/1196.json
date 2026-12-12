@@ -1,0 +1,357 @@
+{
+ "number": 1196,
+ "title": "feat(cli): score eve agents in evlog map",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": ".changeset/cli-map-eve.md",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,5 @@\n+---\n+\"@evlog/cli\": minor\n+---\n+\n+`evlog map` scores eve agents. It lists the tools, schedules (TypeScript or Markdown) and channels of the agent in `agent/` or of each `agents/<name>/agent/` in a workspace, and the tools of each declared subagent, as the new `tool`, `schedule` and `channel` kinds. A mount of `@evlog/eve` in the agent's `extensions/` passes `wide-event` for every one of them, and `useLogger()` from `@evlog/eve/logger` in a tool counts for `context`, `audit` and the other logger checks. Schedules and channels are checked on `wide-event` only. A declared subagent and each workspace member need a mount of their own."
+  },
+  {
+   "filename": "apps/docs/content/0.landing.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "apps/docs/content/3.cli/0.overview.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "apps/docs/content/3.cli/2.map.md",
+   "status": "modified",
+   "additions": 17,
+   "deletions": 3
+  },
+  {
+   "filename": "apps/docs/content/3.cli/3.rules.md",
+   "status": "modified",
+   "additions": 6,
+   "deletions": 0
+  },
+  {
+   "filename": "apps/docs/content/3.cli/4.scoring.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "apps/docs/content/3.cli/9.observability-score.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "apps/docs/content/5.use-cases/5.eve.md",
+   "status": "modified",
+   "additions": 8,
+   "deletions": 0
+  },
+  {
+   "filename": "apps/docs/content/7.reference/6.agent-skills.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "apps/telemetry/server/utils/allowed-tools.ts",
+   "status": "modified",
+   "additions": 6,
+   "deletions": 0,
+   "patch": "@@ -126,6 +126,9 @@ export const DEFAULT_ALLOWED_CUSTOM_KEYS: Record<string, string[]> = {\n     'mapDarkServerAction',\n     'mapDarkCron',\n     'mapDarkWebsocket',\n+    'mapDarkTool',\n+    'mapDarkSchedule',\n+    'mapDarkChannel',\n     'mapDarkMoney',\n     'mapDarkAuth',\n     'mapDarkPii',\n@@ -136,6 +139,9 @@ export const DEFAULT_ALLOWED_CUSTOM_KEYS: Record<string, string[]> = {\n     'mapKindServerAction',\n     'mapKindCron',\n     'mapKindWebsocket',\n+    'mapKindTool',\n+    'mapKindSchedule',\n+    'mapKindChannel',\n     'mapSuppressedChecks',\n     'mapWarnings',\n     'mapSuggestions',"
+  },
+  {
+   "filename": "packages/cli/README.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "packages/cli/src/lib/frameworks/eve/index.ts",
+   "status": "modified",
+   "additions": 16,
+   "deletions": 3,
+   "patch": "@@ -2,6 +2,8 @@ import { indent } from '../../map/utils'\n import { defineFramework } from '../types'\n import type { InitPlanner, MapAdapter } from '../types'\n \n+const LOGGER_CALL = 'const log = useLogger()'\n+\n export const eve = defineFramework({\n   id: 'eve',\n   label: 'eve',\n@@ -14,10 +16,21 @@ export const eve = defineFramework({\n   packages: ['@evlog/eve'],\n   accessor: '`useLogger()` from `@evlog/eve/logger` inside a tool\\'s `execute()`',\n   requestLogger: 'explicit',\n+  evlogModules: { '@evlog/eve/logger': ['useLogger'] },\n+  recordedBy: '@evlog/eve in the agent\\'s extensions/',\n   shape: {\n-    loggerCall: 'const log = useLogger()',\n-    handler(_route, body) {\n-      return ['export default defineTool({', '  async execute(input) {', ...body.map(line => indent(2, line)), '  },', '})']\n+    loggerCall: LOGGER_CALL,\n+    handler(route, body) {\n+      /* A schedule or channel runs no code inside its turns, so the only fix\n+         there is the mount that records them. */\n+      if (route.kind !== 'tool') {\n+        const agentDir = route.file.slice(0, route.file.lastIndexOf(`/${route.kind}s/`))\n+        return [`// ${agentDir}/extensions/evlog.ts`, 'export { default } from \\'@evlog/eve\\'']\n+      }\n+      /* The mount passes `wide-event` on its own, so a tool can be asked for\n+         `log.set()` without ever having been asked for the logger. */\n+      const lines = body.some(line => line.startsWith('log.')) && !body.includes(LOGGER_CALL) ? [LOGGER_CALL, ...body] : body\n+      return ['export default defineTool({', indent(1, 'async execute(input) {'), ...lines.map(line => indent(2, line)), indent(1, '},'), '})']\n     },\n   },\n   map: (): Promise<MapAdapter> => import('./map').then(module => module.default),"
+  },
+  {
+   "filename": "packages/cli/src/lib/frameworks/eve/map.ts",
+   "status": "modified",
+   "additions": 77,
+   "deletions": 4,
+   "patch": "@@ -1,6 +1,79 @@\n+import { basename, dirname, join, relative } from 'node:path'\n+import { glob } from '../../glob'\n+import { findHandlerLocation, parseFile } from '../../map/parse'\n+import type { ExtractedRoute, RouteKind, ScanContext } from '../../map/types'\n+import { relativeFromRoot } from '../../map/utils'\n import type { MapAdapter } from '../types'\n+import { eveAgentDirs, findEveMount } from './mount'\n \n-/** Tools, schedules and channels are not read yet, so `evlog map` lists no entry points for an agent. */\n-export default {\n-  extractRoutes: () => Promise.resolve([]),\n-} satisfies MapAdapter\n+const MODULE_EXT = '{ts,js,mts,cts,mjs,cjs}'\n+\n+/** Where an agent declares each kind of entry point. Schedules and channels are root-only. */\n+const SLOTS: ReadonlyArray<{ kind: RouteKind, dir: string, patterns: readonly string[], rootOnly: boolean }> = [\n+  { kind: 'tool', dir: 'tools', patterns: [`tools/**/*.${MODULE_EXT}`], rootOnly: false },\n+  { kind: 'schedule', dir: 'schedules', patterns: [`schedules/**/*.${MODULE_EXT}`, 'schedules/**/*.md'], rootOnly: true },\n+  { kind: 'channel', dir: 'channels', patterns: [`channels/**/*.${MODULE_EXT}`], rootOnly: true },\n+]\n+\n+/** eve leaves colocated tests out of discovery. */\n+function isTest(path: string): boolean {\n+  return /\\.(?:test|spec)\\.[^/]+$/.test(path) || path.split('/').includes('__tests__')\n+}\n+\n+/**\n+ * Every agent the project builds, `agent/` or each workspace member's\n+ * `agents/<name>/agent/`, and the declared subagents under each, with the name\n+ * prefix of its tools. A member's entry points carry its name: `support/lookup`.\n+ */\n+function agentDirs(root: string): Array<{ dir: string, prefix: string, isRoot: boolean }> {\n+  const found = eveAgentDirs(root).map(dir => ({\n+    dir: join(root, dir),\n+    prefix: dir === 'agent' ? '' : `${basename(dirname(dir))}/`,\n+    isRoot: true,\n+  }))\n+  /* `for…of` also visits the entries pushed while it runs: nested subagents. */\n+  for (const { dir, prefix } of found) {\n+    for (const config of glob(`subagents/*/agent.${MODULE_EXT}`, dir)) {\n+      const sub = dirname(config)\n+      found.push({ dir: sub, prefix: `${prefix}${relative(join(dir, 'subagents'), sub)}/`, isRoot: false })\n+    }\n+  }\n+  return found\n+}\n+\n+/**\n+ * An eve project's agents: their tools, schedules and channels, and the\n+ * tools of each declared subagent. Names come from paths, as eve derives them.\n+ * An agent that mounts `@evlog/eve` records every one of them on its turn events.\n+ */\n+const eveAdapter: MapAdapter = {\n+  // eslint-disable-next-line require-await -- satisfies the async MapAdapter contract\n+  async extractRoutes(ctx: ScanContext): Promise<ExtractedRoute[]> {\n+    const parse = ctx.parse ?? parseFile\n+    const routes: ExtractedRoute[] = []\n+\n+    for (const agent of agentDirs(ctx.projectRoot)) {\n+      const recorded = findEveMount(ctx.projectRoot, relative(ctx.projectRoot, agent.dir)) !== null\n+      for (const slot of SLOTS) {\n+        if (slot.rootOnly && !agent.isRoot) continue\n+        for (const file of glob(slot.patterns, agent.dir)) {\n+          const name = relative(join(agent.dir, slot.dir), file)\n+          if (isTest(name)) continue\n+          const parsed = parse(file)\n+          routes.push({\n+            framework: 'eve',\n+            kind: slot.kind,\n+            method: null,\n+            path: `${agent.prefix}${name.replace(/\\.[^./]+$/, '')}`,\n+            file: relativeFromRoot(ctx.projectRoot, file),\n+            handler: parsed ? findHandlerLocation(parsed, ['defineTool', 'defineWorkflowTool', 'defineSchedule']) : null,\n+            recorded,\n+          })\n+        }\n+      }\n+    }\n+    return routes\n+  },\n+}\n+\n+export default eveAdapter"
+  },
+  {
+   "filename": "packages/cli/src/lib/frameworks/types.ts",
+   "status": "modified",
+   "additions": 10,
+   "deletions": 0,
+   "patch": "@@ -90,6 +90,16 @@ export interface FrameworkDefinition<TId extends string = string> {\n    * `req.log.set(…)` is instrumented without ever naming `useLogger`.\n    */\n   requestLoggerMembers?: readonly string[]\n+  /**\n+   * Modules of the integration that export a logger under evlog's names\n+   * without re-exporting evlog, e.g. `useLogger` from `@evlog/eve/logger`.\n+   */\n+  evlogModules?: Readonly<Record<string, readonly string[]>>\n+  /**\n+   * What records an entry point on an event without its code asking, for an\n+   * adapter that sets {@link ExtractedRoute.recorded}. Named when one is not recorded.\n+   */\n+  recordedBy?: string\n   shape: FrameworkShape\n   map: () => Promise<MapAdapter>\n   init?: () => Promise<InitPlanner>"
+  },
+  {
+   "filename": "packages/cli/src/lib/map/parse.ts",
+   "status": "modified",
+   "additions": 3,
+   "deletions": 0,
+   "patch": "@@ -116,6 +116,9 @@ export function parseSource(filePath: string, source: string): ParseResult | nul\n     if (!extracted) return null\n     code = extracted\n   }\n+  /* A Markdown entry point, such as an eve schedule written as a prompt, has\n+     no code: it reads as an empty module rather than as a syntax error. */\n+  if (ext === 'md') code = ''\n \n   const result = parseSync(filePath, code, {\n     sourceType: 'module',"
+  },
+  {
+   "filename": "packages/cli/src/lib/map/project-facts.ts",
+   "status": "modified",
+   "additions": 7,
+   "deletions": 2,
+   "patch": "@@ -112,7 +112,12 @@ function confirmFeature(feature: EvlogFeature, facts: FileFacts): boolean {\n  */\n export function collectProjectFacts(\n   ctx: ScanContext,\n-  options: { packageJson: unknown, evlogAutoImports?: readonly string[] },\n+  options: {\n+    packageJson: unknown\n+    evlogAutoImports?: readonly string[]\n+    /** The framework's `evlogModules`, so its own logger counts as adoption evidence. */\n+    evlogModules?: ReadonlyMap<string, ReadonlySet<string>>\n+  },\n ): ProjectFacts {\n   const dependencies = readDependencies(options.packageJson)\n   const features = new Set<EvlogFeature>()\n@@ -140,7 +145,7 @@ export function collectProjectFacts(\n \n     const parsed = parseSource(file, source)\n     if (!parsed) continue\n-    const facts = buildFileFacts(parsed, { evlogAutoImports: options.evlogAutoImports })\n+    const facts = buildFileFacts(parsed, { evlogAutoImports: options.evlogAutoImports, evlogPackages: options.evlogModules })\n \n     for (const feature of markers) {\n       if (!confirmFeature(feature, facts)) continue"
+  },
+  {
+   "filename": "packages/cli/src/lib/map/report.ts",
+   "status": "modified",
+   "additions": 36,
+   "deletions": 7,
+   "patch": "@@ -62,6 +62,9 @@ const KIND_SHORT: Record<string, string> = {\n   'server-action': 'ACT',\n   'cron': 'CRON',\n   'websocket': 'WS',\n+  'tool': 'TOOL',\n+  'schedule': 'SCHED',\n+  'channel': 'CHAN',\n }\n \n function methodOf(route: RouteEntry): string {\n@@ -143,6 +146,9 @@ function entryKindText(route: RouteEntry): string {\n     case 'cron': return 'scheduled job'\n     case 'server-action': return 'server action invoked from the client'\n     case 'websocket': return 'websocket handler'\n+    case 'tool': return `tool ${route.path} — the model calls it`\n+    case 'schedule': return `schedule ${route.path} — starts a turn on its cron`\n+    case 'channel': return `channel ${route.path} — starts turns from its messages`\n   }\n }\n \n@@ -197,6 +203,15 @@ function ruleExpects(id: CheckId): string {\n   return getRule(id)?.expects ?? id\n }\n \n+/**\n+ * What a check asks of this entry point. Where the integration records entry\n+ * points on its own (eve), `wide-event` asks for that mount, not for a logger.\n+ */\n+function checkExpects(route: RouteEntry, id: CheckId): string {\n+  const { recordedBy } = getFramework(route.framework)\n+  return id === 'wide-event' && recordedBy ? recordedBy : ruleExpects(id)\n+}\n+\n /**\n  * Why an entry point is worth fixing first, as a sentence.\n  *\n@@ -217,7 +232,8 @@ function priorityReason(route: RouteEntry): { sentence: string, doc: string } {\n     return { sentence: 'touches auth and logs nothing', doc: ruleDocs('wide-event') }\n   }\n   if (failed.includes('wide-event')) {\n-    return { sentence: 'when it breaks, the event will not say why', doc: ruleDocs('wide-event') }\n+    const sentence = getFramework(route.framework).recordedBy ? 'runs in turns nothing records' : 'when it breaks, the event will not say why'\n+    return { sentence, doc: ruleDocs('wide-event') }\n   }\n   if (failed.includes('structured-errors')) {\n     return { sentence: 'throws plain errors with no why or fix', doc: ruleDocs('structured-errors') }\n@@ -265,11 +281,22 @@ function coverageAreas(active: RouteEntry[]): CoverageArea[] {\n         ? 'data fetching covered'\n         : `${gaps} swallow${gaps === 1 ? 's' : ''} fetch errors`,\n     },\n+    {\n+      label: 'Agent tools',\n+      routes: active.filter(route => route.kind === 'tool'),\n+      meaning: (routes, gaps) => gaps === 0 ? 'every tool covered' : `${gaps} of ${routes.length} have gaps`,\n+    },\n     {\n       label: 'Middleware & jobs',\n-      routes: active.filter(route => !['api', 'page'].includes(route.kind)),\n+      routes: active.filter(route => ['middleware', 'server-action', 'cron', 'websocket'].includes(route.kind)),\n       meaning: (_routes, gaps) => gaps === 0 ? 'fully covered' : 'run without any logging',\n     },\n+    {\n+      /* An eve schedule or channel can only fail by starting turns nothing records. */\n+      label: 'Agent triggers',\n+      routes: active.filter(route => route.kind === 'schedule' || route.kind === 'channel'),\n+      meaning: (_routes, gaps) => gaps === 0 ? 'every turn recorded' : 'start turns nothing records',\n+    },\n     {\n       label: 'Money & auth',\n       routes: active.filter(route => route.sensitivity.level !== 'none'),\n@@ -431,7 +458,7 @@ export function formatMapReport(\n        per route saying almost the same thing. */\n     const byGapSignature = new Map<string, RouteEntry[]>()\n     for (const route of rest) {\n-      const signature = failedChecks(route).map(ruleExpects).join(' + ')\n+      const signature = failedChecks(route).map(id => checkExpects(route, id)).join(' + ')\n       const group = byGapSignature.get(signature)\n       if (group) group.push(route)\n       else byGapSignature.set(signature, [route])\n@@ -814,15 +841,17 @@ export function formatMapInspect(ctx: CliContext, result: ScanResult, route: Rou\n     .filter(([, check]) => check.status !== 'n/a' || check.suppressed)\n   if (entries.length > 0) {\n     lines.push(paint('dim', 'CHECKS'))\n-    const width = Math.max(...entries.map(([id]) => ruleExpects(id).length)) + 2\n+    const width = Math.max(...entries.map(([id]) => checkExpects(route, id).length)) + 2\n+    const recorded = getFramework(route.framework).recordedBy !== undefined\n     for (const [id, check] of entries) {\n-      const label = pad(ruleExpects(id), width)\n+      const label = pad(checkExpects(route, id), width)\n       if (check.suppressed) {\n         lines.push(`${paint('dim', '○')} ${label}${paint('dim', check.message ?? 'disabled')}`)\n       } else if (check.status === 'pass') {\n-        lines.push(`${paint('green', '✓')} ${label}${paint('dim', EXPLAIN[id]?.pass ?? 'ok')}`)\n+        const pass = recorded && id === 'wide-event' ? 'recorded on the event of every turn it runs in' : EXPLAIN[id]?.pass\n+        lines.push(`${paint('green', '✓')} ${label}${paint('dim', pass ?? 'ok')}`)\n       } else {\n-        const why = EXPLAIN[id]?.fail ?? check.message ?? 'failed'\n+        const why = (recorded && id === 'wide-event' ? 'nothing records its runs' : EXPLAIN[id]?.fail) ?? check.message ?? 'failed'\n         lines.push(`${paint('red', '✗')} ${label}${paint('dim', why)}  ${style.doc(ruleDocs(id))}`)\n       }\n     }"
+  },
+  {
+   "filename": "packages/cli/src/lib/map/rules/types.ts",
+   "status": "modified",
+   "additions": 9,
+   "deletions": 1,
+   "patch": "@@ -4,11 +4,19 @@ import type { ProjectFacts } from '../project-facts'\n import type { CheckId, Framework, RawRouteEntry, RouteKind, Sensitivity } from '../types'\n \n /** Entry-point kinds that own a server-side wide event. */\n-export const HANDLER_KINDS: readonly RouteKind[] = ['api', 'server-action', 'middleware', 'cron']\n+export const HANDLER_KINDS: readonly RouteKind[] = ['api', 'server-action', 'middleware', 'cron', 'tool']\n+\n+/**\n+ * Entry points that start an event and run no code of their own inside it:\n+ * an eve schedule or channel starts a turn, and the turn's tools add its context.\n+ */\n+export const TRIGGER_KINDS: readonly RouteKind[] = ['schedule', 'channel']\n \n /** The entry point a rule is looking at, with its sensitivity already resolved. */\n export interface RuleTarget extends RawRouteEntry {\n   sensitivity: Sensitivity\n+  /** {@link ExtractedRoute.recorded}, when the adapter decides it. */\n+  recorded?: boolean\n }\n \n /** A gap a rule found. Reporting nothing means the rule passed. */"
+  },
+  {
+   "filename": "packages/cli/src/lib/map/rules/wide-event.ts",
+   "status": "modified",
+   "additions": 7,
+   "deletions": 3,
+   "patch": "@@ -1,5 +1,5 @@\n import { getFramework } from '../../frameworks'\n-import { HANDLER_KINDS } from './types'\n+import { HANDLER_KINDS, TRIGGER_KINDS } from './types'\n import type { MapRule } from './types'\n \n /**\n@@ -18,17 +18,21 @@ export const wideEventRule = {\n   question: 'Does this entry point emit a wide event?',\n   weight: 40,\n   docs: '/learn/wide-events',\n-  appliesTo: { kinds: HANDLER_KINDS },\n+  appliesTo: { kinds: [...HANDLER_KINDS, ...TRIGGER_KINDS] },\n \n   fixSlot: 'setup',\n   suggest({ framework }) {\n     return [getFramework(framework).shape.loggerCall]\n   },\n \n   create(context) {\n-    const { facts, capabilities } = context\n+    const { facts, capabilities, target } = context\n     return {\n       onEnd() {\n+        if (target.recorded !== undefined) {\n+          if (!target.recorded) context.report({ message: `nothing records its runs — add ${getFramework(context.framework).recordedBy}` })\n+          return\n+        }\n         /* An evlog wrapper instruments the handler without naming a logger —\n            `withEvlog` is how evlog documents its own Next.js integration. */\n         if (facts.loggerInit || facts.evlogWrappers.size > 0) return"
+  },
+  {
+   "filename": "packages/cli/src/lib/map/scan.ts",
+   "status": "modified",
+   "additions": 9,
+   "deletions": 4,
+   "patch": "@@ -33,6 +33,8 @@ interface AnalyseInput {\n   id: string\n   project: ProjectFacts\n   capabilities: FrameworkCapabilities\n+  /** {@link ProjectFacts.evlogPackages} with the framework's own `evlogModules`. */\n+  evlogPackages: ReadonlyMap<string, ReadonlySet<string>>\n }\n \n /**\n@@ -43,14 +45,14 @@ interface AnalyseInput {\n  */\n function analyseRoute(input: AnalyseInput): { route: RouteEntry, warnings: string[] } {\n   const { ctx, id, project, capabilities } = input\n-  const { scope, ...raw } = input.extracted\n+  const { scope, recorded, ...raw } = input.extracted\n   const parsed = (ctx.parse ?? parseFile)(join(ctx.projectRoot, raw.file))\n   const reach = parsed && scope ? handlerReach(parsed, scope) : undefined\n   const facts = parsed\n     ? buildFileFacts(parsed, {\n       evlogAutoImports: capabilities.evlogAutoImports,\n       evlogBarrels: project.evlogBarrels,\n-      evlogPackages: project.evlogPackages,\n+      evlogPackages: input.evlogPackages,\n       requestLoggerMembers: capabilities.requestLoggerMembers,\n       middlewareRegistered: capabilities.requestLogger === 'ambient',\n       reach,\n@@ -62,7 +64,7 @@ function analyseRoute(input: AnalyseInput): { route: RouteEntry, warnings: strin\n     : { level: 'none' as const, reasons: [] }\n   const { checks, suggestions, warnings } = runRules({\n     ctx,\n-    target: { ...raw, sensitivity },\n+    target: { ...raw, sensitivity, ...(recorded !== undefined && { recorded }) },\n     parsed,\n     facts,\n     reach,\n@@ -118,13 +120,16 @@ export async function scan(input: ScanContext): Promise<ScanResult> {\n     requestLoggerMembers: definition.requestLoggerMembers,\n   }\n \n+  const evlogModules = new Map(Object.entries(definition.evlogModules ?? {}).map(([source, names]) => [source, new Set(names)]))\n   const project = collectProjectFacts(ctx, {\n     packageJson: readPackageJson(ctx.projectRoot),\n     evlogAutoImports: capabilities.evlogAutoImports,\n+    evlogModules,\n   })\n   /* An app that reaches evlog only through a wrapper package has none of its\n      own under pnpm, and the rules would tell it to adopt evlog. */\n   if (!ctx.hasEvlog && project.evlogPackages.size > 0) ctx = { ...ctx, hasEvlog: true }\n+  const evlogPackages = new Map([...project.evlogPackages, ...evlogModules])\n \n   const found = await adapter.extractRoutes(ctx)\n   /* A file the adapter could not parse and listed nothing for declares routes\n@@ -145,7 +150,7 @@ export async function scan(input: ScanContext): Promise<ScanResult> {\n   const ignored = new Set(ctx.ignore?.length ? glob(ctx.ignore, ctx.projectRoot).map(file => relativeFromRoot(ctx.projectRoot, file)) : [])\n   const kept = extracted.filter(raw => !ignored.has(raw.file))\n   const ids = routeIds(kept)\n-  const analysed = kept.map((route, index) => analyseRoute({ ctx, extracted: route, id: ids[index]!, project, capabilities }))\n+  const analysed = kept.map((route, index) => analyseRoute({ ctx, extracted: route, id: ids[index]!, project, capabilities, evlogPackages }))\n   const routes = analysed.map(entry => entry.route)\n   const unparsed = [...broken]\n     .filter(([file]) => !ignored.has(file))"
+  },
+  {
+   "filename": "packages/cli/src/lib/map/score.ts",
+   "status": "modified",
+   "additions": 3,
+   "deletions": 1,
+   "patch": "@@ -97,7 +97,9 @@ export function classifyRouteObservability(route: RouteEntry): 'instrumented' |\n     return 'dark'\n   }\n \n-  if (wide?.status === 'pass' && context?.status === 'pass') return 'instrumented'\n+  /* An eve schedule or channel has no `context` check: the turns it starts are\n+     its event, and their tools carry the context. */\n+  if (wide?.status === 'pass' && (context === undefined || context.status === 'pass')) return 'instrumented'\n   if (wide?.status === 'pass' || context?.status === 'pass') return 'partial'\n   return 'dark'\n }"
+  },
+  {
+   "filename": "packages/cli/src/lib/map/telemetry.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1,
+   "patch": "@@ -26,7 +26,7 @@ export type { MapGate, MapView } from './telemetry-fields'\n const PREFIX = 'map'\n \n /** Entry-point kinds the map can scan, a closed set, in scan order. */\n-const KINDS: readonly RouteKind[] = ['api', 'page', 'middleware', 'server-action', 'cron', 'websocket']\n+const KINDS: readonly RouteKind[] = ['api', 'page', 'middleware', 'server-action', 'cron', 'websocket', 'tool', 'schedule', 'channel']\n \n /** Sensitivity labels the classifier can assign, in precedence order. */\n const SENSITIVITIES = ['money', 'auth', 'pii'] as const"
+  },
+  {
+   "filename": "packages/cli/src/lib/map/types.ts",
+   "status": "modified",
+   "additions": 14,
+   "deletions": 2,
+   "patch": "@@ -4,8 +4,13 @@ import type { ProjectFacts } from './project-facts'\n \n export type { Framework }\n \n-/** Route shape as detected on disk, before observability checks run. */\n-export type RouteKind = 'api' | 'page' | 'middleware' | 'server-action' | 'cron' | 'websocket'\n+/**\n+ * Route shape as detected on disk, before observability checks run.\n+ *\n+ * `tool`, `schedule` and `channel` are an eve agent's entry points: a tool the\n+ * model calls, and the schedules and channels that start its turns.\n+ */\n+export type RouteKind = 'api' | 'page' | 'middleware' | 'server-action' | 'cron' | 'websocket' | 'tool' | 'schedule' | 'channel'\n \n /**\n  * One rule `map` runs against an entry point.\n@@ -76,6 +81,13 @@ export interface RawRouteEntry {\n  */\n export interface ExtractedRoute extends RawRouteEntry {\n   scope?: SourceRange\n+  /**\n+   * Whether an integration records the entry point on an event whatever its\n+   * code does: eve's turn event lists every call once the agent mounts\n+   * `@evlog/eve`. Set, it decides `wide-event` in place of the code. Never\n+   * written to `evlog.map.json`.\n+   */\n+  recorded?: boolean\n }\n \n /**"
+  },
+  {
+   "filename": "packages/cli/test/map/__snapshots__/scan.test.ts.snap",
+   "status": "modified",
+   "additions": 264,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/adapters.test.ts",
+   "status": "modified",
+   "additions": 85,
+   "deletions": 2
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/agent.ts",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/channels/eve.ts",
+   "status": "added",
+   "additions": 6,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/extensions/evlog.ts",
+   "status": "added",
+   "additions": 3,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/instructions.md",
+   "status": "added",
+   "additions": 1,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/instrumentation/evlog.ts",
+   "status": "added",
+   "additions": 3,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/schedules/daily-digest.md",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/schedules/sweep.ts",
+   "status": "added",
+   "additions": 6,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/skills/triage.md",
+   "status": "added",
+   "additions": 1,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/subagents/researcher/agent.ts",
+   "status": "added",
+   "additions": 6,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/subagents/researcher/tools/search_tickets.ts",
+   "status": "added",
+   "additions": 13,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/tools/deploy.ts",
+   "status": "added",
+   "additions": 18,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/tools/issue_refund.test.ts",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/tools/issue_refund.ts",
+   "status": "added",
+   "additions": 11,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/agent/tools/lookup_order.ts",
+   "status": "added",
+   "additions": 12,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-basic/package.json",
+   "status": "added",
+   "additions": 11,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/agents/ops/agent/agent.ts",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/agents/ops/agent/instructions.md",
+   "status": "added",
+   "additions": 1,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/agents/ops/agent/schedules/heartbeat.md",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/agents/ops/agent/tools/restart_service.ts",
+   "status": "added",
+   "additions": 11,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/agents/support/agent/agent.ts",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/agents/support/agent/channels/eve.ts",
+   "status": "added",
+   "additions": 4,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/agents/support/agent/extensions/evlog/extension.ts",
+   "status": "added",
+   "additions": 3,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/agents/support/agent/instructions.md",
+   "status": "added",
+   "additions": 1,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/agents/support/agent/tools/lookup_order.ts",
+   "status": "added",
+   "additions": 12,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/fixtures/eve-workspace/package.json",
+   "status": "added",
+   "additions": 11,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/cli/test/map/scan.test.ts",
+   "status": "modified",
+   "additions": 80,
+   "deletions": 0
+  },
+  {
+   "filename": "scripts/cli-sandbox.mjs",
+   "status": "modified",
+   "additions": 5,
+   "deletions": 3,
+   "patch": "@@ -57,8 +57,7 @@ const APPS = [\n   { name: 'hono', fixture: 'hono-basic' },\n   { name: 'express', fixture: 'express-basic' },\n   { name: 'fastify', fixture: 'fastify-basic' },\n-  /* `map` lists no eve entry points yet, so its checks have nothing to score. */\n-  { name: 'eve', generate: generateEveApp, skip: name => name.startsWith('map') },\n+  { name: 'eve', generate: generateEveApp },\n ]\n \n /**\n@@ -161,13 +160,16 @@ export default defineAgent({\n })\n `)\n \n-  write(dir, 'agent/tools/issue_refund.ts', `import { defineTool } from 'eve/tools'\n+  // Context but no mount yet: `map` flags it until `init` writes agent/extensions/evlog.ts.\n+  write(dir, 'agent/tools/issue_refund.ts', `import { useLogger } from '@evlog/eve/logger'\n+import { defineTool } from 'eve/tools'\n import { z } from 'zod'\n \n export default defineTool({\n   description: 'Refund an order.',\n   inputSchema: z.object({ orderId: z.string(), amount: z.number() }),\n   async execute({ orderId, amount }) {\n+    useLogger().set({ refund: { orderId, amount } })\n     return { orderId, refunded: amount }\n   },\n })"
+  },
+  {
+   "filename": "skills/build-audit-logs/SKILL.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "skills/review-logging-patterns/SKILL.md",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 1
+  },
+  {
+   "filename": "skills/review-logging-patterns/references/code-review.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  }
+ ],
+ "manifests": {}
+}

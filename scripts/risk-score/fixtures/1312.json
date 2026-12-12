@@ -1,0 +1,924 @@
+{
+ "number": 1312,
+ "title": "feat: add the Polylane drain adapter",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": ".agents/skills/create-adapter/references/upstream-alignment.md",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 1
+  },
+  {
+   "filename": ".changeset/polylane-adapter.md",
+   "status": "added",
+   "additions": 10,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,10 @@\n+---\n+\"evlog\": minor\n+\"@evlog/cli\": minor\n+---\n+\n+Adds the `evlog/polylane` drain adapter (`createPolylaneDrain`, `sendToPolylane`, `sendBatchToPolylane`, `toPolylaneEvent`, `resolvePolylaneUrl`) to send wide events to Polylane Telemetry (`https://events.polylane.com/v1/<dataset>`). Set `POLYLANE_TELEMETRY_TOKEN` (and optionally `POLYLANE_DATASET`, `POLYLANE_SERVICE`, or `POLYLANE_ENDPOINT`) to start draining.\n+\n+The adapter converts `duration` to numeric milliseconds, mirrors `status` to `statusCode`, and synthesizes a headline `message` when none is set while keeping `requestId`, `traceId`, `spanId`, structured errors, and all wide-event attributes intact.\n+\n+`evlog init` also adds `polylane` as a production destination (`--prod-drain polylane`)."
+  },
+  {
+   "filename": ".github/pull_request_template.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 0
+  },
+  {
+   "filename": ".github/workflows/semantic-pull-request.yml",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 0,
+   "patch": "@@ -62,6 +62,7 @@ jobs:\n             orpc\n             otlp\n             playground\n+            polylane\n             posthog\n             react-router\n             release"
+  },
+  {
+   "filename": "AGENTS.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "apps/docs/app/assets/icons/polylane.svg",
+   "status": "added",
+   "additions": 1,
+   "deletions": 0
+  },
+  {
+   "filename": "apps/docs/content/3.cli/1.init.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 0
+  },
+  {
+   "filename": "apps/docs/content/4.integrate/adapters/01.overview.md",
+   "status": "modified",
+   "additions": 17,
+   "deletions": 0
+  },
+  {
+   "filename": "apps/docs/content/4.integrate/adapters/cloud/07.polylane.md",
+   "status": "added",
+   "additions": 420,
+   "deletions": 0
+  },
+  {
+   "filename": "apps/telemetry/server/utils/allowed-tools.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 0,
+   "patch": "@@ -69,6 +69,7 @@ export const DEFAULT_ALLOWED_CUSTOM_KEYS: Record<string, string[]> = {\n     'initProdDatadog',\n     'initProdHyperdx',\n     'initProdSazabi',\n+    'initProdPolylane',\n     'initProdLoki',\n     'initProdClickhouse',\n     'initProdNone',"
+  },
+  {
+   "filename": "packages/cli/README.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "packages/cli/src/commands/init.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1,
+   "patch": "@@ -51,7 +51,7 @@ export default defineEvlogCommand('init', {\n     framework: { type: 'string', description: `Override framework detection (${INIT_FRAMEWORK_IDS.join(', ')})` },\n     service: { type: 'string', description: 'Service name on every wide event (default: the one evlog.config sets, else the package name)' },\n     drain: { type: 'string', description: 'Development sink: fs (default) or none' },\n-    prodDrain: { type: 'string', description: 'Production destinations, comma-separated: axiom, otlp, posthog, sentry, better-stack, datadog, hyperdx, sazabi, loki, clickhouse' },\n+    prodDrain: { type: 'string', description: 'Production destinations, comma-separated: axiom, otlp, posthog, sentry, better-stack, datadog, hyperdx, sazabi, polylane, loki, clickhouse' },\n     extras: { type: 'string', description: 'Comma-separated: enrichers, pipeline, sampling, vite, error-catalog, audit-catalog, ai, better-auth' },\n     enrichers: { type: 'string', description: 'Comma-separated: user-agent, geo, request-size, trace-context (default: all)' },\n     sampling: { type: 'string', description: 'Traffic tier: all, low, medium (default), high, very-high' },"
+  },
+  {
+   "filename": "packages/cli/src/lib/init/catalog.ts",
+   "status": "modified",
+   "additions": 14,
+   "deletions": 0,
+   "patch": "@@ -18,6 +18,7 @@ export type DrainId =\n   | 'datadog'\n   | 'hyperdx'\n   | 'sazabi'\n+  | 'polylane'\n   | 'loki'\n   | 'clickhouse'\n   | 'none'\n@@ -141,6 +142,19 @@ export const DESTINATIONS: readonly Destination[] = [\n     docs: '/integrate/adapters/cloud/sazabi',\n     productionSafe: true,\n   },\n+  {\n+    id: 'polylane',\n+    label: 'Polylane',\n+    hint: 'Wide events into Polylane Telemetry and AI investigations',\n+    specifier: 'evlog/polylane',\n+    factory: 'createPolylaneDrain()',\n+    env: [\n+      { name: 'POLYLANE_TELEMETRY_TOKEN', hint: 'telemetry token from Settings -> Telemetry Tokens' },\n+      { name: 'POLYLANE_DATASET', hint: 'optional dataset name, defaults to evlog' },\n+    ],\n+    docs: '/integrate/adapters/cloud/polylane',\n+    productionSafe: true,\n+  },\n   {\n     id: 'loki',\n     label: 'Grafana Loki',"
+  },
+  {
+   "filename": "packages/cli/test/init.test.ts",
+   "status": "modified",
+   "additions": 16,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/evlog/package.json",
+   "status": "modified",
+   "additions": 8,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/evlog/src/adapters/polylane.ts",
+   "status": "added",
+   "additions": 189,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,189 @@\n+import type { WideEvent } from '../types'\n+import type { ConfigField } from '../shared/config'\n+import { formatPublicEnvKeys, resolveAdapterConfig } from '../shared/config'\n+import type { HttpDrainRequest } from '../shared/drain'\n+import { defineHttpDrain, sendEncodedDrainRequest } from '../shared/drain'\n+import { formatDuration, trimTrailingSlashes } from '../utils'\n+\n+const DEFAULT_POLYLANE_ENDPOINT = 'https://events.polylane.com'\n+const DEFAULT_POLYLANE_DATASET = 'evlog'\n+\n+export interface PolylaneConfig {\n+  /** Polylane telemetry token, sent as `x-polylane-telemetry-token`. */\n+  apiKey: string\n+  /**\n+   * Dataset name appended to `/v1/<dataset>`.\n+   * Must be 1 to 64 letters, digits, dots, dashes, or underscores.\n+   * @default `'evlog'`\n+   */\n+  dataset?: string\n+  /**\n+   * Override the service name sent on each event and in the `x-polylane-service` header.\n+   * Defaults to each event's `service` field.\n+   */\n+  serviceName?: string\n+  /**\n+   * Base URL of the Polylane events ingest API.\n+   * @default `'https://events.polylane.com'`\n+   */\n+  endpoint?: string\n+  /** Request timeout in milliseconds. @default 5000 */\n+  timeout?: number\n+  /** Number of retry attempts on transient failures. @default 2 */\n+  retries?: number\n+}\n+\n+const API_KEY_ENV = [\n+  'NUXT_POLYLANE_TELEMETRY_TOKEN',\n+  'POLYLANE_TELEMETRY_TOKEN',\n+  'NUXT_POLYLANE_API_KEY',\n+  'POLYLANE_API_KEY',\n+]\n+\n+const POLYLANE_FIELDS: ConfigField<PolylaneConfig>[] = [\n+  { key: 'apiKey', env: API_KEY_ENV },\n+  { key: 'dataset', env: ['NUXT_POLYLANE_DATASET', 'POLYLANE_DATASET'] },\n+  { key: 'serviceName', env: ['NUXT_POLYLANE_SERVICE', 'POLYLANE_SERVICE', 'NUXT_POLYLANE_SERVICE_NAME', 'POLYLANE_SERVICE_NAME'] },\n+  { key: 'endpoint', env: ['NUXT_POLYLANE_ENDPOINT', 'POLYLANE_ENDPOINT'] },\n+  { key: 'timeout' },\n+  { key: 'retries' },\n+]\n+\n+const DURATION_PATTERN = /^(\\d+(?:\\.\\d+)?)(ms|s)$/\n+\n+function parseDurationMs(value: unknown): number | undefined {\n+  if (typeof value === 'number' && Number.isFinite(value)) return value\n+  if (typeof value !== 'string') return undefined\n+  const match = DURATION_PATTERN.exec(value.trim())\n+  if (!match) return undefined\n+  const amount = Number(match[1])\n+  if (!Number.isFinite(amount)) return undefined\n+  return match[2] === 's' ? Math.round(amount * 1000) : Math.round(amount)\n+}\n+\n+function formatPolylaneMessage(event: WideEvent, durationMs?: number): string {\n+  const parts: string[] = []\n+  if (event.method && event.path) parts.push(`${event.method} ${event.path}`)\n+  if (event.status !== undefined) parts.push(String(event.status))\n+  if (typeof event.duration === 'string' && event.duration) {\n+    parts.push(`in ${event.duration}`)\n+  } else if (durationMs !== undefined) {\n+    parts.push(`in ${formatDuration(durationMs)}`)\n+  }\n+  const error = event.error as { message?: unknown } | string | undefined\n+  if (typeof error === 'string') {\n+    if (error) parts.push(error)\n+  } else if (typeof error?.message === 'string' && error.message) {\n+    parts.push(error.message)\n+  }\n+  return parts.join(' ')\n+}\n+\n+/**\n+ * Resolve the Polylane JSON events ingest URL (`<endpoint>/v1/<dataset>`).\n+ */\n+export function resolvePolylaneUrl(config: Pick<PolylaneConfig, 'endpoint' | 'dataset'>): string {\n+  const base = trimTrailingSlashes((config.endpoint ?? '').trim()) || DEFAULT_POLYLANE_ENDPOINT\n+  const dataset = (config.dataset ?? '').trim() || DEFAULT_POLYLANE_DATASET\n+  return `${base}/v1/${encodeURIComponent(dataset)}`\n+}\n+\n+/**\n+ * Convert an evlog wide event into the JSON shape Polylane's standard fields read:\n+ * numeric `duration` in milliseconds, `statusCode` mirrored from `status`, and a\n+ * headline `message` when none was set. Every other wide-event field is preserved\n+ * as a queryable attribute.\n+ */\n+export function toPolylaneEvent(event: WideEvent, serviceName?: string): Record<string, unknown> {\n+  const out: Record<string, unknown> = { ...event }\n+  if (serviceName) out.service = serviceName\n+\n+  const numericDuration = parseDurationMs(event.durationMs) ?? parseDurationMs(event.duration)\n+  if (numericDuration !== undefined) {\n+    out.duration = numericDuration\n+  }\n+\n+  if (out.statusCode === undefined && typeof event.status === 'number') {\n+    out.statusCode = event.status\n+  }\n+\n+  if (out.message === undefined) {\n+    const headline = formatPolylaneMessage(event, numericDuration)\n+    if (headline) out.message = headline\n+  }\n+\n+  return out\n+}\n+\n+function encodePolylaneRequest(events: WideEvent[], config: PolylaneConfig): HttpDrainRequest {\n+  const headers: Record<string, string> = {\n+    'Content-Type': 'application/json',\n+    'x-polylane-telemetry-token': config.apiKey,\n+  }\n+  if (config.serviceName) {\n+    headers['x-polylane-service'] = config.serviceName\n+  }\n+  return {\n+    url: resolvePolylaneUrl(config),\n+    headers,\n+    body: JSON.stringify(events.map(event => toPolylaneEvent(event, config.serviceName))),\n+  }\n+}\n+\n+/**\n+ * Create a drain that sends wide events to [Polylane](https://docs.polylane.com/connect/telemetry).\n+ *\n+ * Configuration priority (highest to lowest):\n+ * 1. Overrides passed to `createPolylaneDrain()`\n+ * 2. `runtimeConfig.evlog.polylane`\n+ * 3. `runtimeConfig.polylane`\n+ * 4. Environment variables: `POLYLANE_TELEMETRY_TOKEN` (or `POLYLANE_API_KEY`),\n+ *    `POLYLANE_DATASET`, `POLYLANE_SERVICE`, `POLYLANE_ENDPOINT`\n+ *\n+ * @example\n+ * ```ts\n+ * // Zero config — set POLYLANE_TELEMETRY_TOKEN\n+ * initLogger({ drain: createPolylaneDrain() })\n+ *\n+ * // With overrides\n+ * initLogger({ drain: createPolylaneDrain({ dataset: 'checkout-api' }) })\n+ * ```\n+ */\n+export function createPolylaneDrain(overrides?: Partial<PolylaneConfig>) {\n+  return defineHttpDrain<PolylaneConfig>({\n+    name: 'polylane',\n+    label: 'Polylane',\n+    resolve: async () => {\n+      const config = await resolveAdapterConfig<PolylaneConfig>('polylane', POLYLANE_FIELDS, overrides)\n+      if (!config.apiKey) {\n+        console.error(`[evlog/polylane] Missing apiKey. Set ${formatPublicEnvKeys(API_KEY_ENV)} env var or pass apiKey to createPolylaneDrain()`)\n+        return null\n+      }\n+      return config as PolylaneConfig\n+    },\n+    encode: encodePolylaneRequest,\n+  })\n+}\n+\n+/**\n+ * Send a single wide event to Polylane.\n+ */\n+export async function sendToPolylane(event: WideEvent, config: PolylaneConfig): Promise<void> {\n+  await sendBatchToPolylane([event], config)\n+}\n+\n+/**\n+ * Send a batch of wide events to Polylane in one request.\n+ */\n+export async function sendBatchToPolylane(events: WideEvent[], config: PolylaneConfig): Promise<void> {\n+  if (!config.apiKey) {\n+    throw new Error('[evlog/polylane] Missing apiKey')\n+  }\n+  if (events.length === 0) return\n+  await sendEncodedDrainRequest(encodePolylaneRequest(events, config), {\n+    label: 'Polylane',\n+    source: 'polylane',\n+    timeout: config.timeout,\n+    retries: config.retries,\n+  })\n+}"
+  },
+  {
+   "filename": "packages/evlog/test/adapters/encode-parity.test.ts",
+   "status": "modified",
+   "additions": 7,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/evlog/test/adapters/endpoint-urls.test.ts",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/evlog/test/adapters/polylane.test.ts",
+   "status": "added",
+   "additions": 271,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/evlog/test/e2e/polylane.e2e.ts",
+   "status": "added",
+   "additions": 35,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/evlog/test/toolkit/__snapshots__/api-surface.test.ts.snap",
+   "status": "modified",
+   "additions": 7,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/evlog/tsdown.config.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 0,
+   "patch": "@@ -39,6 +39,7 @@ export default defineConfig({\n     'adapters/loki': 'src/adapters/loki.ts',\n     'adapters/clickhouse': 'src/adapters/clickhouse.ts',\n     'adapters/sazabi': 'src/adapters/sazabi.ts',\n+    'adapters/polylane': 'src/adapters/polylane.ts',\n     'adapters/fs': 'src/adapters/fs.ts',\n     'adapters/memory': 'src/adapters/memory.ts',\n     'enrichers': 'src/enrichers/index.ts',"
+  },
+  {
+   "filename": "skills/review-logging-patterns/SKILL.md",
+   "status": "modified",
+   "additions": 3,
+   "deletions": 2
+  }
+ ],
+ "manifests": {
+  "packages/evlog/package.json": {
+   "base": {
+    "name": "evlog",
+    "exports": {
+     ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+     },
+     "./package.json": "./package.json",
+     "./nuxt": {
+      "types": "./dist/nuxt/module.d.mts",
+      "import": "./dist/nuxt/module.mjs",
+      "default": "./dist/nuxt/module.mjs"
+     },
+     "./nitro": {
+      "types": "./dist/nitro/module.d.mts",
+      "import": "./dist/nitro/module.mjs",
+      "default": "./dist/nitro/module.mjs"
+     },
+     "./nitro/v3": {
+      "types": "./dist/nitro/v3/index.d.mts",
+      "import": "./dist/nitro/v3/index.mjs",
+      "default": "./dist/nitro/v3/index.mjs"
+     },
+     "./workers": {
+      "types": "./dist/workers.d.mts",
+      "import": "./dist/workers.mjs",
+      "default": "./dist/workers.mjs"
+     },
+     "./effect": {
+      "types": "./dist/effect/index.d.mts",
+      "import": "./dist/effect/index.mjs",
+      "default": "./dist/effect/index.mjs"
+     },
+     "./axiom": {
+      "types": "./dist/adapters/axiom.d.mts",
+      "import": "./dist/adapters/axiom.mjs",
+      "default": "./dist/adapters/axiom.mjs"
+     },
+     "./otlp": {
+      "types": "./dist/adapters/otlp.d.mts",
+      "import": "./dist/adapters/otlp.mjs",
+      "default": "./dist/adapters/otlp.mjs"
+     },
+     "./otlp/protobuf": {
+      "types": "./dist/adapters/otlp-protobuf.d.mts",
+      "import": "./dist/adapters/otlp-protobuf.mjs",
+      "default": "./dist/adapters/otlp-protobuf.mjs"
+     },
+     "./posthog": {
+      "types": "./dist/adapters/posthog.d.mts",
+      "import": "./dist/adapters/posthog.mjs",
+      "default": "./dist/adapters/posthog.mjs"
+     },
+     "./sentry": {
+      "types": "./dist/adapters/sentry.d.mts",
+      "import": "./dist/adapters/sentry.mjs",
+      "default": "./dist/adapters/sentry.mjs"
+     },
+     "./better-stack": {
+      "types": "./dist/adapters/better-stack.d.mts",
+      "import": "./dist/adapters/better-stack.mjs",
+      "default": "./dist/adapters/better-stack.mjs"
+     },
+     "./hyperdx": {
+      "types": "./dist/adapters/hyperdx.d.mts",
+      "import": "./dist/adapters/hyperdx.mjs",
+      "default": "./dist/adapters/hyperdx.mjs"
+     },
+     "./datadog": {
+      "types": "./dist/adapters/datadog.d.mts",
+      "import": "./dist/adapters/datadog.mjs",
+      "default": "./dist/adapters/datadog.mjs"
+     },
+     "./loki": {
+      "types": "./dist/adapters/loki.d.mts",
+      "import": "./dist/adapters/loki.mjs",
+      "default": "./dist/adapters/loki.mjs"
+     },
+     "./clickhouse": {
+      "types": "./dist/adapters/clickhouse.d.mts",
+      "import": "./dist/adapters/clickhouse.mjs",
+      "default": "./dist/adapters/clickhouse.mjs"
+     },
+     "./sazabi": {
+      "types": "./dist/adapters/sazabi.d.mts",
+      "import": "./dist/adapters/sazabi.mjs",
+      "default": "./dist/adapters/sazabi.mjs"
+     },
+     "./fs": {
+      "types": "./dist/adapters/fs.d.mts",
+      "import": "./dist/adapters/fs.mjs",
+      "default": "./dist/adapters/fs.mjs"
+     },
+     "./memory": {
+      "types": "./dist/adapters/memory.d.mts",
+      "import": "./dist/adapters/memory.mjs",
+      "default": "./dist/adapters/memory.mjs"
+     },
+     "./enrichers": {
+      "types": "./dist/enrichers.d.mts",
+      "import": "./dist/enrichers.mjs",
+      "default": "./dist/enrichers.mjs"
+     },
+     "./pipeline": {
+      "types": "./dist/pipeline.d.mts",
+      "import": "./dist/pipeline.mjs",
+      "default": "./dist/pipeline.mjs"
+     },
+     "./stream": {
+      "types": "./dist/stream.d.mts",
+      "import": "./dist/stream.mjs",
+      "default": "./dist/stream.mjs"
+     },
+     "./http": {
+      "types": "./dist/http.d.mts",
+      "import": "./dist/http.mjs",
+      "default": "./dist/http.mjs"
+     },
+     "./browser": {
+      "types": "./dist/browser.d.mts",
+      "import": "./dist/browser.mjs",
+      "default": "./dist/browser.mjs"
+     },
+     "./catalog": {
+      "types": "./dist/catalog.d.mts",
+      "import": "./dist/catalog.mjs",
+      "default": "./dist/catalog.mjs"
+     },
+     "./next": {
+      "types": "./dist/next/index.d.mts",
+      "import": "./dist/next/index.mjs",
+      "default": "./dist/next/index.mjs"
+     },
+     "./next/client": {
+      "types": "./dist/next/client.d.mts",
+      "import": "./dist/next/client.mjs",
+      "default": "./dist/next/client.mjs"
+     },
+     "./next/instrumentation": {
+      "types": "./dist/next/instrumentation.d.mts",
+      "import": "./dist/next/instrumentation.mjs",
+      "default": "./dist/next/instrumentation.mjs"
+     },
+     "./next/instrumentation/create": {
+      "types": "./dist/next/instrumentation/create.d.mts",
+      "import": "./dist/next/instrumentation/create.mjs",
+      "default": "./dist/next/instrumentation/create.mjs"
+     },
+     "./next/stream": {
+      "types": "./dist/next/stream.d.mts",
+      "import": "./dist/next/stream.mjs",
+      "default": "./dist/next/stream.mjs"
+     },
+     "./hono": {
+      "types": "./dist/hono/index.d.mts",
+      "import": "./dist/hono/index.mjs",
+      "default": "./dist/hono/index.mjs"
+     },
+     "./express": {
+      "types": "./dist/express/index.d.mts",
+      "import": "./dist/express/index.mjs",
+      "default": "./dist/express/index.mjs"
+     },
+     "./elysia": {
+      "types": "./dist/elysia/index.d.mts",
+      "import": "./dist/elysia/index.mjs",
+      "default": "./dist/elysia/index.mjs"
+     },
+     "./fastify": {
+      "types": "./dist/fastify/index.d.mts",
+      "import": "./dist/fastify/index.mjs",
+      "default": "./dist/fastify/index.mjs"
+     },
+     "./nestjs": {
+      "types": "./dist/nestjs/index.d.mts",
+      "import": "./dist/nestjs/index.mjs",
+      "default": "./dist/nestjs/index.mjs"
+     },
+     "./orpc": {
+      "types": "./dist/orpc/index.d.mts",
+      "import": "./dist/orpc/index.mjs",
+      "default": "./dist/orpc/index.mjs"
+     },
+     "./eve": {
+      "types": "./dist/eve/index.d.mts",
+      "import": "./dist/eve/index.mjs",
+      "default": "./dist/eve/index.mjs"
+     },
+     "./react-router": {
+      "types": "./dist/react-router/index.d.mts",
+      "import": "./dist/react-router/index.mjs",
+      "default": "./dist/react-router/index.mjs"
+     },
+     "./sveltekit": {
+      "types": "./dist/sveltekit/index.d.mts",
+      "import": "./dist/sveltekit/index.mjs",
+      "default": "./dist/sveltekit/index.mjs"
+     },
+     "./vite": {
+      "types": "./dist/vite/index.d.mts",
+      "import": "./dist/vite/index.mjs",
+      "default": "./dist/vite/index.mjs"
+     },
+     "./client": {
+      "types": "./dist/client.d.mts",
+      "import": "./dist/client.mjs",
+      "default": "./dist/client.mjs"
+     },
+     "./diagnostics": {
+      "types": "./dist/diagnostics.d.mts",
+      "import": "./dist/diagnostics.mjs",
+      "default": "./dist/diagnostics.mjs"
+     },
+     "./toolkit": {
+      "types": "./dist/toolkit.d.mts",
+      "import": "./dist/toolkit.mjs",
+      "default": "./dist/toolkit.mjs"
+     },
+     "./toolkit/storage": {
+      "types": "./dist/toolkit/storage.d.mts",
+      "import": "./dist/toolkit/storage.mjs",
+      "default": "./dist/toolkit/storage.mjs"
+     },
+     "./ai": {
+      "types": "./dist/ai/index.d.mts",
+      "import": "./dist/ai/index.mjs",
+      "default": "./dist/ai/index.mjs"
+     },
+     "./better-auth": {
+      "types": "./dist/better-auth/index.d.mts",
+      "import": "./dist/better-auth/index.mjs",
+      "default": "./dist/better-auth/index.mjs"
+     }
+    },
+    "typesVersions": {
+     "*": {
+      ".": [
+       "./dist/index.d.mts"
+      ],
+      "nuxt": [
+       "./dist/nuxt/module.d.mts"
+      ],
+      "nitro": [
+       "./dist/nitro/module.d.mts"
+      ],
+      "nitro/v3": [
+       "./dist/nitro/v3/index.d.mts"
+      ],
+      "workers": [
+       "./dist/workers.d.mts"
+      ],
+      "effect": [
+       "./dist/effect/index.d.mts"
+      ],
+      "axiom": [
+       "./dist/adapters/axiom.d.mts"
+      ],
+      "otlp": [
+       "./dist/adapters/otlp.d.mts"
+      ],
+      "otlp/protobuf": [
+       "./dist/adapters/otlp-protobuf.d.mts"
+      ],
+      "posthog": [
+       "./dist/adapters/posthog.d.mts"
+      ],
+      "sentry": [
+       "./dist/adapters/sentry.d.mts"
+      ],
+      "better-stack": [
+       "./dist/adapters/better-stack.d.mts"
+      ],
+      "hyperdx": [
+       "./dist/adapters/hyperdx.d.mts"
+      ],
+      "datadog": [
+       "./dist/adapters/datadog.d.mts"
+      ],
+      "loki": [
+       "./dist/adapters/loki.d.mts"
+      ],
+      "clickhouse": [
+       "./dist/adapters/clickhouse.d.mts"
+      ],
+      "sazabi": [
+       "./dist/adapters/sazabi.d.mts"
+      ],
+      "fs": [
+       "./dist/adapters/fs.d.mts"
+      ],
+      "memory": [
+       "./dist/adapters/memory.d.mts"
+      ],
+      "enrichers": [
+       "./dist/enrichers.d.mts"
+      ],
+      "pipeline": [
+       "./dist/pipeline.d.mts"
+      ],
+      "stream": [
+       "./dist/stream.d.mts"
+      ],
+      "http": [
+       "./dist/http.d.mts"
+      ],
+      "browser": [
+       "./dist/browser.d.mts"
+      ],
+      "catalog": [
+       "./dist/catalog.d.mts"
+      ],
+      "next": [
+       "./dist/next/index.d.mts"
+      ],
+      "next/client": [
+       "./dist/next/client.d.mts"
+      ],
+      "next/instrumentation": [
+       "./dist/next/instrumentation.d.mts"
+      ],
+      "next/instrumentation/create": [
+       "./dist/next/instrumentation/create.d.mts"
+      ],
+      "next/stream": [
+       "./dist/next/stream.d.mts"
+      ],
+      "hono": [
+       "./dist/hono/index.d.mts"
+      ],
+      "express": [
+       "./dist/express/index.d.mts"
+      ],
+      "elysia": [
+       "./dist/elysia/index.d.mts"
+      ],
+      "fastify": [
+       "./dist/fastify/index.d.mts"
+      ],
+      "nestjs": [
+       "./dist/nestjs/index.d.mts"
+      ],
+      "orpc": [
+       "./dist/orpc/index.d.mts"
+      ],
+      "eve": [
+       "./dist/eve/index.d.mts"
+      ],
+      "react-router": [
+       "./dist/react-router/index.d.mts"
+      ],
+      "sveltekit": [
+       "./dist/sveltekit/index.d.mts"
+      ],
+      "vite": [
+       "./dist/vite/index.d.mts"
+      ],
+      "client": [
+       "./dist/client.d.mts"
+      ],
+      "diagnostics": [
+       "./dist/diagnostics.d.mts"
+      ],
+      "toolkit": [
+       "./dist/toolkit.d.mts"
+      ],
+      "toolkit/storage": [
+       "./dist/toolkit/storage.d.mts"
+      ],
+      "ai": [
+       "./dist/ai/index.d.mts"
+      ],
+      "better-auth": [
+       "./dist/better-auth/index.d.mts"
+      ]
+     }
+    }
+   },
+   "head": {
+    "name": "evlog",
+    "exports": {
+     ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+     },
+     "./package.json": "./package.json",
+     "./nuxt": {
+      "types": "./dist/nuxt/module.d.mts",
+      "import": "./dist/nuxt/module.mjs",
+      "default": "./dist/nuxt/module.mjs"
+     },
+     "./nitro": {
+      "types": "./dist/nitro/module.d.mts",
+      "import": "./dist/nitro/module.mjs",
+      "default": "./dist/nitro/module.mjs"
+     },
+     "./nitro/v3": {
+      "types": "./dist/nitro/v3/index.d.mts",
+      "import": "./dist/nitro/v3/index.mjs",
+      "default": "./dist/nitro/v3/index.mjs"
+     },
+     "./workers": {
+      "types": "./dist/workers.d.mts",
+      "import": "./dist/workers.mjs",
+      "default": "./dist/workers.mjs"
+     },
+     "./effect": {
+      "types": "./dist/effect/index.d.mts",
+      "import": "./dist/effect/index.mjs",
+      "default": "./dist/effect/index.mjs"
+     },
+     "./axiom": {
+      "types": "./dist/adapters/axiom.d.mts",
+      "import": "./dist/adapters/axiom.mjs",
+      "default": "./dist/adapters/axiom.mjs"
+     },
+     "./otlp": {
+      "types": "./dist/adapters/otlp.d.mts",
+      "import": "./dist/adapters/otlp.mjs",
+      "default": "./dist/adapters/otlp.mjs"
+     },
+     "./otlp/protobuf": {
+      "types": "./dist/adapters/otlp-protobuf.d.mts",
+      "import": "./dist/adapters/otlp-protobuf.mjs",
+      "default": "./dist/adapters/otlp-protobuf.mjs"
+     },
+     "./posthog": {
+      "types": "./dist/adapters/posthog.d.mts",
+      "import": "./dist/adapters/posthog.mjs",
+      "default": "./dist/adapters/posthog.mjs"
+     },
+     "./sentry": {
+      "types": "./dist/adapters/sentry.d.mts",
+      "import": "./dist/adapters/sentry.mjs",
+      "default": "./dist/adapters/sentry.mjs"
+     },
+     "./better-stack": {
+      "types": "./dist/adapters/better-stack.d.mts",
+      "import": "./dist/adapters/better-stack.mjs",
+      "default": "./dist/adapters/better-stack.mjs"
+     },
+     "./hyperdx": {
+      "types": "./dist/adapters/hyperdx.d.mts",
+      "import": "./dist/adapters/hyperdx.mjs",
+      "default": "./dist/adapters/hyperdx.mjs"
+     },
+     "./datadog": {
+      "types": "./dist/adapters/datadog.d.mts",
+      "import": "./dist/adapters/datadog.mjs",
+      "default": "./dist/adapters/datadog.mjs"
+     },
+     "./loki": {
+      "types": "./dist/adapters/loki.d.mts",
+      "import": "./dist/adapters/loki.mjs",
+      "default": "./dist/adapters/loki.mjs"
+     },
+     "./clickhouse": {
+      "types": "./dist/adapters/clickhouse.d.mts",
+      "import": "./dist/adapters/clickhouse.mjs",
+      "default": "./dist/adapters/clickhouse.mjs"
+     },
+     "./sazabi": {
+      "types": "./dist/adapters/sazabi.d.mts",
+      "import": "./dist/adapters/sazabi.mjs",
+      "default": "./dist/adapters/sazabi.mjs"
+     },
+     "./polylane": {
+      "types": "./dist/adapters/polylane.d.mts",
+      "import": "./dist/adapters/polylane.mjs",
+      "default": "./dist/adapters/polylane.mjs"
+     },
+     "./fs": {
+      "types": "./dist/adapters/fs.d.mts",
+      "import": "./dist/adapters/fs.mjs",
+      "default": "./dist/adapters/fs.mjs"
+     },
+     "./memory": {
+      "types": "./dist/adapters/memory.d.mts",
+      "import": "./dist/adapters/memory.mjs",
+      "default": "./dist/adapters/memory.mjs"
+     },
+     "./enrichers": {
+      "types": "./dist/enrichers.d.mts",
+      "import": "./dist/enrichers.mjs",
+      "default": "./dist/enrichers.mjs"
+     },
+     "./pipeline": {
+      "types": "./dist/pipeline.d.mts",
+      "import": "./dist/pipeline.mjs",
+      "default": "./dist/pipeline.mjs"
+     },
+     "./stream": {
+      "types": "./dist/stream.d.mts",
+      "import": "./dist/stream.mjs",
+      "default": "./dist/stream.mjs"
+     },
+     "./http": {
+      "types": "./dist/http.d.mts",
+      "import": "./dist/http.mjs",
+      "default": "./dist/http.mjs"
+     },
+     "./browser": {
+      "types": "./dist/browser.d.mts",
+      "import": "./dist/browser.mjs",
+      "default": "./dist/browser.mjs"
+     },
+     "./catalog": {
+      "types": "./dist/catalog.d.mts",
+      "import": "./dist/catalog.mjs",
+      "default": "./dist/catalog.mjs"
+     },
+     "./next": {
+      "types": "./dist/next/index.d.mts",
+      "import": "./dist/next/index.mjs",
+      "default": "./dist/next/index.mjs"
+     },
+     "./next/client": {
+      "types": "./dist/next/client.d.mts",
+      "import": "./dist/next/client.mjs",
+      "default": "./dist/next/client.mjs"
+     },
+     "./next/instrumentation": {
+      "types": "./dist/next/instrumentation.d.mts",
+      "import": "./dist/next/instrumentation.mjs",
+      "default": "./dist/next/instrumentation.mjs"
+     },
+     "./next/instrumentation/create": {
+      "types": "./dist/next/instrumentation/create.d.mts",
+      "import": "./dist/next/instrumentation/create.mjs",
+      "default": "./dist/next/instrumentation/create.mjs"
+     },
+     "./next/stream": {
+      "types": "./dist/next/stream.d.mts",
+      "import": "./dist/next/stream.mjs",
+      "default": "./dist/next/stream.mjs"
+     },
+     "./hono": {
+      "types": "./dist/hono/index.d.mts",
+      "import": "./dist/hono/index.mjs",
+      "default": "./dist/hono/index.mjs"
+     },
+     "./express": {
+      "types": "./dist/express/index.d.mts",
+      "import": "./dist/express/index.mjs",
+      "default": "./dist/express/index.mjs"
+     },
+     "./elysia": {
+      "types": "./dist/elysia/index.d.mts",
+      "import": "./dist/elysia/index.mjs",
+      "default": "./dist/elysia/index.mjs"
+     },
+     "./fastify": {
+      "types": "./dist/fastify/index.d.mts",
+      "import": "./dist/fastify/index.mjs",
+      "default": "./dist/fastify/index.mjs"
+     },
+     "./nestjs": {
+      "types": "./dist/nestjs/index.d.mts",
+      "import": "./dist/nestjs/index.mjs",
+      "default": "./dist/nestjs/index.mjs"
+     },
+     "./orpc": {
+      "types": "./dist/orpc/index.d.mts",
+      "import": "./dist/orpc/index.mjs",
+      "default": "./dist/orpc/index.mjs"
+     },
+     "./eve": {
+      "types": "./dist/eve/index.d.mts",
+      "import": "./dist/eve/index.mjs",
+      "default": "./dist/eve/index.mjs"
+     },
+     "./react-router": {
+      "types": "./dist/react-router/index.d.mts",
+      "import": "./dist/react-router/index.mjs",
+      "default": "./dist/react-router/index.mjs"
+     },
+     "./sveltekit": {
+      "types": "./dist/sveltekit/index.d.mts",
+      "import": "./dist/sveltekit/index.mjs",
+      "default": "./dist/sveltekit/index.mjs"
+     },
+     "./vite": {
+      "types": "./dist/vite/index.d.mts",
+      "import": "./dist/vite/index.mjs",
+      "default": "./dist/vite/index.mjs"
+     },
+     "./client": {
+      "types": "./dist/client.d.mts",
+      "import": "./dist/client.mjs",
+      "default": "./dist/client.mjs"
+     },
+     "./diagnostics": {
+      "types": "./dist/diagnostics.d.mts",
+      "import": "./dist/diagnostics.mjs",
+      "default": "./dist/diagnostics.mjs"
+     },
+     "./toolkit": {
+      "types": "./dist/toolkit.d.mts",
+      "import": "./dist/toolkit.mjs",
+      "default": "./dist/toolkit.mjs"
+     },
+     "./toolkit/storage": {
+      "types": "./dist/toolkit/storage.d.mts",
+      "import": "./dist/toolkit/storage.mjs",
+      "default": "./dist/toolkit/storage.mjs"
+     },
+     "./ai": {
+      "types": "./dist/ai/index.d.mts",
+      "import": "./dist/ai/index.mjs",
+      "default": "./dist/ai/index.mjs"
+     },
+     "./better-auth": {
+      "types": "./dist/better-auth/index.d.mts",
+      "import": "./dist/better-auth/index.mjs",
+      "default": "./dist/better-auth/index.mjs"
+     }
+    },
+    "typesVersions": {
+     "*": {
+      ".": [
+       "./dist/index.d.mts"
+      ],
+      "nuxt": [
+       "./dist/nuxt/module.d.mts"
+      ],
+      "nitro": [
+       "./dist/nitro/module.d.mts"
+      ],
+      "nitro/v3": [
+       "./dist/nitro/v3/index.d.mts"
+      ],
+      "workers": [
+       "./dist/workers.d.mts"
+      ],
+      "effect": [
+       "./dist/effect/index.d.mts"
+      ],
+      "axiom": [
+       "./dist/adapters/axiom.d.mts"
+      ],
+      "otlp": [
+       "./dist/adapters/otlp.d.mts"
+      ],
+      "otlp/protobuf": [
+       "./dist/adapters/otlp-protobuf.d.mts"
+      ],
+      "posthog": [
+       "./dist/adapters/posthog.d.mts"
+      ],
+      "sentry": [
+       "./dist/adapters/sentry.d.mts"
+      ],
+      "better-stack": [
+       "./dist/adapters/better-stack.d.mts"
+      ],
+      "hyperdx": [
+       "./dist/adapters/hyperdx.d.mts"
+      ],
+      "datadog": [
+       "./dist/adapters/datadog.d.mts"
+      ],
+      "loki": [
+       "./dist/adapters/loki.d.mts"
+      ],
+      "clickhouse": [
+       "./dist/adapters/clickhouse.d.mts"
+      ],
+      "sazabi": [
+       "./dist/adapters/sazabi.d.mts"
+      ],
+      "polylane": [
+       "./dist/adapters/polylane.d.mts"
+      ],
+      "fs": [
+       "./dist/adapters/fs.d.mts"
+      ],
+      "memory": [
+       "./dist/adapters/memory.d.mts"
+      ],
+      "enrichers": [
+       "./dist/enrichers.d.mts"
+      ],
+      "pipeline": [
+       "./dist/pipeline.d.mts"
+      ],
+      "stream": [
+       "./dist/stream.d.mts"
+      ],
+      "http": [
+       "./dist/http.d.mts"
+      ],
+      "browser": [
+       "./dist/browser.d.mts"
+      ],
+      "catalog": [
+       "./dist/catalog.d.mts"
+      ],
+      "next": [
+       "./dist/next/index.d.mts"
+      ],
+      "next/client": [
+       "./dist/next/client.d.mts"
+      ],
+      "next/instrumentation": [
+       "./dist/next/instrumentation.d.mts"
+      ],
+      "next/instrumentation/create": [
+       "./dist/next/instrumentation/create.d.mts"
+      ],
+      "next/stream": [
+       "./dist/next/stream.d.mts"
+      ],
+      "hono": [
+       "./dist/hono/index.d.mts"
+      ],
+      "express": [
+       "./dist/express/index.d.mts"
+      ],
+      "elysia": [
+       "./dist/elysia/index.d.mts"
+      ],
+      "fastify": [
+       "./dist/fastify/index.d.mts"
+      ],
+      "nestjs": [
+       "./dist/nestjs/index.d.mts"
+      ],
+      "orpc": [
+       "./dist/orpc/index.d.mts"
+      ],
+      "eve": [
+       "./dist/eve/index.d.mts"
+      ],
+      "react-router": [
+       "./dist/react-router/index.d.mts"
+      ],
+      "sveltekit": [
+       "./dist/sveltekit/index.d.mts"
+      ],
+      "vite": [
+       "./dist/vite/index.d.mts"
+      ],
+      "client": [
+       "./dist/client.d.mts"
+      ],
+      "diagnostics": [
+       "./dist/diagnostics.d.mts"
+      ],
+      "toolkit": [
+       "./dist/toolkit.d.mts"
+      ],
+      "toolkit/storage": [
+       "./dist/toolkit/storage.d.mts"
+      ],
+      "ai": [
+       "./dist/ai/index.d.mts"
+      ],
+      "better-auth": [
+       "./dist/better-auth/index.d.mts"
+      ]
+     }
+    }
+   }
+  }
+ }
+}
