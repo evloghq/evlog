@@ -172,6 +172,7 @@
 
   --d-line: #1d1d21;
   --d-line-strong: #2c2c32;
+  --d-rail: #4a4a52;
   --d-raised: #0e0e11;
   --d-raised-strong: #18181c;
   --d-signal: #2853ff;
@@ -398,10 +399,35 @@
   }
 }
 
-/* A step's number: a quiet badge that names the order and stays still. */
 .d-stepmark {
   color: var(--ui-text-muted);
   box-shadow: inset 0 0 0 1px var(--d-line-strong);
+  transition: color 180ms, background-color 180ms;
+}
+
+a:is(:hover, :focus-visible) .d-stepmark {
+  background: var(--d-raised-strong);
+  color: var(--ui-text-highlighted);
+}
+
+.d-stepmark circle {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: opacity 180ms, stroke-dashoffset 0s 180ms;
+}
+
+.d-stepmark[data-landed] circle,
+.d-stepmark[data-copied] circle {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 460ms var(--d-ease);
+  color: var(--d-signal-text);
+}
+
+.d-stepmark[data-copied] svg,
+.d-stepmark[data-copied] circle {
+  color: var(--d-out-ok);
 }
 
 /* The check that answers a copy, drawn in one stroke. */
@@ -413,6 +439,12 @@
 .d-check[data-on='true'] {
   stroke-dashoffset: 0;
   transition: stroke-dashoffset 260ms var(--d-ease) 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-stepmark, .d-stepmark[data-landed] circle, .d-stepmark[data-copied] circle, .d-check[data-on='true'] {
+    transition: none;
+  }
 }
 
 .docs-shell :focus {
@@ -463,7 +495,7 @@
 .d-rail {
   --rail-mid: 14px;
   --rail-path: #a1a1aa;
-  --rail-base: #4a4a52;
+  --rail-base: var(--d-rail);
   margin-left: 3px;
   padding: 2px 0 4px;
 }
@@ -488,6 +520,7 @@
 
 /* A list that holds only the frameworks' rows shows one of them, which ends the rail wherever it sits. */
 .d-rail > li:last-child::after,
+.d-rail > li:has(+ .d-step[data-on='false'])::after,
 .d-rail[data-fw-list] > li::after {
   bottom: auto;
   height: var(--rail-turn);
@@ -750,22 +783,31 @@
   transform: translateY(-3px);
 }
 
-/* Figures share one vocabulary: a step reveals with opacity and a 4px rise. */
 .d-step {
-  transition: opacity 420ms var(--d-ease), transform 420ms var(--d-ease), color 240ms ease;
+  transition: opacity 240ms var(--d-ease), transform 240ms var(--d-ease), color 180ms ease, visibility 0s;
 }
 
 .d-step[data-on='false'] {
+  visibility: hidden;
   opacity: 0;
-  transform: translateY(4px);
+  transform: translateY(2px);
+  transition: opacity 140ms ease, transform 140ms ease, visibility 0s linear 140ms;
+}
+
+/* A branch and the trunk it joins must stay on the same pixel while the field fades in. */
+.d-rail > .d-step {
+  --rail-mid: 0.5lh;
+  --rail-path: var(--d-signal-text);
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .d-step {
-    transition: opacity 200ms ease;
+  .d-step, .d-step[data-on='false'],
+  .d-xfade, .d-xfade[data-on='false'] {
+    transition: none;
+    transform: none;
   }
 
-  .d-step[data-on='false'],
   .d-swap-enter-from,
   .d-swap-leave-to {
     transform: none;

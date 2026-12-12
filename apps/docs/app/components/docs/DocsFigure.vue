@@ -34,10 +34,10 @@ defineExpose({ frame })
       />
     </div>
 
-    <div v-if="props.caption" class="d-figure-caption mt-2.5 flex items-start gap-4">
-      <figcaption class="pt-0.5 text-[13px]/5 text-pretty text-dimmed">
+    <figcaption v-if="props.caption" class="d-figure-caption mt-2.5 flex items-start gap-4">
+      <span class="pt-0.5 text-[13px]/5 text-pretty text-dimmed">
         {{ props.caption }}
-      </figcaption>
+      </span>
       <button
         v-if="!props.still"
         type="button"
@@ -52,7 +52,7 @@ defineExpose({ frame })
           <path d="M2 6a4 4 0 1 0 1.3-2.95M2 2v2.2h2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
-    </div>
+    </figcaption>
   </figure>
 </template>
 

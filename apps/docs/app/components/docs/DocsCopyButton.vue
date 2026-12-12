@@ -6,6 +6,7 @@ const props = withDefaults(defineProps<{
   source:() => string | Promise<string>
   /** What the button copies, e.g. `Copy page`. */
   label?: string
+  compact?: boolean
 }>(), { label: 'Copy' })
 
 const { copy, copied } = useClipboard({ copiedDuring: 1600 })
@@ -37,6 +38,7 @@ onBeforeUnmount(() => {
       : 'text-dimmed hover:bg-(--d-raised-strong) hover:text-highlighted'"
     :data-copied="copied || undefined"
     :aria-label="copied ? 'Copied' : props.label"
+    :title="compact ? props.label : undefined"
     @click="run"
   >
     <span class="d-stack items-center" aria-hidden="true">
@@ -53,7 +55,7 @@ onBeforeUnmount(() => {
           />
           <path d="M8 2.5A1.25 1.25 0 0 0 6.75 1.25h-4.5A1.25 1.25 0 0 0 1 2.5v4.5A1.25 1.25 0 0 0 2.25 8.25" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
         </svg>
-        <span>{{ props.label }}</span>
+        <span :class="{ 'hidden sm:inline': compact }">{{ props.label }}</span>
       </span>
       <span class="d-copy-state d-copy-done inline-flex items-center gap-1.5 text-highlighted" :data-on="copied">
         <svg viewBox="0 0 12 12" class="size-3 shrink-0 text-(--d-out-ok)" fill="none">
@@ -68,7 +70,7 @@ onBeforeUnmount(() => {
             :data-on="copied"
           />
         </svg>
-        <span>Copied</span>
+        <span :class="{ 'hidden sm:inline': compact }">Copied</span>
       </span>
     </span>
   </button>

@@ -10,4 +10,4 @@ export function usePublishEvent() {
   }
 }
 
-export type EventView = 'pretty' | 'json'
+export type EventView = 'pretty' | 'json' | 'changes'

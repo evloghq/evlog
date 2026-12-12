@@ -1,3 +1,9 @@
+import type { TocLink } from './useDocsPage'
+
+export function useDocsSections() {
+  return useState<TocLink[]>('docs-sections', () => [])
+}
+
 /** Id of the heading being read, shared between the page and the sidebar marker. */
 export function useDocsReading() {
   return useState<string | undefined>('docs-reading', () => undefined)
@@ -28,16 +34,20 @@ function extendHold() {
   quietTimer = setTimeout(releaseHold, 140)
 }
 
-/** Marks `id` as read at once and holds it while a click's smooth scroll runs, releasing immediately on user scroll input. */
-export function readTo(id: string) {
+export function jumpToSection(target: HTMLElement) {
+  const { id } = target
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   useDocsReading().value = id
   held = true
   extendHold()
   clearTimeout(maxHoldTimer)
   maxHoldTimer = setTimeout(releaseHold, 1200)
+  target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+  history.replaceState(history.state, '', `#${id}`)
+  markArrived(id)
 }
 
-export function markArrived(id: string) {
+function markArrived(id: string) {
   const arrived = useDocsArrived()
   arrived.value = id
   clearTimeout(arrival)
@@ -47,16 +57,18 @@ export function markArrived(id: string) {
 }
 
 /**
- * Tracks the last heading of `ids` that has scrolled past the top of the viewport.
+ * Tracks the last heading that has scrolled past the top of the viewport.
  * Above the first heading, nothing is being read and the marker returns to the page entry.
  */
-export function useDocsScrollSpy(ids: MaybeRefOrGetter<string[]>) {
+export function useDocsScrollSpy(toc: ComputedRef<TocLink[]>) {
+  const sections = useDocsSections()
+  const ids = computed(() => toc.value.map(link => link.id))
   const reading = useDocsReading()
   let frame = 0
 
   function measure() {
     frame = 0
-    const list = toValue(ids)
+    const list = ids.value
     // A section counts as read once its heading passes the upper third of the viewport.
     const line = window.innerHeight / 3
     const tops = list.map(id => document.getElementById(id)?.getBoundingClientRect().top)
@@ -90,6 +102,9 @@ export function useDocsScrollSpy(ids: MaybeRefOrGetter<string[]>) {
   }
 
   onMounted(() => {
+    watchEffect(() => {
+      sections.value = toc.value
+    })
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('scrollend', onScrollEnd, { passive: true })
     window.addEventListener('resize', schedule, { passive: true })
@@ -99,13 +114,13 @@ export function useDocsScrollSpy(ids: MaybeRefOrGetter<string[]>) {
     window.addEventListener('keydown', onKeyDown, { passive: true })
     measure()
     const id = decodeURIComponent(location.hash.slice(1))
-    if (id && toValue(ids).includes(id)) {
+    if (id && ids.value.includes(id)) {
       reading.value = id
       markArrived(id)
     }
   })
 
-  watch(() => toValue(ids), () => {
+  watch(ids, () => {
     releaseHold()
     nextTick(measure)
   })
@@ -121,5 +136,6 @@ export function useDocsScrollSpy(ids: MaybeRefOrGetter<string[]>) {
     if (frame) cancelAnimationFrame(frame)
     releaseHold()
     reading.value = undefined
+    sections.value = []
   })
 }

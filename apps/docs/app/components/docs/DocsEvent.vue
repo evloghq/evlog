@@ -1,103 +1,116 @@
 <script setup lang="ts">
+import { useClipboard } from '@vueuse/core'
 import type { EventView } from '~/composables/useEventRail'
+import type { EventLine, EventStep } from '~/utils/events'
 
-const props = defineProps<{
-  scenario: string
-  /** Index of the step to show. Lines the step added are marked. */
-  step: number
+defineProps<{
+  current: EventStep
   view: EventView
+  lines: EventLine[]
+  changes: ReturnType<typeof eventChanges>
 }>()
 
-const steps = computed(() => eventScenarios[props.scenario]?.steps ?? [])
-const current = computed(() => steps.value[props.step])
-const lines = computed(() => {
-  if (!current.value) return []
-  return props.view === 'json' ? jsonLines(steps.value, props.step) : prettyLines(steps.value, props.step)
-})
+const { copy, copied, text } = useClipboard({ copiedDuring: 1400 })
+const copiedPath = computed(() => copied.value ? text.value : undefined)
 </script>
 
 <template>
-  <p v-if="current?.dropped" class="px-4 py-3.5 font-mono text-[12.5px]/[1.75] text-dimmed">
+  <p v-if="current.dropped" class="px-4 py-3.5 font-mono text-[12.5px]/[1.75] text-dimmed">
     {{ current.dropped }}
   </p>
+  <dl
+    v-else-if="view === 'changes'"
+    class="grid grid-cols-[fit-content(42%)_minmax(0,1fr)] gap-x-4 px-4 py-3 font-mono text-[12.5px]/[1.75] wrap-anywhere"
+    :aria-label="`Changes after ${current.label}`"
+  >
+    <div
+      v-for="{ field, before, after } in changes"
+      :key="field"
+      class="col-span-2 py-1 min-[380px]:grid min-[380px]:grid-cols-subgrid min-[380px]:py-0.5"
+    >
+      <dt>
+        <span class="sr-only">{{ before === undefined ? 'Added' : after === undefined ? 'Removed' : 'Changed' }}</span>
+        <button
+          type="button"
+          class="field-path flex items-start gap-1.5 rounded-(--d-r-sm) text-left text-(--d-out-key)"
+          :aria-label="copiedPath === field ? `Copied ${field}` : `Copy field path: ${field}`"
+          :data-copied="copiedPath === field || undefined"
+          title="Copy field path"
+          @click="copy(field)"
+        >
+          <span class="d-stack h-[1lh] w-3 shrink-0 place-items-center" aria-hidden="true">
+            <span v-if="before === undefined" class="text-(--d-out-ok)">+</span>
+            <span v-else-if="after === undefined" class="text-(--d-out-error)">−</span>
+            <span v-else class="text-dimmed">~</span>
+            <UIcon name="i-lucide-copy" class="field-copy size-3" />
+            <svg
+              viewBox="0 0 12 12"
+              class="size-3"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M2.5 6.4 4.9 8.7 9.5 3.6" stroke-width="1.5" pathLength="1" class="d-check" :data-on="copiedPath === field" />
+            </svg>
+          </span>
+          {{ field }}
+        </button>
+      </dt>
+      <dd class="flex flex-wrap gap-x-2 text-default max-[380px]:pl-[18px]">
+        <span v-if="before !== undefined" class="text-dimmed" :class="{ 'line-through': after === undefined }">{{ before }}</span>
+        <span v-if="after !== undefined" :class="eventToneClass[eventValueTone(field, after)]"><span v-if="before !== undefined" class="mr-2 text-muted">→</span>{{ after }}</span>
+      </dd>
+    </div>
+  </dl>
   <pre
     v-else
-    :key="view"
-    class="docs-event py-3.5 font-mono text-[12.5px]/[1.75]"
-    :aria-label="`Event after ${current?.label}`"
-  ><span
-    v-for="(line, at) in lines"
+    class="py-3.5 font-mono text-[12.5px]/[1.75]"
+    :aria-label="`Event after ${current.label}`"
+  ><DocsEventText
+    v-for="line in lines"
     :key="line.key"
+    :spans="line.spans"
     class="event-line"
-    :style="{ '--i': at }"
     :data-added="line.added || undefined"
-  ><span
-    v-for="(span, i) in line.spans"
-    :key="i"
-    :class="[eventToneClass[span.tone], span.bold ? 'font-medium' : '']"
-  >{{ span.text }}</span>{{ line.spans.length ? '' : ' ' }}</span></pre>
+  /></pre>
 </template>
 
 <style scoped>
-/* A long line wraps under its own value, as it would in a narrow terminal, so nothing scrolls sideways. */
-.event-line {
-  display: block;
-  padding: 0 1rem 0 calc(1rem + 5ch);
-  text-indent: -5ch;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  position: relative;
+.field-path:is(:hover, :focus-visible) {
+  color: var(--ui-text-highlighted);
 }
 
-/* Blue means added: the lines this step put on the event. */
-.event-line[data-added] {
-  background: color-mix(in srgb, var(--d-signal) 7%, transparent);
+.field-path[data-copied] {
+  color: var(--d-out-ok);
 }
 
-.event-line[data-added]::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 2px;
-  background: var(--d-signal);
-  transform-origin: top;
-}
-
-/* The event prints line by line the first time it scrolls into view, and again when the view changes. */
-[data-reveal='armed'] .event-line {
+.field-copy,
+.field-path:is(:hover, :focus-visible, [data-copied]) .d-stack > :first-child {
   opacity: 0;
 }
 
-[data-reveal='run'] .event-line {
-  animation: event-line-in 380ms var(--d-ease) both;
-  animation-delay: calc(min(var(--i), 14) * 24ms);
+.field-path:is(:hover, :focus-visible):not([data-copied]) .field-copy {
+  opacity: 1;
 }
 
-/* Each added line draws its piece of the bar once it has printed, so the bar grows down the event. */
-[data-reveal='run'] .event-line[data-added]::before {
-  animation: event-bar-in 260ms var(--d-ease) both;
-  animation-delay: calc(min(var(--i), 14) * 24ms + 240ms);
-}
-
-@keyframes event-bar-in {
-  from {
-    transform: scaleY(0);
+@media (prefers-reduced-motion: no-preference) {
+  .field-path, .field-path .d-stack > * {
+    transition: opacity 140ms ease, color 180ms ease;
   }
 }
 
-@keyframes event-line-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
+.event-line {
+  margin-inline: 1rem;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-reveal='run'] .event-line,
-  [data-reveal='run'] .event-line[data-added]::before {
-    animation: none;
-  }
+/* Blue means added: the lines this step put on the event. */
+.event-line[data-added]::before {
+  content: '';
+  position: absolute;
+  inset: 0 -1rem;
+  border-left: 2px solid var(--d-signal);
+  background: color-mix(in srgb, var(--d-signal) 7%, transparent);
+  pointer-events: none;
 }
 </style>

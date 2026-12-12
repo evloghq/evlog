@@ -1,69 +1,129 @@
 <script setup lang="ts">
-const fields = redactionFields
+import { redactionPreview } from '../../utils/redaction'
 
-const ROW_HEIGHT = 36
-const ROW = 300
+const original = ref(false)
+const paths = ref<string[]>([])
+const preview = computed(() => redactionPreview(paths.value))
 
-const scanned = ref(0)
+function toggle(key: string) {
+  original.value = false
+  const index = paths.value.indexOf(key)
+  if (index === -1) paths.value.push(key)
+  else paths.value.splice(index, 1)
+}
 
-const { root, finished, still, playing, duration, replay } = useFigure({
-  steps: fields.map((_, i) => ({ at: 300 + i * ROW, run: () => {
-    scanned.value = i + 1
-  } })),
-  reset: () => {
-    scanned.value = 0
-  },
-  settle: () => {
-    scanned.value = fields.length
-  },
-})
-
-const scanning = computed(() => scanned.value > 0 && scanned.value < fields.length)
+function reset() {
+  paths.value = []
+  original.value = false
+}
 </script>
 
 <template>
   <DocsFigure
-    ref="root"
-    caption="The event as a drain receives it in production. Values keep enough shape to debug; a key that names a secret loses its value entirely."
-    :finished
-    :still
-    :playing
-    :duration
-    @replay="replay"
+    class="@container"
+    data-section="redaction-stream"
+    caption="Select a field to replace its whole value. A path runs before the built-ins, so even the last four digits of the card disappear."
+    still
   >
-    <div class="relative overflow-x-auto overflow-y-hidden px-5 py-4 sm:px-6">
-      <span
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 top-4 h-px bg-(--d-signal) transition-[transform,opacity] ease-(--d-ease-move)"
-        :style="{
-          transform: `translateY(${scanned * ROW_HEIGHT}px)`,
-          opacity: scanning ? 1 : 0,
-          transitionDuration: `${ROW}ms, 240ms`,
-        }"
-      />
-
-      <dl class="min-w-[30rem] font-mono text-[12.5px]">
-        <div
-          v-for="(field, i) in fields"
-          :key="field.key"
-          class="grid grid-cols-[11rem_minmax(0,1fr)_5.5rem] items-center gap-4"
-          :style="{ height: `${ROW_HEIGHT}px` }"
-        >
-          <dt class="truncate text-dimmed">
-            {{ field.key }}
-          </dt>
-          <dd class="d-stack min-w-0">
-            <span class="d-xfade truncate text-default" :data-on="!(field.masked && scanned > i)">{{ field.raw }}</span>
-            <span v-if="field.masked" class="d-xfade truncate text-highlighted" :data-on="scanned > i">{{ field.masked }}</span>
-          </dd>
-          <dd
-            class="text-right font-sans text-[12.5px] transition-opacity duration-300"
-            :class="[scanned > i ? 'opacity-100' : 'opacity-0', field.rule ? 'text-(--d-signal-text)' : 'text-dimmed']"
-          >
-            {{ field.rule ?? 'unchanged' }}
-          </dd>
-        </div>
-      </dl>
+    <div class="flex h-11 items-center justify-between border-b border-(--d-line) pr-2 pl-4 text-[12.5px]">
+      <span class="font-medium text-default" aria-live="polite">{{ original ? 'Before redaction' : 'At the drain' }}</span>
+      <button
+        type="button"
+        class="inline-flex h-7 items-center gap-2 rounded-(--d-r-md) px-2 text-muted transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
+        @click="original = !original"
+      >
+        <UIcon :name="original ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-3.5" />
+        {{ original ? 'Show output' : 'Show originals' }}
+      </button>
     </div>
+    <div class="p-2" role="group" aria-label="Replace fields by path">
+      <button
+        v-for="field in preview.fields"
+        :key="field.key"
+        type="button"
+        class="field w-full rounded-(--d-r-md) px-2 text-left font-mono text-[12.5px] text-muted transition-colors enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted"
+        :aria-pressed="field.selected"
+        :disabled="field.rule === 'secrets'"
+        @click="toggle(field.key)"
+      >
+        <UIcon v-if="field.rule === 'secrets'" name="i-lucide-lock-keyhole" class="size-3.5 text-dimmed" />
+        <svg v-else class="size-3.5" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <rect
+            x="1"
+            y="1"
+            width="12"
+            height="12"
+            rx="3"
+            stroke="currentColor"
+          />
+          <path
+            d="m4 7 2 2 4-4"
+            stroke="white"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            pathLength="1"
+          />
+        </svg>
+        <span>{{ field.key }}</span>
+        <span class="value d-stack min-w-0 text-default">
+          <span class="invisible" aria-hidden="true">{{ field.raw }}</span>
+          <span :key="original ? field.raw : field.value" class="ink" :class="{ 'text-(--d-signal-text)': field.selected && !original }">{{ original ? field.raw : field.value }}</span>
+        </span>
+        <span class="rule text-right font-sans text-xs" :class="field.selected ? 'text-(--d-signal-text)' : 'text-dimmed'">{{ original ? '' : field.reason }}</span>
+      </button>
+    </div>
+    <DocsLiveOption :option="preview.option" :highlight="paths.at(-1)" :changed="paths.length > 0" @reset="reset" />
   </DocsFigure>
 </template>
+
+<style scoped>
+.field {
+  display: grid;
+  grid-template-columns: 14px 10rem minmax(0, 1fr) 5.5rem;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 36px;
+  line-height: 20px;
+}
+
+.field svg { color: var(--d-rail); }
+.field:hover svg { color: var(--ui-text-muted); }
+.field path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.field[aria-pressed='true'] svg { color: var(--d-signal); fill: currentColor; }
+.field[aria-pressed='true'] path { stroke-dashoffset: 0; fill: none; }
+.value { overflow-wrap: anywhere; }
+.ink { justify-self: start; }
+
+@container (width < 36rem) {
+  .field {
+    grid-template-columns: 14px 1fr auto;
+    column-gap: 8px;
+    font-size: 12px;
+    padding-block: 6px;
+  }
+
+  .rule { grid-area: 1 / 3; }
+  .value { grid-area: 2 / 2 / 3 / 4; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .field svg { transition: color 180ms, fill 180ms; }
+  .field path { transition: stroke-dashoffset 220ms var(--d-ease); }
+  .ink { position: relative; }
+  .ink::after {
+    content: '';
+    position: absolute;
+    inset: 2px -2px;
+    border-radius: 3px;
+    background: var(--d-signal-bright);
+    transform-origin: right;
+    animation: uncover 340ms var(--d-ease) both;
+  }
+}
+
+@keyframes uncover {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+</style>

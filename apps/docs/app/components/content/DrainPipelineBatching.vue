@@ -1,181 +1,172 @@
 <script setup lang="ts">
-interface Send {
-  batch: string
-  attempt: number
-  status: number
-  outcome: string
+import { pipelineDemo, pipelineDemoDefaults } from '../../utils/pipelineDemo'
+
+defineProps<{ compact?: boolean }>()
+
+const timelineName = useId()
+const outage = ref(pipelineDemoDefaults.outage)
+const capacity = ref(pipelineDemoDefaults.maxBufferSize)
+const steps = computed(() => pipelineDemo(outage.value, capacity.value))
+const { root, finished, still, playing, duration, replay, current, inspect } = useFigureSteps(steps.value.length)
+const step = computed(() => steps.value[current.value]!)
+
+watch([outage, capacity], () => inspect(current.value))
+
+const lanes = [
+  { key: 'waiting', label: 'Waiting', color: 'var(--d-signal-text)' },
+  { key: 'retrying', label: 'Retrying', color: 'var(--d-warn)' },
+  { key: 'delivered', label: 'Delivered', color: 'var(--d-out-ok)' },
+  { key: 'dropped', label: 'Dropped', color: 'var(--d-out-error)' },
+] as const
+
+const events = computed(() => steps.value.flatMap(item => item.arrivals).map((id) => {
+  const row = lanes.findIndex(lane => step.value[lane.key].includes(id))
+  const batch = step.value.batches.findIndex(ids => ids.includes(id))
+  return { id, row, color: lanes[row]?.color, delay: Math.max(0, batch) * 85 }
+}))
+
+function ids(events: number[]) {
+  return events.map(id => `#${id}`).join(', ')
 }
 
-const BUFFER = 8
-const BATCH = 4
-
-const sends: Send[] = [
-  { batch: '#1–4', attempt: 1, status: 200, outcome: 'Delivered' },
-  { batch: '#5–8', attempt: 1, status: 503, outcome: 'Retry in 1s' },
-  { batch: '#5–8', attempt: 2, status: 503, outcome: 'Retry in 2s' },
-  { batch: '#5–8', attempt: 3, status: 200, outcome: 'Delivered' },
-]
-
-const buffer = ref<number[]>([])
-const taking = ref(0)
-const dropping = ref(false)
-const dropped = ref<number[]>([])
-const sent = ref(0)
-const answered = ref(0)
-
-const delivered = computed(() => sends.slice(0, answered.value).filter(send => send.status === 200).length * BATCH)
-
-function arrive(id: number) {
-  return () => {
-    buffer.value = [...buffer.value, id]
-  }
+function outcome(item: typeof step.value, short = false) {
+  if (item.status) return item.status
+  if (item.overflow.length) return short ? 'Drop' : `Drop ${ids(item.overflow)}`
+  if (item.arrivals.length) return short ? 'Wait' : 'Waiting'
 }
 
-function seal() {
-  taking.value = BATCH
+function tone(item: typeof step.value) {
+  if (item.status === 200) return 'text-(--d-out-ok)'
+  if (item.status === 503) return 'text-(--d-warn)'
+  if (item.overflow.length) return 'text-(--d-out-error)'
 }
 
-function take() {
-  buffer.value = buffer.value.slice(BATCH)
-  taking.value = 0
-  sent.value++
-}
-
-function overflow(id: number) {
-  return [
-    { at: 0, run: () => {
-      dropping.value = true
-    } },
-    { at: 260, run: () => {
-      dropping.value = false
-      dropped.value = [...dropped.value, buffer.value[0]!]
-      buffer.value = [...buffer.value.slice(1), id]
-    } },
-  ]
-}
-
-function answer() {
-  answered.value++
-}
-
-const ARRIVE = 180
-
-const steps = [
-  ...[1, 2, 3, 4].map((id, i) => ({ at: 200 + i * ARRIVE, run: arrive(id) })),
-  { at: 960, run: seal },
-  { at: 1260, run: take },
-  { at: 1660, run: answer },
-  ...[5, 6, 7, 8].map((id, i) => ({ at: 1900 + i * ARRIVE, run: arrive(id) })),
-  { at: 2660, run: seal },
-  { at: 2960, run: take },
-  { at: 3360, run: answer },
-  ...[9, 10, 11, 12, 13, 14, 15, 16].map((id, i) => ({ at: 3100 + i * ARRIVE, run: arrive(id) })),
-  { at: 3900, run: () => {
-    sent.value++
-  } },
-  { at: 4300, run: answer },
-  ...overflow(17).map(step => ({ at: 4700 + step.at, run: step.run })),
-  ...overflow(18).map(step => ({ at: 5200 + step.at, run: step.run })),
-  { at: 5800, run: () => {
-    sent.value++
-  } },
-  { at: 6200, run: answer },
-]
-
-const { root, finished, still, playing, duration, replay } = useFigure({
-  steps,
-  reset: () => {
-    buffer.value = []
-    taking.value = 0
-    dropping.value = false
-    dropped.value = []
-    sent.value = 0
-    answered.value = 0
-  },
-  settle: () => {
-    buffer.value = [11, 12, 13, 14, 15, 16, 17, 18]
-    taking.value = 0
-    dropping.value = false
-    dropped.value = [9, 10]
-    sent.value = sends.length
-    answered.value = sends.length
-  },
-})
-
-function slotClass(i: number) {
-  if (i >= buffer.value.length) return 'text-transparent ring-(--d-line)'
-  if (i < taking.value) return 'bg-(--d-raised-strong) text-highlighted ring-(--d-signal)'
-  if (i === 0 && dropping.value) return 'bg-(--d-raised-strong) text-(--d-warn) ring-(--d-warn)'
-  return 'bg-(--d-raised-strong) text-default ring-(--d-line-strong)'
+function detail(item: typeof step.value) {
+  if (item.status === 503) return `503. The pipeline retries #3 and #4 in ${item.retry ? '1.5 s' : '750 ms'}.`
+  if (item.overflow.length) return `Buffer full. ${ids(item.arrivals)} replaces ${ids(item.overflow)}, the oldest waiting event.`
+  if (item.retrying.length) return `The retry uses no buffer slots. ${item.waiting.length} events wait.`
+  if (item.dropped.length) return `${item.delivered.length} of 8 delivered. Choose 4 slots to keep all 8.`
+  if (item.retry) return 'The third attempt succeeds. All 8 events arrive.'
+  if (item.waiting.length) return '#7 waits for #8 to complete the batch.'
+  return item.at === 0 ? 'The provider accepts the first batch.' : 'Each batch succeeds on its first attempt.'
 }
 </script>
 
 <template>
   <DocsFigure
     ref="root"
-    caption="Batches of 4, a buffer of 8. The second batch fails twice and is retried with backoff. Events keep arriving meanwhile, and once the buffer is full the oldest are dropped to make room."
+    class="@container"
+    data-section="drain-pipeline-batching"
+    :caption="compact
+      ? 'The provider returns 503 twice for #3 and #4. Once the retry succeeds, the pipeline sends the four waiting events.'
+      : 'Select a time to pause. To test overflow, choose 2 slots under Outage. Switch to Healthy to compare.'"
     :finished
     :still
     :playing
     :duration
     @replay="replay"
   >
-    <div class="px-5 pt-4 pb-4 sm:px-6">
-      <p class="mb-3 flex items-baseline gap-4 text-[13px] text-dimmed">
-        Buffer
-        <span class="ml-auto tabular-nums">{{ buffer.length }} of {{ BUFFER }}</span>
-      </p>
-
-      <ol class="grid grid-cols-8 gap-1.5 font-mono text-[12px] tabular-nums">
-        <li
-          v-for="(_, i) in BUFFER"
-          :key="i"
-          class="grid h-8 place-items-center rounded-(--d-r-sm) ring-1 transition-[background-color,color,box-shadow] duration-200 ring-inset"
-          :class="slotClass(i)"
+    <div v-if="!compact" class="flex h-12 items-center justify-between border-b border-(--d-line) px-2 text-[12.5px] text-muted">
+      <div role="group" aria-label="Log provider" class="relative grid grid-cols-2 items-center">
+        <span class="absolute h-7 w-1/2 rounded-(--d-r-md) bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': outage }" />
+        <button
+          v-for="(label, i) in ['Healthy', 'Outage']"
+          :key="label"
+          type="button"
+          class="relative h-8 rounded-(--d-r-md) px-2 hover:text-default aria-pressed:text-highlighted motion-safe:transition-colors"
+          :aria-pressed="outage === Boolean(i)"
+          @click="outage = Boolean(i)"
         >
-          {{ buffer[i] ? `#${buffer[i]}` : '·' }}
-        </li>
-      </ol>
-
-      <div class="d-stack mt-3 text-[13px]/5">
-        <span class="d-xfade truncate text-dimmed" :data-on="dropped.length === 0">A full buffer drops its oldest event</span>
-        <span class="d-xfade truncate text-(--d-warn)" :data-on="dropped.length > 0">Buffer full, dropped {{ dropped.map(id => `#${id}`).join(', ') }}</span>
+          {{ label }}
+        </button>
+      </div>
+      <div role="group" aria-label="maxBufferSize" class="flex items-center font-mono text-xs">
+        <span class="mr-2 @max-[21rem]:hidden">maxBufferSize</span>
+        <span class="mr-1 font-sans @min-[21rem]:hidden">Buffer</span>
+        <button
+          v-for="size in [2, 3, 4]"
+          :key="size"
+          type="button"
+          class="size-7 rounded-(--d-r-md) hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted motion-safe:transition-colors"
+          :aria-pressed="capacity === size"
+          @click="capacity = size"
+        >
+          {{ size }}
+        </button>
       </div>
     </div>
 
-    <div class="border-t border-(--d-line) px-5 pt-4 pb-2 sm:px-6">
-      <p class="mb-1.5 text-[13px] text-dimmed">
-        Sent to the drain
-      </p>
-
-      <div class="overflow-x-auto overflow-y-hidden">
-        <ul class="min-w-[18rem]">
-          <li
-            v-for="(send, i) in sends"
-            :key="i"
-            class="d-step grid h-8 grid-cols-[3.5rem_4.5rem_2rem_minmax(0,1fr)] items-center gap-3 border-b border-(--d-line) last:border-b-0"
-            :data-on="sent > i"
+    <div class="grid text-[12.5px]" :class="{ '@min-[35rem]:grid-cols-[minmax(15.5rem,2fr)_3fr]': !compact }">
+      <div v-if="!compact" class="border-r border-(--d-line) px-4 py-3 @max-[35rem]:hidden">
+        <DocsFigureSteps v-slot="{ item }" :items="steps" :current aria-label="Pipeline timeline" @select="inspect">
+          <span class="w-[5ch] text-right font-mono text-xs text-dimmed">{{ item.at / 1000 }}s</span>
+          <span>{{ item.retry ? 'Retry ' : '' }}{{ ids(item.batches[0] ?? item.arrivals) || 'No retry' }}</span>
+          <span class="ml-auto font-mono text-xs" :class="tone(item)">{{ outcome(item) }}</span>
+        </DocsFigureSteps>
+      </div>
+      <div v-if="!compact" role="radiogroup" aria-label="Pipeline timeline" class="grid grid-cols-7 border-b border-(--d-line) p-1 @min-[35rem]:hidden">
+        <label
+          v-for="(item, i) in steps"
+          :key="item.at"
+          class="grid h-9 cursor-pointer content-center rounded-(--d-r-md) text-center font-mono text-[11px]/4 text-muted hover:text-highlighted has-checked:bg-(--d-raised-strong) has-checked:text-highlighted has-focus-visible:outline-2 has-focus-visible:outline-(--d-signal-text) motion-safe:transition-colors"
+        >
+          <input
+            type="radio"
+            class="sr-only"
+            :name="timelineName"
+            :value="i"
+            :checked="current === i"
+            @click="inspect(i)"
           >
-            <span class="font-mono text-[12px] text-default">{{ send.batch }}</span>
-            <span class="text-[13px] text-dimmed">Attempt {{ send.attempt }}</span>
-            <span
-              class="d-step font-mono text-[12px] tabular-nums"
-              :class="send.status === 200 ? 'text-(--d-out-ok)' : 'text-(--d-out-error)'"
-              :data-on="answered > i"
-            >{{ send.status }}</span>
-            <span
-              class="d-step truncate text-[13px]"
-              :class="send.status === 200 ? 'text-highlighted' : 'text-dimmed'"
-              :data-on="answered > i"
-            >{{ send.outcome }}</span>
-          </li>
-        </ul>
+          {{ item.at / 1000 }}s
+          <span class="h-3 text-[10px]/3" :class="tone(item)">{{ outcome(item, true) }}</span>
+        </label>
+      </div>
+
+      <div class="grid content-center gap-2 px-3 py-2 @min-[35rem]:px-4 @min-[35rem]:py-3" :aria-live="playing ? 'off' : 'polite'" aria-atomic="true">
+        <div class="relative">
+          <div v-for="lane in lanes" :key="lane.key" class="flex h-8 items-center text-muted @min-[35rem]:h-9" :class="{ hidden: compact && lane.key === 'dropped' }">
+            <span class="w-[4.25rem]">{{ lane.label }}</span>
+            <span class="w-8 font-mono text-xs tabular-nums" :style="{ color: step[lane.key].length ? lane.color : undefined }">
+              {{ step[lane.key].length }}{{ lane.key === 'waiting' ? `/${capacity}` : '' }}
+            </span>
+            <span class="sr-only">{{ ids(step[lane.key]) }}</span>
+            <div class="grid flex-1 grid-cols-8 place-items-center" aria-hidden="true">
+              <span v-for="event in events" :key="event.id" class="size-0.5 rounded-full bg-(--d-rail)" />
+            </div>
+          </div>
+          <div class="absolute inset-y-0 right-0 left-[6.25rem] grid grid-cols-8 overflow-hidden" aria-hidden="true">
+            <div
+              v-for="event in events"
+              :key="event.id"
+              class="event grid h-8 place-items-center @min-[35rem]:h-9"
+              :class="{ 'opacity-0': event.row < 0 }"
+              :style="{ color: event.color, transform: `translateY(${event.row * 100}%)`, '--delay': `${event.delay}ms` }"
+            >
+              <span class="grid h-6 w-[90%] max-w-8 place-items-center rounded-(--d-r-sm) font-mono text-[11.5px]">#{{ event.id }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="d-stack min-h-10 text-[13px]/5 text-pretty text-muted">
+          <p v-for="(item, i) in steps" :key="item.at" class="d-xfade" :data-on="current === i" :aria-hidden="current !== i">
+            {{ detail(item) }}
+          </p>
+        </div>
       </div>
     </div>
-
-    <p class="flex flex-wrap gap-x-6 gap-y-1 border-t border-(--d-line) px-5 pt-3.5 pb-4 text-[13px] text-dimmed tabular-nums sm:px-6">
-      <span><span class="text-highlighted">{{ delivered }}</span> delivered</span>
-      <span><span :class="dropped.length ? 'text-(--d-warn)' : 'text-default'">{{ dropped.length }}</span> dropped</span>
-    </p>
   </DocsFigure>
 </template>
+
+<style scoped>
+.event span {
+  background: color-mix(in srgb, currentColor 10%, var(--d-raised));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 24%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .event {
+    transition: transform 340ms var(--d-ease), color 220ms, opacity 180ms;
+    transition-delay: var(--delay);
+  }
+}
+</style>

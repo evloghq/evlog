@@ -4,6 +4,7 @@ import type { TocLink } from '~/composables/useDocsPage'
 import { TOC_NOTCH, tocRail, tocRows, type TocBox, type TocSpan } from '~/utils/toc'
 
 const props = defineProps<{ links: TocLink[] }>()
+const emit = defineEmits<{ navigate: [target: HTMLElement] }>()
 
 const reading = useDocsReading()
 const index = computed(() => props.links.findIndex(link => link.id === reading.value))
@@ -96,14 +97,12 @@ const indicator = computed(() => {
 })
 
 function go(event: MouseEvent, id: string) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   const target = document.getElementById(id)
   if (!target) return
   event.preventDefault()
-  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  readTo(id)
-  target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
-  history.replaceState(history.state, '', `#${id}`)
-  markArrived(id)
+  jumpToSection(target)
+  emit('navigate', target)
 }
 </script>
 

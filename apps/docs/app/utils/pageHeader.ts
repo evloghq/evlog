@@ -30,9 +30,48 @@ export function pathSegments(path: string, pages: Set<string>) {
   })
 }
 
-/** A duration as evlog prints it at the end of an event's first line. */
+/** Keep short phases distinct from a browser reporting no elapsed time. */
 export function formatTook(ms: number) {
+  if (ms > 0 && ms < 1) return '<1ms'
   return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(2)}s`
+}
+
+export interface TimingPhase {
+  label: 'Before request' | 'Wait for first byte' | 'Receive HTML' | 'Load document' | 'Resolve route' | 'Render page' | 'Change page'
+  start: number
+  end: number
+}
+
+export function timingRows(phases: TimingPhase[], ms: number) {
+  // Reserve one mark per non-empty phase, even when it falls between two ticks of the ruler.
+  let remaining = phases.filter(phase => phase.end > phase.start).length
+  let used = 0
+  return phases.map(({ label, start, end }) => {
+    const width = ms ? (end - start) / ms * 100 : 0
+    let share = ms ? `${Math.round(width)}%` : undefined
+    if (width > 0 && width < 1) share = '<1%'
+    if (width > 99 && width < 100) share = '>99%'
+    let ticks = 0
+    if (width) {
+      remaining--
+      const boundary = Math.min(Math.round(end / ms * 64), 64 - remaining)
+      ticks = Math.max(1, boundary - used)
+      used += ticks
+    }
+    return { label, share, ticks, duration: formatTook(end - start) }
+  })
+}
+
+/** Browser timestamps are relative to navigation start. A missing first byte rules out a breakdown. */
+export function documentPhases({ requestStart, responseStart, responseEnd }: Pick<PerformanceNavigationTiming, 'requestStart' | 'responseStart' | 'responseEnd'>): TimingPhase[] {
+  if (!responseStart || responseStart < requestStart || responseStart > responseEnd) {
+    return [{ label: 'Load document', start: 0, end: responseEnd }]
+  }
+  return [
+    { label: 'Before request', start: 0, end: requestStart },
+    { label: 'Wait for first byte', start: requestStart, end: responseStart },
+    { label: 'Receive HTML', start: responseStart, end: responseEnd },
+  ]
 }
 
 /**
@@ -40,16 +79,26 @@ export function formatTook(ms: number) {
  * path, so the page being left can still finish after the next one was asked for.
  */
 export function createRequestClock() {
-  let pending: { path: string, at: number } | undefined
+  let pending: { path: string, at: number, resolved?: number } | undefined
   return {
     start(path: string, now: number) {
       pending = { path, at: now }
     },
+    resolve(path: string, now: number) {
+      if (pending?.path === path) pending.resolved = now - pending.at
+    },
     finish(path: string, now: number) {
       if (pending?.path !== path) return undefined
+      const { resolved } = pending
       const ms = now - pending.at
       pending = undefined
-      return { path, ms }
+      const phases: TimingPhase[] = resolved === undefined
+        ? [{ label: 'Change page', start: 0, end: ms }]
+        : [
+          { label: 'Resolve route', start: 0, end: resolved },
+          { label: 'Render page', start: resolved, end: ms },
+        ]
+      return { path, ms, phases }
     },
     get navigating() {
       return Boolean(pending)
@@ -57,7 +106,7 @@ export function createRequestClock() {
   }
 }
 
-/** How long the header's rule takes to draw: the request's own duration, kept watchable. */
+/** Keep the output replay visible for short requests and bounded for long ones. */
 export function drawTime(ms: number) {
   return Math.min(Math.max(Math.round(ms), 160), 600)
 }

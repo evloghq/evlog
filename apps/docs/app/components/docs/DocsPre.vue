@@ -38,34 +38,37 @@ const commands = computed(() => {
 })
 
 const base = useTemplateRef('base')
-const source = () => props.code ?? base.value?.textContent ?? ''
-
-const header = computed(() => !grouped && !props.hideHeader && (Boolean(props.filename) || Boolean(commands.value)))
+const source = () => commands.value
+  ? base.value!.innerText
+  : props.code ?? base.value?.textContent ?? ''
 </script>
 
 <template>
   <div
-    class="group/pre relative"
+    class="relative"
     :class="grouped ? '' : 'd-block my-7 overflow-hidden rounded-(--d-r-lg) bg-(--d-raised)'"
   >
-    <div v-if="header" class="flex h-10 items-center justify-between gap-3 border-b border-(--d-line) pr-1.5" :class="commands ? 'pl-1.5' : 'pl-4'">
+    <div v-if="!grouped && !props.hideHeader" class="flex h-10 items-center justify-between gap-2 border-b border-(--d-line) pr-1.5" :class="commands ? 'pl-1.5' : 'pl-4'">
       <DocsPmSwitch v-if="commands" />
-      <DocsFilename v-else :name="props.filename!" class="min-w-0 truncate font-mono text-[12.5px] text-muted" />
-      <DocsCopyButton :source />
+      <DocsFilename v-else-if="props.filename" :name="props.filename" class="min-w-0 truncate font-mono text-[12.5px] text-muted" />
+      <span v-else class="font-mono text-[12.5px] text-dimmed">{{ props.language }}</span>
+      <DocsCodeActions :key="commands && pm" :target="base" :source />
     </div>
 
     <pre
       ref="base"
-      class="d-scroll-x px-4 py-4 font-mono text-[13px]/[1.75] text-default [&_.line]:block [&_.line.highlight]:-mx-4 [&_.line.highlight]:bg-(--d-raised-strong) [&_.line.highlight]:px-4"
+      class="d-code d-scroll-x px-4 py-4 font-mono text-[13px]/[1.75] text-default [&_.line]:block [&_.line.highlight]:-mx-4 [&_.line.highlight]:bg-(--d-raised-strong) [&_.line.highlight]:px-4"
       :class="props.class"
       v-bind="$attrs"
     ><code v-if="commands"><span v-for="(line, i) in commands" :key="i" class="line"><span style="color: #c472fb; --shiki-dark: #c472fb">{{ line.bin }}</span> <template v-if="line.verb"><span style="color: #ff518d; --shiki-dark: #ff518d">{{ line.verb }}</span> </template>{{ line.rest }}</span></code><slot v-else /></pre>
-
-    <div
-      v-if="!header && !grouped"
-      class="absolute top-2 right-2 rounded-(--d-r-md) bg-(--d-raised) opacity-0 transition-opacity duration-150 group-hover/pre:opacity-100 focus-within:opacity-100 has-[[data-copied='true']]:opacity-100"
-    >
-      <DocsCopyButton :source />
-    </div>
   </div>
 </template>
+
+<style scoped>
+/* Keep source newlines and indent only soft breaks, including in fences without .line spans. */
+:global(.d-block:has(.d-wrap[aria-pressed='true']) .d-code) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-indent: 3ch hanging each-line;
+}
+</style>

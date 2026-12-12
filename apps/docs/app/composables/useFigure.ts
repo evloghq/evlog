@@ -23,10 +23,11 @@ export function useFigure(opts: UseFigureOptions) {
 
   const steps = opts.steps.map(step => ({ ...step, at: Math.round(step.at * FIGURE_PACE) })).sort((a, b) => a.at - b.at)
   const end = (steps.at(-1)?.at ?? 0) + 400
-  steps.push({ at: end, run: () => {
+  function finish() {
     finished.value = true
     playing.value = false
-  } })
+  }
+  steps.push({ at: end, run: finish })
 
   const sequence = useTimedSequence({
     events: steps,
@@ -60,10 +61,42 @@ export function useFigure(opts: UseFigureOptions) {
 
   onBeforeUnmount(() => observer?.disconnect())
 
+  function stop() {
+    observer?.disconnect()
+    sequence.stop()
+    finish()
+  }
+
   function replay() {
     playing.value = true
     sequence.restart()
   }
 
-  return { root, finished, still, playing, duration: end, replay }
+  return { root, finished, still, playing, duration: end, replay, stop }
+}
+
+/** A reader can take over the timeline at any step and hold it there until replay. */
+export function useFigureSteps(count: number) {
+  const current = ref(0)
+  const figure = useFigure({
+    steps: Array.from({ length: count }, (_, index) => ({
+      at: index * 720,
+      run: () => {
+        current.value = index
+      },
+    })),
+    reset: () => {
+      current.value = 0
+    },
+    settle: () => {
+      current.value = count - 1
+    },
+  })
+
+  function inspect(index: number) {
+    figure.stop()
+    current.value = index
+  }
+
+  return { ...figure, current, inspect }
 }

@@ -7,8 +7,9 @@ const { current } = useDocsVersions()
 // The app's own logo leads to the site's landing; a mounted version's, to that version's first page.
 const home = computed(() => content.value.routeBase ? prefixLink(current.value?.home ?? '/', content.value.routeBase) : '/')
 const menuOpen = ref(false)
+const { open: searching } = useContentSearch()
 
-watch(() => route.path, () => {
+watch([() => route.path, searching], () => {
   menuOpen.value = false
 })
 
@@ -27,24 +28,30 @@ function dismiss() {
 <template>
   <div class="docs-shell min-h-svh bg-default text-default" :data-covered="covering || undefined" @keydown.esc="dismiss">
     <header
-      class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-(--d-line) px-5 lg:hidden"
+      class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-(--d-line) pr-2.5 pl-5 max-[359px]:pl-3 lg:hidden"
       :class="covering ? 'bg-default' : 'bg-default/85 backdrop-blur-md'"
     >
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 max-[359px]:gap-1.5">
         <NuxtLink :to="home" aria-label="evlog home" class="rounded-(--d-r-sm)">
           <DocsLogo />
         </NuxtLink>
         <DocsVersionSelect align="start" />
       </div>
+      <div id="docs-mobile-actions" class="d-xfade ml-auto flex items-center" :data-on="!covering" :inert="covering">
+        <DocsSearchButton compact />
+      </div>
       <button
         ref="toggle"
         type="button"
-        class="rounded-(--d-r-md) px-2.5 py-1 text-[14px] text-muted transition-[color,background-color,transform] duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted active:scale-[0.97]"
+        class="d-stack h-9 w-14 place-items-center rounded-(--d-r-md) text-[14px] text-muted transition-[color,background-color,transform] duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted motion-safe:active:scale-[0.97]"
         :aria-expanded="menuOpen"
+        :aria-label="menuOpen ? 'Close' : 'Menu'"
         aria-controls="docs-menu"
         @click="menuOpen = !menuOpen"
       >
-        {{ menuOpen ? 'Close' : 'Menu' }}
+        <Transition name="d-swap">
+          <span :key="String(menuOpen)">{{ menuOpen ? 'Close' : 'Menu' }}</span>
+        </Transition>
       </button>
       <span aria-hidden="true" class="docs-progress" />
     </header>
@@ -90,6 +97,7 @@ function dismiss() {
   }
 
   .docs-menu[data-open='false'] {
+    pointer-events: none;
     visibility: hidden;
     opacity: 0;
     transform: translateY(-6px);
@@ -106,6 +114,7 @@ function dismiss() {
 
 @media (prefers-reduced-motion: reduce) {
   .docs-menu {
+    transition: none;
     transform: none !important;
   }
 }

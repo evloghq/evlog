@@ -14,15 +14,18 @@ export default defineNuxtPlugin((nuxtApp) => {
     navigated.value = true
   })
 
+  router.afterEach((to, from, failure) => {
+    if (!failure && to.path !== from.path) clock.resolve(to.path, performance.now())
+  })
+
   nuxtApp.hook('page:finish', () => {
     const { path } = router.currentRoute.value
     const timed = clock.finish(path, performance.now())
     if (timed) {
-      request.value = { ...timed, status: 200 }
+      request.value = timed
     } else if (documentPage && !clock.navigating) {
       const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
-      // Safari does not report the status. This page rendered, so the document was served.
-      if (entry) request.value = { path, status: entry.responseStatus || 200, ms: entry.responseEnd }
+      if (entry) request.value = { path, status: entry.responseStatus, ms: entry.responseEnd, phases: documentPhases(entry) }
     }
     documentPage = false
   })

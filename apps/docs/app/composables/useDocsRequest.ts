@@ -1,7 +1,10 @@
+import type { TimingPhase } from '~/utils/pageHeader'
+
 export interface DocsRequest {
   path: string
-  status: number
+  status?: number
   ms: number
+  phases: TimingPhase[]
 }
 
 /** The request that brought the reader to the current page, as the page header prints it. */

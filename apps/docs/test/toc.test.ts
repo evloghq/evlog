@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { TOC_NOTCH, TOC_NOTCH_HEIGHT, tocRail, tocRows } from '../app/utils/toc'
+import { matchingSections, TOC_NOTCH, TOC_NOTCH_HEIGHT, tocRail, tocRows } from '../app/utils/toc'
+
+describe('search within a page', () => {
+  const headings = [
+    { id: 'head-sampling', text: 'Head sampling', depth: 2 },
+    { id: 'tail-sampling', text: 'Tail sampling', depth: 2 },
+    { id: 'tail-sampling-1', text: 'Tail sampling', depth: 3 },
+  ]
+
+  it('keeps section numbers and distinct anchors when filtering by title or pasted fragment', () => {
+    expect(matchingSections(headings, '#')).toHaveLength(3)
+    expect(matchingSections(headings, '# SAMp  tail').map(link => link.position)).toEqual([2, 3])
+    expect(matchingSections(headings, '#tail-sampling-1')).toEqual([{ ...headings[2], position: 3 }])
+    expect(matchingSections(headings, '#other')).toEqual([])
+  })
+})
 
 describe('tocRows', () => {
   it('places top-level headings on the outer rail and nested headings one notch in', () => {
