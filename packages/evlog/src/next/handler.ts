@@ -144,6 +144,7 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
   const routeService = getServiceForPath(path, baseOptions.routes)
 
   if (!shouldLog(path, baseOptions.include, baseOptions.exclude)) {
+    const pendingAudits: Array<Promise<void>> = []
     const audit = ((input: AuditInput) => {
       const auditLogger = createLogger({
         requestId,
@@ -157,7 +158,11 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
         const delivery = runEnrichAndDrain(event, middlewareOptions, undefined).catch((err) => {
           console.error('[evlog] audit drain failed:', err)
         })
-        waitUntil?.(delivery)
+        if (waitUntil) {
+          waitUntil(delivery)
+        } else {
+          pendingAudits.push(delivery)
+        }
       }
     }) as AuditMethod
     audit.deny = (reason, input) => audit({ ...input, outcome: 'denied', reason })
@@ -172,7 +177,13 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
         }) as typeof noopLogger.fork,
       }
       : { ...noopLogger, audit }
-    return await evlogStorage.run(filteredLogger, () => handler(...args)) as Awaited<TReturn>
+    try {
+      return await evlogStorage.run(filteredLogger, () => handler(...args)) as Awaited<TReturn>
+    } finally {
+      if (pendingAudits.length > 0) {
+        await Promise.all(pendingAudits)
+      }
+    }
   }
 
   const drainWindow: DrainWindow = { started: false }

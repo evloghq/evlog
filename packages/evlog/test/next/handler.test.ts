@@ -777,7 +777,18 @@ describe('withEvlog', () => {
     await excludedHandler()
     expect(drainMock).not.toHaveBeenCalled()
 
-    const auditedHandler = withEvlog(() => {
+    let drainSettled = false
+    const asyncDrain = vi.fn(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10))
+      drainSettled = true
+    })
+    const withAsyncEvlog = createWithEvlog({
+      pretty: false,
+      drain: asyncDrain,
+      exclude: ['/'],
+    })
+
+    const auditedHandler = withAsyncEvlog(() => {
       useLogger().audit({
         action: 'token.create',
         actor: { type: 'api', id: 'tok_12' },
@@ -786,8 +797,9 @@ describe('withEvlog', () => {
       return new Response('ok')
     })
     await auditedHandler()
-    await vi.waitFor(() => expect(drainMock).toHaveBeenCalledTimes(1))
-    expect(drainMock.mock.calls[0]?.[0].event).toMatchObject({
+    expect(drainSettled).toBe(true)
+    expect(asyncDrain).toHaveBeenCalledTimes(1)
+    expect(asyncDrain.mock.calls[0]?.[0].event).toMatchObject({
       audit: { action: 'token.create', outcome: 'success' },
     })
   })

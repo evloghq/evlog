@@ -1185,7 +1185,7 @@ export const POST = withEvlog(async (request: Request) => {
 })
 ```
 
-`log.fork()` scopes a forked request logger in `AsyncLocalStorage` for the callback, sets `operation` and `_parentRequestId` for correlation, and never rejects. On `evlog/effect` and `evlog/workers` (no ALS), use nested `withLogger` or `createRequestLogger({ operation, waitUntil: ctx.waitUntil.bind(ctx) })` (setting `_parentRequestId`, recording errors with `log.error()`, and calling `log.emit()` in `finally`) with `ctx.waitUntil()`. On Workers, that standalone logger emits through the global drain, so set the drain in `initWorkersLogger({ drain })`; a drain passed only to `withEvlog(handler, { drain })` does not receive it.
+`log.fork()` scopes a forked request logger in `AsyncLocalStorage` for the callback, sets `operation` and `_parentRequestId` for correlation, and never rejects. On `evlog/effect` and `evlog/workers` (no ALS), use nested `withLogger` or `createRequestLogger({ operation, waitUntil: ctx.waitUntil.bind(ctx) })` (setting `_parentRequestId`, recording errors with `log.error(error)`, and calling `log.emit()` in `finally`) with `ctx.waitUntil()`. On Workers, that standalone logger emits through the global drain, so set the drain in `initWorkersLogger({ drain })`; a drain passed only to `withEvlog(handler, { drain })` does not receive it.
 
 ---
 
