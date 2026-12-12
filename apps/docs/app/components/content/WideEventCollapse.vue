@@ -22,7 +22,7 @@ const lines: Line[] = [
 ]
 
 const fields = lines.filter(line => line.key)
-const { root, finished, still, playing, duration, replay, current, inspect } = useFigureSteps(lines.length)
+const { root, finished, still, playing, paused, duration, replay, togglePlay, current, inspect, stepBy } = useFigureSteps(lines.length)
 const emitted = computed(() => current.value === lines.length - 1)
 </script>
 
@@ -30,12 +30,19 @@ const emitted = computed(() => current.value === lines.length - 1)
   <DocsFigure
     ref="root"
     data-section="wide-event-collapse"
-    caption="Select a line to see which fields the request has collected so far. Only the last step writes the event."
+    caption="Select a line or step through the timeline to see which fields the request has collected so far. Only the last step writes the event."
     :finished
     :still
     :playing
+    :paused
+    :step="current"
+    :total-steps="lines.length"
+    :progress="playing ? undefined : current / (lines.length - 1)"
     :duration
     @replay="replay"
+    @toggle="togglePlay"
+    @prev="stepBy(-1)"
+    @next="stepBy(1)"
   >
     <div class="grid min-w-0 grid-cols-1 sm:grid-cols-2">
       <div class="@container border-b border-(--d-line) p-4 sm:border-r sm:border-b-0">

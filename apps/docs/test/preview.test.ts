@@ -53,12 +53,16 @@ describe('localPagePath', () => {
 })
 
 describe('extractPreview', () => {
-  it('extracts title, description, and navigable section anchors', () => {
+  it('extracts title, description, excerpt, reading time, and navigable section anchors', () => {
     const preview = extractPreview({
       data: {
         title: 'Sampling',
         description: 'Keep every error and sample the rest.',
       },
+      nodes: [
+        ['p', {}, 'Head sampling draws against a fixed rate per level before building the event.'],
+        ['pre', {}, 'const ignored = true'],
+      ],
       meta: {
         toc: {
           links: [
@@ -74,6 +78,8 @@ describe('extractPreview', () => {
     expect(preview).toEqual({
       title: 'Sampling',
       description: 'Keep every error and sample the rest.',
+      excerpt: 'Head sampling draws against a fixed rate per level before building the event.',
+      readingMinutes: 1,
       sections: [
         { id: 'head-sampling', text: 'Head sampling' },
         { id: 'tail-sampling', text: 'Tail sampling' },

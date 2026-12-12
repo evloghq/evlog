@@ -58,11 +58,11 @@ function afterClose(event: Event) {
         type="button"
         aria-label="On this page"
         title="On this page"
-        class="flex size-9 items-center justify-center gap-1.5 rounded-(--d-r-md) text-muted transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted data-[state=open]:bg-(--d-raised-strong) data-[state=open]:text-highlighted lg:h-7 lg:w-auto lg:px-2"
+        class="flex h-9 max-w-[11rem] items-center justify-center gap-1.5 rounded-(--d-r-md) px-2 text-muted transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted data-[state=open]:bg-(--d-raised-strong) data-[state=open]:text-highlighted lg:h-7 lg:max-w-[14rem] lg:px-2"
       >
         <svg
           viewBox="0 0 18 18"
-          class="size-[18px] lg:size-4"
+          class="size-[17px] shrink-0 lg:size-4"
           fill="none"
           stroke="currentColor"
           stroke-linecap="round"
@@ -77,7 +77,10 @@ function afterClose(event: Event) {
             :style="{ transform: `translateY(${Math.max(0, index) * 12 / Math.max(1, links.length - 1)}px)`, opacity: index < 0 ? 0 : 1 }"
           />
         </svg>
-        <span class="hidden lg:inline">On this page</span>
+        <span v-if="index >= 0" class="truncate text-[12px] text-default sm:max-w-[9rem] lg:hidden">{{ links[index]?.text }}</span>
+        <span v-if="index >= 0" class="shrink-0 font-mono text-[11px] text-dimmed tabular-nums lg:hidden">{{ index + 1 }}/{{ links.length }}</span>
+        <span class="hidden truncate lg:inline">{{ index >= 0 ? links[index]?.text : 'On this page' }}</span>
+        <span v-if="index >= 0" class="hidden shrink-0 font-mono text-[11px] text-dimmed tabular-nums lg:inline">{{ index + 1 }}/{{ links.length }}</span>
       </button>
 
       <template #content>

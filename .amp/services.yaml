@@ -1,0 +1,14 @@
+services:
+  docs:
+    command: HOST=0.0.0.0 PORT="$PORT" NUXT_DOCS_GITHUB_BRANCH=v3 node apps/docs/.output/server/index.mjs
+    port: 3100
+    health: /start/quick-start
+    portal:
+      url: /start/quick-start
+      title: Docs preview
+      description: Production build of evlog v3 docs (apps/docs). Rebuild with pnpm --filter evlog-docs build and restart with amp orb service restart docs.
+    portals:
+      - url: /events/lifecycle
+        title: Lifecycle figure
+      - url: /drains
+        title: Drain timeline

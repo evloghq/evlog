@@ -14,6 +14,39 @@ const nav = useTemplateRef<HTMLElement>('nav')
 // The router confirms a destination before Nuxt waits for its article to render.
 const active = computed(() => router.currentRoute.value.path)
 
+const history = useReadingHistory()
+const recent = computed(() => history.entries.value.filter(entry => entry.path !== active.value).slice(0, 4))
+
+// Gliding active selection pill: tracks the active link's vertical geometry inside `<nav>`
+// without moving any text or delaying route changes.
+const selection = reactive({ top: 0, left: 0, width: 0, height: 0, visible: false, travels: false })
+
+function measureSelection() {
+  const root = nav.value
+  const current = root?.querySelector<HTMLElement>('a[aria-current="page"]')
+  if (!root || !current) {
+    selection.visible = false
+    return
+  }
+  const frame = root.getBoundingClientRect()
+  const box = current.getBoundingClientRect()
+  if (!box.height) {
+    selection.visible = false
+    return
+  }
+  selection.top = Math.round((box.top - frame.top) * 2) / 2
+  selection.left = Math.round((box.left - frame.left) * 2) / 2
+  selection.width = Math.round(box.width * 2) / 2
+  selection.height = Math.round(box.height * 2) / 2
+  const firstShow = !selection.visible
+  selection.visible = true
+  if (firstShow && !selection.travels) {
+    requestAnimationFrame(() => {
+      selection.travels = true
+    })
+  }
+}
+
 function isCurrent(item: SidebarItem) {
   return active.value === item.path
 }
@@ -100,29 +133,51 @@ function reveal() {
 watch(active, () => {
   const frame = requestAnimationFrame(() => {
     drawPath()
+    measureSelection()
     reveal()
   })
   onWatcherCleanup(() => cancelAnimationFrame(frame))
 })
 
-useResizeObserver(nav, drawPath)
-onMounted(reveal)
+useResizeObserver(nav, () => {
+  drawPath()
+  measureSelection()
+})
+onMounted(() => {
+  history.load()
+  drawPath()
+  measureSelection()
+  reveal()
+})
 </script>
 
 <template>
   <nav
     ref="nav"
     aria-label="Documentation"
-    class="flex flex-col gap-6 text-[14px]/5"
+    class="relative flex flex-col gap-6 text-[14px]/5"
     @click="onClick"
     @pointermove="prefetch"
     @pointerleave="hovered = null; openings.hover()"
     @focusin="prefetch"
   >
+    <!-- Gliding active pill: slides softly between rows while surrounding text stays stationary. -->
+    <span
+      v-if="selection.visible"
+      aria-hidden="true"
+      class="d-sidebar-pill pointer-events-none absolute top-0 left-0 rounded-(--d-r-md) bg-(--d-raised-strong)"
+      :class="{ 'd-sidebar-pill-glide': selection.travels }"
+      :style="{
+        transform: `translate3d(${selection.left}px, ${selection.top}px, 0)`,
+        width: `${selection.width}px`,
+        height: `${selection.height}px`,
+      }"
+    />
+
     <div
       v-for="(block, index) in rows"
       :key="block.label ?? index"
-      v-memo="[block.source, block.current, block.steps && path]"
+      v-memo="[block.source, block.current, block.steps && path, selection.visible]"
       :class="block.steps ? 'relative' : ''"
     >
       <svg v-if="block.steps && path" class="d-trail" aria-hidden="true">
@@ -146,31 +201,59 @@ onMounted(reveal)
           <a
             :href="item.to"
             :aria-current="isCurrent(item) ? 'page' : undefined"
-            class="-mx-2.5 block rounded-(--d-r-md) px-2.5 py-1 aria-[current=page]:bg-(--d-raised-strong) motion-safe:transition-colors motion-safe:duration-100"
-            :class="isWithin(item) ? 'text-highlighted' : 'text-muted hover:text-highlighted'"
+            class="relative z-[1] -mx-2.5 block rounded-(--d-r-md) px-2.5 py-1 motion-safe:transition-colors motion-safe:duration-150"
+            :class="[isWithin(item) ? 'text-highlighted' : 'text-muted hover:text-highlighted', !selection.visible && isCurrent(item) ? 'bg-(--d-raised-strong)' : '']"
           >
             {{ item.title }}
           </a>
 
           <!-- The tree evlog prints its events with: the way to the current page is lit. -->
-          <ul v-if="children.length" class="d-rail" :data-fw-list="children.every(frameworkItem) || undefined">
+          <ul v-if="children.length" class="d-rail d-rail-cascade" :data-fw-list="children.every(frameworkItem) || undefined">
             <li
               v-for="(child, i) in children"
               :key="child.path"
               :data-fw-item="frameworkItem(child)"
               :data-lit="isCurrent(child) || undefined"
               :data-path="i < currentIndex || undefined"
+              :style="{ '--child-i': i }"
             >
               <a
                 :href="child.to"
                 :aria-current="isCurrent(child) ? 'page' : undefined"
-                class="-mr-2.5 -ml-2 block rounded-(--d-r-md) py-[3px] pr-2.5 pl-2 text-[13px]/5 motion-safe:transition-colors motion-safe:duration-100"
-                :class="isCurrent(child) ? 'bg-(--d-raised-strong) text-highlighted' : 'text-muted hover:text-highlighted'"
+                class="relative z-[1] -mr-2.5 -ml-2 block rounded-(--d-r-md) py-[3px] pr-2.5 pl-2 text-[13px]/5 motion-safe:transition-colors motion-safe:duration-150"
+                :class="[isCurrent(child) ? 'text-highlighted' : 'text-muted hover:text-highlighted', !selection.visible && isCurrent(child) ? 'bg-(--d-raised-strong)' : '']"
               >
                 {{ child.title }}
               </a>
             </li>
           </ul>
+        </li>
+      </ul>
+    </div>
+
+    <div v-if="recent.length" class="border-t border-(--d-line) pt-4">
+      <div class="mb-2 flex items-center justify-between">
+        <p class="text-[12px]/4 font-medium text-dimmed">
+          Recently visited
+        </p>
+        <button
+          type="button"
+          class="text-[11px]/4 text-dimmed transition-colors duration-150 hover:text-highlighted"
+          aria-label="Clear reading history"
+          @click.stop="history.clear()"
+        >
+          Clear
+        </button>
+      </div>
+      <ul class="flex flex-col gap-0.5">
+        <li v-for="entry in recent" :key="entry.path">
+          <a
+            :href="entry.path"
+            class="group/recent -mx-2.5 flex items-center justify-between gap-2 rounded-(--d-r-md) px-2.5 py-1 text-[13px]/5 text-dimmed transition-colors duration-150 hover:bg-white/[0.03] hover:text-highlighted"
+          >
+            <span class="truncate">{{ entry.title }}</span>
+            <span v-if="entry.section" class="shrink-0 truncate text-[11px] text-dimmed/70 group-hover/recent:text-dimmed">{{ entry.section }}</span>
+          </a>
         </li>
       </ul>
     </div>
@@ -183,3 +266,32 @@ onMounted(reveal)
     </p>
   </nav>
 </template>
+
+<style scoped>
+.d-sidebar-pill {
+  z-index: 0;
+  will-change: transform, height;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .d-sidebar-pill-glide {
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 200ms var(--d-ease),
+      height 200ms var(--d-ease);
+  }
+
+  /* Subtle cascading child reveal: children are laid out immediately and stay 100% clickable on frame 1. */
+  .d-rail-cascade > li {
+    animation: d-child-reveal 180ms var(--d-ease) backwards;
+    animation-delay: calc(min(var(--child-i, 0), 6) * 20ms);
+  }
+}
+
+@keyframes d-child-reveal {
+  from {
+    opacity: 0.25;
+    transform: translateX(-3px);
+  }
+}
+</style>

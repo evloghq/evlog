@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core'
 import type { VNode } from 'vue'
-import { frameworks, resolveFramework } from '~/utils/frameworks'
-import type { Framework } from '~/utils/frameworks'
+import { changedLineIndices, ensureCodeLines } from '../../utils/codeLink'
+import { frameworks, resolveFramework } from '../../utils/frameworks'
+import type { Framework } from '../../utils/frameworks'
 
 interface Tab {
   key: string
@@ -66,10 +67,15 @@ if (css) useHead({ style: [{ key: 'framework-tabs', innerHTML: css }] })
 provide(DOCS_CODE_GROUP, true)
 
 const body = useTemplateRef<HTMLElement>('body')
-const copySource = () => [...(body.value?.querySelectorAll<HTMLElement>(':scope > [data-tab]') ?? [])]
-  .find(el => el.offsetParent !== null)
-  ?.querySelector('pre')
-  ?.textContent ?? ''
+const copySource = () => {
+  const pre = [...(body.value?.querySelectorAll<HTMLElement>(':scope > [data-tab]') ?? [])]
+    .find(el => el.offsetParent !== null)
+    ?.querySelector('pre')
+  if (!pre) return ''
+  const lines = pre.querySelectorAll<HTMLElement>(':scope > code > .line, :scope > .line')
+  if (lines.length) return [...lines].map(el => el.textContent === ' ' ? '' : (el.textContent ?? '')).join('\n')
+  return pre.textContent ?? ''
+}
 
 const { choice, choose } = useFrameworkChoice()
 if (!prerendered) choice.value ??= document.documentElement.dataset.framework
@@ -152,11 +158,56 @@ const missing = computed(() => {
   if (!choice.value || tabKeys.value.includes(choice.value) || tabKeys.value.includes(STANDALONE)) return []
   return frameworks.filter(framework => framework.id === choice.value)
 })
+
+// When the reader switches frameworks, briefly spotlight only the lines that differ from the previous framework.
+let prevLines: string[] = []
+let clearDiffTimer: ReturnType<typeof setTimeout> | undefined
+
+function readVisibleLines() {
+  const activeTab = [...(body.value?.querySelectorAll<HTMLElement>(':scope > [data-tab]') ?? [])]
+    .find(el => el.offsetParent !== null)
+  const pre = activeTab?.querySelector<HTMLElement>('pre')
+  if (!pre) return { lineEls: [] as HTMLElement[], texts: [] as string[] }
+  const lineEls = ensureCodeLines(pre)
+  return { lineEls, texts: lineEls.map(el => el.textContent ?? '') }
+}
+
+onMounted(() => {
+  prevLines = readVisibleLines().texts
+  // Ensure the global framework choice is synced once mounted so switching frameworks diffs cleanly.
+  if (!choice.value && document.documentElement.dataset.framework) {
+    choice.value = document.documentElement.dataset.framework
+  }
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(clearDiffTimer)
+})
+
+watch(selected, (_next, prev) => {
+  if (prev === undefined || !import.meta.client) return
+  const snapshot = prevLines
+  nextTick(() => {
+    const { lineEls, texts } = readVisibleLines()
+    prevLines = texts
+    if (!snapshot.length || !lineEls.length) return
+    const changed = new Set(changedLineIndices(snapshot, texts))
+    if (!changed.size || changed.size === lineEls.length) return
+    clearTimeout(clearDiffTimer)
+    lineEls.forEach((el, i) => {
+      if (changed.has(i)) el.dataset.fwDiff = 'true'
+      else delete el.dataset.fwDiff
+    })
+    clearDiffTimer = setTimeout(() => {
+      lineEls.forEach(el => delete el.dataset.fwDiff)
+    }, 1500)
+  })
+})
 </script>
 
 <template>
   <div class="framework-tabs d-block my-7 overflow-hidden rounded-(--d-r-lg) bg-(--d-raised)" data-section="framework-tabs">
-    <div ref="header" class="flex h-10 items-center gap-2 border-b border-(--d-line) pr-1.5 pl-4" v-on="prerendered ? picker.events : {}">
+    <div ref="header" class="flex h-10 items-center gap-2 border-b border-(--d-line) pr-1.5 pl-3.5" v-on="prerendered ? picker.events : {}">
       <template v-for="(tab, index) in visible" :key="tab.key">
         <span
           v-if="tab.path"
@@ -165,7 +216,7 @@ const missing = computed(() => {
           :style="view(index, 'flex')"
           class="flex min-w-0 items-center gap-1.5"
         >
-          <span class="truncate font-mono text-[12.5px] text-muted">{{ tab.path }}</span>
+          <DocsFilename :name="tab.path" show-icon class="min-w-0 font-mono text-[12.5px] text-muted" />
         </span>
       </template>
       <span
@@ -201,6 +252,7 @@ const missing = computed(() => {
           :style="view(index, 'inline-flex')"
           class="inline-flex items-center gap-1.5 truncate"
         >
+          <UIcon v-if="tab.framework?.icon" :name="tab.framework.icon" class="size-3.5 shrink-0" aria-hidden="true" />
           {{ tab.framework?.label ?? tab.label }}
         </span>
       </LazyUSelectMenu>
@@ -211,7 +263,7 @@ const missing = computed(() => {
         aria-haspopup="listbox"
         aria-expanded="false"
         :aria-busy="opening"
-        class="relative ml-auto inline-flex items-center"
+        class="relative ml-auto inline-flex items-center gap-1.5"
         :class="triggerClass"
         @pointerenter="loadPicker"
         @focus="loadPicker"
@@ -220,6 +272,7 @@ const missing = computed(() => {
         @keydown.esc="opening = false"
         @blur="opening = false"
       >
+        <UIcon v-if="options[Number(selected)]?.icon" :name="options[Number(selected)]!.icon!" class="size-3.5 shrink-0" aria-hidden="true" />
         {{ options[Number(selected)]?.label }}
         <svg viewBox="0 0 24 24" class="absolute end-2.5 size-3.5 text-dimmed" fill="none" aria-hidden="true">
           <path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -243,3 +296,33 @@ const missing = computed(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.framework-tabs :deep(.line[data-fw-diff='true']) {
+  margin-inline: -1rem;
+  padding-inline: 1rem;
+  border-left: 2px solid var(--d-signal-text);
+  background: color-mix(in srgb, var(--d-signal) 11%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .framework-tabs :deep(.line[data-fw-diff='true']) {
+    animation: fw-diff-flash 1500ms var(--d-ease) both;
+  }
+}
+
+@keyframes fw-diff-flash {
+  0% {
+    background: color-mix(in srgb, var(--d-signal) 18%, transparent);
+    border-left-color: var(--d-signal-bright);
+  }
+  70% {
+    background: color-mix(in srgb, var(--d-signal) 10%, transparent);
+    border-left-color: var(--d-signal-text);
+  }
+  100% {
+    background: transparent;
+    border-left-color: transparent;
+  }
+}
+</style>

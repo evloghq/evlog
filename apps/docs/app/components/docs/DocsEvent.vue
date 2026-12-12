@@ -2,15 +2,35 @@
 import type { EventView } from '~/composables/useEventRail'
 import type { EventLine, EventStep } from '~/utils/events'
 
-defineProps<{
+const props = defineProps<{
   current: EventStep
   view: EventView
   lines: EventLine[]
   changes: ReturnType<typeof eventChanges>
+  /** Fields currently spotlighted from code hover/focus or output hover/focus. */
+  focusedFields?: string[]
+  /** Incrementing counter to run a sequential line arrival replay. */
+  replaySeq?: number
+}>()
+
+const emit = defineEmits<{
+  'focus-field': [field: string | undefined]
 }>()
 
 const { copy, copied, text } = useDocsClipboard()
 const copiedPath = computed(() => copied.value ? text.value : undefined)
+
+function topField(path: string) {
+  return path.split(/[.[]/)[0] || path
+}
+
+function isFocused(field: string) {
+  return Boolean(props.focusedFields?.length && props.focusedFields.includes(field))
+}
+
+function isDimmed(field: string) {
+  return Boolean(props.focusedFields?.length && !props.focusedFields.includes(field) && field !== 'head')
+}
 </script>
 
 <template>
@@ -21,11 +41,17 @@ const copiedPath = computed(() => copied.value ? text.value : undefined)
     v-else-if="view === 'changes'"
     class="grid grid-cols-[fit-content(42%)_minmax(0,1fr)] gap-x-4 px-4 py-3 font-mono text-[12.5px]/[1.75] wrap-anywhere"
     :aria-label="`Changes after ${current.label}`"
+    @pointerleave="emit('focus-field', undefined)"
   >
     <div
       v-for="{ field, before, after } in changes"
       :key="field"
-      class="col-span-2 py-1 min-[380px]:grid min-[380px]:grid-cols-subgrid min-[380px]:py-0.5"
+      class="change-row col-span-2 rounded-(--d-r-sm) py-1 min-[380px]:grid min-[380px]:grid-cols-subgrid min-[380px]:py-0.5"
+      :data-focused="isFocused(topField(field)) || undefined"
+      :data-dimmed="isDimmed(topField(field)) || undefined"
+      @pointerenter="emit('focus-field', topField(field))"
+      @focusin="emit('focus-field', topField(field))"
+      @focusout="emit('focus-field', undefined)"
     >
       <dt>
         <span class="sr-only">{{ before === undefined ? 'Added' : after === undefined ? 'Removed' : 'Changed' }}</span>
@@ -64,14 +90,22 @@ const copiedPath = computed(() => copied.value ? text.value : undefined)
   </dl>
   <pre
     v-else
+    :key="replaySeq"
     class="py-3.5 font-mono text-[12.5px]/[1.75]"
+    :class="{ 'is-replaying': Boolean(replaySeq) }"
     :aria-label="`Event after ${current.label}`"
+    @pointerleave="emit('focus-field', undefined)"
   ><DocsEventText
-    v-for="line in lines"
+    v-for="(line, i) in lines"
     :key="line.key"
     :spans="line.spans"
     class="event-line"
+    :data-field="line.field"
     :data-added="line.added || undefined"
+    :data-focused="isFocused(line.field) || undefined"
+    :data-dimmed="isDimmed(line.field) || undefined"
+    :style="replaySeq ? { '--line-i': i } : undefined"
+    @pointerenter="line.field !== 'head' ? emit('focus-field', line.field) : emit('focus-field', undefined)"
   /></pre>
 </template>
 
@@ -94,8 +128,23 @@ const copiedPath = computed(() => copied.value ? text.value : undefined)
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .field-path, .field-path .d-stack > * {
-    transition: opacity 140ms ease, color 180ms ease;
+  .field-path,
+  .field-path .d-stack > *,
+  .event-line,
+  .change-row {
+    transition: opacity 150ms ease, color 180ms ease, background-color 150ms ease;
+  }
+
+  .is-replaying .event-line {
+    animation: event-line-arrive 200ms var(--d-ease) backwards;
+    animation-delay: calc(min(var(--line-i, 0), 20) * 26ms);
+  }
+}
+
+@keyframes event-line-arrive {
+  from {
+    opacity: 0.15;
+    transform: translateY(2px);
   }
 }
 
@@ -111,5 +160,28 @@ const copiedPath = computed(() => copied.value ? text.value : undefined)
   border-left: 2px solid var(--d-signal);
   background: color-mix(in srgb, var(--d-signal) 7%, transparent);
   pointer-events: none;
+}
+
+/* Bidirectional code-to-event spotlight: highlights the exact field without shifting text. */
+.event-line[data-focused] {
+  --event-rail: var(--d-signal-text);
+}
+
+.event-line[data-focused]::after {
+  content: '';
+  position: absolute;
+  inset: 0 -1rem;
+  border-left: 2px solid var(--d-signal-bright);
+  background: color-mix(in srgb, var(--d-signal) 13%, transparent);
+  pointer-events: none;
+}
+
+.event-line[data-dimmed],
+.change-row[data-dimmed] {
+  opacity: 0.42;
+}
+
+.change-row[data-focused] {
+  background: color-mix(in srgb, var(--d-signal) 10%, transparent);
 }
 </style>

@@ -15,9 +15,32 @@ const stopShortcut = defineShortcuts({
   meta_k: { usingInput: true, handler: () => open.value = !open.value },
 })
 
+// Preload the command palette chunks once the browser is idle after first paint,
+// so the very first Cmd+K or click opens with zero async-chunk wait.
+let idleWarm: number | undefined
+onMounted(() => {
+  if (activated.value) return
+  const warm = () => {
+    intent.value = true
+  }
+  if ('requestIdleCallback' in window) {
+    idleWarm = window.requestIdleCallback(warm, { timeout: 600 })
+  } else {
+    idleWarm = window.setTimeout(warm, 300)
+  }
+})
+onBeforeUnmount(() => {
+  if (idleWarm === undefined) return
+  if ('cancelIdleCallback' in window) window.cancelIdleCallback(idleWarm)
+  else clearTimeout(idleWarm)
+})
+
 const { search, status } = useSearch()
 const sections = useDocsSections()
 const reading = useDocsReading()
+const history = useReadingHistory()
+const focus = useFocusReading()
+const shortcutsOpen = useShortcutsModal()
 const query = ref('')
 const local = computed(() => sections.value.length > 0 && query.value.startsWith('#'))
 let destination: HTMLElement | null = null
@@ -86,18 +109,57 @@ const groups = computed(() => {
       }
     ]
   }
-  if (props.navigation.some((item) => item.children?.length)) {
-    return props.navigation
-      .filter((section) => section.children?.length)
-      .map((section) => ({
-        id: section.path,
-        label: section.title,
-        items: pageItems(section.children ?? []),
-        postFilter: browseOnly,
-      }))
-      .filter((group) => group.items.length > 0)
+  const actionGroup = {
+    id: 'actions',
+    label: 'Actions',
+    items: [
+      {
+        label: focus.value ? 'Exit focus reading mode' : 'Enter focus reading mode',
+        suffix: 'F',
+        icon: 'i-lucide-panel-left',
+        onSelect: () => {
+          focus.value = !focus.value
+        },
+      },
+      {
+        label: 'Show keyboard shortcuts',
+        suffix: '?',
+        icon: 'i-lucide-keyboard',
+        onSelect: () => {
+          shortcutsOpen.value = true
+        },
+      },
+    ],
+    postFilter: browseOnly,
   }
-  return [{ id: 'docs', items: pageItems(props.navigation), postFilter: browseOnly }]
+
+  const recentItems = history.entries.value.slice(0, 4).map(entry => ({
+    label: entry.title,
+    prefix: entry.section ? `${entry.section} >` : undefined,
+    to: entry.path,
+    icon: 'i-lucide-history',
+  }))
+
+  const recentGroup = recentItems.length
+    ? [{ id: 'recent', label: 'Recently visited', items: recentItems, postFilter: browseOnly }]
+    : []
+
+  if (props.navigation.some((item) => item.children?.length)) {
+    return [
+      ...recentGroup,
+      actionGroup,
+      ...props.navigation
+        .filter((section) => section.children?.length)
+        .map((section) => ({
+          id: section.path,
+          label: section.title,
+          items: pageItems(section.children ?? []),
+          postFilter: browseOnly,
+        }))
+        .filter((group) => group.items.length > 0),
+    ]
+  }
+  return [...recentGroup, actionGroup, { id: 'docs', items: pageItems(props.navigation), postFilter: browseOnly }]
 })
 </script>
 
@@ -106,38 +168,50 @@ const groups = computed(() => {
     v-if="activated"
     v-model:search-term="query"
     :search="local ? undefined : search"
-    :search-delay="local ? 0 : undefined"
+    :search-delay="local ? 0 : 40"
     :search-status="status"
     :navigation="local ? [] : navigation"
-    :fuse="local ? { resultLimit: sections.length } : undefined"
+    :fuse="local ? { resultLimit: sections.length } : { resultLimit: 14 }"
     :content="{ onCloseAutoFocus: afterClose }"
+    :virtualize="{ estimateSize: 34, overscan: 6 }"
+    :unmount-on-hide="false"
     :icon="local ? 'i-lucide-list-tree' : 'i-lucide-search'"
     :groups
-    :loading="!local && status === 'loading'"
+    :loading="!local && status === 'loading' && Boolean(query)"
     :class="{ 'd-section-search': local }"
     @vue:mounted="stopShortcut"
   >
     <template #empty>
       <span v-if="local">No matching headings on this page.</span>
-      <span v-else-if="status === 'loading'">Loading search…</span>
+      <span v-else-if="status === 'loading'">Indexing docs…</span>
       <span v-else-if="status === 'error'">Search couldn't load. Clear the search to browse the docs.</span>
       <span v-else>No matching pages.</span>
     </template>
     <template v-if="sections.length" #footer>
-      <div class="flex items-center justify-between gap-2 text-xs text-dimmed">
-        <div role="group" aria-label="Search scope" class="relative grid grid-cols-2">
-          <span aria-hidden="true" class="absolute inset-y-0 left-0 w-1/2 rounded-(--d-r-md) bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': local }" />
-          <button type="button" :aria-pressed="!local" class="relative h-8 px-2 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, false)">
+      <div class="flex items-center justify-between gap-2 px-1 py-0.5 text-xs text-dimmed">
+        <div role="group" aria-label="Search scope" class="relative grid grid-cols-2 rounded-(--d-r-md) bg-(--ui-bg)/60 p-0.5 shadow-[inset_0_0_0_1px_var(--d-line)]">
+          <span aria-hidden="true" class="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-[4px] bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': local }" />
+          <button type="button" :aria-pressed="!local" class="relative h-7 px-2.5 transition-colors duration-150 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, false)">
             All docs
           </button>
-          <button type="button" :aria-pressed="local" class="relative h-8 px-2 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, true)">
+          <button type="button" :aria-pressed="local" class="relative h-7 px-2.5 transition-colors duration-150 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, true)">
             <kbd class="mr-1 font-mono" :class="{ 'text-(--d-signal-text)': local }">#</kbd>This page
           </button>
         </div>
-        <span class="hidden items-center gap-1 pr-2 sm:flex" aria-hidden="true">
-          <UIcon name="i-lucide-arrow-up-down" /> Navigate
-          <UIcon name="i-lucide-corner-down-left" class="ml-2" /> {{ local ? 'Jump' : 'Open' }}
-        </span>
+        <div class="hidden items-center gap-3 pr-1.5 text-[11.5px] sm:flex" aria-hidden="true">
+          <span class="inline-flex items-center gap-1">
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_1px_var(--d-line)]">↑↓</kbd>
+            <span>Navigate</span>
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_1px_var(--d-line)]">↵</kbd>
+            <span>{{ local ? 'Jump' : 'Open' }}</span>
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_1px_var(--d-line)]">Esc</kbd>
+            <span>Close</span>
+          </span>
+        </div>
       </div>
     </template>
   </LazyUContentSearch>
@@ -157,11 +231,11 @@ const groups = computed(() => {
 
 @media (prefers-reduced-motion: no-preference) {
   .d-section-search [data-slot='group'] {
-    animation: d-sections-in 180ms var(--d-ease);
+    animation: d-sections-in 150ms var(--d-ease);
   }
 }
 
 @keyframes d-sections-in {
-  from { opacity: 0; transform: translateX(6px); }
+  from { opacity: 0.4; transform: translateX(4px); }
 }
 </style>

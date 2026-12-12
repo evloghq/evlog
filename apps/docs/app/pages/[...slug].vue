@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useIntersectionObserver, useTimeoutFn } from '@vueuse/core'
+import { useEventListener, useIntersectionObserver, useTimeoutFn } from '@vueuse/core'
 import { joinURL } from 'ufo'
 import type { NavigationItem } from 'comark-content'
 
@@ -141,6 +141,83 @@ useIntersectionObserver(title, ([entry]) => {
 }, { rootMargin: '-56px 0px 0px 0px' })
 const copyPage = () => $fetch<string>(`${rawPrefix}${selfPath.value}.md`, { responseType: 'text' })
 
+const focus = useFocusReading()
+const shortcutsOpen = useShortcutsModal()
+const { open: searchOpen } = useContentSearch()
+const history = useReadingHistory()
+const router = useRouter()
+const pageMap = inject<ComputedRef<Map<string, NavigationItem>>>('docs-pages')!
+const navigated = useDocsNavigated()
+
+const surroundMeta = computed(() => {
+  const [prev, next] = surround.value
+  const describe = (item: { path: string, title: string } | null | undefined) => {
+    if (!item) return undefined
+    const nav = pageMap.value.get(item.path)
+    return {
+      path: item.path,
+      title: item.title,
+      description: (nav?.description as string | undefined) || undefined,
+    }
+  }
+  return [describe(prev), describe(next)] as const
+})
+
+onMounted(() => {
+  if (fm.value.title) {
+    history.record({ path: selfPath.value, title: fm.value.title, section: place.value?.label })
+  }
+})
+
+// Single-key reading shortcuts: [, ] for previous/next guide; j, k for section stepping;
+// / for search; f for focus reading mode; ? for the shortcuts guide.
+if (import.meta.client) {
+  useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+    if (isTypingTarget(event.target) || searchOpen.value) return
+
+    if (event.key === '?') {
+      event.preventDefault()
+      shortcutsOpen.value = !shortcutsOpen.value
+      return
+    }
+    if (shortcutsOpen.value) return
+
+    if (event.key === '/') {
+      event.preventDefault()
+      searchOpen.value = true
+      return
+    }
+    if (event.key === 'f' || event.key === 'F') {
+      event.preventDefault()
+      focus.value = !focus.value
+      return
+    }
+    if (event.key === '[' && surround.value[0]) {
+      event.preventDefault()
+      router.push(surround.value[0].path)
+      return
+    }
+    if (event.key === ']' && surround.value[1]) {
+      event.preventDefault()
+      router.push(surround.value[1].path)
+      return
+    }
+    if ((event.key === 'j' || event.key === 'k') && toc.value.length) {
+      const idx = toc.value.findIndex(link => link.id === reading.value)
+      const targetIdx = event.key === 'j'
+        ? Math.min(toc.value.length - 1, idx + 1)
+        : Math.max(0, idx <= 0 ? 0 : idx - 1)
+      const targetId = toc.value[targetIdx]?.id
+      const el = targetId ? document.getElementById(targetId) : null
+      if (el) {
+        event.preventDefault()
+        jumpToSection(el)
+      }
+    }
+  })
+}
+
 useRobotsRule(computed(() => (current.value?.prerelease ? 'noindex, follow' : 'index, follow')))
 useSeoMeta({
   title: () => fm.value.seo?.title || fm.value.title,
@@ -187,6 +264,30 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         <ClientOnly v-if="toc.length">
           <DocsOutline :links="toc" :title="fm.title" />
         </ClientOnly>
+        <button
+          type="button"
+          class="inline-flex h-7 items-center gap-1.5 rounded-(--d-r-md) px-2 text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
+          :class="{ 'bg-(--d-raised-strong) text-highlighted': focus }"
+          :aria-pressed="focus"
+          :title="focus ? 'Exit focus mode (F)' : 'Focus reading mode (F)'"
+          @click="focus = !focus"
+        >
+          <svg
+            viewBox="0 0 14 14"
+            class="size-3.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="1.5" y="2.25" width="11" height="9.5" rx="1.75" />
+            <path v-if="!focus" d="M4.75 2.5v9" />
+            <path v-else d="M4.5 7h5" />
+          </svg>
+          <span>{{ focus ? 'Exit focus' : 'Focus' }}</span>
+        </button>
         <DocsCopyButton v-if="content.mode === 'prod'" label="Copy page" :source="copyPage" />
         <NuxtLink
           v-if="editUrl"
@@ -201,8 +302,14 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
       <span v-if="complete" aria-hidden="true" class="docs-progress" />
     </div>
 
-    <div class="mx-auto flex w-full max-w-[74rem] justify-center gap-14 px-5 sm:px-8 xl:justify-between">
-      <article class="w-full max-w-[44rem] min-w-0 pt-10 pb-32 text-[15px]/[1.7] text-muted lg:pt-14">
+    <div
+      class="mx-auto flex w-full max-w-[74rem] justify-center gap-14 px-5 sm:px-8"
+      :class="focus ? 'xl:justify-center' : 'xl:justify-between'"
+    >
+      <article
+        class="w-full max-w-[44rem] min-w-0 pt-10 pb-32 text-[15px]/[1.72] text-muted lg:pt-14"
+        :class="{ 'docs-article-arrive': navigated }"
+      >
         <!-- Below lg the top bar is gone, so the page says where it sits itself. -->
         <p v-if="place" class="mb-3 text-[13px] text-dimmed lg:hidden">
           <NuxtLink v-if="place.to" :to="place.to">
@@ -214,13 +321,13 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         </p>
         <h1
           ref="title"
-          class="text-[30px]/[1.15] font-[560] tracking-[-0.03em] text-balance text-highlighted sm:text-[34px]/[40px]"
+          class="text-[30px]/[1.14] font-[570] tracking-[-0.032em] text-balance text-highlighted sm:text-[36px]/[42px]"
           :class="{ 'd-dock-title': complete }"
           :style="{ marginLeft: `-${opticalHang(fm.title ?? '')}em` }"
         >
           {{ fm.title }}
         </h1>
-        <p v-if="fm.description" class="mt-3.5 max-w-[38rem] text-[17px]/[27px] text-pretty text-default">
+        <p v-if="fm.description" class="mt-3.5 max-w-[39rem] text-[17px]/[28px] text-pretty text-default/90">
           {{ fm.description }}
         </p>
         <DocsPageEvent :path="selfPath" :facts="split.facts" />
@@ -229,51 +336,78 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         <div v-if="prepared" ref="opening" class="contents" />
         <DocsMarkdown v-else-if="parts" :parts :complete />
 
-        <footer v-if="complete" class="mt-20">
-          <nav aria-label="Pages" class="grid grid-cols-2 gap-3">
+        <footer v-if="complete" class="mt-20 border-t border-(--d-line) pt-8">
+          <nav aria-label="Pages" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <NuxtLink
-              v-if="surround[0]"
-              :to="surround[0].path"
-              class="group/prev rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
+              v-if="surroundMeta[0]"
+              :to="surroundMeta[0].path"
+              class="group/prev flex flex-col rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
             >
-              <span class="block text-[12.5px] text-dimmed">Previous</span>
-              <span class="mt-0.5 flex items-center gap-1.5 text-[14.5px] font-medium text-highlighted">
-                <svg viewBox="0 0 12 12" class="size-3 text-dimmed transition-transform duration-300 ease-(--d-ease) group-hover/prev:-translate-x-0.5" fill="none" aria-hidden="true">
+              <span class="flex items-center justify-between text-[12px] text-dimmed">
+                <span>Previous</span>
+                <kbd class="hidden rounded-(--d-r-sm) px-1 font-mono text-[10.5px] ring-1 ring-(--d-line) ring-inset sm:inline">[</kbd>
+              </span>
+              <span class="mt-1 flex items-center gap-1.5 text-[14.5px] font-medium text-highlighted">
+                <svg viewBox="0 0 12 12" class="size-3 shrink-0 text-dimmed transition-transform duration-300 ease-(--d-ease) group-hover/prev:-translate-x-0.5 group-hover/prev:text-highlighted" fill="none" aria-hidden="true">
                   <path d="M7.5 2.5 4 6l3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-                {{ surround[0].title }}
+                <span class="truncate">{{ surroundMeta[0].title }}</span>
+              </span>
+              <span v-if="surroundMeta[0].description" class="mt-1 line-clamp-1 text-[12.5px]/5 text-dimmed">
+                {{ surroundMeta[0].description }}
               </span>
             </NuxtLink>
-            <span v-else />
+            <span v-else class="hidden sm:block" />
             <NuxtLink
-              v-if="surround[1]"
-              :to="surround[1].path"
+              v-if="surroundMeta[1]"
+              :to="surroundMeta[1].path"
               prefetch-on="visibility"
-              class="group/next rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 text-right transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
+              class="group/next flex flex-col rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 text-right transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
             >
-              <span class="block text-[12.5px] text-dimmed">Next</span>
-              <span class="mt-0.5 flex items-center justify-end gap-1.5 text-[14.5px] font-medium text-highlighted">
-                {{ surround[1].title }}
-                <svg viewBox="0 0 12 12" class="size-3 text-dimmed transition-transform duration-300 ease-(--d-ease) group-hover/next:translate-x-0.5" fill="none" aria-hidden="true">
+              <span class="flex items-center justify-between text-[12px] text-dimmed">
+                <kbd class="hidden rounded-(--d-r-sm) px-1 font-mono text-[10.5px] ring-1 ring-(--d-line) ring-inset sm:inline">]</kbd>
+                <span>Next</span>
+              </span>
+              <span class="mt-1 flex items-center justify-end gap-1.5 text-[14.5px] font-medium text-highlighted">
+                <span class="truncate">{{ surroundMeta[1].title }}</span>
+                <svg viewBox="0 0 12 12" class="size-3 shrink-0 text-dimmed transition-transform duration-300 ease-(--d-ease) group-hover/next:translate-x-0.5 group-hover/next:text-highlighted" fill="none" aria-hidden="true">
                   <path d="M4.5 2.5 8 6 4.5 9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
+              </span>
+              <span v-if="surroundMeta[1].description" class="mt-1 line-clamp-1 text-[12.5px]/5 text-dimmed">
+                {{ surroundMeta[1].description }}
               </span>
             </NuxtLink>
           </nav>
 
-          <NuxtLink
-            v-if="content.mode === 'prod'"
-            :to="`${rawPrefix}${selfPath}.md`"
-            external
-            target="_blank"
-            class="mt-6 inline-block text-[13px] text-dimmed transition-colors hover:text-highlighted"
-          >
-            View as Markdown
-          </NuxtLink>
+          <div class="mt-6 flex items-center justify-between gap-4 text-[13px] text-dimmed">
+            <NuxtLink
+              v-if="content.mode === 'prod'"
+              :to="`${rawPrefix}${selfPath}.md`"
+              external
+              target="_blank"
+              class="transition-colors hover:text-highlighted"
+            >
+              View as Markdown
+            </NuxtLink>
+            <span v-else />
+            <button
+              type="button"
+              class="hidden items-center gap-1.5 text-[12px] transition-colors hover:text-highlighted lg:inline-flex"
+              @click="shortcutsOpen = true"
+            >
+              <span>Press</span>
+              <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) px-1 font-mono text-[11px] ring-1 ring-(--d-line-strong) ring-inset">?</kbd>
+              <span>for shortcuts</span>
+            </button>
+          </div>
         </footer>
       </article>
 
-      <aside class="sticky top-14 hidden h-[calc(100svh-3.5rem)] w-[13.5rem] shrink-0 flex-col pt-14 xl:flex">
+      <aside
+        v-if="!focus"
+        class="sticky top-14 hidden h-[calc(100svh-3.5rem)] w-[13.5rem] shrink-0 flex-col pt-14 xl:flex"
+      >
         <template v-if="toc.length">
           <p class="mb-3 text-[12px] font-medium text-dimmed">
             On this page
@@ -286,3 +420,19 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Subtle non-hiding page arrival on client navigations: text is immediately visible (0.86 opacity, zero layout shift). */
+@media (prefers-reduced-motion: no-preference) {
+  .docs-article-arrive {
+    animation: docs-article-arrive 170ms var(--d-ease);
+  }
+}
+
+@keyframes docs-article-arrive {
+  from {
+    opacity: 0.86;
+    transform: translateY(3px);
+  }
+}
+</style>
