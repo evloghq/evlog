@@ -175,6 +175,47 @@ describe('createMiddlewareLogger', () => {
     expect(event.level).toBe('info')
   })
 
+  it('finish() elevates returned 5xx status to error level while leaving 4xx at info', async () => {
+    const serverFail = createMiddlewareLogger({ method: 'GET', path: '/api/upstream' })
+    const event502 = defined(await serverFail.finish({ status: 502 }), '502 event')
+    expect(event502.status).toBe(502)
+    expect(event502.level).toBe('error')
+
+    const clientRefusal = createMiddlewareLogger({ method: 'GET', path: '/api/missing' })
+    const event404 = defined(await clientRefusal.finish({ status: 404 }), '404 event')
+    expect(event404.status).toBe(404)
+    expect(event404.level).toBe('info')
+  })
+
+  it('finish() respects an explicit log.setLevel() override on returned 5xx responses', async () => {
+    const { logger, finish } = createMiddlewareLogger({ method: 'GET', path: '/api/degraded' })
+    logger.setLevel('warn')
+    const event = defined(await finish({ status: 503 }), '503 event')
+    expect(event.status).toBe(503)
+    expect(event.level).toBe('warn')
+  })
+
+  it('finish() preserves recorded errors after discard() even when setLevel downgrades the level', async () => {
+    const { logger, finish } = createMiddlewareLogger({ method: 'GET', path: '/api/discarded-error' })
+    logger.discard()
+    logger.error(new Error('failure'))
+    logger.setLevel('info')
+
+    const event = defined(await finish({ status: 500 }), 'discarded error event')
+    expect(event.status).toBe(500)
+    expect(event.level).toBe('info')
+    expect((event.error as { message: string }).message).toBe('failure')
+  })
+
+  it('finish() retains bare returned 5xx responses after discard()', async () => {
+    const { logger, finish } = createMiddlewareLogger({ method: 'GET', path: '/api/discarded-5xx' })
+    logger.discard()
+
+    const event = defined(await finish({ status: 503 }), 'discarded 5xx event')
+    expect(event.status).toBe(503)
+    expect(event.level).toBe('error')
+  })
+
   it('finish() with error captures error and sets error status', async () => {
     const { finish } = createMiddlewareLogger({
       method: 'GET',

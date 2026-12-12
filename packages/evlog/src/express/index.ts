@@ -5,14 +5,14 @@ import type { BaseEvlogOptions } from '../shared/middleware'
 import { bindNodeResponseLifecycle } from '../shared/nodeResponse'
 import { createLoggerStorage } from '../shared/storage'
 
-const { storage, useLogger } = createLoggerStorage(
+const { storage, useLogger, getLogger } = createLoggerStorage(
   'middleware context. Make sure app.use(evlog()) is registered before your routes.',
   'evlog:express',
 )
 
 export type EvlogExpressOptions = BaseEvlogOptions
 
-export { useLogger }
+export { getLogger, useLogger }
 
 declare module 'express-serve-static-core' {
   interface Request {

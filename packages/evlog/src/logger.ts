@@ -1143,19 +1143,19 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       }
     },
 
-    emit(overrides?: FieldContext<T> & { _forceKeep?: boolean, _durationMs?: number }): WideEvent | null {
+    emit(overrides?: FieldContext<T> & { _forceKeep?: boolean, _durationMs?: number, _defaultLevel?: LogLevel }): WideEvent | null {
       if (emitted) {
         warnPostEmit('log.emit()', 'Ignoring duplicate emit.')
         return null
       }
 
       const durationMs = overrides?._durationMs ?? elapsedMs(startTime)
-      const level: LogLevel = manualLevel ?? (hasFatal ? 'fatal' : hasError ? 'error' : hasWarn ? 'warn' : 'info')
+      const level: LogLevel = manualLevel ?? (hasFatal ? 'fatal' : hasError ? 'error' : overrides?._defaultLevel ?? (hasWarn ? 'warn' : 'info'))
 
       // Audit records are compliance evidence and stay force-kept, so read the
       // flag before discard decides whether the event is dropped.
       const auditForceKeep = consumeAuditForceKeep(context)
-      if (discarded && !auditForceKeep && !hasError && !hasFatal && manualLevel !== 'error' && manualLevel !== 'fatal') {
+      if (discarded && !auditForceKeep && !hasError && !hasFatal && level !== 'error' && level !== 'fatal') {
         emitted = true
         pendingWideEvent = null
         return null
@@ -1194,7 +1194,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       if (overrides) {
         const obj = serializeErrorsIn(overrides) as Record<string, unknown>
         for (const key in obj) {
-          if (key !== '_forceKeep' && key !== '_durationMs') context[key] = obj[key]
+          if (key !== '_forceKeep' && key !== '_durationMs' && key !== '_defaultLevel') context[key] = obj[key]
         }
       }
       context.durationMs = durationMs
