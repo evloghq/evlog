@@ -87,7 +87,7 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result))
   } catch (error) {
     // The client went away mid-request: there is no one to answer.
-    if (req.destroyed) return
+    if (res.destroyed) return
     // Only the message and the stack cross iii: `why`, `fix` and `link` stay on the callee's wide event.
     const parsed = parseError(error)
     res.writeHead(parsed.status, { 'content-type': 'application/json' }).end(JSON.stringify({ message: parsed.message }))

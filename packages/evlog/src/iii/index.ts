@@ -58,6 +58,14 @@ function callerFields(caller: Omit<CallerInfo, 'parent'>) {
   })
 }
 
+/**
+ * What a handler threw, for the event. An object is recorded as it is, with its own fields.
+ * A primitive is wrapped, since a falsy one (`0`, `''`, `null`) would otherwise read as no error.
+ */
+function toError(thrown: unknown): Error {
+  return typeof thrown === 'object' && thrown !== null ? thrown as Error : new Error(String(thrown))
+}
+
 /** The trace and span ids of the active span: the SDK's `execute` span inside a handler. */
 function traceFields(): Record<string, string> {
   const traceId = currentTraceId()
@@ -85,7 +93,8 @@ function invocationFields({ invocation, workerName }: InvocationScope): Record<s
 }
 
 function iiiIntegration(workerName: string | undefined) {
-  const workerFields = workerName === undefined ? {} : { iii: { worker: workerName } }
+  // A fresh object per fork, so a drain or enrich that writes into one event's `iii` leaves the others alone.
+  const workerFields = () => (workerName === undefined ? {} : { iii: { worker: workerName } })
   return defineFrameworkIntegration<InvocationScope>({
     name: 'iii',
     extractRequest: ({ functionId, invocation }) => ({
@@ -99,7 +108,7 @@ function iiiIntegration(workerName: string | undefined) {
     storage,
     // A forked event names the worker and belongs to the invocation's trace, even when its drain runs inside another invocation.
     forkLifecycle: {
-      onChildEnter: child => child.set({ ...workerFields, ...traceFields() }),
+      onChildEnter: child => child.set({ ...workerFields(), ...traceFields() }),
     },
   })
 }
@@ -156,7 +165,7 @@ export function withEvlog<TClient extends IIIClientLike>(iii: TClient, options: 
         await finish()
         return result
       } catch (error) {
-        await finish({ error: error instanceof Error ? error : new Error(String(error)) })
+        await finish({ error: toError(error) })
         throw error
       }
     }, registerOptions)

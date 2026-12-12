@@ -340,6 +340,27 @@ describe('evlog/iii', () => {
     expect(event.error).toMatchObject({ message: 'Out of stock', why: 'No units left' })
   })
 
+  it('gives each forked event its own iii fields', async () => {
+    const { drain } = createPipelineSpies()
+    register('orders::two-forks', () => {
+      const { fork } = useLogger()
+      defined(fork, 'fork')('first', () => {})
+      defined(fork, 'fork')('second', () => {})
+      return null
+    }, {
+      drain,
+      enrich: ({ event }) => {
+        if (event.operation === 'first') (event.iii as Record<string, unknown>).touched = true
+      },
+    })
+
+    await engine.invoke('orders::two-forks', {})
+
+    await vi.waitFor(() => expect(findEventViaDrain(drain, e => e.operation === 'second')).toBeDefined(), WAIT)
+    expect(findEventViaDrain(drain, e => e.operation === 'first')?.iii).toEqual({ worker: 'orders', touched: true })
+    expect(findEventViaDrain(drain, e => e.operation === 'second')?.iii).toEqual({ worker: 'orders' })
+  })
+
   it('records a thrown value that is not an Error as a failed invocation', async () => {
     const { drain } = createPipelineSpies()
     register('orders::reject', () => Promise.reject(0), { drain })
@@ -351,6 +372,32 @@ describe('evlog/iii', () => {
     const event = defined(findEventViaDrain(drain, e => e.path === 'orders::reject'), 'failed event')
     expect(event.level).toBe('error')
     expect(event.error).toMatchObject({ message: '0' })
+  })
+
+  it('keeps the fields of a thrown error-like object', async () => {
+    const { drain } = createPipelineSpies()
+    register('orders::refuse', () => Promise.reject({ message: 'Out of stock', status: 409, why: 'No units left' }), { drain })
+
+    await engine.invoke('orders::refuse', {})
+
+    await waitForDrainCalls(drain, 1, WAIT.timeout)
+    const event = defined(findEventViaDrain(drain, e => e.path === 'orders::refuse'), 'failed event')
+    expect(event.level).toBe('error')
+    expect(event.status).toBe(409)
+    expect(event.error).toMatchObject({ message: 'Out of stock', why: 'No units left' })
+  })
+
+  it('records a thrown object without a message, or without a prototype, with its fields', async () => {
+    const { drain } = createPipelineSpies()
+    register('orders::gone', () => Promise.reject({ status: 404, why: 'gone' }), { drain })
+    register('orders::bare', () => Promise.reject(Object.assign(Object.create(null), { status: 410 })), { drain })
+
+    await engine.invoke('orders::gone', {})
+    await engine.invoke('orders::bare', {})
+
+    await waitForDrainCalls(drain, 2, WAIT.timeout)
+    expect(findEventViaDrain(drain, e => e.path === 'orders::gone')).toMatchObject({ level: 'error', status: 404, error: { why: 'gone' } })
+    expect(findEventViaDrain(drain, e => e.path === 'orders::bare')).toMatchObject({ level: 'error', status: 410 })
   })
 
   it('runs a function left out by exclude without an event', async () => {
