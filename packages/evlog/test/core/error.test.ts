@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createError, createEvlogError, EvlogError } from '../../src/error'
 import { serializeEvlogErrorResponse } from '../../src/nitro'
 import { parseError } from '../../src/runtime/utils/parseError'
@@ -158,6 +158,62 @@ describe('EvlogError', () => {
       expect(str).toContain('Payment failed')
       expect(str).toContain('Code:')
       expect(str).toContain('PAYMENT_DECLINED')
+    })
+
+    it('omits ANSI codes when stderr is not a TTY and FORCE_COLOR is unset', () => {
+      vi.stubEnv('NO_COLOR', '')
+      vi.stubEnv('FORCE_COLOR', '')
+      const origIsTTY = process.stderr.isTTY
+      Object.defineProperty(process.stderr, 'isTTY', { value: false, configurable: true })
+      try {
+        const str = new EvlogError({ message: 'Payment failed', why: 'Card declined' }).toString()
+        expect(str).toBe('Error: Payment failed\nWhy: Card declined')
+      } finally {
+        Object.defineProperty(process.stderr, 'isTTY', { value: origIsTTY, configurable: true })
+        vi.unstubAllEnvs()
+      }
+    })
+
+    it('omits ANSI codes when NO_COLOR is set even on a TTY', () => {
+      vi.stubEnv('NO_COLOR', '1')
+      vi.stubEnv('FORCE_COLOR', '1')
+      const origIsTTY = process.stderr.isTTY
+      Object.defineProperty(process.stderr, 'isTTY', { value: true, configurable: true })
+      try {
+        const str = new EvlogError({ message: 'Payment failed', fix: 'Retry' }).toString()
+        expect(str).toBe('Error: Payment failed\nFix: Retry')
+      } finally {
+        Object.defineProperty(process.stderr, 'isTTY', { value: origIsTTY, configurable: true })
+        vi.unstubAllEnvs()
+      }
+    })
+
+    it('includes ANSI codes on a TTY when NO_COLOR is unset', () => {
+      vi.stubEnv('NO_COLOR', '')
+      vi.stubEnv('FORCE_COLOR', '')
+      const origIsTTY = process.stderr.isTTY
+      Object.defineProperty(process.stderr, 'isTTY', { value: true, configurable: true })
+      try {
+        const str = new EvlogError({ message: 'Payment failed' }).toString()
+        expect(str).toContain('\x1B[31m')
+      } finally {
+        Object.defineProperty(process.stderr, 'isTTY', { value: origIsTTY, configurable: true })
+        vi.unstubAllEnvs()
+      }
+    })
+
+    it('respects FORCE_COLOR when stderr is not a TTY', () => {
+      vi.stubEnv('NO_COLOR', '')
+      vi.stubEnv('FORCE_COLOR', '1')
+      const origIsTTY = process.stderr.isTTY
+      Object.defineProperty(process.stderr, 'isTTY', { value: false, configurable: true })
+      try {
+        const str = new EvlogError({ message: 'Payment failed' }).toString()
+        expect(str).toContain('\x1B[31m')
+      } finally {
+        Object.defineProperty(process.stderr, 'isTTY', { value: origIsTTY, configurable: true })
+        vi.unstubAllEnvs()
+      }
     })
   })
 

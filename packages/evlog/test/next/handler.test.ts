@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createWithEvlog } from '../../src/next/handler'
-import { evlogStorage } from '../../src/next/storage'
+import { evlogStorage, useLogger } from '../../src/next/storage'
 import { initLogger } from '../../src/logger'
 import { createError } from '../../src/error'
 import { defined } from '../helpers/defined'
@@ -404,12 +404,12 @@ describe('withEvlog', () => {
     expect(consoleSpy).toHaveBeenCalled()
   })
 
-  it('passes through when logging is disabled', async () => {
+  it('passes through when logging is disabled and keeps useLogger() working', async () => {
     const withEvlog = createWithEvlog({ enabled: false, pretty: false })
 
     const handler = withEvlog((_: Request) => {
-      const store = evlogStorage.getStore()
-      // Logger exists but is a noop when disabled
+      const logger = useLogger()
+      logger.set({ user: { id: 'u-1' } })
       return new Response('ok')
     })
 
@@ -417,6 +417,31 @@ describe('withEvlog', () => {
     const result = await handler(request)
 
     expect(result).toBeInstanceOf(Response)
+    expect(consoleSpy).not.toHaveBeenCalled()
+  })
+
+  it('still formats thrown EvlogErrors as JSON responses when logging is disabled', async () => {
+    const withEvlog = createWithEvlog({ enabled: false, pretty: false })
+
+    const handler = withEvlog((_: Request) => {
+      useLogger().set({ step: 'lookup' })
+      throw createError({
+        status: 404,
+        code: 'NOT_FOUND',
+        message: 'Item not found',
+        why: 'No item with that id',
+      })
+    })
+
+    const request = new Request('http://localhost/api/items/1', { method: 'GET' })
+    const result = await handler(request)
+
+    expect(result.status).toBe(404)
+    expect(await result.json()).toMatchObject({
+      message: 'Item not found',
+      status: 404,
+      data: { code: 'NOT_FOUND', why: 'No item with that id' },
+    })
     expect(consoleSpy).not.toHaveBeenCalled()
   })
 

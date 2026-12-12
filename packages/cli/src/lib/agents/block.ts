@@ -35,7 +35,7 @@ export function renderBlock(input: BlockInput): string {
   /* Which directory the skills landed in is the agent's business, not ours —
      naming one would be wrong for every agent that reads a different path. */
   const closing = input.hasSkills
-    ? 'Deeper guidance is in the `review-logging-patterns` skill — read it before a logging change.'
+    ? 'Deeper guidance is in the `review-logging-patterns` skill. Read it before a logging change.'
     : 'Deeper guidance: https://evlog.dev/learn/wide-events'
 
   return [
@@ -44,15 +44,17 @@ export function renderBlock(input: BlockInput): string {
     '',
     'This project uses [evlog](https://evlog.dev). Follow these rules when you add or change logging.',
     '',
-    '**One wide event per operation.** A request, a job, a user action — each produces exactly one',
-    'event carrying everything about it. Not one log line per step.',
+    '**One wide event per operation.** A request, a job, or a user action produces one event carrying',
+    'everything about it, not one log line per step.',
     '',
     `- Get the request logger with ${accessor}.`,
     '- Add context as you learn it: `log.set({ user: { id, plan }, cart: { items, total } })`.',
     '- Group related fields into objects. Never flat abbreviations like `{ uid, n, t }`.',
-    '- Never pass a raw body — `log.set({ user: body })` leaks passwords. List fields explicitly.',
-    '- Do not time anything by hand; the duration is computed when the event emits.',
+    '- Never pass a raw body (`log.set({ user: body })` leaks passwords). List fields explicitly.',
+    '- Total request duration is computed at emit; time individual upstream or model hops by hand when you need per-hop numbers.',
+    '- For deferred or `waitUntil` work tied to a request, use `log.fork(\'label\', fn)` instead of mutating the request logger after the response or rolling a custom `AsyncLocalStorage`.',
     '- `log.debug()` is for step detail and is stripped from production builds.',
+    '- In tests, silence console output with `initLogger({ silent: true })`, not `enabled: false`, when you still want events to drain or reach `useLogger()`.',
     '',
     '**Errors are structured, never bare.**',
     '',
@@ -62,20 +64,21 @@ export function renderBlock(input: BlockInput): string {
     '  status: 402,',
     '  why: \'Card declined by the issuer\',',
     '  fix: \'Use a different payment method\',',
-    '  internal: { correlationId },   // drains only — never reaches the client',
+    '  internal: { correlationId },   // drains only, never reaches the client',
     '})',
     '```',
     '',
-    'Never `throw new Error(...)`. Never `console.error(e); throw e` — use `log.error(e)`.',
+    'Never `throw new Error(...)`. Never `console.error(e); throw e`; use `log.error(e)`.',
     'When the same error appears in three or more places, promote it to `defineErrorCatalog()`.',
     '',
     '**Sensitive actions get an audit trail.** Call `log.audit({ action, actor, target, outcome })`',
     'on anything that changes permissions, money, or personal data. Audit entries are never sampled.',
+    'Use database row IDs in `target.id`, never raw bearer or invite tokens (`id` is not a secret key name).',
     '',
-    '**Never log** passwords, tokens, API keys, full card numbers, or session JWTs. Redaction is on',
-    'in production, but it is a safety net — not a substitute for choosing the fields yourself.',
+    '**Never log** passwords, tokens, API keys, full card numbers, raw URL secrets, or session JWTs.',
+    'Redaction is on in production (`NODE_ENV=production`), not in dev, and is a safety net, not a substitute for choosing fields yourself.',
     '',
-    'Check coverage with `npx @evlog/cli map --no-write`. Diagnose setup with `npx @evlog/cli doctor`.',
+    'Check coverage with your project binary (`pnpm evlog map --no-write`, or `npx evlog map --no-write`). Diagnose setup with `evlog doctor`.',
     closing,
     MARKER_END,
     '',

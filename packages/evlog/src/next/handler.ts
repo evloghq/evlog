@@ -1,4 +1,4 @@
-import { initLogger, isEnabled, isLoggerLocked } from '../logger'
+import { initLogger, isEnabled, isLoggerLocked, noopLogger } from '../logger'
 import { defineFrameworkIntegration } from '../shared/integration'
 import { pickBaseEvlogOptions } from '../shared/middleware'
 import { EvlogError } from '../error'
@@ -140,12 +140,21 @@ export function createWithEvlog(options: NextEvlogOptions) {
     handler: (...args: TArgs) => TReturn,
   ): (...args: TArgs) => Promise<Awaited<TReturn>> {
     return async (...args: TArgs): Promise<Awaited<TReturn>> => {
-      if (!isEnabled()) {
-        return await handler(...args) as Awaited<TReturn>
-      }
-
       const [firstArg] = args
       const isRequest = firstArg instanceof Request
+
+      if (!isEnabled()) {
+        try {
+          return await evlogStorage.run(noopLogger, () => handler(...args)) as Awaited<TReturn>
+        } catch (error) {
+          await rethrowIfNextNavigationSignal(error)
+          if (isRequest && EvlogError.isEvlogError(error)) {
+            return Response.json(error.toJSON(), { status: error.status }) as Awaited<TReturn>
+          }
+          throw error
+        }
+      }
+
       const request = isRequest ? firstArg : undefined
 
       // Next's `after()` is its `waitUntil`: drain work runs once the response

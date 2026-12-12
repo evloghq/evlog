@@ -92,6 +92,33 @@ describe('shared/http evlog identity', () => {
       expect(headers['User-Agent']).toBe(EVLOG_USER_AGENT)
       expect(headers['X-Evlog-Source']).toBe('test')
     })
+
+    it('passes redirect: "error" by default so auth headers are not forwarded on redirects', async () => {
+      await httpPost({
+        url: 'https://example.com/ingest',
+        headers: { Authorization: 'Bearer secret' },
+        body: '[]',
+        timeout: 5000,
+        label: 'test',
+      })
+
+      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
+      expect(options.redirect).toBe('error')
+    })
+
+    it('allows overriding the redirect policy', async () => {
+      await httpPost({
+        url: 'https://example.com/ingest',
+        headers: {},
+        body: '[]',
+        timeout: 5000,
+        label: 'test',
+        redirect: 'manual',
+      })
+
+      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
+      expect(options.redirect).toBe('manual')
+    })
   })
 
   describe('httpPost retries and response inspection', () => {

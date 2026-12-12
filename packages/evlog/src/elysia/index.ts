@@ -156,12 +156,18 @@ export function evlog(options: EvlogElysiaOptions = {}) {
         releaseLogger(state.logger)
       })
     })
-    .onAfterResponse({ as: 'global' }, async ({ request, set }) => {
+    .onAfterResponse({ as: 'global' }, async (ctx) => {
+      const { request, set } = ctx
       const state = requestState.get(request)
       if (!state || emitted.has(request)) return
       emitted.add(request)
       if (state.skipped) return clearAsyncLocalStorage(storage)
-      await state.finish({ status: set.status as number || 200 })
+      const value = (ctx as { responseValue?: unknown; response?: unknown }).responseValue
+        ?? (ctx as { response?: unknown }).response
+      const status = value instanceof Response
+        ? value.status
+        : (typeof set.status === 'number' ? set.status : 200)
+      await state.finish({ status })
       releaseLogger(state.logger)
     })
     .onError({ as: 'global' }, async ({ request, error }) => {

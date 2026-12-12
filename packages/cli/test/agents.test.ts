@@ -93,6 +93,15 @@ describe('renderBlock', () => {
     expect(block).not.toContain('.agents/skills')
     expect(block).not.toContain('.claude/skills')
   })
+
+  it('covers log.fork(), silent tests, audit target.id hygiene, and avoids em dashes', () => {
+    const block = renderBlock({ framework: 'next', hasSkills: true })
+
+    expect(block).toContain('log.fork(')
+    expect(block).toContain('silent: true')
+    expect(block).toContain('target.id')
+    expect(block).not.toContain('—')
+  })
 })
 
 describe('upsertBlock', () => {
