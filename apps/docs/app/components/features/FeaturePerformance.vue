@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { benchmarks } from '~/utils/benchmarks'
+import { benchmarks } from '../../utils/benchmarks'
 
 defineProps<{
   link?: string
