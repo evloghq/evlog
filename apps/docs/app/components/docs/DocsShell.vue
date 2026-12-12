@@ -45,7 +45,7 @@ function dismiss() {
         </NuxtLink>
         <LazyDocsVersionSelect align="start" hydrate-on-interaction @hydrated="mobileVersion.hydrated" />
       </div>
-      <div id="docs-mobile-actions" class="d-xfade ml-auto flex items-center" :data-on="!covering" :inert="covering">
+      <div id="docs-mobile-actions" class="ml-auto flex items-center inert:invisible" :inert="covering">
         <DocsSearchButton compact />
       </div>
       <button

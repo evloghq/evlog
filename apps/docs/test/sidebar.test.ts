@@ -116,6 +116,11 @@ describe('the sidebar', () => {
     expect(revealDistance({ top: 100, bottom: 700 }, { top: 660, bottom: 688 })).toBe(0)
   })
 
+  it('scrolls just enough to show the first child when a visible section opens', () => {
+    expect(revealDistance({ top: 100, bottom: 700 }, { top: 660, bottom: 688 }, 716)).toBe(16)
+    expect(revealDistance({ top: 100, bottom: 700 }, { top: 400, bottom: 428 }, 456)).toBe(0)
+  })
+
   it('scrolls an entry below the fold to a third of the way down', () => {
     expect(revealDistance({ top: 100, bottom: 700 }, { top: 1090, bottom: 1118 })).toBe(790)
   })

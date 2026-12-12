@@ -184,7 +184,7 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
       </nav>
 
       <div class="-mr-2 flex shrink-0 items-center gap-1 text-[12.5px]">
-        <ClientOnly v-if="complete && toc.length">
+        <ClientOnly v-if="toc.length">
           <DocsOutline :links="toc" :title="fm.title" />
         </ClientOnly>
         <DocsCopyButton v-if="content.mode === 'prod'" label="Copy page" :source="copyPage" />
@@ -223,7 +223,7 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         <p v-if="fm.description" class="mt-3.5 max-w-[38rem] text-[17px]/[27px] text-pretty text-default">
           {{ fm.description }}
         </p>
-        <DocsPageEvent :path="selfPath" :facts="split.facts" :complete />
+        <DocsPageEvent :path="selfPath" :facts="split.facts" />
         <DocsFrameworkHint v-if="pageFramework && current?.guided" :framework="pageFramework" />
 
         <div v-if="prepared" ref="opening" class="contents" />
@@ -274,7 +274,7 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
       </article>
 
       <aside class="sticky top-14 hidden h-[calc(100svh-3.5rem)] w-[13.5rem] shrink-0 flex-col pt-14 xl:flex">
-        <template v-if="complete && toc.length">
+        <template v-if="toc.length">
           <p class="mb-3 text-[12px] font-medium text-dimmed">
             On this page
           </p>

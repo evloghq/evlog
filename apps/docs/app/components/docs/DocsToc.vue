@@ -12,7 +12,7 @@ const rows = computed(() => tocRows(props.links))
 
 const mask = useId()
 const list = useTemplateRef<HTMLElement>('list')
-const boxes = ref<TocBox[]>([])
+const boxes = shallowRef<TocBox[]>([])
 const rail = computed(() => tocRail(rows.value, boxes.value))
 const active = computed(() => boxes.value[index.value])
 
@@ -73,7 +73,7 @@ function go(event: MouseEvent, id: string) {
         />
       </g>
     </svg>
-    <ul ref="list">
+    <ul ref="list" v-memo="[rows, reading]">
       <li v-for="(row, i) in rows" :key="row.id">
         <a
           :href="`#${row.id}`"

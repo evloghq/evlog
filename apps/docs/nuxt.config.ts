@@ -233,6 +233,8 @@ export default defineNuxtConfig({
   icon: {
     provider: 'server',
     fallbackToApi: 'client-only',
+    // Markdown supplies these callout icons by name, outside the Vue component scan.
+    clientBundle: { icons: ['lucide:arrow-up-circle', 'lucide:cloud', 'lucide:flask-conical', 'lucide:key', 'lucide:shield'] },
     serverBundle: { collections: ['lucide', 'simple-icons', 'logos', 'vscode-icons'] },
     customCollections: [
       {

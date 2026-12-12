@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createReusableTemplate } from '@vueuse/core'
 import type { DocsRequest } from '~/composables/useDocsRequest'
 
 const props = defineProps<{ request: DocsRequest, navigation: boolean }>()
@@ -13,26 +14,34 @@ const notes = {
 }
 const rows = computed(() => timingRows(props.request.phases, props.request.ms))
 const over = ref<number>()
+const trigger = createReusableTemplate()
+const activated = ref(false)
 </script>
 
 <template>
-  <UPopover
-    :content="{ align: 'end', sideOffset: 9, collisionPadding: 12 }"
-    :ui="{ content: 'd-preview-card z-50 w-[min(22rem,calc(100vw-2rem))] rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0' }"
-    @update:open="over = undefined"
-  >
+  <trigger.define>
     <button
       type="button"
       class="timing-trigger -mx-1.5 -my-1 inline-flex items-center gap-2 rounded-(--d-r-md) px-1.5 py-1 text-muted transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted data-[state=open]:bg-(--d-raised-strong) data-[state=open]:text-highlighted"
     >
       <span class="sr-only">Page timing: </span>
-      <span v-if="request.status" :class="request.status < 400 ? 'text-(--d-out-ok)' : 'text-(--d-out-error)'">{{ request.status }}</span>
+      <span v-if="request.status" :class="request.status < 400 ? 'timing-ok' : 'text-(--d-out-error)'">{{ request.status }}</span>
       <span><span v-if="request.status" class="text-dimmed">in </span>{{ formatTook(request.ms) }}</span>
       <span class="timing-icon flex h-3 items-center gap-[2px]" aria-hidden="true">
         <i v-for="n in 5" :key="n" class="w-[1.5px] rounded-full bg-current" />
       </span>
     </button>
+  </trigger.define>
 
+  <trigger.reuse v-if="!activated" aria-haspopup="dialog" aria-expanded="false" @click="activated = true" />
+  <UPopover
+    v-else
+    default-open
+    :content="{ align: 'end', sideOffset: 9, collisionPadding: 12 }"
+    :ui="{ content: 'd-preview-card z-50 w-[min(22rem,calc(100vw-2rem))] rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0' }"
+    @update:open="over = undefined"
+  >
+    <trigger.reuse />
     <template #content>
       <div class="px-4 pt-3 pb-1.5 text-[12.5px]/5 text-default">
         <div class="flex items-baseline justify-between text-[13px] font-medium text-highlighted">
@@ -83,6 +92,10 @@ const over = ref<number>()
 </template>
 
 <style scoped>
+.timing-ok {
+  color: color-mix(in oklab, var(--d-out-ok) 25%, var(--ui-text-muted));
+}
+
 .timing-icon i { height: 4px; }
 .timing-icon i:nth-child(even) { height: 8px; }
 .timing-icon i:nth-child(3) { height: 12px; }
@@ -116,13 +129,8 @@ const over = ref<number>()
     transition: transform 210ms var(--d-ease), opacity 180ms, color 180ms, background-color 180ms;
   }
 
-  .timing-ruler { animation: timing-in 400ms var(--d-ease); }
   .timing-ruler i:hover::before { transform: scaleY(1.85); }
   .timing-ruler i:has(+ i:hover)::before, .timing-ruler i:hover + i::before { transform: scaleY(1.45); }
   .timing-ruler i:has(+ i + i:hover)::before, .timing-ruler i:hover + i + i::before { transform: scaleY(1.16); }
-}
-
-@keyframes timing-in {
-  from { opacity: 0; transform: scaleY(0.4); }
 }
 </style>

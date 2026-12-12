@@ -105,12 +105,9 @@ export function listedChildren(item: SidebarItem, path: string, pinned?: (child:
   ]
 }
 
-/**
- * How far the sidebar scrolls to show the entry of the page being read: 0 when the entry is already
- * in view, otherwise the distance that puts it a third of the way down.
- */
-export function revealDistance(view: { top: number, bottom: number }, entry: { top: number, bottom: number }): number {
-  if (entry.top >= view.top && entry.bottom <= view.bottom) return 0
+/** Bring an offscreen entry a third of the way down. For a visible parent, reveal just its first child. */
+export function revealDistance(view: { top: number, bottom: number }, entry: { top: number, bottom: number }, firstChildBottom = entry.bottom): number {
+  if (entry.top >= view.top && entry.bottom <= view.bottom) return Math.max(0, firstChildBottom - view.bottom)
   return entry.top - view.top - (view.bottom - view.top) / 3
 }
 
