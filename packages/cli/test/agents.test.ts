@@ -11,7 +11,7 @@ import { MARKER_END, MARKER_START, renderBlock, upsertBlock } from '../src/lib/a
 import { planAgents } from '../src/lib/agents/plan'
 import { formatAgentsReport } from '../src/lib/agents/report'
 import { agentsTelemetryFieldNames, runAgents } from '../src/lib/agents/run'
-import { EVLOG_SKILLS, findInstalledSkills, runSkills, skillsCommand } from '../src/lib/agents/skills'
+import { DEFAULT_SOURCE, EVLOG_SKILLS, findInstalledSkills, runSkills, skillsCommand } from '../src/lib/agents/skills'
 
 /**
  * Only the spawn is faked; everything else in the module stays real.
@@ -186,8 +186,23 @@ describe('findInstalledSkills', () => {
 })
 
 describe('skillsCommand', () => {
+  it.each([
+    ['1.0.0-beta.4', 'https://v3.evlog.dev'],
+    ['1.0.0', 'https://www.evlog.dev'],
+  ])('uses the skills published for CLI %s', async (version, source) => {
+    vi.resetModules()
+    vi.doMock('../src/lib/constants', () => ({ VERSION: version }))
+    try {
+      const { skillsCommand } = await vi.importActual<typeof import('../src/lib/agents/skills')>('../src/lib/agents/skills')
+      expect(skillsCommand({ interactive: true }).args).toContain(source)
+    } finally {
+      vi.doUnmock('../src/lib/constants')
+      vi.resetModules()
+    }
+  })
+
   it('adds every published skill from the docs site, globally, by default', () => {
-    expect(skillsCommand({ interactive: true }).display).toBe('npx --yes skills add https://www.evlog.dev --agent universal --agent claude-code --global')
+    expect(skillsCommand({ interactive: true }).display).toBe(`npx --yes skills add ${DEFAULT_SOURCE} --agent universal --agent claude-code --global`)
   })
 
   it('shows the command it actually runs, argument for argument', () => {
@@ -203,20 +218,20 @@ describe('skillsCommand', () => {
        --yes, the one aimed at the skills CLI, appears only when nobody can
        answer. The leading one is npx's and is always there. */
     expect(skillsCommand({ interactive: true }).display)
-      .toBe('npx --yes skills add https://www.evlog.dev --agent universal --agent claude-code --global')
+      .toBe(`npx --yes skills add ${DEFAULT_SOURCE} --agent universal --agent claude-code --global`)
     expect(skillsCommand({ interactive: false }).display)
-      .toBe('npx --yes skills add https://www.evlog.dev --agent universal --agent claude-code --global --yes')
+      .toBe(`npx --yes skills add ${DEFAULT_SOURCE} --agent universal --agent claude-code --global --yes`)
   })
 
   it('passes the skill selection through', () => {
     const command = skillsCommand({ interactive: true, skills: ['analyze-logs'] })
 
-    expect(command.display).toBe('npx --yes skills add https://www.evlog.dev --skill analyze-logs --agent universal --agent claude-code --global')
+    expect(command.display).toBe(`npx --yes skills add ${DEFAULT_SOURCE} --skill analyze-logs --agent universal --agent claude-code --global`)
   })
 
   it('installs into the project only with local, and leaves out --global', () => {
     expect(skillsCommand({ interactive: true, local: true }).display)
-      .toBe('npx --yes skills add https://www.evlog.dev --agent universal --agent claude-code')
+      .toBe(`npx --yes skills add ${DEFAULT_SOURCE} --agent universal --agent claude-code`)
   })
 
   it('targets universal and claude-code, not every detected agent', () => {
@@ -338,7 +353,7 @@ describe('runAgents', () => {
 
     expect(await readFile(join(root, 'AGENTS.md'), 'utf8')).toContain(MARKER_START)
     expect(existsSync(join(root, 'CLAUDE.md'))).toBe(false)
-    expect(result.skills).toMatchObject({ status: 'skipped', command: 'npx --yes skills add https://www.evlog.dev --agent universal --agent claude-code --global --yes' })
+    expect(result.skills).toMatchObject({ status: 'skipped', command: `npx --yes skills add ${DEFAULT_SOURCE} --agent universal --agent claude-code --global --yes` })
   })
 
   it('never touches an existing CLAUDE.md', async () => {
@@ -540,7 +555,7 @@ describe('agents command', () => {
 
     expect(json()).toMatchObject({
       framework: 'hono',
-      skills: { status: 'installed', command: 'npx --yes skills add https://www.evlog.dev --agent universal --agent claude-code --global --yes' },
+      skills: { status: 'installed', command: `npx --yes skills add ${DEFAULT_SOURCE} --agent universal --agent claude-code --global --yes` },
       written: [{ file: 'AGENTS.md', kind: 'create' }],
       dryRun: false,
     })

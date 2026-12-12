@@ -1,114 +1,98 @@
 <script setup lang="ts">
-type RunState = 'queued' | 'running' | 'done'
+import { reviewExample } from '../../utils/mapDemo'
+import DocsCopyButton from '../docs/DocsCopyButton.vue'
+import DocsFigure from '../docs/DocsFigure.vue'
+import DocsMapChange from '../docs/DocsMapChange.vue'
 
-interface Run {
-  pr: string
-  title: string
-  score: number
-}
-
-const THRESHOLD = 80
-
-const runs: Run[] = [
-  { pr: '#128', title: 'checkout: retry declined cards', score: 76 },
-  { pr: '#129', title: 'instrument the three dark handlers', score: 86 },
-]
-
-const state = ref<RunState[]>(runs.map(() => 'queued'))
-
-function setRun(i: number, s: RunState) {
-  state.value = state.value.map((prev, j) => j === i ? s : prev)
-}
-
-const { root, finished, still, playing, duration, replay } = useFigure({
-  steps: runs.flatMap((_, i) => [
-    { at: 300 + i * 2200, run: () => setRun(i, 'running') },
-    { at: 1300 + i * 2200, run: () => setRun(i, 'done') },
-  ]),
-  reset: () => {
-    state.value = runs.map(() => 'queued')
-  },
-  settle: () => {
-    state.value = runs.map(() => 'done')
-  },
-})
-
-const latest = computed(() => {
-  const i = state.value.findLastIndex(s => s === 'done')
-  return i < 0 ? undefined : runs[i]
-})
-
-function passes(run: Run) {
-  return run.score >= THRESHOLD
-}
+const edits = [
+  { route: 'login', change: 'Add log.audit()', before: 75 },
+  { route: 'checkout', change: 'Remove log.audit()', before: 100 },
+  { route: 'reports', change: 'Add unlogged route', before: null },
+] as const
+const changes = reactive({ login: true, checkout: true, reports: false })
+const minimum = ref(80)
+const review = computed(() => reviewExample(changes, minimum.value))
+const command = 'evlog map --baseline'
+const floor = computed(() => `--min-score ${minimum.value}`)
 </script>
 
 <template>
-  <DocsFigure
-    ref="root"
-    caption="The same gated job on two pull requests. The first lands the score at 76 and fails the build; the next one instruments three handlers and passes at 86."
-    :finished
-    :still
-    :playing
-    :duration
-    @replay="replay"
-  >
-    <div class="px-5 pt-5 sm:px-6">
-      <p class="flex items-baseline justify-between gap-4 text-[13px] text-dimmed">
-        <span>Project score</span>
-        <span class="font-mono text-[12px]">--min-score {{ THRESHOLD }}</span>
-      </p>
-      <div class="relative mt-5 h-6 overflow-hidden">
-        <div class="absolute inset-x-0 top-3 h-px bg-(--d-line-strong)" />
-        <div
-          class="absolute top-3 left-0 h-px w-full origin-left bg-(--d-signal) transition-transform duration-700 ease-(--d-ease-move)"
-          :style="{ transform: `scaleX(${(latest?.score ?? 0) / 100})` }"
-        />
-        <div class="absolute top-1 h-5 w-px bg-(--d-line-strong)" :style="{ left: `${THRESHOLD}%` }" />
-        <div
-          class="absolute inset-x-0 top-0 transition-[transform,opacity] duration-700 ease-(--d-ease-move)"
-          :class="latest ? 'opacity-100' : 'opacity-0'"
-          :style="{ transform: `translateX(${latest?.score ?? 0}%)` }"
-        >
-          <span class="block size-[7px] -translate-x-1/2 translate-y-[9px] rounded-full bg-(--d-signal)" />
-        </div>
-      </div>
+  <DocsFigure data-section="map-pr-gate" class="@container text-xs/5 text-muted tabular-nums" still>
+    <div class="flex h-11 items-center justify-between border-b border-(--d-line) px-4">
+      <span>Changes in this PR</span>
+      <span>Base <span class="mx-1">→</span> PR</span>
     </div>
-
-    <ul class="mt-3 flex flex-col px-5 sm:px-6">
-      <li
-        v-for="(run, i) in runs"
-        :key="run.pr"
-        class="grid h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-t border-(--d-line)"
+    <div role="group" aria-label="Changes in this PR" class="py-1.5">
+      <DocsMapChange
+        v-for="edit in edits"
+        :key="edit.route"
+        v-model="changes[edit.route]"
+        :label="`${edit.change} on /api/${edit.route}`"
       >
-        <span class="flex min-w-0 items-baseline gap-2.5 font-mono text-[12.5px]">
-          <span class="shrink-0 text-highlighted tabular-nums">{{ run.pr }}</span>
-          <span class="truncate text-muted">{{ run.title }}</span>
+        <span class="grid grow @min-[29rem]:grid-cols-[10rem_1fr]" :class="{ 'text-dimmed': !changes[edit.route] }">
+          <code :class="{ 'text-highlighted': changes[edit.route] }">/api/{{ edit.route }}</code>
+          <span>{{ edit.change }}</span>
         </span>
-        <span class="d-stack w-[6.5rem] justify-items-end text-[13px]">
-          <span class="d-xfade text-dimmed" :data-on="state[i] === 'queued'">Queued</span>
-          <span class="d-xfade text-muted" :data-on="state[i] === 'running'">Running</span>
-          <span class="d-xfade inline-flex items-center gap-2" :data-on="state[i] === 'done'">
-            <span class="size-[5px] rounded-full" :class="passes(run) ? 'bg-(--d-signal)' : 'bg-(--d-out-error)'" />
-            <span class="text-highlighted">{{ passes(run) ? 'Passed' : 'Failed' }}, {{ run.score }}</span>
-          </span>
+        <span class="scores">
+          <span>{{ edit.before ?? '·' }}</span>
+          <span class="text-dimmed">→</span>
+          <span :class="{ 'text-highlighted': changes[edit.route] }">{{ review[edit.route] || '·' }}</span>
         </span>
-      </li>
-    </ul>
-
-    <div class="overflow-x-auto overflow-y-hidden border-t border-(--d-line) px-5 py-4 sm:px-6">
-      <div class="d-stack font-mono text-[12px]/5 whitespace-nowrap">
-        <span class="d-xfade text-dimmed" :data-on="!latest">waiting for evlog map --min-score {{ THRESHOLD }}</span>
-        <span
-          v-for="run in runs"
-          :key="run.pr"
-          class="d-xfade"
-          :data-on="latest === run"
+      </DocsMapChange>
+    </div>
+    <div class="flex h-11 items-center justify-between border-t border-(--d-line) px-4 text-default">
+      <span class="mr-4 @max-[29rem]:sr-only">Project score</span>
+      <code class="grow @max-[19rem]:text-[11px]">({{ review.login }}×2 + {{ review.checkout }}×2{{ changes.reports ? ` + ${review.reports}` : '' }}) / {{ review.weight }}</code>
+      <span class="scores"><span>88</span><span class="text-dimmed">→</span><span class="text-highlighted">{{ review.score }}</span></span>
+    </div>
+    <div class="checks grid items-center gap-x-4 gap-y-2 border-t border-(--d-line) bg-(--ui-bg) px-4 py-3">
+      <code class="w-[15ch] text-default">{{ floor }}</code>
+      <div class="slider relative mx-2 h-0.5 bg-(--d-rail) has-focus-visible:outline-2 has-focus-visible:outline-offset-4">
+        <span class="absolute inset-0 origin-left bg-muted" :style="{ transform: `scaleX(${minimum / 100})` }" />
+        <span class="absolute top-1/2 h-4 w-px -translate-y-1/2 bg-(--ui-text-highlighted)" :style="{ left: `${review.score}%` }" />
+        <span class="absolute top-1/2 size-3 -translate-1/2 rounded-full bg-(--ui-text-highlighted)" :style="{ left: `${minimum}%` }" />
+        <input
+          v-model.number="minimum"
+          type="range"
+          min="0"
+          max="100"
+          aria-label="Minimum project score"
+          :aria-valuetext="`${minimum}, project score ${review.score}`"
+          class="absolute top-1/2 -left-2 h-8 w-[calc(100%+16px)] -translate-y-1/2 cursor-ew-resize opacity-0"
         >
-          <span class="font-medium" :class="passes(run) ? 'text-(--d-out-ok)' : 'text-(--d-out-error)'">GATE</span>
-          <span class="ml-[1ch] text-default">score {{ run.score }} {{ passes(run) ? 'meets' : 'is below' }} --min-score {{ THRESHOLD }} — exit code {{ passes(run) ? 0 : 1 }}</span>
-        </span>
       </div>
+      <span class="text-right" :class="review.meetsFloor ? 'text-(--d-out-ok)' : 'text-(--d-out-error)'">{{ review.meetsFloor ? 'Pass' : 'Fail' }}</span>
+      <code class="text-default">--baseline</code>
+      <span class="reason">{{ review.regressed ? 'Checkout lost its audit record' : changes.reports ? 'Reports has no baseline yet' : 'No existing check regressed' }}</span>
+      <span class="text-right" :class="review.regressed ? 'text-(--d-out-error)' : 'text-(--d-out-ok)'">{{ review.regressed ? 'Fail' : 'Pass' }}</span>
+    </div>
+    <div class="flex items-center gap-2 border-t border-(--d-line) py-2 pr-2 pl-4">
+      <code class="min-w-0 grow text-default">{{ command }} <span class="@max-[30rem]:block">{{ floor }}</span></code>
+      <output class="shrink-0 font-mono" :class="review.exit ? 'text-(--d-out-error)' : 'text-(--d-out-ok)'">
+        <span class="sr-only">Project score {{ review.score }}. Floor {{ review.meetsFloor ? 'passed' : 'failed' }}. Baseline {{ review.regressed ? 'failed' : 'passed' }}.</span>
+        exit {{ review.exit }}
+      </output>
+      <DocsCopyButton :key="floor" :source="() => `${command} ${floor}`" label="Copy command" compact />
     </div>
   </DocsFigure>
 </template>
+
+<style scoped>
+.scores {
+  display: grid;
+  grid-template-columns: 3ch 1ch 3ch;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+.checks { grid-template-columns: 16ch 1fr 4ch; }
+@container (width < 32rem) {
+  .checks { grid-template-columns: auto 1fr 4ch; }
+  .reason { grid-column: 1 / -1; order: 1; }
+  .checks > :last-child { grid-column: 3; }
+}
+@container (width < 24rem) {
+  .slider { grid-area: 2 / 1 / 3 / -1; margin-block: 0.5rem; }
+  .slider + span { grid-column: 3; }
+}
+</style>

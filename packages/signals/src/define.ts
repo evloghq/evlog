@@ -149,7 +149,7 @@ export const defineSignal: DefineSignal = ((signal: BooleanSignalInput | ChoiceS
   if (!signal.ask.trim()) {
     throw new Error(`[evlog/signals] signal "${signal.name}" has an empty ask`)
   }
-  if (signal.keep && !signal.when) {
+  if (signal.keep !== undefined && !signal.when) {
     throw new Error(`[evlog/signals] signal "${signal.name}" has keep without when: a keep signal runs before sampling, so it needs a predicate`)
   }
 

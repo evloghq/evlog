@@ -55,6 +55,9 @@ describe('defineSignal', () => {
     expect(signal.keep!({ value: true, confidence: 0.81 })).toBe(true)
     expect(signal.keep!({ value: true, confidence: 0.8 })).toBe(false)
     expect(signal.keep!({ value: false, confidence: 0.95 })).toBe(false)
+    const zero = defineSignal({ name: 'flag', when: () => true, ask: 'q', keep: 0 })
+    expect(zero.keep!({ value: true, confidence: 0.01 })).toBe(true)
+    expect(zero.keep!({ value: true, confidence: 0 })).toBe(false)
     expect(() => defineSignal({ name: 'flag', when: () => true, ask: 'q', keep: 1 })).toThrow(/confidence threshold/)
     expect(() => defineSignal({ name: 'flag', when: () => true, ask: 'q', keep: -0.1 })).toThrow(/confidence threshold/)
   })
@@ -72,6 +75,7 @@ describe('defineSignal', () => {
 
   it('rejects keep without when', () => {
     expect(() => defineSignal({ name: 'x', ask: 'q', keep: v => v.value })).toThrow(/keep without when/)
+    expect(() => defineSignal({ name: 'x', ask: 'q', keep: 0 })).toThrow(/keep without when/)
   })
 
   it('rejects malformed names, empty asks and short option lists', () => {

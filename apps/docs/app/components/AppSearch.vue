@@ -96,6 +96,7 @@ const groups = computed(() => {
   <LazyUContentSearch
     v-model:search-term="query"
     :search="local ? undefined : search"
+    :search-delay="local ? 0 : undefined"
     :search-status="status"
     :navigation="local ? [] : navigation"
     :fuse="local ? { resultLimit: sections.length } : undefined"
@@ -105,9 +106,6 @@ const groups = computed(() => {
     :loading="!local && status === 'loading'"
     :class="{ 'd-section-search': local }"
   >
-    <template #item-trailing>
-      <UIcon name="i-lucide-corner-down-left" aria-hidden="true" class="size-3.5 translate-x-1 text-muted opacity-0 group-data-highlighted:translate-x-0 group-data-highlighted:opacity-100 motion-safe:transition-[opacity,transform] motion-safe:duration-150" />
-    </template>
     <template #empty>
       <span v-if="local">No matching headings on this page.</span>
       <span v-else-if="status === 'loading'">Loading search…</span>

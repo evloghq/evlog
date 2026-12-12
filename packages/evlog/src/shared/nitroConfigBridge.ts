@@ -29,6 +29,8 @@ import type { NitroPluginEvlogConfig } from '../nitro'
 type EvlogConfig = NitroPluginEvlogConfig
 
 const EVLOG_NITRO_ENV = '__EVLOG_CONFIG' as const
+export const EVLOG_RUNTIME_CONFIG_KEY = 'evlog.config.runtime'
+const runtimeConfigSlot = Symbol.for(EVLOG_RUNTIME_CONFIG_KEY)
 
 // Replaced at build time by `nitro.options.replace` in the evlog Nitro
 // modules. Outside of a Nitro build, this identifier is undeclared and the
@@ -61,6 +63,10 @@ export function setActiveNitroRuntime(version: NitroMajor): void {
   activeNitroRuntime = version
 }
 
+export function hasNitroRuntimeConfig(): boolean {
+  return activeNitroRuntime !== undefined || runtimeConfigSlot in globalThis || readEvlogConfigFromInline() !== undefined
+}
+
 /** @internal Reset the active runtime declaration. Used by tests only. */
 export function resetActiveNitroRuntime(): void {
   activeNitroRuntime = undefined
@@ -70,16 +76,12 @@ type NitroRuntimeConfigModule = {
   useRuntimeConfig: () => Record<string, any>
 }
 
-function nitroV3RuntimeConfigSpecifier(): string {
-  return ['nitro', 'runtime-config'].join('/')
+export function nitroRuntimeConfigSpecifier(version: 2 | 3): string {
+  return version === 3 ? ['nitro', 'runtime-config'].join('/') : ['nitropack', 'runtime', 'internal', 'config'].join('/')
 }
 
 function nitropackRuntimeSpecifier(): string {
   return ['nitropack', 'runtime'].join('/')
-}
-
-function nitropackInternalRuntimeConfigSpecifier(): string {
-  return ['nitropack', 'runtime', 'internal', 'config'].join('/')
 }
 
 async function importOrNull(specifier: string): Promise<unknown> {
@@ -131,14 +133,14 @@ async function getNitropackRuntime(): Promise<NitroRuntimeConfigModule | null> {
 
 async function getNitroV3Runtime(): Promise<NitroRuntimeConfigModule | null> {
   if (cachedNitroV3Runtime !== undefined) return cachedNitroV3Runtime
-  const mod = await importOrNull(nitroV3RuntimeConfigSpecifier())
+  const mod = await importOrNull(nitroRuntimeConfigSpecifier(3))
   cachedNitroV3Runtime = isRuntimeConfigModule(mod) ? mod : null
   return cachedNitroV3Runtime
 }
 
 async function getNitropackInternalRuntimeConfig(): Promise<NitroRuntimeConfigModule | null> {
   if (cachedNitropackInternalConfig !== undefined) return cachedNitropackInternalConfig
-  const mod = await importOrNull(nitropackInternalRuntimeConfigSpecifier())
+  const mod = await importOrNull(nitroRuntimeConfigSpecifier(2))
   cachedNitropackInternalConfig = isRuntimeConfigModule(mod) ? mod : null
   return cachedNitropackInternalConfig
 }
@@ -210,11 +212,13 @@ export async function resolveEvlogConfigForNitroPlugin(): Promise<EvlogConfig | 
  * been declared (standalone use outside Nitro), falls back to the historical
  * order: nitropack v2 first, then Nitro v3.
  *
- * When build-time config was inlined (see {@link readEvlogConfigFromInline}),
- * returns a synthetic `{ evlog: <inlined> }` record so adapters can read
- * `runtimeConfig.evlog.*` without triggering the dynamic import (issue #312).
+ * The server's virtual plugin can import useRuntimeConfig directly. Without
+ * that plugin, an inlined config still avoids probing virtual modules at runtime.
  */
 export async function getNitroRuntimeConfigRecord(): Promise<Record<string, any> | undefined> {
+  const useRuntimeConfig = (globalThis as Record<symbol, NitroRuntimeConfigModule['useRuntimeConfig'] | undefined>)[runtimeConfigSlot]
+  if (useRuntimeConfig) return useRuntimeConfig()
+
   const inline = readEvlogConfigFromInline()
   if (inline !== undefined) return { evlog: inline }
 

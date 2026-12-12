@@ -168,6 +168,11 @@ const CASES: Record<CheckId, RuleCases> = {
         code: 'export default defineEventHandler((event) => { const log = useLogger(event) })',
       },
       {
+        name: 'Nitro imports useLogger from its integration',
+        framework: 'nitro',
+        code: 'import { useLogger } from \'evlog/nitro\'\nexport default defineHandler(event => useLogger(event).set({ items: 2 }))',
+      },
+      {
         name: 'explicit evlog import',
         framework: 'next',
         code: 'import { useLogger } from \'evlog\'\nexport async function POST() { const log = useLogger() }',
@@ -307,6 +312,12 @@ const CASES: Record<CheckId, RuleCases> = {
         message: /dark event/,
       },
       {
+        name: 'standalone Nitro does not inject useLogger',
+        framework: 'nitro',
+        code: 'export default defineHandler(event => useLogger(event).set({ items: 2 }))',
+        message: /adds nothing/,
+      },
+      {
         name: 'a local module that re-exports nothing from evlog is still local',
         framework: 'next',
         code: 'import { useLogger } from \'@/lib/logger\'\nexport async function POST() { const log = useLogger() }',
@@ -401,8 +412,33 @@ const CASES: Record<CheckId, RuleCases> = {
         name: 'createError with why and fix',
         code: 'export default defineEventHandler(() => { throw createError({ status: 400, why: \'w\', fix: \'f\' }) })',
       },
+      {
+        name: 'Nuxt injects createEvlogError',
+        code: 'export default defineEventHandler(() => { throw createEvlogError({ why: \'w\', fix: \'f\' }) })',
+      },
+      {
+        name: 'Nitro imports createEvlogError',
+        framework: 'nitro',
+        code: 'import { createEvlogError } from \'evlog\'\nexport default defineHandler(() => { throw createEvlogError({ why: \'w\', fix: \'f\' }) })',
+      },
+      {
+        name: 'Nitro returns a structured error imported from evlog/nitro',
+        framework: 'nitro',
+        code: 'import { createEvlogError } from \'evlog/nitro\'\nexport default defineHandler(() => createEvlogError({ why: \'w\', fix: \'f\' }))',
+      },
     ],
     invalid: [
+      {
+        name: 'standalone Nitro does not inject createEvlogError',
+        framework: 'nitro',
+        code: 'export default defineHandler(() => { throw createEvlogError({ why: \'w\', fix: \'f\' }) })',
+        message: /import createEvlogError/,
+      },
+      {
+        name: 'Nuxt auto-imported createEvlogError missing fix',
+        code: 'export default defineEventHandler(() => { throw createEvlogError({ why: \'w\' }) })',
+        message: /missing fix/,
+      },
       {
         name: 'plain Error',
         code: 'export default defineEventHandler(() => { throw new Error(\'boom\') })',

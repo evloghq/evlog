@@ -1,14 +1,19 @@
+import type { CallFact } from '../facts'
 import { HANDLER_KINDS } from './types'
 import type { MapRule } from './types'
 
+function isErrorFactory(call: CallFact): boolean {
+  return call.member === 'createError' || call.name === 'createEvlogError'
+}
+
 /** The message depends on which half of `{ why, fix }` is missing. */
-function createErrorMessage(props: ReadonlySet<string>): string | null {
+function createErrorMessage(props: ReadonlySet<string>, factory = 'createError'): string | null {
   const hasWhy = props.has('why')
   const hasFix = props.has('fix')
   if (hasWhy && hasFix) return null
-  if (hasWhy) return 'createError() has why but missing fix'
-  if (hasFix) return 'createError() has fix but missing why'
-  return 'createError() missing why and fix'
+  if (hasWhy) return `${factory}() has why but missing fix`
+  if (hasFix) return `${factory}() has fix but missing why`
+  return `${factory}() missing why and fix`
 }
 
 /**
@@ -32,7 +37,7 @@ export const structuredErrorsRule = {
   docs: '/learn/structured-errors',
   appliesTo: {
     kinds: HANDLER_KINDS,
-    when: ({ facts }) => facts.throws.length > 0 || facts.callsTo('createError').length > 0,
+    when: ({ facts }) => facts.throws.length > 0 || facts.calls.some(isErrorFactory),
   },
 
   fixSlot: 'exit',
@@ -69,8 +74,11 @@ export const structuredErrorsRule = {
         }
 
         /* `createError()` returned rather than thrown still shapes the response. */
-        for (const call of context.facts.callsTo('createError')) {
-          const message = createErrorMessage(call.props)
+        for (const call of context.facts.calls) {
+          if (!isErrorFactory(call)) continue
+          const message = call.member === 'createEvlogError' && !context.facts.resolvesToEvlog(call.member)
+            ? 'import createEvlogError from evlog'
+            : createErrorMessage(call.props, call.member)
           if (message) {
             context.report({ message, line: call.line, snippet: true })
             return

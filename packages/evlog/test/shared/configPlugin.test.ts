@@ -102,23 +102,27 @@ describe('findEvlogConfigFile', () => {
 
 describe('evlogConfigPluginSource', () => {
   it('imports the file and hands its default export over through the global slot', () => {
-    expect(evlogConfigPluginSource('/app/evlog.config.ts')).toBe([
+    expect(evlogConfigPluginSource('/app/evlog.config.ts', 3)).toBe([
+      'import { useRuntimeConfig } from "nitro/runtime-config"',
       'import config from "/app/evlog.config.ts"',
       'globalThis[Symbol.for("evlog.config.file")] = config',
+      'globalThis[Symbol.for("evlog.config.runtime")] = useRuntimeConfig',
       'export default function evlogConfig() {}',
       '',
     ].join('\n'))
   })
 
   it('writes Windows paths with forward slashes', () => {
-    const source = evlogConfigPluginSource('C:\\app\\evlog.config.ts')
+    const source = evlogConfigPluginSource('C:\\app\\evlog.config.ts', 3)
     expect(source).toContain('"C:/app/evlog.config.ts"')
     expect(source).not.toMatch(/\\/)
   })
 
   it('empties the global slot when there is no file', () => {
-    expect(evlogConfigPluginSource(undefined)).toBe([
+    expect(evlogConfigPluginSource(undefined, 2)).toBe([
+      'import { useRuntimeConfig } from "nitropack/runtime/internal/config"',
       'globalThis[Symbol.for("evlog.config.file")] = undefined',
+      'globalThis[Symbol.for("evlog.config.runtime")] = useRuntimeConfig',
       'export default function evlogConfig() {}',
       '',
     ].join('\n'))
@@ -128,9 +132,9 @@ describe('evlogConfigPluginSource', () => {
 describe('registerEvlogConfigPlugin', () => {
   it('registers a plugin that empties the slot when the app has no config', () => {
     const nitro = makeNitroStub(makeDir())
-    expect(registerEvlogConfigPlugin(nitro)).toBeUndefined()
+    expect(registerEvlogConfigPlugin(nitro, 2)).toBeUndefined()
     expect(nitro.options.plugins).toEqual([EVLOG_CONFIG_PLUGIN_ID])
-    expect(nitro.options.virtual[EVLOG_CONFIG_PLUGIN_ID]).toBe(evlogConfigPluginSource(undefined))
+    expect(nitro.options.virtual[EVLOG_CONFIG_PLUGIN_ID]).toBe(evlogConfigPluginSource(undefined, 2))
   })
 
   it('registers the virtual plugin first, before plugins already registered', () => {
@@ -139,9 +143,9 @@ describe('registerEvlogConfigPlugin', () => {
     const nitro = makeNitroStub(dir)
     nitro.options.plugins.push('/evlog/nitro/plugin')
 
-    expect(registerEvlogConfigPlugin(nitro)).toBe(file)
+    expect(registerEvlogConfigPlugin(nitro, 3)).toBe(file)
     expect(nitro.options.plugins).toEqual([EVLOG_CONFIG_PLUGIN_ID, '/evlog/nitro/plugin'])
-    expect(nitro.options.virtual[EVLOG_CONFIG_PLUGIN_ID]).toBe(evlogConfigPluginSource(file))
+    expect(nitro.options.virtual[EVLOG_CONFIG_PLUGIN_ID]).toBe(evlogConfigPluginSource(file, 3))
   })
 
   it.each([

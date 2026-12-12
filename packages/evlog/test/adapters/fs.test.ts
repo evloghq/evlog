@@ -302,6 +302,7 @@ describe('fs adapter', () => {
     })
 
     afterEach(() => {
+      vi.unstubAllGlobals()
       delete process.env.NUXT_EVLOG_FS_DIR
       delete process.env.EVLOG_FS_DIR
     })
@@ -310,6 +311,17 @@ describe('fs adapter', () => {
       const drain = createFsDrain({ dir: '.evlog/logs' })
       await drain(createDrainContext({ action: 'drain_test' }))
       expect(mockedAppendFile).toHaveBeenCalled()
+    })
+
+    it.each(['env', 'override'])('keeps Nitro maxFiles when dir comes from %s', async (source) => {
+      vi.stubGlobal('__EVLOG_CONFIG__', { fs: { maxFiles: 1 } })
+      process.env.EVLOG_FS_DIR = 'env-logs'
+      mockReaddirNames(['2026-03-13.jsonl', '2026-03-14.jsonl'])
+      const drain = createFsDrain(source === 'override' ? { dir: 'override-logs' } : undefined)
+
+      await drain.raw(createDrainContext())
+
+      expect(mockedUnlink).toHaveBeenCalledWith(join(`${source}-logs`, '2026-03-13.jsonl'))
     })
 
     it('uses default dir when no config is provided', async () => {

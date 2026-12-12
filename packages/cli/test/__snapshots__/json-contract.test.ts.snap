@@ -254,7 +254,7 @@ exports[`--json contract > keeps the map envelope 1`] = `
           "suggestions": {},
         },
       ],
-      "ruleSetVersion": 3,
+      "ruleSetVersion": 4,
       "score": 82,
       "version": 1,
     },

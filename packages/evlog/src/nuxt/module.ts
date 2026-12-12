@@ -378,7 +378,8 @@ const evlogModule: NuxtModule<ModuleOptions, ModuleOptions, false> = defineNuxtM
     // vanish silently.
     prepareRedactForBridge(options.redact)
 
-    nuxt.options.runtimeConfig.evlog = options
+    const { runtimeConfig } = nuxt.options
+    runtimeConfig.evlog = typeof runtimeConfig.evlog === 'object' ? { ...runtimeConfig.evlog, ...options } : options
 
     // Mirror standalone Nitro modules: serialize evlog options into __EVLOG_CONFIG so
     // resolveEvlogConfigForNitroPlugin() picks them up in dev (Nitro worker threads
@@ -396,15 +397,12 @@ const evlogModule: NuxtModule<ModuleOptions, ModuleOptions, false> = defineNuxtM
         )
       }
 
-      const evlogForNitro = nuxt.options.runtimeConfig.evlog ?? options
-      if (evlogForNitro !== undefined && typeof evlogForNitro === 'object') {
-        nitroConfig.replace = nitroConfig.replace || {}
-        nitroConfig.replace.__EVLOG_CONFIG__ = serializeBundledEvlogConfig(evlogForNitro)
-        process.env.__EVLOG_CONFIG = JSON.stringify(evlogForNitro)
-      }
+      nitroConfig.replace ||= {}
+      nitroConfig.replace.__EVLOG_CONFIG__ = serializeBundledEvlogConfig(options)
+      process.env.__EVLOG_CONFIG = JSON.stringify(options)
     })
     if (clientEnabled) {
-      nuxt.options.runtimeConfig.public.evlog = {
+      runtimeConfig.public.evlog = {
         enabled: options.enabled,
         console: options.console,
         pretty: options.pretty,
@@ -444,7 +442,7 @@ const evlogModule: NuxtModule<ModuleOptions, ModuleOptions, false> = defineNuxtM
     }
     // @ts-expect-error nitro:init hook exists but is not in NuxtHooks type
     nuxt.hook('nitro:init', (nitro: Nitro) => {
-      registerEvlogConfigPlugin(nitro)
+      registerEvlogConfigPlugin(nitro, isNitroV3 ? 3 : 2)
     })
     // Root files are in no generated tsconfig, so `import.meta.dev` would be untyped in the editor.
     nuxt.hook('prepare:types', ({ nodeTsConfig }) => {

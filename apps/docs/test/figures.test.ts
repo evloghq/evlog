@@ -8,7 +8,7 @@ import { useFigureSteps } from '../app/composables/useFigure'
 import { useTimedSequence } from '../app/composables/useTimedSequence'
 import { enrichHeaders, headerExamples } from '../app/utils/headersDemo'
 import { redactionFields, redactionPreview } from '../app/utils/redaction'
-import { sampleBatch, sampleRates, samplingOption, tailDecisions, tailDefaults, tailOption } from '../app/utils/sampling'
+import { floorDecision, sampleBatch, sampleRates, samplingOption, tailDecisions, tailDefaults, tailOption } from '../app/utils/sampling'
 import { evlogMajor } from './content-version'
 
 it('holds the selected checkout step until the reader replays the figure', ({ onTestFinished }) => {
@@ -114,6 +114,23 @@ it('copies only the enabled rules and routes the same requests as the copied opt
   }
 })
 
+it('checks the level before the keep rule for the same HTTP 500', () => {
+  for (const minLevel of ['info', 'warn'] as const) {
+    const { drain } = createPipelineSpies()
+    initLogger({ silent: true, drain, sampling: { minLevel, keep: [{ status: 400 }] } })
+    for (const call of ['none', 'warn', 'error'] as const) {
+      const log = createRequestLogger({ method: 'POST', path: '/api/users' })
+      if (call === 'warn') log.warn('Connection lost')
+      if (call === 'error') log.error(new Error('Connection lost'))
+      const event = log.emit({ status: 500 })
+      const { level, kept } = floorDecision(call, minLevel)
+      expect(kept).toBe(event !== null)
+      if (event) expect(event.level).toBe(level)
+    }
+    expect(drain).toHaveBeenCalledTimes(minLevel === 'warn' ? 2 : 3)
+  }
+})
+
 it('copies the fields that the four default enrichers add, including both trace IDs', async () => {
   const { event, fields } = enrichHeaders(headerExamples.Mobile)
   const expected = { timestamp: event.timestamp, level: event.level, service: event.service, environment: event.environment }
@@ -127,6 +144,20 @@ it('copies the fields that the four default enrichers add, including both trace 
     'traceparent': { key: 'traceContext.traceId', value: 'aeab8424d0b9f7a94b118326c756b3dd' },
   })
   expect(event.parentSpanId).toBe('55ce842089da5272')
+})
+
+it('keeps the request intact when an enricher is disabled, including the raw trace header', () => {
+  const headers = { ...headerExamples.Mobile }
+  const disabled = enrichHeaders(headers, new Set(['traceparent', 'x-vercel-ip-country']))
+  expect(disabled.event).not.toHaveProperty('traceContext')
+  expect(disabled.event).not.toHaveProperty('parentSpanId')
+  expect(disabled.event).not.toHaveProperty('traceId')
+  expect(disabled.event).not.toHaveProperty('geo')
+  expect(disabled.fields['user-agent'].value).toBe('mobile')
+  expect(headers).toEqual(headerExamples.Mobile)
+  const restored = enrichHeaders(headers, new Set(['x-vercel-ip-country']))
+  expect(restored.event.traceId).toBe('aeab8424d0b9f7a94b118326c756b3dd')
+  expect(restored.event).not.toHaveProperty('geo')
 })
 
 it('omits only the country when its header is removed from an edited request', () => {

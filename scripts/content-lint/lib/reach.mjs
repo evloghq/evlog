@@ -49,7 +49,7 @@ const NOT_IN_A_SLUG = /[`*~[\]()!"'#$%^&+=,.:;?<>{}|\\/@]/g
  * @returns {string}
  */
 export function slugOf(heading) {
-  return heading.trim().toLowerCase().replace(NOT_IN_A_SLUG, '').replace(/\s/g, '-')
+  return heading.trim().toLowerCase().replace(NOT_IN_A_SLUG, '').replace(/\s/g, '-').replace(/^\d/, '_$&')
 }
 
 /**

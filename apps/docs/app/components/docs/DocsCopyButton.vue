@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useClipboard } from '@vueuse/core'
+import { playCopySheen, stopCopySheen } from '../../utils/copy-sheen'
 
 const props = withDefaults(defineProps<{
   /** Returns the text to copy, read at click time. */

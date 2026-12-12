@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { VERSION } from '../constants'
 import { cliErrors } from '../errors'
 
 /**
@@ -18,7 +19,7 @@ import { cliErrors } from '../errors'
  */
 
 /** Where the skills are published. Overridable so forks can point elsewhere. */
-export const DEFAULT_SOURCE = 'https://www.evlog.dev'
+export const DEFAULT_SOURCE = VERSION.includes('-') ? 'https://v3.evlog.dev' : 'https://www.evlog.dev'
 
 /**
  * Skill directories published from the docs site.

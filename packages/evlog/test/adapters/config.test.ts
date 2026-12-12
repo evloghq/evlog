@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../src/shared/nitroConfigBridge', () => ({
+vi.mock('../../src/shared/nitroConfigBridge', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/shared/nitroConfigBridge')>(),
   getNitroRuntimeConfigRecord: vi.fn(),
 }))
 
 import { resolveAdapterConfig } from '../../src/shared/config'
-import { getNitroRuntimeConfigRecord } from '../../src/shared/nitroConfigBridge'
+import { getNitroRuntimeConfigRecord, resetActiveNitroRuntime, setActiveNitroRuntime } from '../../src/shared/nitroConfigBridge'
 
 interface TestAdapterConfig {
   apiKey?: string
@@ -16,8 +17,34 @@ interface TestAdapterConfig {
 
 describe('resolveAdapterConfig', () => {
   afterEach(() => {
+    resetActiveNitroRuntime()
     vi.clearAllMocks()
     vi.unstubAllEnvs()
+  })
+
+  it.each(['v2', 'v3'] as const)('prefers Nitro %s runtime settings even when every env variable is set', async (version) => {
+    setActiveNitroRuntime(version)
+    vi.stubEnv('TEST_API_KEY', 'env-key')
+    vi.stubEnv('TEST_ENDPOINT', 'https://env.example.com')
+    vi.stubEnv('TEST_SITE', 'env-site')
+    vi.mocked(getNitroRuntimeConfigRecord).mockResolvedValue({
+      evlog: { test: { apiKey: 'runtime-key', endpoint: 'https://runtime.example.com', timeout: 5000 } },
+      test: { endpoint: 'https://root.example.com', site: 'root-site' },
+    })
+
+    const config = await resolveAdapterConfig<TestAdapterConfig>('test', [
+      { key: 'apiKey', env: ['TEST_API_KEY'] },
+      { key: 'endpoint', env: ['TEST_ENDPOINT'] },
+      { key: 'site', env: ['TEST_SITE'] },
+      { key: 'timeout' },
+    ], { apiKey: 'override-key' })
+
+    expect(config).toEqual({
+      apiKey: 'override-key',
+      endpoint: 'https://runtime.example.com',
+      site: 'root-site',
+      timeout: 5000,
+    })
   })
 
   it('skips the Nitro runtime probe when overrides and env already satisfy env-backed fields', async () => {

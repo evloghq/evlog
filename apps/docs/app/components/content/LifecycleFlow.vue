@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { useFigureSteps } from '../../composables/useFigure'
+import { redactionFields } from '../../utils/redaction'
+import DocsFigure from '../docs/DocsFigure.vue'
+import DocsFigureSteps from '../docs/DocsFigureSteps.vue'
+
 const late = ref(false)
 const drop = ref(false)
 const stages = computed(() => [

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import NumberFlow from '@number-flow/vue'
 import { sampleBatch, sampleRates, samplingOption } from '../../utils/sampling'
+import DocsFigure from '../docs/DocsFigure.vue'
+import DocsLiveOption from '../docs/DocsLiveOption.vue'
 
 const rates = reactive({ ...sampleRates })
 const level = ref<keyof typeof rates>('info')

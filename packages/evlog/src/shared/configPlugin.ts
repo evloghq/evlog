@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { EVLOG_FILE_CONFIG_KEY } from './fileConfig'
+import { EVLOG_RUNTIME_CONFIG_KEY, nitroRuntimeConfigSpecifier } from './nitroConfigBridge'
 
 /** Names `evlog.config` is looked up under, in order, in each directory. Same list as the CLI. */
 const CONFIG_FILES = ['evlog.config.ts', 'evlog.config.mts', 'evlog.config.js', 'evlog.config.mjs']
@@ -49,13 +50,21 @@ export function findEvlogConfigFile(rootDir: string): string | undefined {
  * to the evlog Nitro plugin. Without a file it empties the slot, so a config
  * loaded by another server in the same process does not apply.
  */
-export function evlogConfigPluginSource(file: string | undefined): string {
+export function evlogConfigPluginSource(file: string | undefined, version: 2 | 3): string {
+  // Only the app bundle can resolve Nitro's virtual modules, not the published drain chunks.
+  const runtime = nitroRuntimeConfigSpecifier(version)
   const slot = `globalThis[Symbol.for(${JSON.stringify(EVLOG_FILE_CONFIG_KEY)})]`
   const load = file
     // Raw-interpolated into a JS string literal: POSIX separators keep Windows backslashes from reading as escapes.
     ? [`import config from ${JSON.stringify(file.replace(/\\/g, '/'))}`, `${slot} = config`]
     : [`${slot} = undefined`]
-  return [...load, 'export default function evlogConfig() {}', ''].join('\n')
+  return [
+    `import { useRuntimeConfig } from ${JSON.stringify(runtime)}`,
+    ...load,
+    `globalThis[Symbol.for(${JSON.stringify(EVLOG_RUNTIME_CONFIG_KEY)})] = useRuntimeConfig`,
+    'export default function evlogConfig() {}',
+    '',
+  ].join('\n')
 }
 
 /** The slice of Nitro options the config plugin is registered on, shared by nitropack v2 and Nitro v3. */
@@ -74,9 +83,9 @@ interface NitroOptionsTarget {
  * resolved (from a Nitro module's `setup` or Nuxt's `nitro:init`): a plugin id
  * added earlier is resolved as a path. Returns the file it loads.
  */
-export function registerEvlogConfigPlugin(nitro: NitroOptionsTarget): string | undefined {
+export function registerEvlogConfigPlugin(nitro: NitroOptionsTarget, version: 2 | 3): string | undefined {
   const file = findEvlogConfigFile(nitro.options.rootDir)
-  nitro.options.virtual[EVLOG_CONFIG_PLUGIN_ID] = evlogConfigPluginSource(file)
+  nitro.options.virtual[EVLOG_CONFIG_PLUGIN_ID] = evlogConfigPluginSource(file, version)
   nitro.options.plugins.unshift(EVLOG_CONFIG_PLUGIN_ID)
   return file
 }

@@ -1,4 +1,4 @@
-import { getNitroRuntimeConfigRecord } from './nitroConfigBridge'
+import { getNitroRuntimeConfigRecord, hasNitroRuntimeConfig } from './nitroConfigBridge'
 
 /** Read the full Nitro `useRuntimeConfig()` record (or `undefined` outside Nitro). */
 export function getRuntimeConfig(): Promise<Record<string, any> | undefined> {
@@ -62,15 +62,15 @@ export function formatPublicEnvKeys(...envLists: (string[] | undefined)[]): stri
     .join('/')
 }
 
-// Avoid the Nitro virtual-module import when env/overrides already resolve
-// every env-backed field — optional tuning fields (timeout, retries) should
-// not trigger a runtime probe in non-Nitro runtimes.
+// Outside Nitro, only a missing env-backed field warrants a virtual-module probe.
 function shouldProbeRuntimeConfig<T>(
   fields: ConfigField<T>[],
   overrides?: Partial<T>,
 ): boolean {
+  const nitro = hasNitroRuntimeConfig()
   return fields.some(({ key, env }) => {
     if (overrides?.[key] !== undefined) return false
+    if (nitro) return true
     if (!env) return false
     return resolveEnv(env) === undefined
   })

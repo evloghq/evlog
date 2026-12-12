@@ -162,7 +162,7 @@ export const cliErrors = defineErrorCatalog('cli', {
     message: ({ value }: { value: string }) =>
       `Invalid --source "${value}" — expected an http(s) URL`,
     why: 'The source is handed to npx, and on Windows that argument reaches a shell',
-    fix: 'Pass the origin the skills are published from, e.g. --source https://www.evlog.dev',
+    fix: 'Pass an http(s) URL or omit --source to use the skills for this CLI version',
     link: 'https://evlog.dev/cli/agents',
     tags: ['agents', 'skills'],
   },

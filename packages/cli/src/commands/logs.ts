@@ -231,10 +231,10 @@ export async function runLogs(ctx: CliContext, args: LogsArgs, options: RunLogsO
     if (typeof event.environment === 'string') environments.add(event.environment)
     return true
   }
-  const keeps = (event: WideEvent): boolean => (!query.level || query.level.includes(event.level))
+  const inRange = (event: WideEvent): boolean => inWindow(event)
+    && (!query.level || query.level.includes(event.level))
     && (expect.environment === undefined || event.environment === expect.environment)
     && query.filter(event)
-  const inRange = (event: WideEvent): boolean => inWindow(event) && keeps(event)
 
   /* A flag says what this run reads; evlog.config says what runs read by default. */
   const source = options.source ?? (options.dir === undefined && options.url === undefined && !options.follow ? config?.logs.source : undefined)
@@ -268,7 +268,7 @@ export async function runLogs(ctx: CliContext, args: LogsArgs, options: RunLogsO
     if (!options.follow && !found.some(source => existsSync(source.dir))) throw cliErrors.LOGS_NO_SINK({ cwd: ctx.cwd })
     const selection = createSelection<Sourced>(query, found.length > 1)
     for (const source of found) {
-      for await (const event of readFsLogs({ dir: source.dir, since: query.since, until, filter: event => inWindow(event) && keeps(event) })) {
+      for await (const event of readFsLogs({ dir: source.dir, since: query.since, until, filter: inRange })) {
         selection.add(tag(event, found.length > 1 ? source.name : undefined))
       }
     }
@@ -295,15 +295,15 @@ export async function runLogs(ctx: CliContext, args: LogsArgs, options: RunLogsO
        same path as the ones still to come. */
     for (const event of result.events) options.onEvent?.(event)
     if (options.url) await followUrl(options.url, fetched, inRange, options)
-    else await followDirs(await resolveLogsSources(ctx, dir), query, options)
+    else await followDirs(await resolveLogsSources(ctx, dir), inRange, options)
   }
   return result
 }
 
-async function followDirs(sources: LogsSource[], query: LogsQuery, options: RunLogsOptions): Promise<void> {
+async function followDirs(sources: LogsSource[], inRange: (event: WideEvent) => boolean, options: RunLogsOptions): Promise<void> {
   const label = sources.length > 1
   await Promise.all(sources.map(async (source) => {
-    for await (const event of tailFsLogs({ dir: source.dir, fromEnd: true, level: query.level, filter: query.filter, pollIntervalMs: 250, signal: options.signal })) {
+    for await (const event of tailFsLogs({ dir: source.dir, fromEnd: true, filter: inRange, pollIntervalMs: 250, signal: options.signal })) {
       options.onEvent?.(tag(event, label ? source.name : undefined))
     }
   }))

@@ -1,4 +1,12 @@
+import { isLevelEnabled } from 'evlog'
+
 export const sampleRates = { info: 10, warn: 50, debug: 0, error: 100 }
+
+// The example's 500 always matches the status rule if it gets past the floor.
+export function floorDecision(call: 'none' | 'warn' | 'error', minLevel: 'info' | 'warn') {
+  const level = call === 'none' ? 'info' : call
+  return { level, kept: isLevelEnabled(level, minLevel) }
+}
 
 function sampleDraw(draw: number, rate: number) {
   const point = draw * 100

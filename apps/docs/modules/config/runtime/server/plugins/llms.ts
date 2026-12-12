@@ -1,13 +1,7 @@
 import type { NavigationItem } from 'comark-content'
 import type { LLMsSection } from 'nuxt-llms'
 
-/**
- * Builds `llms.txt` from the content navigation: one section per top-level directory, in sidebar
- * order, plus the `docs.llms.links` extras. Registered from modules/config.ts rather than scanned from
- * `server/plugins/` so it runs ahead of the nuxt-agent-discovery bridge, which leaves sections
- * that carry links alone apart from rewriting every page link to its raw markdown twin, and renders
- * `llms-full.txt` from the same content adapter.
- */
+// Registered before nuxt-agent-discovery, which rewrites index links to raw URLs and renders the full document.
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('llms:generate', async (event, options) => {
     const site = getSiteConfig(event)
@@ -30,6 +24,25 @@ export default defineNitroPlugin((nitroApp) => {
     if (extraLinks?.length) {
       options.sections.push({ title: 'Optional', links: extraLinks })
     }
+  })
+
+  // nuxt-llms clones the config separately for this hook. One same-site resource link stops the
+  // bridge from listing all pages, so give it the page URLs and let it prepend the landing page.
+  nitroApp.hooks.hook('llms:generate:full', async (event, options) => {
+    if (options.sections.some(section => 'navigation' in section)) return
+
+    const content = await getProdContent()
+    const navigation = await content.navigation()
+    const links = pageLinks(navigation)
+    const { sidebar }: { sidebar?: { sections: string[], steps?: string[] }[] } = useAppConfig(event)
+    const order = new Map(sidebar?.flatMap(group => group.steps ?? group.sections).map((path, index) => [`/${path}`, index]))
+
+    // Only apply the sidebar to versions it covers. A page lifted into a step has its own position.
+    if (navigation.every(item => order.has(item.path))) {
+      const rank = (path: string) => order.get(path) ?? order.get(`/${path.split('/')[1]}`)!
+      links.sort((a, b) => rank(a.href) - rank(b.href))
+    }
+    options.sections = [{ title: 'Documentation', links }]
   })
 })
 

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DocsCopyButton from './DocsCopyButton.vue'
+
 const props = defineProps<{ option: string, changed: boolean, highlight?: string }>()
 defineEmits<{ reset: [] }>()
 

@@ -81,7 +81,7 @@ function afterClose(event: Event) {
       </button>
 
       <template #content>
-        <div class="flex h-9 shrink-0 items-center gap-2 pr-3 pl-7 text-[13px]/4 font-medium text-highlighted shadow-[inset_0_-1px_var(--d-line)]">
+        <div class="flex h-9 shrink-0 items-center gap-2 px-3 text-[13px]/4 font-medium text-highlighted shadow-[inset_0_-1px_var(--d-line)]">
           <span class="truncate">{{ title }}</span>
           <span v-if="index >= 0" class="ml-auto font-mono text-[11px]/4 font-normal whitespace-nowrap text-dimmed">{{ index + 1 }} / {{ links.length }}</span>
         </div>

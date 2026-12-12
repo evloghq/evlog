@@ -25,7 +25,7 @@ export default function evlog(options?: NitroModuleOptions) {
     setup(nitro: Nitro) {
       // Push the plugin (no extension — Nitro's bundler resolves it)
       nitro.options.plugins.push(resolveModulePath('plugin'))
-      registerEvlogConfigPlugin(nitro)
+      registerEvlogConfigPlugin(nitro, 2)
 
       // Prepend so evlog runs before any framework handler (Nuxt registers its own).
       if (options?.errorHandler !== false) {
@@ -45,23 +45,13 @@ export default function evlog(options?: NitroModuleOptions) {
       // would vanish silently.
       prepareRedactForBridge(options?.redact)
 
-      // Inject config into runtimeConfig — works in production where the
-      // plugin is bundled through Nitro's builder and the virtual
-      // runtime-config module resolves correctly.
-      nitro.options.runtimeConfig.evlog = options || {}
+      const { runtimeConfig } = nitro.options
+      runtimeConfig.evlog = { ...runtimeConfig.evlog, ...options }
 
-      // Bake the config into the bundle as a literal so the plugin never has
-      // to do a runtime `import('nitropack/runtime/internal/config')` to
-      // discover it. The dynamic probe transitively imports a build-only
-      // virtual module; on Vercel + Bun the missing virtual triggers Bun's
-      // auto-installer and crashes with `ReadOnlyFileSystem` (issue #312).
+      // Inline only the module options. Drains need the server's runtime values.
       nitro.options.replace.__EVLOG_CONFIG__ = serializeBundledEvlogConfig(options)
 
-      // In dev mode, Nitro loads plugins externally (not bundled), so the
-      // virtual runtime-config module is unreachable and useRuntimeConfig()
-      // returns a stub without our values. process.env is inherited by the
-      // Worker Threads that run the dev server, making it a reliable bridge.
-      // The plugin reads: useRuntimeConfig().evlog ?? process.env.__EVLOG_CONFIG
+      // Dev workers inherit the environment even when the plugin runs outside the bundle.
       process.env.__EVLOG_CONFIG = JSON.stringify(options || {})
     },
   }
