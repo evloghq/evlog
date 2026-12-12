@@ -12,7 +12,7 @@ import { createPluginRunner, getEmptyPluginRunner } from './plugin'
 import { shouldLog, getServiceForPath } from './routes'
 import { extendDeferredDrain } from './deferred-drain'
 import { hasWideEventPublisher, publishWideEvent } from './wideEventChannel'
-import { bindStreamingResponseLifecycle, shouldDeferEmitForResponse } from './streamResponse'
+import { finishWithResponse } from './finishResponse'
 
 /**
  * Base options shared by every framework integration. Re-exported via
@@ -303,42 +303,9 @@ export function createMiddlewareLogger(options: MiddlewareLoggerOptions): Middle
     return performFinish(logger, opts)
   }
 
-  const finishResponse = async (response: Response, opts?: { status?: number }): Promise<Response> => {
-    const status = opts?.status ?? response.status
-    if (!shouldDeferEmitForResponse(response)) {
-      await performFinish(logger, { status })
-      return response
-    }
-
-    const { waitUntil } = options
-    if (!waitUntil) {
-      return bindStreamingResponseLifecycle(response, async (meta) => {
-        await performFinish(logger, { status: meta.status ?? status, error: meta.error })
-      })
-    }
-
-    // Hosts like Next's `after()` only accept `waitUntil` while the handler is in
-    // scope, so the stream's lifetime is registered now and its drains join it later.
-    const drains: Array<Promise<unknown>> = []
-    let markFinished!: () => void
-    const finished = new Promise<void>((resolve) => {
-      markFinished = resolve
-    })
-    waitUntil(finished.then(() => Promise.allSettled(drains)))
-
-    const drainOptions: MiddlewareLoggerOptions = {
-      ...options,
-      waitUntil: (promise) => {
-        drains.push(promise)
-      },
-    }
-    return bindStreamingResponseLifecycle(response, async (meta) => {
-      try {
-        await performFinish(logger, { status: meta.status ?? status, error: meta.error }, drainOptions)
-      } finally {
-        markFinished()
-      }
-    })
+  const finishResponse = (response: Response, opts?: { status?: number }): Promise<Response> => {
+    return finishWithResponse(response, opts?.status ?? response.status, options.waitUntil, (finishOpts, drainWaitUntil) =>
+      performFinish(logger, finishOpts, drainWaitUntil ? { ...options, waitUntil: drainWaitUntil } : options))
   }
 
   async function performFinish(

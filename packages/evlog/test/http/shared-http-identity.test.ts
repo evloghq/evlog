@@ -4,6 +4,7 @@ import { sendBatchToDatadog } from '../../src/adapters/datadog'
 import { sendBatchToOTLP } from '../../src/adapters/otlp'
 import { DrainDeliveryError, EVLOG_USER_AGENT, EVLOG_VERSION, httpPost, parseRetryAfter, withEvlogIdentityHeaders } from '../../src/shared/http'
 import type { WideEvent } from '../../src/types'
+import { getFetchCall } from '../helpers/fetch'
 import { withFakeTimers } from '../helpers/timers'
 
 const event: WideEvent = {
@@ -102,8 +103,7 @@ describe('shared/http evlog identity', () => {
         label: 'test',
       })
 
-      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
-      expect(options.redirect).toBe('error')
+      expect(getFetchCall(fetchSpy).init?.redirect).toBe('error')
     })
 
     it('allows overriding the redirect policy', async () => {
@@ -116,8 +116,7 @@ describe('shared/http evlog identity', () => {
         redirect: 'manual',
       })
 
-      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
-      expect(options.redirect).toBe('manual')
+      expect(getFetchCall(fetchSpy).init?.redirect).toBe('manual')
     })
   })
 

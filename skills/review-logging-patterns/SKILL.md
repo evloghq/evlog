@@ -226,18 +226,21 @@ export const POST = withEvlog(async (request: Request) => {
 })
 ```
 
-**Step 3: Server Actions.** Same `withEvlog()` wrapper:
+**Step 3: Server Actions.** Same `withEvlog()` wrapper, with optional `{ operation }` metadata. Server actions emit `source: 'server-action'` (and `operation` when named or inferred from a named function) without phantom HTTP `method`, `path`, or `status` fields:
 
 ```typescript
 // app/actions.ts
 'use server'
 import { withEvlog, useLogger } from '@/lib/evlog'
 
-export const checkout = withEvlog(async (formData: FormData) => {
-  const log = useLogger()
-  log.set({ action: 'checkout', source: 'server-action' })
-  return { success: true }
-})
+export const checkout = withEvlog(
+  async (formData: FormData) => {
+    const log = useLogger()
+    log.set({ cart: { items: 3 } })
+    return { success: true }
+  },
+  { operation: 'checkout.submit' },
+)
 ```
 
 In Next.js and React codebases running `eslint-plugin-react-hooks` or Biome React rules, calling `useLogger()` inside a non-component helper can trigger `rules-of-hooks`. Use `getLogger()` (non-throwing, returns `undefined` outside a request context) or alias `useLogger` at that call site.
@@ -1157,7 +1160,7 @@ evlog: {
 
 Works in all frameworks: Nuxt (`evlog` config), Nitro (`evlog()` module options), Next.js (`createEvlog()`), standalone (`initLogger()`), and all middleware integrations (Hono, Express, Fastify, Elysia, NestJS).
 
-Redaction defaults to on only when `NODE_ENV === 'production'`. In Docker multi-stage builds, set `ENV NODE_ENV=production` in the runtime stage (not only the builder stage), or production containers will stay in dev mode with pretty output and redaction off. On Cloudflare Workers, pass `env: { environment: 'production' }` explicitly because `NODE_ENV` is unset.
+Redaction defaults to on only when `NODE_ENV === 'production'`. In Docker multi-stage builds, set `ENV NODE_ENV=production` in the runtime stage (not only the builder stage), or production containers will stay in dev mode with pretty output and redaction off. When `NODE_ENV` is unset at runtime (such as on Cloudflare Workers), pass `redact: true` explicitly to enable redaction; set `env: { environment: 'production' }` separately for the event environment label.
 
 ---
 
@@ -1182,7 +1185,7 @@ export const POST = withEvlog(async (request: Request) => {
 })
 ```
 
-`log.fork()` scopes a forked request logger in `AsyncLocalStorage` for the callback, sets `operation` and `_parentRequestId` for correlation, and never rejects. On `evlog/effect` and `evlog/workers` (no ALS), use nested `withLogger` or `createLogger({ _parentRequestId })` with `ctx.waitUntil()`.
+`log.fork()` scopes a forked request logger in `AsyncLocalStorage` for the callback, sets `operation` and `_parentRequestId` for correlation, and never rejects. On `evlog/effect` and `evlog/workers` (no ALS), use nested `withLogger` or `createRequestLogger({ operation, waitUntil: ctx.waitUntil.bind(ctx) })` (setting `_parentRequestId`) with `ctx.waitUntil()`. On Workers, that standalone logger emits through the global drain, so set the drain in `initWorkersLogger({ drain })`; a drain passed only to `withEvlog(handler, { drain })` does not receive it.
 
 ---
 
@@ -1211,6 +1214,17 @@ const result = streamText({
 ```
 
 `ai.wrap()` uses model middleware to transparently capture all LLM calls. Works with `generateText`, `streamText`, and `ToolLoopAgent`.
+
+For module-level singleton models or agents shared across concurrent requests, pass a logger resolver function (`() => useLogger()`) to `createAILogger`, `createAIMiddleware`, or `createEvlogIntegration`. Each request gets its own isolated accumulator keyed by its active `RequestLogger`, and calls outside a request context become no-ops:
+
+```typescript
+import { createAILogger, createEvlogIntegration } from 'evlog/ai'
+import { useLogger } from '@/lib/evlog'
+
+const ai = createAILogger(() => useLogger())
+export const model = ai.wrap('anthropic/claude-sonnet-4.6')
+export const telemetry = createEvlogIntegration(ai)
+```
 
 ### Telemetry integration (deeper observability)
 

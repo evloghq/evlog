@@ -4,7 +4,7 @@ import type { NextEvlogOptions } from './types'
 import { createWithEvlog } from './handler'
 import { getLogger, useLogger } from './storage'
 
-export type { NextEvlogOptions, EvlogMiddlewareConfig } from './types'
+export type { NextEvlogOptions, WithEvlogHandlerOptions, EvlogMiddlewareConfig } from './types'
 
 export { evlogMiddleware } from './middleware'
 export { getLogger, useLogger } from './storage'

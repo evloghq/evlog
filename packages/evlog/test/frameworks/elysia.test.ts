@@ -123,6 +123,27 @@ describe('evlog/elysia', () => {
     })
   })
 
+  it('preserves set.status override when returning a status-200 Response', async () => {
+    const { drain } = createPipelineSpies()
+    const app = new Elysia()
+      .use(evlog({ drain }))
+      .post('/api/items', ({ set }) => {
+        set.status = 201
+        return new Response('created')
+      })
+
+    const res = await request(app, '/api/items', { method: 'POST' })
+    expect(res.status).toBe(201)
+    await waitForDrainCalls(drain)
+
+    assertHttpEventEmitted(drain, {
+      path: '/api/items',
+      method: 'POST',
+      status: 201,
+      level: 'info',
+    })
+  })
+
   it('accumulates context set by route handler', async () => {
     const { drain } = createPipelineSpies()
     const app = new Elysia()
