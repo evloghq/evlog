@@ -43,6 +43,20 @@ export interface NextEvlogOptions extends BaseEvlogOptions {
   silent?: boolean
 }
 
+export interface WithEvlogHandlerOptions {
+  /**
+   * Operation name recorded on the wide event (e.g. `'order.create'`).
+   * Useful for Next.js Server Actions, where there is no HTTP method or path.
+   */
+  operation?: string
+  /**
+   * Origin label recorded on the wide event. Defaults to `'server-action'`
+   * when `withEvlog` wraps a non-HTTP handler (or when `operation` is set and
+   * the first argument is not treated as an HTTP `Request`).
+   */
+  source?: string
+}
+
 export interface EvlogMiddlewareConfig {
   /**
    * Route patterns to include in middleware processing.

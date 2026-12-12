@@ -387,7 +387,7 @@ describe('withEvlog', () => {
     expect(parsed.requestId).toBe('custom-id-123')
   })
 
-  it('works with non-Request first argument (server actions)', async () => {
+  it('works with non-Request first argument (server actions) without phantom HTTP fields', async () => {
     const withEvlog = createWithEvlog({ pretty: false })
 
     const handler = withEvlog((formData: FormData) => {
@@ -402,6 +402,98 @@ describe('withEvlog', () => {
 
     expect(result).toEqual({ success: true })
     expect(consoleSpy).toHaveBeenCalled()
+    const [[output]] = consoleSpy.mock.calls
+    const parsed = JSON.parse(output)
+    expect(parsed.source).toBe('server-action')
+    expect(parsed.action).toBe('checkout')
+    expect(parsed.method).toBeUndefined()
+    expect(parsed.path).toBeUndefined()
+    expect(parsed.status).toBeUndefined()
+  })
+
+  it('sets operation and source on server actions via withEvlog(handler, { operation })', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const createOrder = withEvlog(
+      (orderId: string) => {
+        useLogger().set({ order: { id: orderId } })
+        return { ok: true }
+      },
+      { operation: 'order.create' },
+    )
+
+    const result = await createOrder('ord_42')
+    expect(result).toEqual({ ok: true })
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.operation).toBe('order.create')
+    expect(event.source).toBe('server-action')
+    expect(event.order).toEqual({ id: 'ord_42' })
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
+    expect(event.status).toBeUndefined()
+  })
+
+  it('uses named handler function name as operation on server actions when no option is given', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const submitCheckout = withEvlog(function submitCheckout(total: number) {
+      useLogger().set({ total })
+      return { ok: true }
+    })
+
+    await submitCheckout(4900)
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.operation).toBe('submitCheckout')
+    expect(event.source).toBe('server-action')
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
+    expect(event.status).toBeUndefined()
+  })
+
+  it('does not treat a Request argument as HTTP when handler is marked as a server action via operation', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const runAction = withEvlog(
+      (_payload: unknown) => {
+        useLogger().set({ handled: true })
+        return { ok: true }
+      },
+      { operation: 'custom.action', source: 'server-action' },
+    )
+
+    await runAction(new Request('http://localhost/should-not-parse'))
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.operation).toBe('custom.action')
+    expect(event.source).toBe('server-action')
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
+  })
+
+  it('records error without phantom HTTP method/path when a server action throws', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const failingAction = withEvlog(
+      () => {
+        throw createError({ status: 400, code: 'INVALID_INPUT', message: 'Bad form data' })
+      },
+      { operation: 'form.submit' },
+    )
+
+    await expect(failingAction()).rejects.toThrow('Bad form data')
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.level).toBe('error')
+    expect(event.operation).toBe('form.submit')
+    expect(event.source).toBe('server-action')
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
   })
 
   it('passes through when logging is disabled and keeps useLogger() working', async () => {

@@ -164,9 +164,11 @@ export function evlog(options: EvlogElysiaOptions = {}) {
       if (state.skipped) return clearAsyncLocalStorage(storage)
       const value = (ctx as { responseValue?: unknown; response?: unknown }).responseValue
         ?? (ctx as { response?: unknown }).response
-      const status = value instanceof Response
+      const setStatus = typeof set.status === 'number' ? set.status : undefined
+      // Mirror Elysia's status merge: a status-200 Response adopts an explicit set.status override.
+      const status = value instanceof Response && value.status !== 200
         ? value.status
-        : (typeof set.status === 'number' ? set.status : 200)
+        : (setStatus ?? (value instanceof Response ? value.status : 200))
       await state.finish({ status })
       releaseLogger(state.logger)
     })

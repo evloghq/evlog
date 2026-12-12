@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   LanguageModelV4,
@@ -6,6 +7,7 @@ import type {
   LanguageModelV4FinishReason,
   LanguageModelV4StreamPart,
 } from '@ai-sdk/provider'
+import { wrapLanguageModel } from 'ai'
 import type { LanguageModel } from 'ai'
 import type { RequestLogger } from '../../src/types'
 import { createAILogger, createAIMiddleware, createEvlogIntegration, type AILogger, type EvlogTelemetry } from '../../src/ai'
@@ -2103,6 +2105,223 @@ describe('createAILogger', () => {
 
         const aiData = getLastAiData(log)
         expect(aiData.error).toBe('Provider unavailable')
+      })
+    })
+
+    describe('dynamic logger resolver (singleton models and agents)', () => {
+      it('isolates concurrent requests when createAILogger receives a resolver function', async () => {
+        const als = new AsyncLocalStorage<RequestLogger>()
+        const ai = createAILogger(() => als.getStore())
+        const model = createMockModel()
+        const wrappedModel = wrapMock(ai, model)
+
+        const logA = createMockLogger()
+        const logB = createMockLogger()
+
+        let releaseA!: () => void
+        const gateA = new Promise<void>((r) => {
+          releaseA = r
+        })
+
+        vi.mocked(model.doGenerate)
+          .mockImplementationOnce(async () => {
+            await gateA
+            return asGenerateResult({
+              content: [{ type: 'text', text: 'answer A' }],
+              finishReason: createFinishReason(),
+              usage: createMockUsage({ inputTotal: 100, outputTotal: 25 }),
+              response: { modelId: 'claude-sonnet-4.6' },
+            })
+          })
+          .mockImplementationOnce(() => Promise.resolve(asGenerateResult({
+            content: [{ type: 'text', text: 'answer B' }],
+            finishReason: createFinishReason(),
+            usage: createMockUsage({ inputTotal: 300, outputTotal: 75 }),
+            response: { modelId: 'gpt-4o' },
+          })))
+
+        const reqA = als.run(logA, () => wrappedModel.doGenerate(createMockCallOptions()))
+        const reqB = als.run(logB, () => wrappedModel.doGenerate(createMockCallOptions()))
+        await reqB
+        releaseA()
+        await reqA
+
+        expect(logA.merged.ai).toMatchObject({
+          calls: 1,
+          model: 'claude-sonnet-4.6',
+          inputTokens: 100,
+          outputTokens: 25,
+        })
+        expect(logB.merged.ai).toMatchObject({
+          calls: 1,
+          model: 'gpt-4o',
+          inputTokens: 300,
+          outputTokens: 75,
+        })
+      })
+
+      it('accumulates multiple steps onto the same request logger without leaking across requests', async () => {
+        const als = new AsyncLocalStorage<RequestLogger>()
+        const ai = createAILogger(() => als.getStore())
+        const model = createMockModel()
+        const wrappedModel = wrapMock(ai, model)
+
+        vi.mocked(model.doGenerate)
+          .mockResolvedValueOnce(asGenerateResult({
+            content: [{ type: 'tool-call', toolCallId: 'tc1', toolName: 'search', input: '{}' }],
+            finishReason: createFinishReason('tool-calls'),
+            usage: createMockUsage({ inputTotal: 100, outputTotal: 20 }),
+            response: { modelId: 'claude-sonnet-4.6' },
+          }))
+          .mockResolvedValueOnce(asGenerateResult({
+            content: [{ type: 'text', text: 'done' }],
+            finishReason: createFinishReason('stop'),
+            usage: createMockUsage({ inputTotal: 150, outputTotal: 30 }),
+            response: { modelId: 'claude-sonnet-4.6' },
+          }))
+
+        const logA = createMockLogger()
+        await als.run(logA, async () => {
+          await wrappedModel.doGenerate(createMockCallOptions())
+          await wrappedModel.doGenerate(createMockCallOptions())
+        })
+
+        expect(logA.merged.ai).toMatchObject({
+          calls: 2,
+          steps: 2,
+          inputTokens: 250,
+          outputTokens: 50,
+          toolCalls: ['search'],
+        })
+      })
+
+      it('is a no-op when the resolver returns undefined or throws outside request context', async () => {
+        const aiUndefined = createAILogger(() => undefined)
+        const aiThrowing = createAILogger(() => {
+          throw new Error('outside request context')
+        })
+        const model = createMockModel()
+        vi.mocked(model.doGenerate).mockResolvedValue(asGenerateResult({
+          content: [{ type: 'text', text: 'ok' }],
+          finishReason: createFinishReason(),
+          usage: createMockUsage(),
+        }))
+
+        await expect(wrapMock(aiUndefined, model).doGenerate(createMockCallOptions())).resolves.toBeDefined()
+        await expect(wrapMock(aiThrowing, model).doGenerate(createMockCallOptions())).resolves.toBeDefined()
+      })
+
+      it('shares per-request state between singleton createAILogger and createEvlogIntegration', async () => {
+        const als = new AsyncLocalStorage<RequestLogger>()
+        const ai = createAILogger(() => als.getStore())
+        const integration = createEvlogIntegration(ai)
+        const model = createMockModel()
+        const wrappedModel = wrapMock(ai, model)
+
+        vi.mocked(model.doGenerate).mockResolvedValue(asGenerateResult({
+          content: [{ type: 'tool-call', toolCallId: 'tc1', toolName: 'lookup', input: '{}' }],
+          finishReason: createFinishReason('tool-calls'),
+          usage: createMockUsage({ inputTotal: 120, outputTotal: 40 }),
+          response: { modelId: 'claude-sonnet-4.6' },
+        }))
+
+        const logA = createMockLogger()
+        const logB = createMockLogger()
+
+        await als.run(logA, async () => {
+          callIntegrationOnStart(integration)
+          await wrappedModel.doGenerate(createMockCallOptions())
+          callIntegrationOnToolExecutionEnd(integration, {
+            toolName: 'lookup',
+            toolExecutionMs: 35,
+            success: true,
+            output: { ok: true },
+          })
+          callIntegrationOnEnd(integration)
+        })
+
+        als.run(logB, () => {
+          callIntegrationOnStart(integration)
+          callIntegrationOnToolExecutionEnd(integration, {
+            toolName: 'otherTool',
+            toolExecutionMs: 12,
+            success: true,
+            output: {},
+          })
+          callIntegrationOnEnd(integration)
+        })
+
+        expect(logA.merged.ai).toMatchObject({
+          calls: 1,
+          inputTokens: 120,
+          outputTokens: 40,
+          tools: [{ name: 'lookup', durationMs: 35, success: true }],
+        })
+        expect(logB.merged.ai).toMatchObject({
+          calls: 0,
+          tools: [{ name: 'otherTool', durationMs: 12, success: true }],
+        })
+      })
+
+      it('supports a resolver function directly in createAIMiddleware and standalone createEvlogIntegration', async () => {
+        const als = new AsyncLocalStorage<RequestLogger>()
+        const middleware = createAIMiddleware(() => als.getStore())
+        const integration = createEvlogIntegration(() => als.getStore())
+
+        const model = createMockModel()
+        const wrapped = wrapLanguageModel({ model, middleware })
+        vi.mocked(model.doGenerate).mockResolvedValue(asGenerateResult({
+          content: [{ type: 'text', text: 'hi' }],
+          finishReason: createFinishReason(),
+          usage: createMockUsage({ inputTotal: 50, outputTotal: 10 }),
+          response: { modelId: 'claude-sonnet-4.6' },
+        }))
+
+        const log1 = createMockLogger()
+        const log2 = createMockLogger()
+
+        await als.run(log1, () => wrapped.doGenerate(createMockCallOptions()))
+        als.run(log2, () => {
+          callIntegrationOnStart(integration)
+          callIntegrationOnToolExecutionEnd(integration, {
+            toolName: 'ping',
+            toolExecutionMs: 5,
+            success: true,
+            output: 'pong',
+          })
+          callIntegrationOnEnd(integration)
+        })
+
+        expect(log1.merged.ai).toMatchObject({ calls: 1, inputTokens: 50, outputTokens: 10 })
+        expect(log2.merged.ai).toMatchObject({ tools: [{ name: 'ping', durationMs: 5, success: true }] })
+      })
+
+      it('captures streaming calls onto the request logger active when wrapStream started', async () => {
+        const als = new AsyncLocalStorage<RequestLogger>()
+        const ai = createAILogger(() => als.getStore())
+        const model = createMockModel()
+        const wrappedModel = wrapMock(ai, model)
+
+        const chunks: LanguageModelV4StreamPart[] = [
+          { type: 'text-start', id: 't1' },
+          { type: 'text-delta', id: 't1', delta: 'hello' },
+          { type: 'text-end', id: 't1' },
+          { type: 'finish', finishReason: createFinishReason(), usage: createMockUsage({ inputTotal: 80, outputTotal: 20 }) },
+        ]
+        vi.mocked(model.doStream).mockResolvedValue({
+          stream: makeReadableStream(chunks),
+        })
+
+        const logA = createMockLogger()
+        const streamResult = await als.run(logA, () => wrappedModel.doStream(createMockCallOptions()))
+        // Consume stream outside als.run (typical when Next/Hono returns the stream)
+        await consumeStream(streamResult.stream)
+
+        expect(logA.merged.ai).toMatchObject({
+          calls: 1,
+          inputTokens: 80,
+          outputTokens: 20,
+        })
       })
     })
   })
