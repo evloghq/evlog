@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core'
 import type { VNode } from 'vue'
-import { changedLineIndices, ensureCodeLines } from '~/utils/codeLink'
-import { frameworks, resolveFramework } from '~/utils/frameworks'
-import type { Framework } from '~/utils/frameworks'
+import { changedLineIndices, ensureCodeLines } from '../../utils/codeLink'
+import { frameworks, resolveFramework } from '../../utils/frameworks'
+import type { Framework } from '../../utils/frameworks'
 
 interface Tab {
   key: string

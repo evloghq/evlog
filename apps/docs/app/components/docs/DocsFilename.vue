@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { filenameMeta } from '~/utils/codeLink'
-import { frameworks, routeFile } from '~/utils/frameworks'
+import { filenameMeta } from '../../utils/codeLink'
+import { frameworks, routeFile } from '../../utils/frameworks'
 
 const props = defineProps<{ name: string, showIcon?: boolean }>()
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core'
-import type { EventView } from '~/composables/useEventRail'
-import { ensureCodeLines, matchCodeFields } from '~/utils/codeLink'
+import type { EventView } from '../../composables/useEventRail'
+import { ensureCodeLines, matchCodeFields } from '../../utils/codeLink'
 
 const props = defineProps<{
   /** Step of the page's scenario that this code brings the event to. */
