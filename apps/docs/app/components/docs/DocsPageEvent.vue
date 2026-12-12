@@ -6,6 +6,7 @@ const props = defineProps<{
   /** The page's own path, as the reader's browser requested it. */
   path: string
   facts?: ProductFacts
+  complete: boolean
 }>()
 
 const STATUS = {
@@ -14,16 +15,7 @@ const STATUS = {
   early: { label: 'Early', meaning: 'Expect changes between releases', mark: 'ring-1 ring-inset ring-(--ui-text-dimmed)' },
 } as const
 
-const navigation = inject<Ref<NavigationItem[]>>('navigation', ref([]))
-const pages = computed(() => {
-  const paths = new Set<string>()
-  const walk = (nodes: NavigationItem[]) => nodes.forEach((node) => {
-    if (node.page !== false) paths.add(node.path)
-    walk(node.children ?? [])
-  })
-  walk(navigation.value ?? [])
-  return paths
-})
+const pages = inject<ComputedRef<Map<string, NavigationItem>>>('docs-pages')!
 const segments = computed(() => pathSegments(props.path, pages.value))
 
 const status = computed(() => props.facts?.status ? STATUS[props.facts.status] : undefined)
@@ -42,7 +34,7 @@ const arrived = useDocsNavigated().value
 
 const request = useDocsRequest()
 const served = computed(() => request.value?.path === own ? request.value : undefined)
-const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait')
+const state = computed(() => !arrived ? 'static' : props.complete && served.value ? 'run' : 'wait')
 </script>
 
 <template>
@@ -57,7 +49,7 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
         </template>
       </span>
       <span class="pe-res">
-        <DocsPageTiming v-if="served" :request="served" :navigation="arrived" />
+        <DocsPageTiming v-if="complete && served" :request="served" :navigation="arrived" />
       </span>
       <i class="pe-rule" aria-hidden="true" />
     </p>

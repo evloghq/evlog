@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useClipboard } from '@vueuse/core'
 import type { EventView } from '~/composables/useEventRail'
 import type { EventLine, EventStep } from '~/utils/events'
 
@@ -10,7 +9,7 @@ defineProps<{
   changes: ReturnType<typeof eventChanges>
 }>()
 
-const { copy, copied, text } = useClipboard({ copiedDuring: 1400 })
+const { copy, copied, text } = useDocsClipboard()
 const copiedPath = computed(() => copied.value ? text.value : undefined)
 </script>
 

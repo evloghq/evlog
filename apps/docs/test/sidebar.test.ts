@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { NavigationItem } from 'comark-content'
-import { groupItems, listedChildren, revealDistance, surroundOf, trail, type SidebarItem } from '../app/composables/useDocsSidebar'
+import { groupItems, listedChildren, revealDistance, surroundOf, trail, upcomingPages, type SidebarItem } from '../app/composables/useDocsSidebar'
 import { guidedContent } from './content-version'
 
 const contentDir = resolve(import.meta.dirname, '../content')
@@ -190,6 +190,19 @@ describe('previous and next', () => {
     { items: [page('/audit')] },
   ]
   const around = (path: string) => surroundOf(blocks, path)?.map(item => item?.path)
+
+  it('looks ahead at most two sidebar entries without fetching nested guides or crossing groups', () => {
+    expect(upcomingPages(blocks, '/integrations')).toEqual(['/events', '/events/sampling'])
+    expect(upcomingPages(blocks, '/events/sampling')).toEqual(['/drains'])
+    expect(upcomingPages(blocks, '/drains')).toEqual([])
+    expect(upcomingPages(blocks, '/drains/sentry')).toEqual([])
+  })
+
+  it('keeps a hint for the next product when consecutive steps belong to one parent', () => {
+    const parent = { path: '/events', title: 'Events' }
+    const items = [page('/errors'), { ...page('/events/sampling'), parent }, { ...page('/events/redaction'), parent }, page('/drains')]
+    expect(upcomingPages([{ steps: true, items }], '/errors')).toEqual(['/events/sampling', '/drains'])
+  })
 
   it('follows the event\'s path, through a step\'s own pages, across groups', () => {
     expect(around('/events/lifecycle')).toEqual(['/events', '/events/sampling'])

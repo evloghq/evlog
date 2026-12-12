@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import { useTimeoutFn } from '@vueuse/core'
+
 defineProps<{ compact?: boolean }>()
 const { open } = useContentSearch()
 const { getKbdKey } = useKbd()
+const intent = useSearchIntent()
+const { start, stop } = useTimeoutFn(() => {
+  intent.value = true
+}, 120, { immediate: false })
 </script>
 
 <template>
@@ -11,6 +17,9 @@ const { getKbdKey } = useKbd()
     :class="compact
       ? 'w-9 justify-center text-muted hover:bg-(--d-raised-strong) hover:text-highlighted'
       : 'w-full gap-2.5 border border-(--d-line) px-[9px] text-[13.5px] text-dimmed hover:border-(--d-line-strong) hover:text-muted'"
+    @pointerenter="start()"
+    @pointerleave="stop"
+    @focus="intent = true"
     @click="open = true"
   >
     <svg viewBox="0 0 16 16" class="motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease) motion-safe:group-hover/search:-rotate-12 motion-safe:group-hover/search:scale-110" :class="compact ? 'size-[17px]' : 'size-3.5 shrink-0'" fill="none" aria-hidden="true">

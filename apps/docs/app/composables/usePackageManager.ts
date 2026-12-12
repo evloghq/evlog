@@ -1,10 +1,12 @@
+import { createSharedComposable } from '@vueuse/core'
+
 export const PACKAGE_MANAGERS = ['pnpm', 'npm', 'yarn', 'bun'] as const
 export type PackageManager = typeof PACKAGE_MANAGERS[number]
 
-/** The reader's package manager, kept in a cookie so the server renders their commands. */
-export function usePackageManager() {
+// Every fence reads the same choice. One cookie subscription per tab, not per snippet.
+export const usePackageManager = createSharedComposable(() => {
   return useCookie<PackageManager>('docs-pm', { default: () => 'pnpm', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
-}
+})
 
 export interface CommandLine {
   /** The executable: `pnpm`, `npx`, `bunx`... */

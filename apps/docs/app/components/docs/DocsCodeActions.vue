@@ -17,7 +17,8 @@ function measure() {
   long.value = Boolean(pre && pre.scrollWidth > pre.clientWidth)
 }
 
-useResizeObserver(() => props.target, measure)
+const page = inject(DOCS_PAGE, undefined)
+useResizeObserver(() => page && !page.complete.value ? null : props.target, measure)
 watch(wrap, measure, { flush: 'post' })
 </script>
 

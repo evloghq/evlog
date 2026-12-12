@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Fragment, Text } from 'vue'
 import type { VNode } from 'vue'
-import { useClipboard } from '@vueuse/core'
 
 type Child = VNode | string
 
@@ -52,7 +51,7 @@ const hang = computed(() => {
   return opticalHang(text) ? `-${opticalHang(text)}em` : undefined
 })
 
-const { copy, copied } = useClipboard({ copiedDuring: 1400 })
+const { copy, copied } = useDocsClipboard()
 
 function copyLink() {
   copy(`${location.origin}${location.pathname}#${props.id}`)

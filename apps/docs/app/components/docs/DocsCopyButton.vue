@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useClipboard } from '@vueuse/core'
 import { playCopySheen, stopCopySheen } from '../../utils/copy-sheen'
 
 const props = withDefaults(defineProps<{
@@ -10,7 +9,7 @@ const props = withDefaults(defineProps<{
   compact?: boolean
 }>(), { label: 'Copy' })
 
-const { copy, copied } = useClipboard({ copiedDuring: 1600 })
+const { copy, copied } = useDocsClipboard()
 const button = useTemplateRef<HTMLButtonElement>('button')
 
 let pulsedBlock: HTMLElement | undefined

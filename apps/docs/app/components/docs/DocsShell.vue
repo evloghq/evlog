@@ -1,9 +1,17 @@
 <script setup lang="ts">
 import { useMediaQuery } from '@vueuse/core'
 
+const mobileVersion = menuActivation()
+const desktopVersion = menuActivation()
+const framework = menuActivation()
+
 const route = useRoute()
 const content = useDocsContent()
 const { current } = useDocsVersions()
+const openings = useDocsOpenings(inject(DOCS_PREFETCH, undefined))
+if (openings.cancel) onScopeDispose(useRouter().beforeEach(openings.cancel))
+provide(DOCS_OPENINGS, openings)
+provide('docs-sidebar', useDocsSidebar())
 // The app's own logo leads to the site's landing; a mounted version's, to that version's first page.
 const home = computed(() => content.value.routeBase ? prefixLink(current.value?.home ?? '/', content.value.routeBase) : '/')
 const menuOpen = ref(false)
@@ -31,11 +39,11 @@ function dismiss() {
       class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-(--d-line) pr-2.5 pl-5 max-[359px]:pl-3 lg:hidden"
       :class="covering ? 'bg-default' : 'bg-default/85 backdrop-blur-md'"
     >
-      <div class="flex items-center gap-3 max-[359px]:gap-1.5">
+      <div class="flex items-center gap-3 max-[359px]:gap-1.5" v-on="mobileVersion.events">
         <NuxtLink :to="home" aria-label="evlog home" class="rounded-(--d-r-sm)">
           <DocsLogo />
         </NuxtLink>
-        <DocsVersionSelect align="start" />
+        <LazyDocsVersionSelect align="start" hydrate-on-interaction @hydrated="mobileVersion.hydrated" />
       </div>
       <div id="docs-mobile-actions" class="d-xfade ml-auto flex items-center" :data-on="!covering" :inert="covering">
         <DocsSearchButton compact />
@@ -67,18 +75,18 @@ function dismiss() {
         :data-open="menuOpen"
       >
         <!-- As tall as the page's top bar, so one hairline runs across the whole window. -->
-        <div class="hidden h-14 shrink-0 items-center justify-between border-b border-(--d-line) px-6 lg:flex">
+        <div class="hidden h-14 shrink-0 items-center justify-between border-b border-(--d-line) px-6 lg:flex" v-on="desktopVersion.events">
           <NuxtLink :to="home" aria-label="evlog home" class="rounded-(--d-r-sm)">
             <DocsLogo />
           </NuxtLink>
-          <DocsVersionSelect />
+          <LazyDocsVersionSelect hydrate-on-interaction @hydrated="desktopVersion.hydrated" />
         </div>
 
         <div class="shrink-0 px-5 pt-4 lg:px-6">
           <!-- -mx-2.5 lines both controls up with the sidebar's highlight. -->
-          <div class="d-controls -mx-2.5 flex flex-col gap-1">
+          <div class="d-controls -mx-2.5 flex flex-col gap-1" v-on="framework.events">
             <DocsSearchButton />
-            <DocsFrameworkSelect v-if="current?.guided" />
+            <LazyDocsFrameworkSelect v-if="current?.guided" hydrate-on-interaction @hydrated="framework.hydrated" />
           </div>
         </div>
 
@@ -87,35 +95,30 @@ function dismiss() {
         </div>
       </aside>
     </div>
+    <Teleport v-for="entry in openings.entries" :key="entry.key" :to="entry.target">
+      <DocsMarkdown :parts="entry.parts" :complete="entry.complete.value" />
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
 @media (max-width: 1023px) {
-  .docs-menu {
-    transition: opacity 200ms var(--d-ease), transform 200ms var(--d-ease), visibility 0s linear 200ms;
-  }
-
   .docs-menu[data-open='false'] {
     pointer-events: none;
     visibility: hidden;
     opacity: 0;
     transform: translateY(-6px);
   }
+}
 
+/* Animate entry only. The new article must be visible as soon as it paints. */
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
   .docs-menu[data-open='true'] {
-    transition-delay: 0s;
+    transition: opacity 200ms var(--d-ease), transform 200ms var(--d-ease);
   }
 }
 
 :global(html:has(.docs-shell[data-covered])) {
   overflow: hidden;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .docs-menu {
-    transition: none;
-    transform: none !important;
-  }
 }
 </style>

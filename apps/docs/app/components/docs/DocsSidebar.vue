@@ -4,31 +4,40 @@ import { holds, trail, type SidebarItem, type Trail } from '~/composables/useDoc
 
 const route = useRoute()
 const router = useRouter()
+const nuxtApp = useNuxtApp()
 const content = useDocsContent()
 const { versions, current } = useDocsVersions()
 const released = computed(() => releasedVersion(versions, current.value))
-const blocks = useDocsSidebar()
+const blocks = inject<ReturnType<typeof useDocsSidebar>>('docs-sidebar')!
+const routeBase = computed(() => content.value.routeBase)
 
 const nav = useTemplateRef<HTMLElement>('nav')
+const active = ref(route.path)
 
 function isCurrent(item: SidebarItem) {
-  return route.path === item.path
+  return active.value === item.path
 }
 
 function isWithin(item: SidebarItem) {
-  return holds(item, route.path)
+  return holds(item, active.value)
 }
 
 // Under Integrations, a framework's page is listed for the reader who chose that framework, wherever
 // they are. Every framework's row is rendered and the global `data-fw-item` CSS shows the chosen one
 // before first paint; the page being read is always shown.
 const frameworkOf = computed(() => new Map(
-  Object.entries(frameworkPages).map(([id, page]) => [prefixLink(page, content.value.routeBase), id]),
+  Object.entries(frameworkPages).map(([id, page]) => [prefixLink(page, routeBase.value), id]),
 ))
 
-function listed(item: SidebarItem) {
-  return flattenPages(listedChildren(item, route.path, child => frameworkOf.value.has(child.path)))
-}
+const rows = computed(() => blocks.value.map(block => ({
+  ...block,
+  source: block,
+  current: block.items.some(isWithin) && active.value,
+  items: block.items.map((item) => {
+    const children = flattenPages(listedChildren(item, active.value, child => frameworkOf.value.has(child.path)))
+    return { item, children, currentIndex: children.findIndex(isCurrent) }
+  }),
+})))
 
 function frameworkItem(child: SidebarItem) {
   return isCurrent(child) ? undefined : frameworkOf.value.get(child.path)
@@ -37,8 +46,8 @@ function frameworkItem(child: SidebarItem) {
 // One highlight sits behind the current page. Until it is placed, the current link draws its own, so
 // the server's page already shows where the reader is.
 const marker = reactive({ x: 0, y: 0, w: 0, h: 0, placed: false, travels: false })
-// The entry just clicked reads as current at once, before its page has loaded.
-const pending = ref<string>()
+// Move the marker immediately without rendering the tree until the route changes.
+let pending: string | undefined
 let travelTimer: ReturnType<typeof setTimeout> | undefined
 
 function moveTo(link: HTMLElement) {
@@ -47,14 +56,13 @@ function moveTo(link: HTMLElement) {
   Object.assign(marker, { x: to.left - from.left, y: to.top - from.top, w: to.width, h: to.height, placed: true })
 }
 
-// Read from the route, not `aria-current`: the router marks the link a moment after the sidebar has
-// already opened the new page's list.
 function currentLink() {
-  return [...nav.value?.querySelectorAll<HTMLElement>('a[href]') ?? []].find(link => link.getAttribute('href') === route.path && link.getClientRects().length)
+  return [...nav.value?.querySelectorAll<HTMLElement>('a[aria-current="page"]') ?? []]
+    .find(link => link.getAttribute('href') === active.value && link.getClientRects().length)
 }
 
 // The event's path is drawn from where its rows are, so the line meets every stop and elbow exactly.
-const path = ref<Trail>()
+const path = shallowRef<Trail>()
 
 function centre(link: Element, frame: DOMRect) {
   const box = link.getBoundingClientRect()
@@ -75,11 +83,11 @@ function drawPath() {
   const frame = list.getBoundingClientRect()
   path.value = trail([...list.children].map(row => ({
     y: centre(row.querySelector(':scope > a')!, frame),
-    current: row.querySelector(':scope > a')!.getAttribute('href') === route.path,
+    current: row.querySelector(':scope > a')!.getAttribute('href') === active.value,
     children: [...row.querySelectorAll(':scope > ul > li > a')].filter(link => shown(link)).map(link => ({
       y: centre(link, frame),
       end: Math.round(link.getBoundingClientRect().left - frame.left),
-      current: link.getAttribute('href') === route.path,
+      current: link.getAttribute('href') === active.value,
     })),
   })))
 }
@@ -91,12 +99,27 @@ function place() {
   else marker.placed = false
 }
 
-// The highlight slides only when the reader clicks an entry with a pointer, and starts on the click.
-// Any other change of page (search, a link in the text, back, the keyboard) places it at once.
+// Folding the tree moves rows under a stationary pointer. Only actual movement
+// or keyboard focus signals that the reader might open a page.
+const openings = inject(DOCS_OPENINGS)!
+let hovered: HTMLAnchorElement | null = null
+function prefetch(event: PointerEvent | FocusEvent) {
+  const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="/"]')
+  if (event.type === 'pointermove') {
+    if (link === hovered) return
+    hovered = link
+    if (!routeBase.value) return openings.hover(link?.pathname)
+  }
+  if (link) nuxtApp.callHook('link:prefetch', link.pathname)
+}
+
 function onClick(event: MouseEvent) {
   const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="/"]')
-  if (!link || event.detail === 0 || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-  pending.value = link.getAttribute('href') ?? undefined
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  router.push(link.pathname + link.search + link.hash)
+  if (event.detail === 0) return
+  pending = link.pathname
   marker.travels = true
   clearTimeout(travelTimer)
   travelTimer = setTimeout(() => {
@@ -115,7 +138,7 @@ function follow(ms: number) {
   if (!run) return
   marker.travels = false
   const frame = () => {
-    if (!pending.value) place()
+    if (!pending) place()
     if (performance.now() < following) requestAnimationFrame(frame)
     else following = 0
   }
@@ -128,20 +151,18 @@ const FOLD = 240
 function fold(el: Element, opening: boolean, done: () => void) {
   const list = el as HTMLElement
   if (reduced?.matches) return done()
-  const full = { height: `${opening ? list.scrollHeight : list.offsetHeight}px`, paddingTop: '', paddingBottom: '' }
-  const shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px' }
-  Object.assign(list.style, opening ? shut : full, { overflow: 'hidden' })
-  void list.offsetHeight
-  const ease = `${FOLD}ms var(--d-ease)`
-  Object.assign(list.style, { transition: `height ${ease}, padding ${ease}` }, opening ? full : shut)
+  const height = list.offsetHeight
+  if (!height) return done()
+  const animation = list.animate([
+    { height: '0px', paddingBlock: '0px', overflow: 'hidden' },
+    { height: `${height}px`, overflow: 'hidden' },
+  ], {
+    duration: FOLD,
+    easing: getComputedStyle(list).getPropertyValue('--d-ease'),
+    direction: opening ? 'normal' : 'reverse',
+  })
   follow(FOLD + 40)
-  const end = (event: TransitionEvent) => {
-    if (event.target !== list || event.propertyName !== 'height') return
-    list.removeEventListener('transitionend', end)
-    Object.assign(list.style, { height: '', paddingTop: '', paddingBottom: '', overflow: '', transition: '' })
-    done()
-  }
-  list.addEventListener('transitionend', end)
+  animation.onfinish = animation.oncancel = () => done()
 }
 
 function open(el: Element, done: () => void) {
@@ -159,18 +180,31 @@ function reveal() {
   if (scroller && current) scroller.scrollTop += revealDistance(scroller.getBoundingClientRect(), current.getBoundingClientRect())
 }
 
-watch(() => route.path, () => {
-  pending.value = undefined
-  nextTick(() => {
-    place()
-    reveal()
+// A pointer click already moved the marker. Fold the tree after the article paints.
+watch(() => route.path, (next, _, cleanup) => {
+  const clicked = pending === next
+  pending = undefined
+  if (!clicked) {
+    active.value = next
+    return
+  }
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      active.value = next
+    })
   })
+  cleanup(() => cancelAnimationFrame(frame))
+})
+
+watch(active, () => {
+  if (!following) place()
+  reveal()
 }, { flush: 'post' })
 
 // A navigation that does not happen leaves the marker on the entry that was clicked: put it back.
 const stopAfterEach = router.afterEach((to, _from, failure) => {
-  if (!failure || to.path !== pending.value) return
-  pending.value = undefined
+  if (!failure || to.path !== pending) return
+  pending = undefined
   place()
 })
 onBeforeUnmount(() => {
@@ -178,19 +212,15 @@ onBeforeUnmount(() => {
   clearTimeout(travelTimer)
 })
 
-// A nested page appearing or leaving moves the entries below it; the marker follows.
+// During a fold the frame loop already measures the same rows.
 useResizeObserver(nav, () => {
-  if (!pending.value) place()
+  if (!following && !pending) place()
 })
 
 onMounted(() => {
   place()
   reveal()
 })
-
-function lit(item: SidebarItem) {
-  return pending.value ? pending.value === item.path : isCurrent(item)
-}
 </script>
 
 <template>
@@ -199,6 +229,9 @@ function lit(item: SidebarItem) {
     aria-label="Documentation"
     class="relative isolate flex flex-col gap-6 text-[14px]/5"
     @click="onClick"
+    @pointermove="prefetch"
+    @pointerleave="hovered = null; openings.hover()"
+    @focusin="prefetch"
   >
     <span
       aria-hidden="true"
@@ -207,10 +240,15 @@ function lit(item: SidebarItem) {
       :style="{ transform: `translate(${marker.x}px, ${marker.y}px)`, width: `${marker.w}px`, height: `${marker.h}px` }"
     />
 
-    <div v-for="(block, index) in blocks" :key="block.label ?? index" :class="block.steps ? 'relative' : ''">
+    <div
+      v-for="(block, index) in rows"
+      :key="block.label ?? index"
+      v-memo="[block.source, block.current, marker.placed, block.steps && path]"
+      :class="block.steps ? 'relative' : ''"
+    >
       <svg v-if="block.steps && path" class="d-trail" aria-hidden="true">
         <path :d="path.line" />
-        <path v-if="path.lit" :key="route.path" class="d-trail-lit" :d="path.lit" pathLength="1" />
+        <path v-if="path.lit" :key="active" class="d-trail-lit" :d="path.lit" pathLength="1" />
         <template v-for="(stop, i) in path.stops" :key="i">
           <circle v-if="stop.state === 'here'" class="d-trail-halo" cx="6.5" :cy="stop.y" r="8" />
           <circle :class="`d-trail-stop is-${stop.state}`" cx="6.5" :cy="stop.y" r="4.5" />
@@ -223,42 +261,42 @@ function lit(item: SidebarItem) {
 
       <ul :aria-labelledby="block.label ? `docs-nav-${index}` : undefined" :class="block.steps ? 'd-steps' : ''">
         <li
-          v-for="item in block.items"
+          v-for="{ item, children, currentIndex } in block.items"
           :key="item.path"
         >
-          <NuxtLink
-            :to="item.to"
+          <a
+            :href="item.to"
             :aria-current="isCurrent(item) ? 'page' : undefined"
             class="-mx-2.5 block rounded-(--d-r-md) px-2.5 py-1"
             :class="[
-              lit(item) || (item.children.length && isWithin(item)) ? 'text-highlighted' : 'text-muted hover:text-highlighted',
+              isWithin(item) ? 'text-highlighted' : 'text-muted hover:text-highlighted',
               isCurrent(item) && !marker.placed ? 'bg-(--d-raised-strong)' : '',
             ]"
           >
             {{ item.title }}
-          </NuxtLink>
+          </a>
 
           <!-- The tree evlog prints its events with: the way to the current page is lit. -->
           <Transition :css="false" @enter="open" @leave="close">
-            <ul v-if="listed(item).length" class="d-rail" :data-fw-list="listed(item).every(frameworkItem) || undefined">
+            <ul v-if="children.length" class="d-rail" :data-fw-list="children.every(frameworkItem) || undefined">
               <li
-                v-for="(child, i) in listed(item)"
+                v-for="(child, i) in children"
                 :key="child.path"
                 :data-fw-item="frameworkItem(child)"
                 :data-lit="isCurrent(child) || undefined"
-                :data-path="i < listed(item).findIndex(isCurrent) || undefined"
+                :data-path="i < currentIndex || undefined"
               >
-                <NuxtLink
-                  :to="child.to"
+                <a
+                  :href="child.to"
                   :aria-current="isCurrent(child) ? 'page' : undefined"
                   class="-mr-2.5 -ml-2 block rounded-(--d-r-md) py-[3px] pr-2.5 pl-2 text-[13px]/5"
                   :class="[
-                    lit(child) ? 'text-highlighted' : 'text-muted hover:text-highlighted',
+                    isCurrent(child) ? 'text-highlighted' : 'text-muted hover:text-highlighted',
                     isCurrent(child) && !marker.placed ? 'bg-(--d-raised-strong)' : '',
                   ]"
                 >
                   {{ child.title }}
-                </NuxtLink>
+                </a>
               </li>
             </ul>
           </Transition>

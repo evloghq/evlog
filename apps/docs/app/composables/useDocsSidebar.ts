@@ -118,6 +118,20 @@ function readingOrder(items: SidebarItem[]): SidebarItem[] {
   return items.flatMap(item => [item, ...(item.catalog ? [] : readingOrder(item.children))])
 }
 
+// The next sidebar entries stay visible even when the current section expands.
+export function upcomingPages(blocks: SidebarBlock[], path: string) {
+  for (const { items } of blocks) {
+    const index = items.findIndex(item => item.to === path)
+    if (index === -1) continue
+    const next = items[index + 1]
+    if (!next) return []
+    // When several steps belong to one product, leave a hint for the next product too.
+    const second = items.slice(index + 2).find(item => !next.parent || item.parent?.path !== next.parent.path)
+    return second ? [next.to, second.to] : [next.to]
+  }
+  return []
+}
+
 /**
  * The pages before and after `path` in the sidebar's order, so Previous and Next walk the event's path.
  * A catalogue page (a framework, a drain) is not chained to its siblings: it leads back to its catalogue
@@ -190,11 +204,12 @@ export function trail(rows: TrailRow[]): Trail {
  */
 export function useDocsSidebar() {
   const content = useDocsContent()
+  const routeBase = computed(() => content.value.routeBase)
   const navigation = inject<Ref<NavigationItem[]>>('navigation', ref([]))
   const { sidebar } = useAppConfig() as { sidebar?: SidebarGroup[] }
 
   return computed<SidebarBlock[]>(() => {
-    const base = content.value.routeBase
+    const base = routeBase.value
     const nav = navigation.value ?? []
     const bySection = new Map(nav.map(node => [segmentOf(node.path, base), node]))
 

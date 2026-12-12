@@ -10,6 +10,9 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   router.beforeEach((to, from) => {
     if (from === START_LOCATION || to.path === from.path) return
+    // On Back and Forward the browser has already moved. The full document must
+    // exist when the router restores its saved scroll position.
+    to.meta.restoringScroll = router.options.history.location === to.fullPath
     clock.start(to.path, performance.now())
     navigated.value = true
   })

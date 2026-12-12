@@ -112,7 +112,7 @@ export function useDocsScrollSpy(toc: ComputedRef<TocLink[]>) {
     window.addEventListener('touchstart', onUserInput, { passive: true })
     window.addEventListener('pointerdown', onPointerDown, { passive: true })
     window.addEventListener('keydown', onKeyDown, { passive: true })
-    measure()
+    schedule()
     const id = decodeURIComponent(location.hash.slice(1))
     if (id && ids.value.includes(id)) {
       reading.value = id
