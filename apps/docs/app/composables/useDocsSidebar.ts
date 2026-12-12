@@ -105,17 +105,28 @@ export function listedChildren(item: SidebarItem, path: string, pinned?: (child:
   ]
 }
 
-/**
- * How far the sidebar scrolls to show the entry of the page being read: 0 when the entry is already
- * in view, otherwise the distance that puts it a third of the way down.
- */
-export function revealDistance(view: { top: number, bottom: number }, entry: { top: number, bottom: number }): number {
-  if (entry.top >= view.top && entry.bottom <= view.bottom) return 0
+/** Bring an offscreen entry a third of the way down. For a visible parent, reveal just its first child. */
+export function revealDistance(view: { top: number, bottom: number }, entry: { top: number, bottom: number }, firstChildBottom = entry.bottom): number {
+  if (entry.top >= view.top && entry.bottom <= view.bottom) return Math.max(0, firstChildBottom - view.bottom)
   return entry.top - view.top - (view.bottom - view.top) / 3
 }
 
 function readingOrder(items: SidebarItem[]): SidebarItem[] {
   return items.flatMap(item => [item, ...(item.catalog ? [] : readingOrder(item.children))])
+}
+
+// The next sidebar entries stay visible even when the current section expands.
+export function upcomingPages(blocks: SidebarBlock[], path: string) {
+  for (const { items } of blocks) {
+    const index = items.findIndex(item => item.to === path)
+    if (index === -1) continue
+    const next = items[index + 1]
+    if (!next) return []
+    // When several steps belong to one product, leave a hint for the next product too.
+    const second = items.slice(index + 2).find(item => !next.parent || item.parent?.path !== next.parent.path)
+    return second ? [next.to, second.to] : [next.to]
+  }
+  return []
 }
 
 /**
@@ -190,11 +201,12 @@ export function trail(rows: TrailRow[]): Trail {
  */
 export function useDocsSidebar() {
   const content = useDocsContent()
+  const routeBase = computed(() => content.value.routeBase)
   const navigation = inject<Ref<NavigationItem[]>>('navigation', ref([]))
   const { sidebar } = useAppConfig() as { sidebar?: SidebarGroup[] }
 
   return computed<SidebarBlock[]>(() => {
-    const base = content.value.routeBase
+    const base = routeBase.value
     const nav = navigation.value ?? []
     const bySection = new Map(nav.map(node => [segmentOf(node.path, base), node]))
 

@@ -42,16 +42,14 @@ function measure() {
 }
 
 watch(active, () => nextTick(measure))
-useResizeObserver(list, measure)
-useResizeObserver(panel, ([entry]) => {
-  height.value = entry?.target.getBoundingClientRect().height
-})
-
-onMounted(() => {
+useResizeObserver(list, () => {
   measure()
-  requestAnimationFrame(() => {
+  if (!indicator.travels) requestAnimationFrame(() => {
     indicator.travels = true
   })
+})
+useResizeObserver(panel, ([entry]) => {
+  height.value = entry?.borderBoxSize[0]?.blockSize
 })
 
 function select(index: number) {

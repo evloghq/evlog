@@ -22,7 +22,7 @@ export function takeFacts<T>(nodes: T[]): { facts?: ProductFacts, nodes: T[] } {
 }
 
 /** A path as its segments, each linked when it is a page of its own. The last one is the page being read. */
-export function pathSegments(path: string, pages: Set<string>) {
+export function pathSegments(path: string, pages: Pick<Set<string>, 'has'>) {
   const names = path.split('/').filter(Boolean)
   return names.map((name, i) => {
     const to = `/${names.slice(0, i + 1).join('/')}`

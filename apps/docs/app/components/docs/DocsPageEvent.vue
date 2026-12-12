@@ -14,16 +14,7 @@ const STATUS = {
   early: { label: 'Early', meaning: 'Expect changes between releases', mark: 'ring-1 ring-inset ring-(--ui-text-dimmed)' },
 } as const
 
-const navigation = inject<Ref<NavigationItem[]>>('navigation', ref([]))
-const pages = computed(() => {
-  const paths = new Set<string>()
-  const walk = (nodes: NavigationItem[]) => nodes.forEach((node) => {
-    if (node.page !== false) paths.add(node.path)
-    walk(node.children ?? [])
-  })
-  walk(navigation.value ?? [])
-  return paths
-})
+const pages = inject<ComputedRef<Map<string, NavigationItem>>>('docs-pages')!
 const segments = computed(() => pathSegments(props.path, pages.value))
 
 const status = computed(() => props.facts?.status ? STATUS[props.facts.status] : undefined)
@@ -42,11 +33,10 @@ const arrived = useDocsNavigated().value
 
 const request = useDocsRequest()
 const served = computed(() => request.value?.path === own ? request.value : undefined)
-const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait')
 </script>
 
 <template>
-  <div class="pe not-prose" :data-state="state">
+  <div class="pe not-prose">
     <p class="pe-head">
       <span class="min-w-0 break-words">
         <span aria-hidden="true" class="text-dimmed">{{ arrived ? 'NAV' : 'GET' }}&nbsp;</span>
@@ -59,7 +49,6 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
       <span class="pe-res">
         <DocsPageTiming v-if="served" :request="served" :navigation="arrived" />
       </span>
-      <i class="pe-rule" aria-hidden="true" />
     </p>
 
     <ul v-if="status || fields.length" class="d-rail pe-rows" data-rows>
@@ -88,12 +77,12 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
 }
 
 .pe-head {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 10px;
-  padding-bottom: 9px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--d-line-strong);
   font: 12.5px/20px var(--font-mono);
 }
 
@@ -105,40 +94,10 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
   white-space: nowrap;
 }
 
-.pe-rule {
-  position: absolute;
-  inset: auto 0 0;
-  height: 1px;
-  background: var(--d-line-strong);
-  overflow: hidden;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .pe[data-state='run'] .pe-rule::after {
-    content: '';
-    display: block;
-    width: 48%;
-    height: 100%;
-    background: linear-gradient(90deg, transparent, var(--d-signal-text), transparent);
-    animation: pe-rule 540ms cubic-bezier(0.32, 0, 0.3, 1) both;
-  }
-
-  .pe-res:has(button) {
-    animation: pe-arrive 240ms var(--d-ease);
-  }
-}
-
-@keyframes pe-arrive {
-  from { opacity: 0; transform: translateX(-4px); }
-}
-
-@keyframes pe-rule {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(210%); }
-}
-
 .pe-rows {
+  --rail-base: var(--d-line-strong);
   margin: 0 0 0 7px;
+  padding-top: 0;
 }
 
 .pe-rows > li {
@@ -151,8 +110,8 @@ const state = computed(() => !arrived ? 'static' : served.value ? 'run' : 'wait'
 }
 
 .pe-rows > li:first-child {
-  --rail-mid: 19px;
-  padding-top: 9px;
+  --rail-mid: 21px;
+  padding-top: 11px;
 }
 
 .pe-key {

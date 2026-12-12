@@ -570,27 +570,6 @@ a:is(:hover, :focus-visible) .d-stepmark {
 
 .d-trail-lit {
   stroke: #a1a1aa;
-  stroke-dasharray: 1;
-  animation: d-trail-draw 260ms var(--d-ease) both;
-}
-
-/* The way to a nested page draws from its step's stop once the page is read. */
-@keyframes d-trail-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-
-.d-trail-stop,
-.d-trail-fill,
-.d-trail-halo {
-  transition: fill 200ms ease, stroke 200ms ease, fill-opacity 200ms ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .d-trail-lit {
-    animation: none;
-  }
 }
 
 .d-trail-stop {

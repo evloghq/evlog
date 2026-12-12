@@ -13,11 +13,9 @@ function measure() {
 }
 
 watch(pm, () => nextTick(measure))
-useResizeObserver(list, measure)
-
-onMounted(() => {
+useResizeObserver(list, () => {
   measure()
-  requestAnimationFrame(() => {
+  if (!pill.travels) requestAnimationFrame(() => {
     pill.travels = true
   })
 })

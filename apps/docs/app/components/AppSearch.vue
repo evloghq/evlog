@@ -6,6 +6,15 @@ const props = defineProps<{
   navigation: NavigationItem[]
 }>()
 
+// UContentSearch preloads the command palette on mount. Hand it the shortcut on first
+// intent and keep it mounted for the close animation and focus restoration.
+const { open } = useContentSearch()
+const intent = useSearchIntent()
+const activated = computed<boolean>(previous => previous || intent.value || open.value)
+const stopShortcut = defineShortcuts({
+  meta_k: { usingInput: true, handler: () => open.value = !open.value },
+})
+
 const { search, status } = useSearch()
 const sections = useDocsSections()
 const reading = useDocsReading()
@@ -94,6 +103,7 @@ const groups = computed(() => {
 
 <template>
   <LazyUContentSearch
+    v-if="activated"
     v-model:search-term="query"
     :search="local ? undefined : search"
     :search-delay="local ? 0 : undefined"
@@ -105,6 +115,7 @@ const groups = computed(() => {
     :groups
     :loading="!local && status === 'loading'"
     :class="{ 'd-section-search': local }"
+    @vue:mounted="stopShortcut"
   >
     <template #empty>
       <span v-if="local">No matching headings on this page.</span>

@@ -1,5 +1,56 @@
-import { describe, expect, it } from 'vitest'
-import { extractPreview, previewSectionHref } from '../app/utils/preview'
+import { describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
+import { usePagePreview } from '../app/composables/usePagePreview'
+import { extractPreview, localPagePath, previewSectionHref } from '../app/utils/preview'
+
+describe('the article preview', () => {
+  it('ignores a late page and stays open while moving from the next link to the card', async () => {
+    vi.useFakeTimers()
+    const scope = effectScope()
+    try {
+      const slow = Promise.withResolvers<unknown>()
+      const read = vi.fn().mockReturnValueOnce(slow.promise).mockResolvedValueOnce({ data: { title: 'Errors' } })
+      const card = scope.run(() => usePagePreview('', read))!
+      const link = (href: string) => ({ currentTarget: { getAttribute: () => href } }) as FocusEvent
+
+      card.events.focus(link('/passing'))
+      card.events.blur()
+      await vi.runAllTimersAsync()
+      expect(read).not.toHaveBeenCalled()
+
+      card.events.focus(link('/events'))
+      await vi.advanceTimersByTimeAsync(160)
+      card.events.blur()
+      card.events.focus(link('/errors#catalogs'))
+      await vi.advanceTimersByTimeAsync(160)
+      expect(read).toHaveBeenLastCalledWith('/errors')
+      slow.resolve({ data: { title: 'Events' } })
+      card.events.pointerleave()
+      await vi.advanceTimersByTimeAsync(80)
+      card.keep()
+      await vi.runAllTimersAsync()
+      expect(card.open.value).toBe(true)
+      expect(card.preview.value?.title).toBe('Errors')
+      card.leave()
+      await vi.runAllTimersAsync()
+      expect(card.open.value).toBe(false)
+    } finally {
+      scope.stop()
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('localPagePath', () => {
+  it('shares a page across fragments and queries, never across versions or hosts', () => {
+    expect(localPagePath('/events/?tab=1#example', '')).toBe('/events')
+    expect(localPagePath('/v2/events#example', '/v2')).toBe('/events')
+    expect(localPagePath('/v2/events', '')).toBeUndefined()
+    expect(localPagePath('/v20/events', '/v2')).toBeUndefined()
+    expect(localPagePath('//example.org/events', '')).toBeUndefined()
+    expect(localPagePath('#example', '')).toBeUndefined()
+  })
+})
 
 describe('extractPreview', () => {
   it('extracts title, description, and navigable section anchors', () => {

@@ -38,6 +38,7 @@ export default defineNuxtConfig({
   // resolves a tag it was not handed from the app's global components.
   components: [
     { path: '~/components/content', global: true, pathPrefix: false },
+    { path: '~/components/docs', prefix: 'Docs' },
     { path: '~/components', global: true },
   ],
 
@@ -200,12 +201,40 @@ export default defineNuxtConfig({
   },
 
   experimental: {
-    payloadExtraction: 'client',
+    // A cached page can start rendering in the click frame instead of repainting the old article.
+    navigationRepaint: false,
+    // Client navigation reads the Comark document directly. A Nuxt payload also renders
+    // the entire page on a cache miss and carries the sidebar on every request.
+    payloadExtraction: false,
+    defaults: {
+      nuxtLink: { prefetchOn: { interaction: true, visibility: false } },
+    },
+  },
+
+  hooks: {
+    // The catch-all already matches old URLs. Keep Nuxt's redirect middleware and Nitro
+    // rules, but skip the duplicate Vue Router record Nuxt adds for each redirect.
+    'pages:resolved'(pages) {
+      for (let i = pages.length - 1; i >= 0; i--) {
+        const { path } = pages[i]!
+        if (path in redirects || path in rawRedirects) pages.splice(i, 1)
+      }
+    },
+
+    // Keep modulepreloads for the rendered page. Speculative script hints also download
+    // unrelated components and the analytics SDK, even when analytics is disabled.
+    'build:manifest'(manifest) {
+      for (const chunk of Object.values(manifest)) {
+        if (chunk.resourceType === 'script') chunk.prefetch = false
+      }
+    },
   },
 
   icon: {
     provider: 'server',
     fallbackToApi: 'client-only',
+    // Markdown supplies these callout icons by name, outside the Vue component scan.
+    clientBundle: { icons: ['lucide:arrow-up-circle', 'lucide:cloud', 'lucide:flask-conical', 'lucide:key', 'lucide:shield'] },
     serverBundle: { collections: ['lucide', 'simple-icons', 'logos', 'vscode-icons'] },
     customCollections: [
       {

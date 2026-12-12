@@ -9,6 +9,14 @@ export interface PagePreview {
   sections: PagePreviewSection[]
 }
 
+/** Only a link within the active version can share its content client. */
+export function localPagePath(href: string | undefined, base: string) {
+  if (!href?.startsWith('/') || href.startsWith('//')) return undefined
+  const path = href.split(/[?#]/)[0]!.replace(/\/$/, '') || '/'
+  if (base) return path.startsWith(`${base}/`) ? path.slice(base.length) : undefined
+  if (!/^\/v\d+(?:\/|$)/.test(path)) return path
+}
+
 /** Pulls the title, description and navigable section anchors out of a fetched docs page. */
 export function extractPreview(page: unknown): PagePreview | undefined {
   const data = (page as { data?: { title?: string, description?: string } } | undefined)?.data

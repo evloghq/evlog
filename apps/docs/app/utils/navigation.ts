@@ -1,6 +1,16 @@
 import type { NavigationItem } from 'comark-content'
 import type { RouteLocationNormalized } from 'vue-router'
 
+export function pageIndex(navigation: NavigationItem[]) {
+  const pages = new Map<string, NavigationItem>()
+  const walk = (nodes: NavigationItem[]) => nodes.forEach((node) => {
+    if (node.page !== false) pages.set(node.path, node)
+    walk(node.children ?? [])
+  })
+  walk(navigation)
+  return pages
+}
+
 /** Logical top-level segment of a path, ignoring the active version `base`. */
 export function segmentOf(path: string, base: string): string {
   const rel = base && path.startsWith(base) ? path.slice(base.length) : path

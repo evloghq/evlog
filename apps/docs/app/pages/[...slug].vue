@@ -1,97 +1,11 @@
 <script setup lang="ts">
-import { useIntersectionObserver } from '@vueuse/core'
+import { useIntersectionObserver, useTimeoutFn } from '@vueuse/core'
 import { joinURL } from 'ufo'
 import type { NavigationItem } from 'comark-content'
-import {
-  ProseAccordion,
-  ProseAccordionItem,
-  ProseBadge,
-  ProseCard,
-  ProseCardGroup,
-  ProseCodeCollapse,
-  ProseCollapsible,
-  ProseEm,
-  ProseField,
-  ProseFieldGroup,
-  ProseImg,
-  ProseKbd,
-  ProseSteps,
-  ProseTabs,
-  ProseTabsItem,
-  DocsA,
-  DocsBlockquote,
-  DocsCallout,
-  DocsCaution,
-  DocsCode,
-  DocsH2,
-  DocsH3,
-  DocsH4,
-  DocsHr,
-  DocsLi,
-  DocsNote,
-  DocsOl,
-  DocsP,
-  DocsPre,
-  DocsStrong,
-  DocsTable,
-  DocsTbody,
-  DocsTd,
-  DocsTh,
-  DocsThead,
-  DocsTip,
-  DocsTr,
-  DocsUl,
-  DocsWarning,
-  DocsCodeGroup,
-} from '#components'
 
 definePageMeta({
   path: '/:slug(.+)',
 })
-
-// Typography is the docs' own. Nuxt UI keeps the interactive pieces (tabs, accordions, steps).
-const components = {
-  ProseA: DocsA,
-  ProseBlockquote: DocsBlockquote,
-  ProseCallout: DocsCallout,
-  ProseCaution: DocsCaution,
-  ProseCode: DocsCode,
-  ProseH2: DocsH2,
-  ProseH3: DocsH3,
-  ProseH4: DocsH4,
-  ProseHr: DocsHr,
-  ProseLi: DocsLi,
-  ProseNote: DocsNote,
-  ProseOl: DocsOl,
-  ProseP: DocsP,
-  ProsePre: DocsPre,
-  ProseStrong: DocsStrong,
-  ProseTable: DocsTable,
-  ProseTbody: DocsTbody,
-  ProseTd: DocsTd,
-  ProseTh: DocsTh,
-  ProseThead: DocsThead,
-  ProseTip: DocsTip,
-  ProseTr: DocsTr,
-  ProseUl: DocsUl,
-  ProseWarning: DocsWarning,
-  ProseAccordion,
-  ProseAccordionItem,
-  ProseBadge,
-  ProseCard,
-  ProseCardGroup,
-  ProseCodeCollapse,
-  ProseCodeGroup: DocsCodeGroup,
-  ProseCollapsible,
-  ProseEm,
-  ProseField,
-  ProseFieldGroup,
-  ProseImg,
-  ProseKbd,
-  ProseSteps,
-  ProseTabs,
-  ProseTabsItem,
-}
 
 const navigation = inject<Ref<NavigationItem[]>>('navigation')
 const content = useDocsContent()
@@ -114,15 +28,63 @@ if (!page.value) {
 const selfPath = computed(() => prefixLink(content.value.path, content.value.routeBase))
 // A page's `::product-facts` is drawn by the header, not where it sits in the body.
 const split = computed(() => takeFacts(page.value?.nodes ?? []))
-const tree = computed(() => {
-  const p = page.value
-  return p ? { ...p, nodes: prefixTreeLinks(split.value.nodes, content.value.routeBase) } : p
+const route = useRoute()
+const fromTop = import.meta.client && !import.meta.dev && !useNuxtApp().isHydrating && !route.hash && !route.meta.restoringScroll
+const openings = inject(DOCS_OPENINGS)!
+const prepared = openings.claim(fromTop ? page.value : undefined)
+const parts = computed(() => {
+  if (prepared) return prepared.parts
+  if (!page.value) return undefined
+  const nodes = prefixTreeLinks(split.value.nodes, content.value.routeBase)
+  return pageParts({ ...page.value, nodes }, fromTop)
 })
+const complete = prepared?.complete ?? ref(!parts.value?.rest)
+const opening = useTemplateRef<HTMLElement>('opening')
+let frame = 0
+
+// Leave one paint for the opening. Measuring it to fit the viewport forces layout before that paint.
+onMounted(() => {
+  if (prepared) opening.value!.append(prepared.target)
+  if (complete.value) return
+  frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      complete.value = true
+    })
+  })
+})
+onBeforeUnmount(() => cancelAnimationFrame(frame))
+
 const fm = computed<Record<string, any>>(() => page.value?.data ?? {})
-const blocks = useDocsSidebar()
+const blocks = inject<ReturnType<typeof useDocsSidebar>>('docs-sidebar')!
 // The configured sidebar sets the reading order; a version it was not written for (v2) keeps its files' order.
 const surround = computed(() => (blocks.value.some(block => block.steps) && surroundOf(blocks.value, selfPath.value))
   || findSurroundLinks(navigation?.value, selfPath.value))
+
+if (import.meta.client && !import.meta.dev) {
+  const prefetch = inject(DOCS_PREFETCH)!
+  const initial = useNuxtApp().isHydrating
+  const router = useRouter()
+  const own = route.path
+  // Don't compete with the reader's next click while they're skimming guides.
+  let idle: number | undefined
+  const { start } = useTimeoutFn(() => {
+    idle = requestIdleCallback(() => {
+      if (router.currentRoute.value.path !== own) return
+      const pages = upcomingPages(blocks.value, own)
+      if (!pages.length && surround.value[1]) pages.push(surround.value[1].path)
+      if (initial) {
+        const related = [...document.querySelectorAll<HTMLAnchorElement>('article .comark-content a[href^="/"]')]
+          .find(link => !link.hash && link.pathname !== own && !pages.includes(link.pathname))
+        if (related) pages.push(related.pathname)
+      }
+      for (const path of pages) void prefetch(path)
+    })
+  }, 400, { immediate: false })
+  onMounted(start)
+  onBeforeUnmount(() => {
+    if (idle !== undefined) cancelIdleCallback(idle)
+  })
+}
 
 // Read from this page's own data, so the list never shows the next page's sections while it loads.
 type TocNode = TocLink & { children?: TocNode[] }
@@ -130,9 +92,6 @@ const flattenToc = (links: TocNode[]): TocLink[] =>
   links.flatMap(({ id, text, depth, children }) => [{ id, text, depth }, ...flattenToc(children ?? [])])
 const toc = computed<TocLink[]>(() =>
   flattenToc((page.value?.meta as { toc?: { links?: TocNode[] } } | undefined)?.toc?.links ?? []))
-
-const publishEvent = usePublishEvent()
-watchEffect(() => publishEvent(page.value))
 
 useDocsScrollSpy(toc)
 
@@ -197,9 +156,9 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
 </script>
 
 <template>
-  <div v-if="page" class="d-dock-scope">
+  <div v-if="page" :class="{ 'd-dock-scope': complete }">
     <!-- Meets the sidebar's logo row, so one hairline runs across the whole window. -->
-    <div class="sticky top-0 z-20 hidden h-14 items-center justify-between gap-4 border-b border-(--d-line) bg-default/90 px-8 backdrop-blur-md lg:flex">
+    <div class="sticky top-0 z-20 hidden h-14 items-center justify-between gap-4 border-b border-(--d-line) bg-default/90 px-8 lg:flex" :class="{ 'backdrop-blur-md': complete }">
       <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-2 text-[13px]">
         <NuxtLink
           v-if="place?.to"
@@ -209,12 +168,12 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
           {{ place.label }}
         </NuxtLink>
         <span v-else-if="place" class="text-dimmed">{{ place.label }}</span>
-        <span class="d-xfade d-dock flex min-w-0 items-center gap-2" :data-on="titleGone" :aria-hidden="!titleGone">
+        <span v-if="complete" class="d-xfade d-dock flex min-w-0 items-center gap-2" :data-on="titleGone" :aria-hidden="!titleGone">
           <span v-if="place" aria-hidden="true" class="text-(--d-line-strong)">/</span>
           <span class="truncate text-default">{{ fm.title }}</span>
         </span>
         <!-- The path grows with the reader: the section they are in follows the page. -->
-        <span class="d-xfade flex min-w-0 shrink-[99] items-center gap-2" :data-on="titleGone && Boolean(section)" aria-hidden="true">
+        <span v-if="complete" class="d-xfade flex min-w-0 shrink-[99] items-center gap-2" :data-on="titleGone && Boolean(section)" aria-hidden="true">
           <span class="text-(--d-line-strong)">/</span>
           <span class="d-stack min-w-0">
             <Transition name="d-swap">
@@ -239,7 +198,7 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         </NuxtLink>
       </div>
 
-      <span aria-hidden="true" class="docs-progress" />
+      <span v-if="complete" aria-hidden="true" class="docs-progress" />
     </div>
 
     <div class="mx-auto flex w-full max-w-[74rem] justify-center gap-14 px-5 sm:px-8 xl:justify-between">
@@ -255,7 +214,8 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         </p>
         <h1
           ref="title"
-          class="d-dock-title text-[30px]/[1.15] font-[560] tracking-[-0.03em] text-balance text-highlighted sm:text-[34px]/[40px]"
+          class="text-[30px]/[1.15] font-[560] tracking-[-0.03em] text-balance text-highlighted sm:text-[34px]/[40px]"
+          :class="{ 'd-dock-title': complete }"
           :style="{ marginLeft: `-${opticalHang(fm.title ?? '')}em` }"
         >
           {{ fm.title }}
@@ -266,13 +226,10 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         <DocsPageEvent :path="selfPath" :facts="split.facts" />
         <DocsFrameworkHint v-if="pageFramework && current?.guided" :framework="pageFramework" />
 
-        <MarkdownDocument
-          v-if="tree"
-          :value="tree"
-          :components
-        />
+        <div v-if="prepared" ref="opening" class="contents" />
+        <DocsMarkdown v-else-if="parts" :parts :complete />
 
-        <footer class="mt-20">
+        <footer v-if="complete" class="mt-20">
           <nav aria-label="Pages" class="grid grid-cols-2 gap-3">
             <NuxtLink
               v-if="surround[0]"
@@ -291,6 +248,7 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
             <NuxtLink
               v-if="surround[1]"
               :to="surround[1].path"
+              prefetch-on="visibility"
               class="group/next rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 text-right transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
             >
               <span class="block text-[12.5px] text-dimmed">Next</span>

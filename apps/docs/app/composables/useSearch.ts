@@ -1,98 +1,46 @@
 import type { SearchOptions, SearchResult } from 'comark-content'
 
-// The app's own content hydrates from `/api/content/blob/<sha>`; a mounted version from its own API base.
-
 type SearchStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-const status = ref<SearchStatus>('idle')
-
-/**
- * Hydration logging switch: `?debug=search`
- */
-function searchDebug(): boolean {
-  if (!import.meta.client) return false
-  return new URLSearchParams(location.search).get('debug') === 'search'
-}
-
-/**
- * Client-side full-text search over the active route's content (sqlite-wasm FTS5)
- * Hydrated from the per-commit snapshot artifacts.
- */
 export function useSearch() {
   const content = useDocsContent()
-  const sha = inject<Ref<string | null | undefined>>('sha', ref(null))
+  const { open } = useContentSearch()
+  const status = ref<SearchStatus>('idle')
+  const base = computed(() => content.value.apiBase)
 
-  /** What to hydrate from, or `null` when this route has nothing searchable (yet). */
-  const target = computed(() => {
+  // Resolve the commit outside the ISR page, only when the palette needs the SQLite worker.
+  watch([open, base], async ([visible, apiBase], [, previousBase]) => {
+    if (apiBase !== previousBase) status.value = 'idle'
+    if (!visible || status.value === 'loading' || status.value === 'ready') return
     const isPreview = content.value.mode !== 'prod'
-    if (sha.value) {
-      return {
-        sha: sha.value,
-        isPreview,
-        apiBase: content.value.mode === 'version' ? content.value.apiBase : `/api/content/blob/${sha.value}`,
-      }
-    }
-
-    // Prod in dev mode
-    if (!isPreview && import.meta.dev) {
-      return {
-        sha: null,
-        isPreview,
-        apiBase: '/api/content',
-      }
-    }
-
-    return null
-  })
-
-  /**
-   * Load the database for the current target.
-   * No-ops if the target is unchanged.
-   */
-  async function warmup(): Promise<void> {
-    // Not resolved yet — the `watch` below re-runs this once `sha` lands.
-    if (sha.value === undefined) return
-
-    const current = target.value
-
-    if (!current) {
-      if (content.value.mode === 'prod' && !import.meta.dev) {
-        console.error('[search] prod route resolved no commit pin — search hidden')
-      }
-      return
-    }
-
     status.value = 'loading'
     try {
-      const debug = searchDebug()
-      if (debug) console.info(`[search] warmup from ${current.apiBase} (sha ${current.sha ?? 'unpinned'})`)
-
+      const { sha } = await $fetch<{ sha: string | null }>(`${apiBase}/head`)
+      if (base.value !== apiBase) return
+      if (!sha && (isPreview || !import.meta.dev)) throw new Error('Missing content commit')
       await warmupSearch({
-        apiBase: current.apiBase,
-        sha: current.sha,
-        isPreview: current.isPreview,
+        apiBase: isPreview || !sha ? apiBase : `${apiBase}/blob/${sha}`,
+        sha,
+        isPreview,
         origin: location.origin,
-        debug,
+        debug: new URLSearchParams(location.search).get('debug') === 'search',
       })
-      status.value = 'ready'
+      if (base.value === apiBase) status.value = 'ready'
     } catch (error) {
+      if (base.value !== apiBase) return
       status.value = 'error'
       console.error('[search] could not load the search database', error)
     }
-  }
-
-  if (import.meta.client) {
-    onNuxtReady(warmup)
-    watch(() => target.value && `${target.value.isPreview}:${target.value.sha}`, warmup)
-  }
+  }, { immediate: true })
 
   async function search(query: string, opts?: SearchOptions): Promise<SearchResult[]> {
+    // UContentSearch repeats the current query when searchStatus becomes ready.
+    if (status.value !== 'ready') return []
     return prefixSearchResults(await searchContent(query, opts), content.value.routeBase)
   }
 
   return {
     search,
     status: readonly(status),
-    warmup,
   }
 }

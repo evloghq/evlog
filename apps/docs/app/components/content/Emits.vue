@@ -9,8 +9,8 @@ const props = defineProps<{
   scenario?: string
 }>()
 
-const page = useDocsEvent()
-const name = computed(() => props.scenario ?? page.value)
+const page = inject(DOCS_PAGE, undefined)
+const name = computed(() => props.scenario ?? page?.scenario.value)
 const data = computed(() => (name.value ? eventScenarios[name.value] : undefined))
 const steps = computed(() => data.value?.steps ?? [])
 const index = computed(() => steps.value.findIndex(step => step.id === props.step))
@@ -41,7 +41,7 @@ const duration = computed(() => current.value?.event?.durationMs)
 const screen = useTemplateRef<HTMLElement>('screen')
 const height = ref<number>()
 useResizeObserver(screen, ([entry]) => {
-  height.value = entry?.target.getBoundingClientRect().height
+  height.value = entry?.borderBoxSize[0]?.blockSize
 })
 </script>
 
@@ -52,7 +52,7 @@ useResizeObserver(screen, ([entry]) => {
     </div>
 
     <!-- Joined to the code above it: one block, what was written and what it printed. -->
-    <figure v-if="current" class="emits-out d-block" :style="{ '--sweep': `${drawTime(Number(duration) || 240) + 240}ms` }">
+    <figure v-if="current && (!page || page.complete.value)" class="emits-out d-block" :style="{ '--sweep': `${drawTime(Number(duration) || 240) + 240}ms` }">
       <figcaption class="flex h-10 items-center gap-1 border-b border-(--d-line) pr-1.5 pl-3 text-[12.5px] text-dimmed sm:gap-2 sm:pl-4">
         <svg viewBox="0 0 12 12" class="hidden size-3 sm:block" fill="none" aria-hidden="true">
           <path d="M2.5 2v4.5a1.5 1.5 0 0 0 1.5 1.5h5.5M7.5 6 9.5 8l-2 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
