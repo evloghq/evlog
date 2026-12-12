@@ -184,7 +184,12 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
       forceKeep = shouldKeep({ status: retentionStatus, duration: durationMs, path: middlewareOptions.path })
     }
 
-    const emittedEvent = forkable.emit({ _forceKeep: forceKeep, _durationMs: durationMs })
+    const defaultLevel = retentionStatus !== undefined && retentionStatus >= 500 ? 'error' as const : undefined
+    const emittedEvent = forkable.emit({
+      _forceKeep: forceKeep,
+      _durationMs: durationMs,
+      ...(defaultLevel ? { _defaultLevel: defaultLevel } : {}),
+    })
     if (emittedEvent) {
       if (baseOptions.enrich || baseOptions.drain || pluginRunner.hasEnrich || pluginRunner.hasDrain || getGlobalDrain() || hasWideEventPublisher()) {
         const drainOptions = drainWaitUntil ? { ...middlewareOptions, waitUntil: drainWaitUntil } : middlewareOptions

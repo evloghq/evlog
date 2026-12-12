@@ -747,6 +747,21 @@ describe('withEvlog', () => {
     expect((event.error as { message: string }).message).toBe('stream aborted mid-response')
   })
 
+  it('elevates returned 5xx responses to level error and leaves 4xx at info for handlers called without a Request', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const failHandler = withEvlog(() => new Response('upstream down', { status: 503 }))
+    const missingHandler = withEvlog(() => new Response('not found', { status: 404 }))
+
+    await failHandler()
+    await missingHandler()
+
+    expect(drainMock).toHaveBeenCalledTimes(2)
+    expect(drainMock.mock.calls[0]?.[0].event).toMatchObject({ status: 503, level: 'error' })
+    expect(drainMock.mock.calls[1]?.[0].event).toMatchObject({ status: 404, level: 'info' })
+  })
+
   it('defers emit for streaming responses until the body completes (#321)', async () => {
     const drainMock = vi.fn()
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
