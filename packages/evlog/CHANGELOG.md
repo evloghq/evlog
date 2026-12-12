@@ -1,5 +1,70 @@
 # evlog
 
+## 3.0.0-beta.6
+
+### Major Changes
+
+- [#1307](https://github.com/evloghq/evlog/pull/1307) [`15c3978`](https://github.com/evloghq/evlog/commit/15c39783d1992e482cb8664676f1f2116901144b) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog/better-auth` defaults to privacy-first ID-only identification (`minimal: true`) and skips session lookups when no credential header is present (`skipWithoutCredentials: true`):
+
+  - `identifyUser`, `createAuthMiddleware`, and `createAuthIdentifier` emit only `userId` by default (plus `auth.impersonatedBy` during admin impersonation), omit `user` unless `fields` is passed and `session` unless `session: true`, reject email-shaped IDs, and default `skipAnonymous` to `true`.
+  - `createAuthMiddleware` and `createAuthIdentifier` skip calling `auth.api.getSession()` when neither `cookie` nor `authorization` is present with a non-empty value, recording `auth: { resolvedIn: 0, identified: false }` and invoking `onAnonymous`.
+
+  To keep the 2.x behavior:
+
+  ```ts
+  createAuthMiddleware(auth, {
+    minimal: false,
+    skipWithoutCredentials: false,
+  });
+  ```
+
+### Minor Changes
+
+- [#1255](https://github.com/evloghq/evlog/pull/1255) [`91eae97`](https://github.com/evloghq/evlog/commit/91eae976dd8de33da0c108b8102f4b34ce079440) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Error catalogs carry what a library needs to define its errors with evlog. An entry takes `data`, sent to the client like `createError({ data })`, and `meta`, kept on the definition for the code that throws or translates the error and never logged or sent. `defineErrorCatalog(prefix, map, { link })` sets the link of every entry that has none. `factory.is(error)` and `catalog.is(error)` narrow a caught error to the entries that built it, with `error.definition` pointing at its factory. `EvlogError#payload` returns the `data` an error was built with, and `formatError(error)` renders status, code, message, why, fix and link as plain text for a model. A templated `message` with a parameter named `data` still receives it, and that value is now also sent to the client as the error's payload.
+
+  Every catalog and `defineError` factory now registers itself when its module is evaluated, shared by every installed copy of evlog, including one on another major. `findErrorDefinition(code)` returns the factory for a code, `listErrorDefinitions()` returns all of them, and `toErrorReference()` turns them into plain objects for a docs page or an `errors.json`. In development, evlog warns when two catalogs with different keys use the same prefix.
+
+- [#1318](https://github.com/evloghq/evlog/pull/1318) [`777683b`](https://github.com/evloghq/evlog/commit/777683bef4b8fbf6d8b46adb5f728ed9900e79bf) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Add the `evlog/polylane` drain adapter for sending wide events directly to [Polylane Telemetry](https://polylane.com/) (`POST https://events.polylane.com/v1/<dataset>`), and register `polylane` as a `--prod-drain` destination in `evlog init`.
+
+  Set `POLYLANE_TELEMETRY_TOKEN` (and optionally `POLYLANE_DATASET`, which defaults to `evlog`) and pass `createPolylaneDrain()` to your drain setup:
+
+  ```ts
+  import { defineEvlog } from "evlog";
+  import { createPolylaneDrain } from "evlog/polylane";
+
+  export default defineEvlog({
+    service: "my-app",
+    drain: createPolylaneDrain(),
+  });
+  ```
+
+### Patch Changes
+
+- [#1261](https://github.com/evloghq/evlog/pull/1261) [`0ba0b63`](https://github.com/evloghq/evlog/commit/0ba0b638b032cc9008524ca550fb31468fa8e6b8) Thanks [@HugoRCD](https://github.com/HugoRCD)! - HTTP drains no longer put the backend's response body in a delivery error. Some backends echo the credential they rejected, such as the OpenTelemetry Collector's `bearertokenauth` answering a wrong token with `401 ... Bearer <token>`, so the token was printed with the `[evlog/<name>] Failed to send events` error. Errors now read `OTLP API error: 401 Unauthorized`, with the status and status text only. To read the body while debugging, set `EVLOG_DRAIN_ERROR_BODY=1` in `process.env` (runtimes without `process`, such as browsers, always leave it out): every HTTP drain then appends its first 200 characters to the error, as before.
+
+- [#1349](https://github.com/evloghq/evlog/pull/1349) [`e227615`](https://github.com/evloghq/evlog/commit/e227615bf979f1a371a062eec02df4f26e2c5d2a) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `signed()` now serializes events with `JSON.stringify` semantics (dropping `undefined` object keys, converting `undefined` array elements to `null`, applying `toJSON`, and sorting keys), so an untouched audit event signed in memory produces the same HMAC signature or hash-chain digest after a JSON round-trip through `createFsDrain()` or another JSON drain.
+
+  Before, optional audit fields such as `changes`, `causationId`, `correlationId`, and `prevHash` on the first hash-chain event were signed as `undefined` keys, which JSON serialization dropped on write, causing recomputed signatures and hashes on read-back rows to mismatch. Audit `idempotencyKey` derivation is unchanged.
+
+- [#1250](https://github.com/evloghq/evlog/pull/1250) [`13874cc`](https://github.com/evloghq/evlog/commit/13874ccb56237e042ad5769f595035b47313ec4c) Thanks [@HugoRCD](https://github.com/HugoRCD)! - A route glob ending in `/**` now also matches its base path: `/mcp/**` matches `/mcp` and `/mcp/` as well as every path below them, and still not `/mcpx`. This applies to `routes`, `include`, `exclude`, `sampling.keep` path conditions and the Better Auth `include`/`exclude`. A request to `/mcp` under `routes: { '/mcp/**': { service: 'mcp' } }` now gets the `mcp` service instead of the default, and an `exclude` such as `/api/_content/**` now skips `/api/_content` too.
+
+- [#1351](https://github.com/evloghq/evlog/pull/1351) [`9a37c01`](https://github.com/evloghq/evlog/commit/9a37c01896f4b878bb615fca504d42a9a11a06cf) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Nitro 2 and 3 honor `redact: false` in production. Omit it to keep production redaction on.
+
+  Nuxt and Nitro preserve drain settings in `runtimeConfig`. For example, `runtimeConfig.evlog.fs.maxFiles` now limits how many files you keep even when you pass `dir` directly or set `EVLOG_FS_DIR`.
+
+- [#1304](https://github.com/evloghq/evlog/pull/1304) [`79bac5e`](https://github.com/evloghq/evlog/commit/79bac5ee9c0d1674652b6d9812a78a45732d9321) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The pretty terminal output prints everything under `error:` in one column. The location, the code snippet, `Code`, `Why`, `Fix`, `More`, `Caused by` and the stack were printed against the tree line, with empty tree lines between them. They are now indented under the message, with the snippet's line numbers in the same column and no empty line.
+
+  ```
+    ├─ error: Payment failed
+    │     at handler (server/api/checkout.post.ts:42)
+    │   ❯ 42 ┃   throw createError({ message: 'Payment failed', ... })
+    │     Why: Card declined by issuer
+    │     Fix: Try a different payment method
+    ├─ user: id=usr_123
+  ```
+
+- [#1351](https://github.com/evloghq/evlog/pull/1351) [`9a37c01`](https://github.com/evloghq/evlog/commit/9a37c01896f4b878bb615fca504d42a9a11a06cf) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The Vite plugin initializes `evlog/client` before your app starts in development and production. Browser events now follow your console and transport settings from the first call.
+
 ## 3.0.0-beta.5
 
 ### Minor Changes

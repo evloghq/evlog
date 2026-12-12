@@ -1,5 +1,33 @@
 # @evlog/cli
 
+## 1.0.0-beta.5
+
+### Minor Changes
+
+- [#1318](https://github.com/evloghq/evlog/pull/1318) [`777683b`](https://github.com/evloghq/evlog/commit/777683bef4b8fbf6d8b46adb5f728ed9900e79bf) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Add the `evlog/polylane` drain adapter for sending wide events directly to [Polylane Telemetry](https://polylane.com/) (`POST https://events.polylane.com/v1/<dataset>`), and register `polylane` as a `--prod-drain` destination in `evlog init`.
+
+  Set `POLYLANE_TELEMETRY_TOKEN` (and optionally `POLYLANE_DATASET`, which defaults to `evlog`) and pass `createPolylaneDrain()` to your drain setup:
+
+  ```ts
+  import { defineEvlog } from "evlog";
+  import { createPolylaneDrain } from "evlog/polylane";
+
+  export default defineEvlog({
+    service: "my-app",
+    drain: createPolylaneDrain(),
+  });
+  ```
+
+### Patch Changes
+
+- [#1267](https://github.com/evloghq/evlog/pull/1267) [`f01ac96`](https://github.com/evloghq/evlog/commit/f01ac962ac78740e76eb2680874f7dac2eed93c0) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog init` and `evlog agents` no longer rewrite `AGENTS.md` on every run when the skills install fails. The evlog block now names the `review-logging-patterns` skill only once the skills are on disk: it is written without that line and gains it after a successful `npx skills add`. Before, each run wrote the line, the failed install took it out, and the next run put it back, so a repeated `init` reported `AGENTS.md` as patched.
+
+- [#1351](https://github.com/evloghq/evlog/pull/1351) [`9a37c01`](https://github.com/evloghq/evlog/commit/9a37c01896f4b878bb615fca504d42a9a11a06cf) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog logs --follow` applies the same environment and time filters to new file entries as to the initial read.
+
+  Prerelease builds of `evlog init` and `evlog agents` install skills from `https://v3.evlog.dev` by default. Stable builds keep using `https://www.evlog.dev`.
+
+- [#1351](https://github.com/evloghq/evlog/pull/1351) [`9a37c01`](https://github.com/evloghq/evlog/commit/9a37c01896f4b878bb615fca504d42a9a11a06cf) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog map` requires explicit evlog imports in standalone Nitro and checks `why` and `fix` on `createEvlogError()` calls. Nuxt still supports auto-imports. The rule set moves to version 4. Run `evlog map` on your unchanged base branch to regenerate an older baseline before comparing changes.
+
 ## 1.0.0-beta.4
 
 ### Minor Changes
