@@ -108,6 +108,8 @@ describe('renderBlock', () => {
 
     expect(block).toContain('createRequestLogger({ operation, waitUntil: ctx.waitUntil.bind(ctx) })')
     expect(block).toContain('_parentRequestId')
+    expect(block).toContain('log.error()')
+    expect(block).toContain('log.emit()')
     expect(block).toContain('ctx.waitUntil()')
     expect(block).toContain('initWorkersLogger({ drain })')
     expect(block).toContain('`pnpm evlog map --no-write` (or `npx evlog map --no-write`)')

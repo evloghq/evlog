@@ -762,6 +762,86 @@ describe('withEvlog', () => {
     expect(drainMock.mock.calls[1]?.[0].event).toMatchObject({ status: 404, level: 'info' })
   })
 
+  it('respects exclude filtering for handlers called without a Request while keeping audit events', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({
+      pretty: false,
+      drain: drainMock,
+      exclude: ['/'],
+    })
+
+    const excludedHandler = withEvlog(() => {
+      useLogger().set({ ignored: true })
+      return new Response('ok')
+    })
+    await excludedHandler()
+    expect(drainMock).not.toHaveBeenCalled()
+
+    const auditedHandler = withEvlog(() => {
+      useLogger().audit({
+        action: 'token.create',
+        actor: { type: 'api', id: 'tok_12' },
+        target: { type: 'token', id: 'tok_99' },
+      })
+      return new Response('ok')
+    })
+    await auditedHandler()
+    await vi.waitFor(() => expect(drainMock).toHaveBeenCalledTimes(1))
+    expect(drainMock.mock.calls[0]?.[0].event).toMatchObject({
+      audit: { action: 'token.create', outcome: 'success' },
+    })
+  })
+
+  it('applies routes service override and plugin request lifecycle hooks for handlers called without a Request', async () => {
+    const drainMock = vi.fn()
+    const onStart = vi.fn(({ logger }) => {
+      logger.set({ lifecycle: 'started' })
+    })
+    const onFinish = vi.fn()
+    const withEvlog = createWithEvlog({
+      pretty: false,
+      service: 'app',
+      routes: { '/': { service: 'jobs' } },
+      drain: drainMock,
+      plugins: [
+        {
+          name: 'lifecycle-test',
+          onRequestStart: onStart,
+          onRequestFinish: onFinish,
+        }
+      ],
+    })
+
+    let closeStream!: () => void
+    const streamHandler = withEvlog(() => {
+      const { stream, close } = createDeferredStream()
+      closeStream = close
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    })
+
+    const response = await streamHandler()
+    expect(onStart).toHaveBeenCalledTimes(1)
+    expect(onFinish).not.toHaveBeenCalled()
+
+    closeStream()
+    await expect(response.text()).resolves.toBe('hello world')
+    await vi.waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1))
+
+    expect(drainMock).toHaveBeenCalledTimes(1)
+    expect(drainMock.mock.calls[0]?.[0].event).toMatchObject({
+      service: 'jobs',
+      lifecycle: 'started',
+      status: 200,
+    })
+    expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({
+      status: 200,
+      event: expect.objectContaining({ service: 'jobs', lifecycle: 'started' }),
+    }))
+  })
+
   it('defers emit for streaming responses until the body completes (#321)', async () => {
     const drainMock = vi.fn()
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})

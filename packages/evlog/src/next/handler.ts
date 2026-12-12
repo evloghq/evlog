@@ -1,3 +1,4 @@
+import type { AuditInput, AuditMethod } from '../audit'
 import { createLogger, getGlobalDrain, initLogger, isEnabled, isLoggerLocked, noopLogger, outputWideEvent, shouldKeep } from '../logger'
 import type { DrainWindow } from '../logger'
 import { extractErrorStatus } from '../shared/errors'
@@ -6,6 +7,7 @@ import { pickBaseEvlogOptions, resolveMiddlewarePluginRunner, runEnrichAndDrain 
 import type { MiddlewareLoggerOptions } from '../shared/middleware'
 import { finishWithResponse } from '../shared/finishResponse'
 import { attachForkToLogger } from '../shared/fork'
+import { getServiceForPath, shouldLog } from '../shared/routes'
 import { getVercelWaitUntil } from '../shared/shutdown'
 import { hasWideEventPublisher } from '../shared/wideEventChannel'
 import { elapsedMs } from '../utils'
@@ -131,6 +133,48 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
   const operation = handlerOptions?.operation || handler.name || undefined
   const explicitAction = handlerOptions?.operation !== undefined || handlerOptions?.source !== undefined
   const source = handlerOptions?.source ?? 'server-action'
+  const path = operation ? `action:${operation}` : '/'
+  const middlewareOptions: MiddlewareLoggerOptions = {
+    ...baseOptions,
+    method: 'ACTION',
+    path,
+    requestId,
+    waitUntil,
+  }
+  const routeService = getServiceForPath(path, baseOptions.routes)
+
+  if (!shouldLog(path, baseOptions.include, baseOptions.exclude)) {
+    const audit = ((input: AuditInput) => {
+      const auditLogger = createLogger({
+        requestId,
+        ...(operation ? { operation } : {}),
+        ...(explicitAction ? { source } : {}),
+      }, { _deferDrain: true })
+      if (routeService) auditLogger.set({ service: routeService })
+      auditLogger.audit(input)
+      const event = auditLogger.emit()
+      if (event) {
+        const delivery = runEnrichAndDrain(event, middlewareOptions, undefined).catch((err) => {
+          console.error('[evlog] audit drain failed:', err)
+        })
+        waitUntil?.(delivery)
+      }
+    }) as AuditMethod
+    audit.deny = (reason, input) => audit({ ...input, outcome: 'denied', reason })
+    const filteredLogger = waitUntil
+      ? {
+        ...noopLogger,
+        audit,
+        fork: ((label, fn) => {
+          const lifetime = noopLogger.fork(label, fn)
+          waitUntil(lifetime)
+          return lifetime
+        }) as typeof noopLogger.fork,
+      }
+      : { ...noopLogger, audit }
+    return await evlogStorage.run(filteredLogger, () => handler(...args)) as Awaited<TReturn>
+  }
+
   const drainWindow: DrainWindow = { started: false }
 
   const initialContext: Record<string, unknown> = {
@@ -139,18 +183,22 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
   }
 
   const logger = createLogger(initialContext, { _deferDrain: true, _drainWindow: drainWindow })
+  if (routeService) {
+    logger.set({ service: routeService })
+  }
   const pluginRunner = resolveMiddlewarePluginRunner(baseOptions)
   if (pluginRunner.hasExtendLogger) {
     pluginRunner.applyExtendLogger(logger)
   }
 
-  const middlewareOptions: MiddlewareLoggerOptions = {
-    ...baseOptions,
-    method: 'ACTION',
-    path: operation ? `action:${operation}` : '/',
-    requestId,
-    waitUntil,
+  const requestInfo = { method: middlewareOptions.method, path, requestId }
+  if (pluginRunner.hasRequestLifecycle) {
+    pluginRunner.runOnRequestStart({
+      logger,
+      request: requestInfo,
+    })
   }
+
   const forkable = attachForkToLogger(evlogStorage, logger, middlewareOptions)
   const startTime = Date.now()
 
@@ -197,6 +245,17 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
       } else {
         outputWideEvent(emittedEvent)
       }
+    }
+
+    if (pluginRunner.hasRequestLifecycle) {
+      pluginRunner.runOnRequestFinish({
+        logger,
+        request: requestInfo,
+        event: emittedEvent,
+        status: retentionStatus,
+        durationMs,
+        error,
+      })
     }
   }
 
