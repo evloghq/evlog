@@ -38,9 +38,13 @@ const commands = computed(() => {
 })
 
 const base = useTemplateRef('base')
-const source = () => commands.value
-  ? base.value!.innerText
-  : props.code ?? base.value?.textContent ?? ''
+const source = () => {
+  if (commands.value) return base.value!.innerText
+  if (props.code) return props.code
+  const lines = base.value?.querySelectorAll<HTMLElement>(':scope > code > .line, :scope > .line')
+  if (lines?.length) return [...lines].map(el => el.textContent === ' ' ? '' : (el.textContent ?? '')).join('\n')
+  return base.value?.textContent ?? ''
+}
 </script>
 
 <template>
@@ -48,10 +52,13 @@ const source = () => commands.value
     class="relative"
     :class="grouped ? '' : 'd-block my-7 overflow-hidden rounded-(--d-r-lg) bg-(--d-raised)'"
   >
-    <div v-if="!grouped && !props.hideHeader" class="flex h-10 items-center justify-between gap-2 border-b border-(--d-line) pr-1.5" :class="commands ? 'pl-1.5' : 'pl-4'">
+    <div v-if="!grouped && !props.hideHeader" class="flex h-10 items-center justify-between gap-2 border-b border-(--d-line) pr-1.5" :class="commands ? 'pl-1.5' : 'pl-3.5'">
       <DocsPmSwitch v-if="commands" />
-      <DocsFilename v-else-if="props.filename" :name="props.filename" class="min-w-0 truncate font-mono text-[12.5px] text-muted" />
-      <span v-else class="font-mono text-[12.5px] text-dimmed">{{ props.language }}</span>
+      <DocsFilename v-else-if="props.filename" :name="props.filename" show-icon class="min-w-0 font-mono text-[12.5px] text-muted" />
+      <span v-else class="inline-flex items-center gap-1.5 font-mono text-[12.5px] text-dimmed">
+        <UIcon :name="props.language === 'bash' || props.language === 'sh' || props.language === 'shell' ? 'i-lucide-terminal' : 'i-lucide-code-2'" mode="svg" class="size-3.5 shrink-0" aria-hidden="true" />
+        {{ props.language }}
+      </span>
       <DocsCodeActions :key="commands && pm" :target="base" :source />
     </div>
 

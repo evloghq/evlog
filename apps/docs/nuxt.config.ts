@@ -233,8 +233,24 @@ export default defineNuxtConfig({
   icon: {
     provider: 'server',
     fallbackToApi: 'client-only',
-    // Markdown supplies these callout icons by name, outside the Vue component scan.
-    clientBundle: { icons: ['lucide:arrow-up-circle', 'lucide:cloud', 'lucide:flask-conical', 'lucide:key', 'lucide:shield'] },
+    // Markdown supplies these callout icons by name, and code headers render file icons on frame 1.
+    clientBundle: {
+      icons: [
+        'lucide:arrow-up-circle',
+        'lucide:braces',
+        'lucide:cloud',
+        'lucide:code-2',
+        'lucide:file',
+        'lucide:file-code',
+        'lucide:file-code-2',
+        'lucide:file-text',
+        'lucide:flask-conical',
+        'lucide:key',
+        'lucide:shield',
+        'lucide:sliders-horizontal',
+        'lucide:terminal',
+      ],
+    },
     serverBundle: { collections: ['lucide', 'simple-icons', 'logos', 'vscode-icons'] },
     customCollections: [
       {

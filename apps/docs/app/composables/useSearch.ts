@@ -5,13 +5,15 @@ type SearchStatus = 'idle' | 'loading' | 'ready' | 'error'
 export function useSearch() {
   const content = useDocsContent()
   const { open } = useContentSearch()
+  const intent = useSearchIntent()
   const status = ref<SearchStatus>('idle')
   const base = computed(() => content.value.apiBase)
 
-  // Resolve the commit outside the ISR page, only when the palette needs the SQLite worker.
-  watch([open, base], async ([visible, apiBase], [, previousBase]) => {
+  // Warm the SQLite FTS worker on first search intent (hover, focus, or idle warmup)
+  // so opening Cmd+K doesn't wait for /head + snapshot hydration before results arrive.
+  watch([open, intent, base], async ([visible, interested, apiBase], [, , previousBase]) => {
     if (apiBase !== previousBase) status.value = 'idle'
-    if (!visible || status.value === 'loading' || status.value === 'ready') return
+    if ((!visible && !interested) || status.value === 'loading' || status.value === 'ready') return
     const isPreview = content.value.mode !== 'prod'
     status.value = 'loading'
     try {

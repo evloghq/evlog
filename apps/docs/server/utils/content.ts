@@ -93,7 +93,7 @@ let prod: Promise<DocsContent> | undefined
  * Swaps to a new pinned instance when the head advances.
  */
 export async function getProdContent(): Promise<DocsContent> {
-  if (['production', 'preview'].includes(process.env.VERCEL_ENV || '')) {
+  if (!import.meta.dev) {
     const sha = await resolveProdSha()
     if (sha !== headSha) {
       if (headSha) {

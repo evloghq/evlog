@@ -50,7 +50,7 @@ function play() {
   frame = requestAnimationFrame(tick)
 }
 
-const { root, finished, still, playing, duration, replay } = useFigure({
+const { root, finished, still, playing, paused, duration, replay, stop: stopFigure, togglePlay } = useFigure({
   steps: [
     { at: START, run: play },
     // Holds the figure's end, and its progress line, until the clock has run.
@@ -65,6 +65,12 @@ const { root, finished, still, playing, duration, replay } = useFigure({
     t.value = SPAN
   },
 })
+
+function scrub(ms: number) {
+  stop()
+  stopFigure()
+  t.value = Math.max(0, Math.min(SPAN, ms))
+}
 
 onBeforeUnmount(stop)
 
@@ -84,19 +90,35 @@ const TONES = {
 }
 
 const responded = computed(() => t.value >= 234)
+const stageSummary = computed(() => {
+  if (t.value < 234) return 'Request in flight'
+  if (t.value < 240) return 'Response sent (402)'
+  if (t.value < 330) return 'Attempt 1 → 503'
+  if (t.value < 530) return 'Backoff wait (200ms)'
+  if (t.value < 610) return 'Attempt 2 → Axiom'
+  return 'Delivered (200)'
+})
 </script>
 
 <template>
   <DocsFigure
     ref="root"
-    caption="One request and its drain on the same clock. The response leaves at 234ms. The drain sends after it, gets a 503, waits 200ms and delivers on the second attempt."
+    data-section="drain-timeline"
+    caption="Drag along the clock to inspect the request and drain retry. The response leaves at 234ms; Axiom gets a 503, waits 200ms, and delivers on the second attempt."
     :finished
     :still
     :playing
+    :paused
+    :progress="playing ? undefined : t / SPAN"
     :duration
     @replay="replay"
+    @toggle="togglePlay"
   >
-    <div class="overflow-x-auto overflow-y-hidden px-5 pt-5 pb-5 sm:px-6">
+    <div class="flex items-center justify-between border-b border-(--d-line) px-4 py-2 text-[12px] text-muted sm:px-5">
+      <span class="font-medium text-default">{{ stageSummary }}</span>
+      <span class="font-mono text-[11.5px] text-dimmed tabular-nums">{{ Math.round(t) }}ms / {{ SPAN }}ms</span>
+    </div>
+    <div class="overflow-x-auto overflow-y-hidden px-5 pt-4 pb-4 sm:px-6">
       <div class="min-w-[32rem] pl-20">
         <div class="relative h-5">
           <span
@@ -120,9 +142,9 @@ const responded = computed(() => t.value >= 234)
               :style="{ left: pct(234) }"
             />
             <span
-              class="absolute inset-y-0 w-px bg-(--d-signal-text) transition-opacity duration-300"
-              :class="t > 0 && t < 610 ? 'opacity-80' : 'opacity-0'"
-              :style="{ left: pct(Math.min(t, 610)) }"
+              class="absolute inset-y-0 w-px bg-(--d-signal-text) transition-opacity duration-150"
+              :class="t > 0 && t < SPAN ? 'opacity-85' : 'opacity-0'"
+              :style="{ left: pct(Math.min(t, SPAN)) }"
             />
           </div>
 
@@ -154,6 +176,18 @@ const responded = computed(() => t.value >= 234)
               </span>
             </template>
           </div>
+
+          <!-- Direct timeline scrubber overlaid on the tracks. -->
+          <input
+            type="range"
+            min="0"
+            :max="SPAN"
+            :value="Math.round(t)"
+            aria-label="Scrub drain timeline in milliseconds"
+            :aria-valuetext="`${Math.round(t)}ms: ${stageSummary}`"
+            class="absolute inset-0 z-10 size-full cursor-ew-resize opacity-0"
+            @input="scrub(($event.target as HTMLInputElement).valueAsNumber)"
+          >
         </div>
 
         <div class="relative mt-2.5 h-5 text-[12px] text-dimmed tabular-nums">

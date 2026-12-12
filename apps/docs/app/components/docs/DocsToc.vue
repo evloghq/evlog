@@ -69,7 +69,7 @@ function go(event: MouseEvent, id: string) {
           :y="active.top"
           :height="active.bottom - active.top"
           fill="var(--ui-text-highlighted)"
-          class="motion-safe:transition-[y,height] motion-safe:duration-200 motion-safe:ease-out"
+          class="toc-active-bar"
         />
       </g>
     </svg>
@@ -89,3 +89,13 @@ function go(event: MouseEvent, id: string) {
     </ul>
   </nav>
 </template>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .toc-active-bar {
+    transition:
+      y 280ms cubic-bezier(0.22, 1.15, 0.36, 1),
+      height 240ms var(--d-ease);
+  }
+}
+</style>

@@ -10,7 +10,7 @@ const timelineName = useId()
 const outage = ref(pipelineDemoDefaults.outage)
 const capacity = ref(pipelineDemoDefaults.maxBufferSize)
 const steps = computed(() => pipelineDemo(outage.value, capacity.value))
-const { root, finished, still, playing, duration, replay, current, inspect } = useFigureSteps(steps.value.length)
+const { root, finished, still, playing, paused, duration, replay, togglePlay, current, inspect, stepBy } = useFigureSteps(steps.value.length)
 const step = computed(() => steps.value[current.value]!)
 
 watch([outage, capacity], () => inspect(current.value))
@@ -66,8 +66,15 @@ function detail(item: typeof step.value) {
     :finished
     :still
     :playing
+    :paused
+    :step="current"
+    :total-steps="steps.length"
+    :progress="playing ? undefined : current / (steps.length - 1)"
     :duration
     @replay="replay"
+    @toggle="togglePlay"
+    @prev="stepBy(-1)"
+    @next="stepBy(1)"
   >
     <div v-if="!compact" class="flex h-12 items-center justify-between border-b border-(--d-line) px-2 text-[12.5px] text-muted">
       <div role="group" aria-label="Log provider" class="relative grid grid-cols-2 items-center">

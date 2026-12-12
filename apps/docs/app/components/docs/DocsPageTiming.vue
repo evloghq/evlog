@@ -14,8 +14,19 @@ const notes = {
 }
 const rows = computed(() => timingRows(props.request.phases, props.request.ms))
 const over = ref<number>()
+const tab = ref<'timing' | 'event'>('timing')
 const trigger = createReusableTemplate()
 const activated = ref(false)
+
+const pageEvent = computed(() => ({
+  method: props.navigation ? 'NAV' : 'GET',
+  path: props.request.path,
+  ...(props.request.status ? { status: props.request.status } : {}),
+  duration: formatTook(props.request.ms),
+  durationMs: Math.round(props.request.ms * 10) / 10,
+  phases: Object.fromEntries(rows.value.map(row => [row.label, row.duration])),
+}))
+const copyEvent = () => JSON.stringify(pageEvent.value, null, 2)
 </script>
 
 <template>
@@ -43,49 +54,97 @@ const activated = ref(false)
   >
     <trigger.reuse />
     <template #content>
-      <div class="px-4 pt-3 pb-1.5 text-[12.5px]/5 text-default">
-        <div class="flex items-baseline justify-between text-[13px] font-medium text-highlighted">
-          {{ navigation ? 'Client navigation' : 'Document request' }}
-          <span class="font-mono text-xs">{{ formatTook(request.ms) }}</span>
-        </div>
-        <div v-if="request.ms" class="timing-ruler flex h-9 gap-1" aria-hidden="true" @pointerleave="over = undefined">
-          <span
-            v-for="(row, i) in rows"
-            :key="row.label"
-            class="timing-phase flex items-center empty:hidden"
-            :style="{ flex: row.ticks }"
-            :data-lit="over === i"
-            @pointerenter="over = i"
-          >
-            <i v-for="n in row.ticks" :key="n" class="grid h-full flex-1 items-center" />
-          </span>
-        </div>
-        <p v-else class="py-2 text-muted">
-          The browser clock recorded no elapsed time.
-        </p>
-
-        <dl @pointerleave="over = undefined">
-          <div
-            v-for="(row, i) in rows"
-            :key="row.label"
-            class="timing-phase grid grid-cols-[1fr_auto_auto] items-baseline gap-x-3 border-t border-(--d-line) py-2"
-            :data-lit="over === i"
-            @pointerenter="over = i"
-          >
-            <dt class="flex items-center gap-2 font-medium">
-              <span class="timing-mark h-2.5 w-[3px] rounded-full" />{{ row.label }}
-            </dt>
-            <dd class="font-mono text-xs text-muted">
-              {{ row.share }}
-            </dd>
-            <dd class="min-w-[6ch] text-right font-mono text-xs">
-              {{ row.duration }}
-            </dd>
-            <dd class="col-span-3 pl-[11px] text-pretty text-muted">
-              {{ notes[row.label] }}
-            </dd>
+      <div class="px-4 pt-3 pb-2 text-[12.5px]/5 text-default">
+        <div class="flex items-center justify-between gap-2 text-[13px] font-medium text-highlighted">
+          <span>{{ navigation ? 'Client navigation' : 'Document request' }}</span>
+          <div role="group" aria-label="Inspector view" class="relative grid grid-cols-2 items-center text-[11.5px] font-normal">
+            <span
+              aria-hidden="true"
+              class="absolute inset-y-0 left-0 w-1/2 rounded-(--d-r-sm) bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)"
+              :class="{ 'translate-x-full': tab === 'event' }"
+            />
+            <button
+              type="button"
+              class="relative h-6 px-2 transition-colors"
+              :class="tab === 'timing' ? 'text-highlighted' : 'text-dimmed hover:text-default'"
+              :aria-pressed="tab === 'timing'"
+              @click="tab = 'timing'"
+            >
+              Timing
+            </button>
+            <button
+              type="button"
+              class="relative h-6 px-2 transition-colors"
+              :class="tab === 'event' ? 'text-highlighted' : 'text-dimmed hover:text-default'"
+              :aria-pressed="tab === 'event'"
+              @click="tab = 'event'"
+            >
+              Event
+            </button>
           </div>
-        </dl>
+        </div>
+
+        <template v-if="tab === 'timing'">
+          <div v-if="request.ms" class="timing-ruler flex h-9 gap-1" aria-hidden="true" @pointerleave="over = undefined">
+            <span
+              v-for="(row, i) in rows"
+              :key="row.label"
+              class="timing-phase flex items-center empty:hidden"
+              :style="{ flex: row.ticks }"
+              :data-lit="over === i"
+              @pointerenter="over = i"
+            >
+              <i v-for="n in row.ticks" :key="n" class="grid h-full flex-1 items-center" />
+            </span>
+          </div>
+          <p v-else class="py-2 text-muted">
+            The browser clock recorded no elapsed time.
+          </p>
+
+          <dl @pointerleave="over = undefined">
+            <div
+              v-for="(row, i) in rows"
+              :key="row.label"
+              class="timing-phase grid grid-cols-[1fr_auto_auto] items-baseline gap-x-3 border-t border-(--d-line) py-2"
+              :data-lit="over === i"
+              @pointerenter="over = i"
+            >
+              <dt class="flex items-center gap-2 font-medium">
+                <span class="timing-mark h-2.5 w-[3px] rounded-full" />{{ row.label }}
+              </dt>
+              <dd class="font-mono text-xs text-muted">
+                {{ row.share }}
+              </dd>
+              <dd class="min-w-[6ch] text-right font-mono text-xs">
+                {{ row.duration }}
+              </dd>
+              <dd class="col-span-3 pl-[11px] text-pretty text-muted">
+                {{ notes[row.label] }}
+              </dd>
+            </div>
+          </dl>
+        </template>
+
+        <div v-else class="mt-2.5 border-t border-(--d-line) pt-2.5">
+          <div class="font-mono text-[11.5px]/5 text-default">
+            <p class="truncate text-highlighted">
+              <span class="text-(--d-out-key)">INFO</span> {{ pageEvent.method }} {{ pageEvent.path }}
+              <span v-if="pageEvent.status" class="timing-ok">{{ pageEvent.status }}</span>
+              <span class="text-dimmed"> in {{ pageEvent.duration }}</span>
+            </p>
+            <ul class="d-rail mt-1">
+              <li v-for="row in rows" :key="row.label" class="py-0.5 text-[11.5px]/5">
+                <span class="text-(--d-out-key)">{{ row.label.toLowerCase().replaceAll(' ', '_') }}:</span>
+                <span class="ml-1.5 text-default">{{ row.duration }}</span>
+                <span v-if="row.share" class="ml-1.5 text-dimmed">({{ row.share }})</span>
+              </li>
+            </ul>
+          </div>
+          <div class="mt-2 flex items-center justify-between border-t border-(--d-line) pt-2 text-[11.5px] text-dimmed">
+            <span>Measured in this browser</span>
+            <DocsCopyButton label="Copy JSON" :source="copyEvent" compact />
+          </div>
+        </div>
       </div>
     </template>
   </UPopover>

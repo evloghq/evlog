@@ -16,6 +16,8 @@ provide('docs-sidebar', useDocsSidebar())
 const home = computed(() => content.value.routeBase ? prefixLink(current.value?.home ?? '/', content.value.routeBase) : '/')
 const menuOpen = ref(false)
 const { open: searching } = useContentSearch()
+const focus = useFocusReading()
+const shortcutsOpen = useShortcutsModal()
 
 watch([() => route.path, searching], () => {
   menuOpen.value = false
@@ -27,14 +29,22 @@ const covering = computed(() => menuOpen.value && narrow.value)
 const toggle = useTemplateRef<HTMLElement>('toggle')
 
 function dismiss() {
-  if (!covering.value) return
-  menuOpen.value = false
-  toggle.value?.focus()
+  if (covering.value) {
+    menuOpen.value = false
+    toggle.value?.focus()
+    return
+  }
+  if (focus.value) focus.value = false
 }
 </script>
 
 <template>
-  <div class="docs-shell min-h-svh bg-default text-default" :data-covered="covering || undefined" @keydown.esc="dismiss">
+  <div
+    class="docs-shell min-h-svh bg-default text-default"
+    :data-covered="covering || undefined"
+    :data-focus="focus || undefined"
+    @keydown.esc="dismiss"
+  >
     <header
       class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-(--d-line) pr-2.5 pl-5 max-[359px]:pl-3 lg:hidden"
       :class="covering ? 'bg-default' : 'bg-default/85 backdrop-blur-md'"
@@ -73,6 +83,7 @@ function dismiss() {
         id="docs-menu"
         class="docs-menu fixed inset-x-0 top-14 bottom-0 z-30 flex flex-col bg-default lg:sticky lg:top-0 lg:order-1 lg:z-auto lg:h-svh lg:w-[17rem] lg:shrink-0 lg:border-r lg:border-(--d-line)"
         :data-open="menuOpen"
+        :inert="focus && !narrow"
       >
         <!-- As tall as the page's top bar, so one hairline runs across the whole window. -->
         <div class="hidden h-14 shrink-0 items-center justify-between border-b border-(--d-line) px-6 lg:flex" v-on="desktopVersion.events">
@@ -93,8 +104,33 @@ function dismiss() {
         <div class="d-scroll min-h-0 flex-1 px-5 pt-5 pb-6 lg:px-6">
           <DocsSidebar />
         </div>
+
+        <div class="hidden shrink-0 items-center justify-between border-t border-(--d-line) px-6 py-2.5 text-[12px] text-dimmed lg:flex">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-(--d-r-sm) px-1 py-0.5 transition-colors duration-150 hover:text-highlighted"
+            aria-label="Keyboard shortcuts"
+            @click="shortcutsOpen = true"
+          >
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) px-1 font-mono text-[11px] ring-1 ring-(--d-line-strong) ring-inset">?</kbd>
+            <span>Shortcuts</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-(--d-r-sm) px-1 py-0.5 transition-colors duration-150 hover:text-highlighted"
+            :aria-pressed="focus"
+            title="Toggle focus mode (F)"
+            @click="focus = !focus"
+          >
+            <span>Focus</span>
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) px-1 font-mono text-[11px] ring-1 ring-(--d-line-strong) ring-inset">F</kbd>
+          </button>
+        </div>
       </aside>
     </div>
+    <ClientOnly>
+      <LazyDocsShortcutsModal />
+    </ClientOnly>
     <Teleport v-for="entry in openings.entries" :key="entry.key" :to="entry.target">
       <DocsMarkdown :parts="entry.parts" :complete="entry.complete.value" />
     </Teleport>
@@ -115,6 +151,26 @@ function dismiss() {
 @media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
   .docs-menu[data-open='true'] {
     transition: opacity 200ms var(--d-ease), transform 200ms var(--d-ease);
+  }
+}
+
+@media (min-width: 1024px) {
+  .docs-menu {
+    transition: width 260ms var(--d-ease), opacity 200ms var(--d-ease), border-color 200ms var(--d-ease);
+  }
+
+  .docs-shell[data-focus] .docs-menu {
+    width: 0;
+    opacity: 0;
+    overflow: hidden;
+    border-right-color: transparent;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .docs-menu {
+    transition: none;
   }
 }
 
