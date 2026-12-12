@@ -400,6 +400,24 @@ describe('evlog/iii', () => {
     expect(findEventViaDrain(drain, e => e.path === 'orders::bare')).toMatchObject({ level: 'error', status: 410 })
   })
 
+  it('records a thrown function without turning it into a string', async () => {
+    const { drain } = createPipelineSpies()
+    const thrown = Object.assign(() => {}, {
+      [Symbol.toPrimitive]: () => {
+        throw new Error('no primitive')
+      },
+    })
+    register('orders::odd', () => Promise.reject(thrown), { drain })
+
+    // What the caller receives is the SDK's account of the value; evlog re-throws it unchanged.
+    await engine.invoke('orders::odd', {})
+
+    await waitForDrainCalls(drain, 1, WAIT.timeout)
+    const event = defined(findEventViaDrain(drain, e => e.path === 'orders::odd'), 'failed event')
+    expect(event).toMatchObject({ level: 'error', status: 500 })
+    expect(event.error).toBeDefined()
+  })
+
   it('runs a function left out by exclude without an event', async () => {
     const { drain } = createPipelineSpies()
     const handler = vi.fn(() => 'pong')

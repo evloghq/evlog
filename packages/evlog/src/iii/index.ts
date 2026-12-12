@@ -59,11 +59,13 @@ function callerFields(caller: Omit<CallerInfo, 'parent'>) {
 }
 
 /**
- * What a handler threw, for the event. An object is recorded as it is, with its own fields.
+ * What a handler threw, for the event. An object is recorded as it is, with its own fields, and so is
+ * a function, which is never turned into a string.
  * A primitive is wrapped, since a falsy one (`0`, `''`, `null`) would otherwise read as no error.
  */
 function toError(thrown: unknown): Error {
-  return typeof thrown === 'object' && thrown !== null ? thrown as Error : new Error(String(thrown))
+  if (typeof thrown === 'function' || (typeof thrown === 'object' && thrown !== null)) return thrown as Error
+  return new Error(String(thrown))
 }
 
 /** The trace and span ids of the active span: the SDK's `execute` span inside a handler. */
