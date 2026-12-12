@@ -24,6 +24,9 @@ export default defineHandler((event) => {
 
   return new Response(body, {
     status: 207,
-    headers: { 'content-type': 'text/event-stream' },
+    headers: {
+      'content-type': 'text/event-stream',
+      ...(event.url.searchParams.get('encoded') === '1' ? { 'content-encoding': 'identity' } : {}),
+    },
   })
 })

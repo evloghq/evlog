@@ -17,9 +17,33 @@ export function isStreamingResponse(response: Response): boolean {
 }
 
 /**
- * Whether framework integrations should defer wide-event emit until the response
- * body finishes. Static string/JSON bodies are excluded even though they use a
- * {@link ReadableStream} under the hood in the Fetch API.
+ * Whether a {@link Response} represents a streaming protocol (SSE, NDJSON, or
+ * Vercel AI UI stream) whose body outlives handler return.
+ */
+function hasStreamingProtocolHeaders(response: Response): boolean {
+  const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
+
+  if (contentType.includes('text/event-stream')) return true
+  if (contentType.includes('application/x-ndjson')) return true
+  if (response.headers.has('x-vercel-ai-ui-message-stream')) return true
+
+  return false
+}
+
+/**
+ * Whether native lifecycle hooks (such as Nitro v3's `h3.onDispose`, which observe
+ * stream completion without replacing the {@link Response}) should defer emit.
+ */
+export function shouldDeferDisposeForResponse(response: Response): boolean {
+  if (!response.body) return false
+  return hasStreamingProtocolHeaders(response)
+}
+
+/**
+ * Whether framework integrations should defer wide-event emit by wrapping the
+ * response body stream. Excludes static string/JSON bodies, chunked HTML, and
+ * `content-encoding` responses where re-wrapping in `new Response()` can corrupt
+ * decoded stream bytes.
  */
 export function shouldDeferEmitForResponse(response: Response): boolean {
   if (!response.body) return false
@@ -28,13 +52,7 @@ export function shouldDeferEmitForResponse(response: Response): boolean {
   // can corrupt the body when the runtime yields decoded bytes from `response.body`.
   if (response.headers.has('content-encoding')) return false
 
-  const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
-
-  if (contentType.includes('text/event-stream')) return true
-  if (contentType.includes('application/x-ndjson')) return true
-  if (response.headers.has('x-vercel-ai-ui-message-stream')) return true
-
-  return false
+  return hasStreamingProtocolHeaders(response)
 }
 
 function toError(value: unknown): Error {

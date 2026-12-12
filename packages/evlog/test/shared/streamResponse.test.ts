@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bindStreamingResponseLifecycle, isStreamingResponse, shouldDeferEmitForResponse } from '../../src/shared/streamResponse'
+import { bindStreamingResponseLifecycle, isStreamingResponse, shouldDeferDisposeForResponse, shouldDeferEmitForResponse } from '../../src/shared/streamResponse'
 import { defined } from '../helpers/defined'
 import { createDeferredStream } from '../helpers/stream'
 
@@ -39,6 +39,16 @@ describe('streamResponse', () => {
     expect(shouldDeferEmitForResponse(new Response(createImmediateStream(['a']), {
       headers: { 'content-type': 'text/event-stream', 'content-encoding': 'gzip' },
     }))).toBe(false)
+  })
+
+  it('shouldDeferDisposeForResponse keeps deferring encoded SSE streams while excluding chunked HTML', () => {
+    expect(shouldDeferDisposeForResponse(new Response(createImmediateStream(['a']), {
+      headers: { 'content-type': 'text/event-stream', 'content-encoding': 'gzip' },
+    }))).toBe(true)
+    expect(shouldDeferDisposeForResponse(new Response(createImmediateStream(['<html></html>']), {
+      headers: { 'content-type': 'text/html; charset=utf-8', 'transfer-encoding': 'chunked' },
+    }))).toBe(false)
+    expect(shouldDeferDisposeForResponse(new Response(null, { status: 204 }))).toBe(false)
   })
 
   it('strips hop-by-hop transfer-encoding header when wrapping a response', async () => {

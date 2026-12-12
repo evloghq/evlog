@@ -195,6 +195,27 @@ describe('createMiddlewareLogger', () => {
     expect(event.level).toBe('warn')
   })
 
+  it('finish() preserves recorded errors after discard() even when setLevel downgrades the level', async () => {
+    const { logger, finish } = createMiddlewareLogger({ method: 'GET', path: '/api/discarded-error' })
+    logger.discard()
+    logger.error(new Error('failure'))
+    logger.setLevel('info')
+
+    const event = defined(await finish({ status: 500 }), 'discarded error event')
+    expect(event.status).toBe(500)
+    expect(event.level).toBe('info')
+    expect((event.error as { message: string }).message).toBe('failure')
+  })
+
+  it('finish() retains bare returned 5xx responses after discard()', async () => {
+    const { logger, finish } = createMiddlewareLogger({ method: 'GET', path: '/api/discarded-5xx' })
+    logger.discard()
+
+    const event = defined(await finish({ status: 503 }), 'discarded 5xx event')
+    expect(event.status).toBe(503)
+    expect(event.level).toBe('error')
+  })
+
   it('finish() with error captures error and sets error status', async () => {
     const { finish } = createMiddlewareLogger({
       method: 'GET',

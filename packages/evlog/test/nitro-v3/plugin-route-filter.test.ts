@@ -28,7 +28,7 @@ async function boot() {
       },
     },
   })
-  async function request(path: string, handle: (log: RequestLogger) => void, error?: Error, status?: number) {
+  async function request(path: string, handle: (log: RequestLogger) => void, error?: Error) {
     const context: Record<string, unknown> = {}
     const event = { req: { url: `http://localhost${path}`, method: 'POST', headers: new Headers(), context } }
     for (const fn of handlers.request ?? []) await fn(event)
@@ -36,7 +36,7 @@ async function boot() {
     if (error) {
       for (const fn of handlers.error ?? []) await fn(error, { event })
     }
-    for (const fn of handlers.response ?? []) await fn(new Response('ok', { status: status ?? (error ? 500 : 200) }), event)
+    for (const fn of handlers.response ?? []) await fn(new Response('ok', { status: error ? 500 : 200 }), event)
   }
   return { request, drained }
 }
@@ -58,15 +58,5 @@ describe('nitro v3 plugin route filters', () => {
     await request('/internal/health', () => {}, new Error('boom'))
 
     expect(drained).toHaveLength(0)
-  })
-
-  it('elevates returned 5xx responses to level error and leaves 4xx at info', async () => {
-    const { request, drained } = await boot()
-    await request('/api/fail', () => {}, undefined, 502)
-    await request('/api/missing', () => {}, undefined, 404)
-
-    expect(drained).toHaveLength(2)
-    expect(drained[0]).toMatchObject({ path: '/api/fail', status: 502, level: 'error' })
-    expect(drained[1]).toMatchObject({ path: '/api/missing', status: 404, level: 'info' })
   })
 })

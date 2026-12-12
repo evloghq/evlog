@@ -1155,7 +1155,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       // Audit records are compliance evidence and stay force-kept, so read the
       // flag before discard decides whether the event is dropped.
       const auditForceKeep = consumeAuditForceKeep(context)
-      if (discarded && !auditForceKeep && level !== 'error' && level !== 'fatal') {
+      if (discarded && !auditForceKeep && !hasError && !hasFatal && level !== 'error' && level !== 'fatal') {
         emitted = true
         pendingWideEvent = null
         return null

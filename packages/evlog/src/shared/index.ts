@@ -9,7 +9,12 @@ import { applyDeprecatedAlias as applyAlias } from './config'
 import { warnDeprecated } from './deprecate'
 import { createLoggerStorage as createStorage } from './storage'
 
-export * from './streamResponse'
+export {
+  isStreamingResponse,
+  shouldDeferEmitForResponse,
+  bindStreamingResponseLifecycle,
+  type StreamCompleteMeta,
+} from './streamResponse'
 export * from './compose'
 export { formatPublicEnvKeys, getRuntimeConfig, resolveAdapterConfig } from './config'
 export type { ConfigField } from './config'

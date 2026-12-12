@@ -11,7 +11,7 @@ import { enrichErrorStackForDev } from '../shared/enrich-error-stack.node'
 import { shouldLog, getServiceForPath, extractErrorStatus } from '../nitro'
 import { extendDeferredDrain } from '../nitro/deferred-drain'
 import { normalizeRedactConfig } from '../redact'
-import { shouldDeferEmitForResponse } from '../shared/streamResponse'
+import { shouldDeferDisposeForResponse } from '../shared/streamResponse'
 import { evlogFileConfigPlugins, flushEvlogFileConfigDrain, withEvlogFileConfig } from '../shared/fileConfig'
 import { deliverBeforeFreeze, deliverPendingDrains, detectServerlessPlatform, flushPendingDrains, hasPendingDrains } from '../shared/shutdown'
 import { resolveEvlogConfigForNitroPlugin, setActiveNitroRuntime } from '../shared/nitroConfigBridge'
@@ -328,7 +328,7 @@ async function setupEvlog(hooks: Hooks): Promise<RequestHook> {
 
     // A streamed body emits once it ends or the client leaves; `_evlogEmitting` stays set so a
     // mid-stream error is recorded, not emitted. h3 before 2.0.1 has no `onDispose`: header-time emit.
-    if ('onDispose' in h3 && shouldDeferEmitForResponse(res)) {
+    if ('onDispose' in h3 && shouldDeferDisposeForResponse(res)) {
       // srvx's Node response drops its status and headers once sent: copy them now.
       const sent = { status: res.status, headers: new Headers(res.headers) }
       // Nitro passes the H3Event h3 created for this request, the instance onDispose reads from.
