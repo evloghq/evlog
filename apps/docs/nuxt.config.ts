@@ -1,3 +1,4 @@
+import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite'
 import { readContentCommitDates } from './config/content-dates'
 import { rawRedirects, redirects } from './config/redirects'
 import { siteUrl, versions } from './versions'
@@ -34,7 +35,7 @@ export default defineNuxtConfig({
 
   compatibilityDate: '2026-10-01',
 
-  // Markdown references components by tag (`::framework-tabs`, `::landing-hero`), and the renderer
+  // Markdown references components by tag (`::framework-tabs`, `::drain-fan-out`), and the renderer
   // resolves a tag it was not handed from the app's global components.
   components: [
     { path: '~/components/content', global: true, pathPrefix: false },
@@ -214,10 +215,13 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    // The landing's WebGPU shaders are imported as modules.
+    plugins: [wgslVitePlugin()],
     // The search worker is an ES module.
     worker: { format: 'es' },
     optimizeDeps: {
-      include: ['shaders/vue'],
+      // Imported lazily by the landing, so the dev server would only find it after the page loaded, and reload it.
+      include: ['vgpu'],
       // The workspace lockfile resolves @tiptap/vue-3 3.22 against @tiptap/core 3.32, which no longer
       // exports what it imports, and one failed dependency stalls every optimized one. Nothing here
       // renders Nuxt UI's editor, so its packages stay out of the optimizer.
