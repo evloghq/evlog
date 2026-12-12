@@ -1,0 +1,282 @@
+/* Tailwind's preflight and the docs' base layer stop at the landing: under .lp every element starts from the browser's
+   own styles, which this system was drawn on. */
+@layer landing-reset {
+  .lp, .lp :not(svg, svg *), .lp ::before, .lp ::after { all: revert; }
+  /* SVG 2 maps geometry attributes (cx, r, d, width) to CSS properties, which `all` would revert away */
+  .lp svg, .lp svg * { box-sizing: revert; border: revert; margin: revert; padding: revert; display: revert; vertical-align: revert; }
+}
+
+/* The cut of Geist the landing was drawn with, under its own name: the docs' Geist is a later variable cut whose
+   narrower advance rewraps the ledes. */
+@font-face { font-family: "Geist Landing"; src: url(/landing/fonts/geist-300.woff) format("woff"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "Geist Landing"; src: url(/landing/fonts/geist-400.woff) format("woff"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist Landing"; src: url(/landing/fonts/geist-500.woff) format("woff"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Commit Mono"; src: url(/landing/fonts/commit-mono-400.woff) format("woff"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist Landing Fallback"; src: local("Arial"), local("ArialMT"); font-weight: 300; size-adjust: 104.6%; ascent-override: 87.96%; descent-override: 21.03%; line-gap-override: 9.56%; }
+@font-face { font-family: "Geist Landing Fallback"; src: local("Arial"), local("ArialMT"); font-weight: 400; size-adjust: 106.5%; ascent-override: 86.38%; descent-override: 20.66%; line-gap-override: 9.39%; }
+@font-face { font-family: "Geist Landing Fallback"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial"); font-weight: 500; size-adjust: 108.9%; ascent-override: 84.48%; descent-override: 20.2%; line-gap-override: 9.18%; }
+@font-face { font-family: "Commit Mono Fallback"; src: local("Menlo"), local("Menlo-Regular"), local("Consolas"); size-adjust: 99.66%; ascent-override: 90.31%; descent-override: 20.07%; line-gap-override: 0%; }
+
+/* The landing's system: tokens, controls, the event tree and the section header. Every value on the page comes from
+   this scale.
+
+   Spacing   4 px steps: 4 8 12 16 20 24 32 40 48 64 80 96 128.
+   Grid      12 columns, 24 px gutters, 1200 px of content, 32 px margins. On a phone: 4 columns, 16 px gutters, 20 px.
+   Type      six sizes, each with one line height and one tracking:
+               display 80/80 −0.04em Geist 300   (44/48 on a phone)
+               title   44/48 −0.03em Geist 300   (32/36 on a phone)
+               head    24/32 −0.02em Geist 300
+               body    16/26  0      Geist 400
+               ui      14/20  0      Geist 400 and 500   (labels, captions, nav, buttons)
+               code    12/20  0      Commit Mono         (code, mono labels, axis numbers)
+             The hero event and the commands are Commit Mono on the ui size, 14/24.
+   SVG       1 px strokes. One dot (r 3), one ring (r 7, 1 px), one tick (8 px). Lines on .5 coordinates.
+             Quantities are bars: 4 px rects on whole pixels, a dim track under a lit fill.
+   Logos     monochrome masks in the text colour; height = nominal × the logo's optical scale (marks 16, wordmarks 20).
+   Colour    three text steps at 6:1 or more, one accent for what is in focus. */
+
+.lp {
+  --ground: #08080A;
+  --fg: #EDEDF0;      /* 17.1:1 headings, values, focus */
+  --fg-2: #BABAC3;    /* 10.4:1 body, ledes, code */
+  --fg-3: #8E8E98;    /* 6.2:1 labels, captions, mono keys, line numbers */
+  --line: #4E4E57;    /* 2.4:1 decorative only: ticks, rails, hollow dots */
+  --lead: #3A3A42; --rule-2: #26262C; --rule: #1A1A1F;
+  --accent: #2853FF;  /* 3.6:1, graphics only */
+  --acc-ink: #6787FF; /* 6.2:1, the accent for small text */
+
+  --sp4: 4px; --sp8: 8px; --sp12: 12px; --sp16: 16px; --sp20: 20px; --sp24: 24px; --sp32: 32px;
+  --sp40: 40px; --sp48: 48px; --sp64: 64px; --sp80: 80px; --sp96: 96px; --sp128: 128px;
+  --section: var(--sp96); --fig: var(--sp64);
+  --cols: 12; --gut: 24px; --wrap: 1200px; --pad: 32px;
+
+  --sans: "Geist Landing", "Geist Landing Fallback", sans-serif; --mono: "Commit Mono", "Commit Mono Fallback", monospace;
+  --t-display: 300 80px/80px var(--sans); --tr-display: -.04em;
+  --t-title: 300 44px/48px var(--sans); --tr-title: -.03em;
+  --t-head: 300 24px/32px var(--sans); --tr-head: -.02em;
+  --t-body: 400 16px/26px var(--sans);
+  --t-ui: 400 14px/20px var(--sans);
+  --t-code: 400 12px/20px var(--mono);
+  --t-cmd: 400 14px/24px var(--mono);
+
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+.lp *, .lp *::before, .lp *::after { box-sizing: border-box; margin: 0; padding: 0; }
+.lp { background: var(--ground); color: var(--fg); }
+.lp { font: var(--t-body); font-feature-settings: normal; font-variation-settings: normal; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; overflow-x: clip; }
+.lp a { color: inherit; text-decoration: none; }
+.lp button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+/* code inside prose: Commit Mono on the ui size, so it never looks bigger than the words around it */
+.lp code { font-family: var(--mono); font-size: 14px; color: var(--fg-2); }
+.lp :focus-visible { outline: 1px solid var(--fg-3); outline-offset: var(--sp4); border-radius: 2px; }
+.lp .wrap { width: 100%; max-width: calc(var(--wrap) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad); }
+.lp .g12 { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--gut); }
+/* every diagram is drawn in CSS px with a viewBox equal to its box, so 1 px strokes on .5 coordinates land on whole device pixels */
+.lp svg { overflow: visible; font-variant-numeric: tabular-nums; }
+.lp svg line, .lp svg path, .lp svg circle, .lp svg rect { vector-effect: non-scaling-stroke; stroke-width: 1; }
+.lp svg line { shape-rendering: crispEdges; }
+.lp svg text { font: var(--t-code); fill: var(--fg-3); }
+.lp svg text.ui { font: var(--t-ui); }
+.lp svg .hi { fill: var(--fg); }
+.lp svg .mid { fill: var(--fg-2); }
+.lp svg .acc { fill: var(--acc-ink); }
+.lp svg .dot { fill: var(--fg-2); }
+.lp svg .dot.hi { fill: var(--fg); }
+.lp svg .dot.acc, .lp svg .dot.on { fill: var(--accent); }
+.lp svg .dot.off { fill: var(--ground); stroke: var(--line); }
+.lp svg .dot.off.acc-ring { stroke: var(--accent); }
+.lp svg .ring { fill: none; stroke: var(--accent-ring); }
+.lp svg .base { stroke: var(--rule-2); fill: none; }
+.lp svg .ax { stroke: var(--lead); fill: none; }
+.lp svg .lit { stroke: var(--fg-3); fill: none; }
+.lp svg .tk { stroke: var(--fg-3); }
+.lp svg .tk.acc { stroke: var(--accent); }
+
+/* ── shared controls ── */
+.lp .ln { position: relative; color: var(--fg-2); transition: color .2s var(--ease); }
+.lp .ln::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 1px; background: currentColor; opacity: .5; transform: scaleX(0); transform-origin: left; transition: transform .35s var(--ease); }
+.lp .ln:hover { color: var(--fg); }
+.lp .ln:hover::after { transform: none; }
+.lp .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.lp .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+  height: 46px;
+  padding: 0 18px 0 21px;
+  border-radius: 15px;
+  background: linear-gradient(#fff9, transparent) #e1e6ef;
+  color: #101218;
+  box-shadow: inset 0 1px 1px white, inset 0 -1px 2px #192d502e, 0 2px 4px #0005;
+  font: 610 15px/20px var(--font-sans);
+  letter-spacing: -.022em;
+  white-space: nowrap;
+  transition: background-color .2s, box-shadow .2s, scale .2s var(--ease);
+}
+.lp .btn:hover { background-color: #fff; }
+.lp .btn:active { background-color: #ccd2dd; scale: .98; }
+.lp .btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--accent); }
+.lp .btn svg { display: block; flex: none; }
+.lp .btn .ar { width: 16px; height: 16px; margin-left: auto; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease); }
+.lp .btn .ar path { stroke-width: 1.65; }
+.lp .btn:hover .ar { transform: translateX(2px); }
+.lp .btn.ghost { padding-left: var(--sp12); background: rgba(255, 255, 255, .03); color: var(--fg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.lp .btn.ghost:hover { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.lp .btn.ghost:active { background: rgba(255, 255, 255, .09); }
+.lp .btn.ghost:focus-visible { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 0 0 2px var(--ground), 0 0 0 3px var(--accent); }
+.lp .btn .gh { width: 16px; height: 16px; fill: currentColor; }
+.lp .btn.sm { height: 32px; padding: 0 var(--sp12); }
+
+/* The command is a field: the surface, a 1 px light ring, the prompt dim, the command in Commit Mono, and a copy button
+   inside the right edge. Its width is set, so it lands on whole pixels without a script, and copying never resizes it:
+   the icon turns into a check and "Copied" rises above the button as an overlay. */
+.lp .cmd { position: relative; display: inline-flex; align-items: center; flex: none; width: 216px; height: 36px; padding: 0 var(--sp4) 0 var(--sp12); border-radius: var(--r-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); font: var(--t-cmd); color: var(--fg); white-space: nowrap; }
+.lp .cmd .p { margin-right: var(--sp8); color: var(--fg-3-lift); user-select: none; }
+.lp .cmd .c { font: inherit; color: var(--fg); }
+.lp .cmd .cp { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-left: auto; border-radius: var(--r-sm); color: var(--fg-3); transition: color .15s var(--ease), background-color .15s var(--ease); }
+.lp .cmd .cp:hover { color: var(--fg); background: rgba(255, 255, 255, .06); }
+.lp .cmd .cp:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--accent); }
+.lp .cmd .cp svg { grid-area: 1 / 1; display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; transition: opacity .15s var(--ease), transform .2s var(--ease); }
+.lp .cmd .i-ok { opacity: 0; transform: scale(.5); }
+.lp .cmd.done .cp { color: var(--fg); }
+.lp .cmd.done .i-copy { opacity: 0; transform: scale(.5); }
+.lp .cmd.done .i-ok { opacity: 1; transform: none; }
+.lp .cmd .tip { position: absolute; right: 0; bottom: calc(100% + var(--sp8)); display: flex; align-items: center; height: 28px; padding: 0 var(--sp8); border-radius: var(--r-sm); background: var(--surface-3); box-shadow: var(--shadow-pop); font: 500 12px/20px var(--sans); color: var(--fg); opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity .15s var(--ease), transform .2s var(--ease); }
+.lp .cmd.done .tip { opacity: 1; transform: none; }
+
+/* the wordmark is a placeholder until the logo is redrawn */
+.lp .brand { display: inline-flex; align-items: center; gap: var(--sp8); }
+.lp .sym { width: 16px; height: 16px; flex: none; }
+.lp .sym .dot { fill: var(--accent); }
+.lp .sym .ring { fill: none; stroke: var(--accent-ring); }
+.lp .wm { font: 500 16px/26px var(--sans); letter-spacing: -.02em; }
+
+.lp .nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 64px; }
+.lp .menu { display: flex; gap: var(--sp32); font: var(--t-ui); }
+.lp .nav .end { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp24); font: var(--t-ui); }
+
+/* ── the hero's type and actions; the model, its overlay and the event slot are in LandingHero.vue ── */
+.lp h1 { font: var(--t-display); letter-spacing: var(--tr-display); white-space: nowrap; }
+.lp .sub { font: var(--t-body); color: var(--fg-2); }
+.lp .sub b { font-weight: inherit; color: var(--fg); }
+.lp .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp12); margin-top: var(--sp32); }
+
+/* The event: evlog's pretty output, with every line on the tree. The rules are drawn, not typed: 1 px on whole pixels,
+   --ind per level, a stub to the middle of each row. The first trunk starts on the line the event hangs from. The
+   field this entry point set is the focus: accent label, bright value, accent stub. */
+.lp .tree, .lp .tree ul { list-style: none; }
+.lp .tree { margin-top: var(--sp12); }
+.lp .tree li { position: relative; padding-left: var(--ind); }
+.lp .tree li::before { content: ""; position: absolute; left: var(--tx); top: 0; bottom: 0; width: 1px; background: var(--line); }
+.lp .tree li:last-child::before { bottom: auto; height: calc(var(--mid) + 1px); }
+.lp .tree li::after { content: ""; position: absolute; left: calc(var(--tx) + 1px); top: var(--mid); width: 7px; height: 1px; background: var(--line); }
+.lp .tree > li:first-child::before { top: -7px; }
+.lp .tree li.f::after { background: var(--accent); }
+
+/* ── sections: label, heading, one or two sentences, then the figure ── */
+.lp main {
+  --section: var(--sp80);
+  --fig: var(--sp40);
+  --ink-blue: #9abaff;
+  --wash: #151f33;
+  --bar-blue: #668fff;
+  --band: #171d29;
+  --edge: #2a2d35;
+  --surface: #0e1014;
+  --surface-2: #12151b;
+  --lift-1: var(--surface);
+  --lift-2: var(--surface-2);
+  --t-title: 400 44px/48px var(--sans);
+  --tr-title: -.045em;
+  --t-head: 400 24px/32px var(--sans);
+}
+.lp main .sec { padding-block: var(--section); }
+.lp main .sec + .sec { background: linear-gradient(90deg, transparent, var(--edge) 20% 80%, transparent) top center / min(100%, var(--wrap)) 1px no-repeat; }
+.lp .sh { align-items: baseline; }
+.lp main .sh .lbl { grid-column: 1 / -1; margin-bottom: var(--sp16); }
+.lp .sh h2 { grid-column: 1 / span 6; padding-right: var(--sp32); text-wrap: balance; }
+.lp .sh .lede { grid-column: 7 / span 6; text-wrap: pretty; }
+.lp main .lbl { display: flex; }
+.lp main .lbl a { display: inline-flex; align-items: center; gap: var(--sp8); color: var(--ink-blue); font: 500 14px/20px var(--sans); }
+.lp main .lbl a::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); transition: translate .2s var(--ease); }
+.lp main .lbl a:hover { color: var(--fg); }
+.lp main .lbl a:hover::after { translate: 3px; }
+.lp main .result-line { font: var(--t-head); letter-spacing: var(--tr-head); color: var(--fg); text-wrap: balance; }
+.lp main .result-line strong { font-weight: 500; color: var(--ink-blue); }
+.lp h2 { font: var(--t-title); letter-spacing: var(--tr-title); }
+.lp h3 { font: var(--t-head); letter-spacing: var(--tr-head); }
+.lp .lede { font: var(--t-body); color: var(--fg-2); }
+.lp .lede code, .lp .txt code { color: var(--fg); }
+.lp .fig { position: relative; margin-top: var(--fig); }
+
+.still .lp *, .still .lp *::before, .still .lp *::after { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .lp *, .lp *::before, .lp *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }
+}
+
+/* ── 861–1180: the same grid, narrower columns ── */
+@media (max-width: 1180px) {
+  .lp main { --t-title: 400 38px/42px var(--sans); }
+}
+
+/* ── phone: four columns ── */
+@media (max-width: 860px) {
+  .lp { --cols: 4; --gut: 16px; --pad: 20px; --section: var(--sp64); --fig: var(--sp48);
+    --t-display: 300 44px/48px var(--sans); --tr-display: -.035em; --t-title: 300 32px/36px var(--sans); --tr-title: -.025em; }
+  .lp .nav { grid-template-columns: 1fr auto; height: 56px; }
+  .lp .menu, .lp .nav .end .ln { display: none; }
+  .lp .tree > li:first-child::before { top: -4px; }
+  .lp main { --section: var(--sp48); --fig: var(--sp24); --t-title: 400 32px/36px var(--sans); --t-head: 400 20px/26px var(--sans); }
+  .lp .sh h2, .lp .sh .lede { grid-column: 1 / -1; }
+  .lp .sh h2 { padding-right: 0; }
+  .lp .sh .lede { margin-top: var(--sp16); }
+}
+
+/* ── elevation, edge fades, diff and syntax colour: sections use these names only ── */
+.lp {
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
+  --surface: #0E0E11; --surface-2: #121216; --surface-3: #17171C;
+  /* One edge for every surface: an opaque 1 px ring in the header-rule colour, so it reads the same on all four sides
+     whatever it lies over, and a header rule meets it as one line. Elevation is the soft drops under it, never a
+     highlight on the edge. */
+  --edge: var(--rule-2);
+  --shadow-pop: 0 0 0 1px var(--edge), 0 12px 24px -8px rgba(0,0,0,.55), 0 32px 64px -16px rgba(0,0,0,.65);
+  --shadow-panel: 0 0 0 1px var(--edge), 0 24px 48px -24px rgba(0,0,0,.6);
+  /* the accent ring at 60 %, opaque, so a rule under it does not show through */
+  --accent-ring: #1B359D;
+  /* terminal-strength red and green: 6:1 or more on every surface and on their own tinted line */
+  --diff-add-bg: rgba(34,197,94,.12); --diff-add-fg: #4ADE80; --diff-add-mark: #4ADE80;
+  --diff-del-bg: rgba(229,72,77,.12); --diff-del-fg: #FF7078; --diff-del-mark: #FF7078;
+  --syn-kw: #AB8CFF; --syn-str: #5FD0F0; --syn-fn: #EDEDF0; --syn-num: #F5D76E; --syn-key: #BABAC3; --syn-punc: #8E8E98;
+  --fade: 160px;
+}
+/* Edge fades for surfaces that run past the view. The focal content must sit in the opaque part. */
+.lp .fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); }
+.lp .fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to left, #000 calc(100% - var(--fade)), transparent); }
+.lp .fade-b { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent); }
+.lp .fade-rb { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent), linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent), linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent); mask-composite: intersect; }
+.lp .pop { box-shadow: var(--shadow-pop); border: 0; background: var(--surface-2); border-radius: var(--r-lg); }
+
+/* Surfaces step up from the ground: panel (lift-1), card over a panel (lift-2), one marked band (band).
+   On any of them the third text step is --fg-3-lift: 6.57:1 on lift-1, 6.37:1 on lift-2, 6.15:1 on band. */
+.lp {
+  --lift-1: #0E0E11;
+  --lift-2: #121216;
+  --band: #16161B;
+  --fg-3-lift: #96969F;
+  /* one radius scale: chips, controls and boxes nested in a panel; panels and cards */
+  --r1: 6px;
+  --r2: 10px;
+}
+
+/* the panel: one product surface, cropped */
+.lp .r-panel { border-radius: var(--r2); box-shadow: var(--shadow-panel); }
+.lp .r-panel.lifted { background: var(--lift-1); --fg-3: var(--fg-3-lift); }
+
+/* the card: the evlog piece behind the surface, laid over it */
+.lp .r-card { position: relative; background: var(--lift-2); border-radius: var(--r2); box-shadow: var(--shadow-pop); --fg-3: var(--fg-3-lift); }
+.lp .r-cardh { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); border-bottom: 1px solid var(--edge); font: var(--t-code); color: var(--fg-2); white-space: nowrap; }
+.lp .r-cardh .m { margin-left: auto; color: var(--fg-3); }

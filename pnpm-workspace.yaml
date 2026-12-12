@@ -21,6 +21,9 @@ allowBuilds:
   sharp: true
   maplibre-gl: false
   core-js: false
+  # vgpu's Node adapter; the docs landing only renders WebGPU in the browser.
+  '@vgpu/adapter-node': false
+  webgpu: false
 
 overrides:
   # A second @types/react copy makes React.Key incompatible with itself in

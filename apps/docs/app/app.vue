@@ -46,10 +46,7 @@ useSeoMeta({
   <UApp :locale :scroll-body="false">
     <NuxtLoadingIndicator :height="1" color="var(--ui-text-highlighted)" />
 
-    <template v-if="isLanding">
-      <LandingHeader />
-      <NuxtPage />
-    </template>
+    <NuxtPage v-if="isLanding" />
 
     <DocsShell v-else>
       <NuxtPage />

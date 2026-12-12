@@ -1,18 +1,18 @@
 ---
-title: evlog — Digging through logs is not observability. It's hope.
-description: A modern TypeScript logger built for everything you ship — scripts, libraries, jobs, edge, requests. Simple logs, wide events, and structured errors in one API.
+title: evlog | Observability for you and your agents
+description: With evlog, your TypeScript app logs one wide event per request. See who made it, how long it took, and what went wrong.
 navigation: false
 seo:
-  title: "evlog — TypeScript logger for wide events & structured logs"
-  description: "Digging through logs is not observability. It's hope. evlog is a TypeScript logger: structured logs, wide events and actionable errors in one API."
+  title: "evlog | TypeScript logger and observability library"
+  description: "evlog is a TypeScript logger for structured logs and wide events. Capture one event per request with the context you and your coding agents need to debug failures."
 ---
 
 ::landing-hero
 #title
-Digging through logs :br is not observability. :br It's hope
+Observability for you and your agents
 
 #description
-A modern TypeScript logger built for everything you ship. Simple logs, wide events, and structured errors: one API, every context.
+With evlog, your TypeScript app logs one wide event per request. See who made it, how long it took, and what went wrong.
 ::
 
 ::landing-logos
