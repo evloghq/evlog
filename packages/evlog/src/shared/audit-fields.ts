@@ -16,10 +16,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 /**
  * @internal Stable JSON stringification with deterministic key order.
- * Used by `idempotencyKey` and `hash-chain` so the same logical event always
- * produces the same digest, regardless of how object keys were added.
+ * Used by `idempotencyKey` so the same logical event always produces the same
+ * digest, regardless of how object keys were added.
  */
-export function stableStringify(value: unknown, ancestors = new WeakSet<object>()): string {
+function stableStringify(value: unknown, ancestors = new WeakSet<object>()): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
   // Track only the current recursion path: shared (diamond) references are fine, true cycles are not.
   if (ancestors.has(value)) return '"[Circular]"'

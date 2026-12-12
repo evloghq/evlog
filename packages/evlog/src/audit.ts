@@ -2,7 +2,7 @@ import type { AuditActor, AuditFields, AuditPatchOp, AuditTarget, DrainContext, 
 import { createLogger } from './logger'
 import { compileRedactPathMatchers, escapePointerSegment, isFieldRecord, redactValueByPaths } from './redact'
 import { getHeader as getSharedHeader } from './shared/headers'
-import { buildAuditFields, setAuditTestCollector, stableStringify } from './shared/audit-fields'
+import { buildAuditFields, setAuditTestCollector } from './shared/audit-fields'
 import type { AuditInput } from './audit-action'
 
 export { defineAuditAction, type AuditInput, type DefineAuditActionOptions, type DefinedAuditAction } from './audit-action'
@@ -563,7 +563,7 @@ export function signed(drain: DrainFn, options: SignedOptions): DrainFn {
     return async (ctx) => {
       const a = ctx.event.audit as AuditFields | undefined
       if (a) {
-        const payload = stableStringify(stripIntegrity(ctx.event))
+        const payload = canonicalJsonStringify(stripIntegrity(ctx.event))
         const signature = await hmacHex(algorithm, secret, payload)
         ctx.event.audit = { ...a, signature }
       }
@@ -586,9 +586,15 @@ export function signed(drain: DrainFn, options: SignedOptions): DrainFn {
           initialised = true
         }
         const prevHash = inMemoryPrev ?? undefined
-        const payload = stableStringify({ ...stripIntegrity(ctx.event), audit: { ...stripIntegrity(ctx.event).audit, prevHash } })
+        const stripped = stripIntegrity(ctx.event)
+        const strippedAudit = stripped.audit as AuditFields
+        const payload = canonicalJsonStringify({
+          ...stripped,
+          audit: prevHash === undefined ? strippedAudit : { ...strippedAudit, prevHash },
+        })
         const hash = await digestHex(algorithm, payload)
-        ctx.event.audit = { ...a, prevHash, hash }
+        const { prevHash: _oldPrevHash, ...restAudit } = a
+        ctx.event.audit = prevHash === undefined ? { ...restAudit, hash } : { ...restAudit, prevHash, hash }
         inMemoryPrev = hash
         await state?.save(hash)
       }
@@ -659,6 +665,48 @@ function stripIntegrity(event: WideEvent): WideEvent {
   if (!a) return event
   const { signature, prevHash, hash, ...rest } = a
   return { ...event, audit: rest as AuditFields }
+}
+
+function isBoxedPrimitive(value: object): boolean {
+  return value instanceof Number || value instanceof String || value instanceof Boolean
+}
+
+// Mirrors JSON.stringify semantics with sorted keys so an event signs identically
+// in memory and after a JSON round-trip (JSONL, HTTP, Postgres JSONB).
+function canonicalJsonValue(value: unknown, key: string, ancestors: WeakSet<object>): string | undefined {
+  let current = value
+  if (current !== null && (typeof current === 'object' || typeof current === 'function')) {
+    const { toJSON } = current as { toJSON?: unknown }
+    if (typeof toJSON === 'function') {
+      current = toJSON.call(current, key)
+    }
+  }
+  if (current === null || typeof current !== 'object') return JSON.stringify(current)
+  if (ancestors.has(current)) return '"[Circular]"'
+  if (Array.isArray(current)) {
+    ancestors.add(current)
+    const items: string[] = []
+    for (let i = 0; i < current.length; i++) {
+      const serialized = canonicalJsonValue(current[i], String(i), ancestors)
+      items.push(serialized === undefined ? 'null' : serialized)
+    }
+    ancestors.delete(current)
+    return `[${items.join(',')}]`
+  }
+  if (isBoxedPrimitive(current)) return JSON.stringify(current)
+  ancestors.add(current)
+  const record = current as Record<string, unknown>
+  const entries: string[] = []
+  for (const k of Object.keys(record).sort()) {
+    const serialized = canonicalJsonValue(record[k], k, ancestors)
+    if (serialized !== undefined) entries.push(`${JSON.stringify(k)}:${serialized}`)
+  }
+  ancestors.delete(current)
+  return `{${entries.join(',')}}`
+}
+
+function canonicalJsonStringify(value: unknown): string {
+  return canonicalJsonValue(value, '', new WeakSet()) ?? ''
 }
 
 /**
