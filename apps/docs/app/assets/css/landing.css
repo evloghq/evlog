@@ -20,8 +20,7 @@
 /* The landing's system: tokens, controls, the event tree and the section header. Every value on the page comes from
    this scale.
 
-   Spacing   4 px steps: 4 8 12 16 20 24 32 40 48 64 80 96 128. Sections: 96 top and 96 bottom (64 on a phone),
-             so two sections are always 192 apart. Figures sit 64 under their header (48 on a phone).
+   Spacing   4 px steps: 4 8 12 16 20 24 32 40 48 64 80 96 128.
    Grid      12 columns, 24 px gutters, 1200 px of content, 32 px margins. On a phone: 4 columns, 16 px gutters, 20 px.
    Type      six sizes, each with one line height and one tracking:
                display 80/80 −0.04em Geist 300   (44/48 on a phone)
@@ -101,16 +100,28 @@
 .lp .ln:hover::after { transform: none; }
 .lp .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Buttons. One filled primary per view, light on the ground; .ghost is the secondary, a faint fill inside a 1 px light
-   ring. No border on either: the ring is an inset shadow, so the box is padding plus content, and controls.js rounds
-   the label's width up to a whole pixel. The focus ring is the accent, because focus is what the accent marks. */
-.lp .btn { display: inline-flex; align-items: center; justify-content: flex-start; gap: var(--sp8); flex: none; height: 36px; padding: 0 var(--sp16); border-radius: var(--r-md); background: var(--fg); color: var(--ground); font: 500 14px/20px var(--sans); white-space: nowrap; transition: background-color .15s var(--ease), box-shadow .15s var(--ease); }
-.lp .btn:hover { background: #FFF; }
-.lp .btn:active { background: #D4D4DA; }
+.lp .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+  height: 46px;
+  padding: 0 18px 0 21px;
+  border-radius: 15px;
+  background: linear-gradient(#fff9, transparent) #e1e6ef;
+  color: #101218;
+  box-shadow: inset 0 1px 1px white, inset 0 -1px 2px #192d502e, 0 2px 4px #0005;
+  font: 610 15px/20px var(--font-sans);
+  letter-spacing: -.022em;
+  white-space: nowrap;
+  transition: background-color .2s, box-shadow .2s, scale .2s var(--ease);
+}
+.lp .btn:hover { background-color: #fff; }
+.lp .btn:active { background-color: #ccd2dd; scale: .98; }
 .lp .btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--accent); }
 .lp .btn svg { display: block; flex: none; }
-/* the trailing arrow: a 12 px box pinned to the right edge, its shaft one pixel row at 1x and two at 2x */
-.lp .btn .ar { width: 12px; height: 12px; margin: 0 calc(-1 * var(--sp4)) 0 auto; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--ease); }
+.lp .btn .ar { width: 16px; height: 16px; margin-left: auto; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease); }
+.lp .btn .ar path { stroke-width: 1.65; }
 .lp .btn:hover .ar { transform: translateX(2px); }
 .lp .btn.ghost { padding-left: var(--sp12); background: rgba(255, 255, 255, .03); color: var(--fg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
 .lp .btn.ghost:hover { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
@@ -166,13 +177,35 @@
 .lp .tree li.f::after { background: var(--accent); }
 
 /* ── sections: label, heading, one or two sentences, then the figure ── */
-.lp .sec { padding-block: var(--section); }
+.lp main {
+  --section: var(--sp80);
+  --fig: var(--sp40);
+  --ink-blue: #9abaff;
+  --wash: #151f33;
+  --bar-blue: #668fff;
+  --band: #171d29;
+  --edge: #2a2d35;
+  --surface: #0e1014;
+  --surface-2: #12151b;
+  --lift-1: var(--surface);
+  --lift-2: var(--surface-2);
+  --t-title: 400 44px/48px var(--sans);
+  --tr-title: -.045em;
+  --t-head: 400 24px/32px var(--sans);
+}
+.lp main .sec { padding-block: var(--section); }
+.lp main .sec + .sec { background: linear-gradient(90deg, transparent, var(--edge) 20% 80%, transparent) top center / min(100%, var(--wrap)) 1px no-repeat; }
 .lp .sh { align-items: baseline; }
-.lp .sh .lbl { grid-column: 1 / -1; margin-bottom: var(--sp24); }
-.lp .sh h2 { grid-column: 1 / span 6; padding-right: var(--sp48); }
-.lp .sh .lede { grid-column: 7 / span 5; }
-.lp .lbl { display: flex; align-items: baseline; gap: var(--sp12); font: var(--t-ui); color: var(--fg-2); }
-.lp .lbl .n { font: var(--t-code); color: var(--fg-3); }
+.lp main .sh .lbl { grid-column: 1 / -1; margin-bottom: var(--sp16); }
+.lp .sh h2 { grid-column: 1 / span 6; padding-right: var(--sp32); text-wrap: balance; }
+.lp .sh .lede { grid-column: 7 / span 6; text-wrap: pretty; }
+.lp main .lbl { display: flex; }
+.lp main .lbl a { display: inline-flex; align-items: center; gap: var(--sp8); color: var(--ink-blue); font: 500 14px/20px var(--sans); }
+.lp main .lbl a::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); transition: translate .2s var(--ease); }
+.lp main .lbl a:hover { color: var(--fg); }
+.lp main .lbl a:hover::after { translate: 3px; }
+.lp main .result-line { font: var(--t-head); letter-spacing: var(--tr-head); color: var(--fg); text-wrap: balance; }
+.lp main .result-line strong { font-weight: 500; color: var(--ink-blue); }
 .lp h2 { font: var(--t-title); letter-spacing: var(--tr-title); }
 .lp h3 { font: var(--t-head); letter-spacing: var(--tr-head); }
 .lp .lede { font: var(--t-body); color: var(--fg-2); }
@@ -186,8 +219,7 @@
 
 /* ── 861–1180: the same grid, narrower columns ── */
 @media (max-width: 1180px) {
-  .lp .sh h2 { grid-column: 1 / span 7; }
-  .lp .sh .lede { grid-column: 8 / span 5; }
+  .lp main { --t-title: 400 38px/42px var(--sans); }
 }
 
 /* ── phone: four columns ── */
@@ -197,6 +229,7 @@
   .lp .nav { grid-template-columns: 1fr auto; height: 56px; }
   .lp .menu, .lp .nav .end .ln { display: none; }
   .lp .tree > li:first-child::before { top: -4px; }
+  .lp main { --section: var(--sp48); --fig: var(--sp24); --t-title: 400 32px/36px var(--sans); --t-head: 400 20px/26px var(--sans); }
   .lp .sh h2, .lp .sh .lede { grid-column: 1 / -1; }
   .lp .sh h2 { padding-right: 0; }
   .lp .sh .lede { margin-top: var(--sp16); }

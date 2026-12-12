@@ -29,7 +29,9 @@ onBeforeUnmount(() => {
   <section id="audit" ref="root" class="sec wrap" data-section="landing-audit">
     <div class="g12 sh">
       <p class="lbl">
-        Audit logs
+        <NuxtLink to="/use-cases/audit/overview">
+          Audit logs
+        </NuxtLink>
       </p>
       <h2>Who refunded order ord_8812?</h2>
       <p class="lede">
@@ -45,6 +47,12 @@ onBeforeUnmount(() => {
               <h3>Audit trail</h3><span class="chip">ord_8812</span><span class="n">3 events</span>
             </div>
             <span class="src">.audit/ · hash-chain · sha256</span>
+          </div>
+          <div class="summary" data-focal>
+            <p class="result-line">
+              <strong>Theo Martin</strong> refunded <strong>€129.00</strong>
+            </p>
+            <p>Parcel lost in transit</p>
           </div>
           <div class="cols ch">
             <span>UTC</span><span>action</span><span>actor</span><span>outcome</span><span class="chl">prevHash / hash</span>
@@ -91,16 +99,10 @@ onBeforeUnmount(() => {
             <span class="chain"><i class="link" /><span>prevHash</span><span class="v">a350826d</span><span>hash</span><span class="v">97bf81ce</span></span>
           </div>
           <div class="detail">
-            <p class="sum" data-focal>
-              <b>Theo Martin</b> refunded <b>129.00 EUR</b>
-            </p>
             <div class="fields">
               <div class="f chg"><span>changes</span>
                 <p><span class="k">status</span><span class="del">paid</span> <span class="ar">→</span> <span class="add">refunded</span></p>
                 <p><span class="k">refunded</span><span class="del">0.00</span> <span class="ar">→</span> <span class="add">129.00</span></p>
-              </div>
-              <div class="f"><span>reason</span>
-                <p>Parcel lost in transit</p>
               </div>
               <div class="f"><span>response</span>
                 <p>200 in 184 ms</p>
@@ -183,14 +185,14 @@ onBeforeUnmount(() => {
   .link { position: absolute; right: -14px; width: 6px; top: calc(-1 * (var(--pt) + 1px + var(--pbp) + 11px)); height: calc(var(--pt) + var(--pbp) + 22px); border: 1px solid var(--line); border-left: 0; transform-origin: top; }
   .row.focal .link { border-color: var(--fg-3); }
 
-  .row.focal, .detail { background: var(--lift-2); }
-  .row.focal .time, .row.focal .out, .row.focal .act b, .row.focal .who b { color: var(--fg); }
+  .row.focal, .summary { background: var(--wash); }
+  .summary { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--sp4) var(--sp16); padding: var(--sp20) var(--sp24); color: var(--fg-2); }
+  .row.focal .time, .row.focal .out, .row.focal .act b { color: var(--fg); }
+  .row.focal .who b { color: var(--ink-blue); }
   .row.focal .chain .v { color: var(--fg); }
   /* the script sets --room: the card's height, less its hang, plus 16 px, so the card never reaches the focal row */
-  .detail { min-height: var(--room, 0px); padding: var(--sp8) var(--sp24) var(--sp64) var(--sp64); border-radius: 0 0 var(--r-lg) var(--r-lg); }
-  .sum { font: var(--t-head); letter-spacing: var(--tr-head); color: var(--fg-2); }
-  .sum b { font-weight: 300; color: var(--fg); }
-  .fields { display: grid; grid-template-columns: 224px 192px 160px; column-gap: var(--sp32); row-gap: var(--sp24); margin-top: var(--sp24); }
+  .detail { min-height: var(--room, 0px); padding: var(--sp32) var(--sp24) var(--sp48) var(--sp64); border-radius: 0 0 var(--r-lg) var(--r-lg); background: var(--lift-2); }
+  .fields { display: grid; grid-template-columns: 224px 192px; gap: var(--sp24) var(--sp32); }
   .f { display: flex; flex-direction: column; }
   .f > span { font: var(--t-code); color: var(--fg-3); margin-bottom: var(--sp4); }
   .f p { font: var(--t-ui); color: var(--fg-2); }
@@ -203,12 +205,14 @@ onBeforeUnmount(() => {
   .f .ar { color: var(--fg-3); }
   .f.chg p + p { margin-top: var(--sp4); }
   .f.hash { grid-column: 1 / span 2; }
+  .f.hash .m span { display: block; }
   .f.hash .m b { font-weight: 400; color: var(--fg); }
 
   /* the handler behind the focal entry: over the detail's empty right, hanging --hang under the panel */
   .card { grid-area: 1 / 9 / 2 / -1; margin: 0 var(--sp24) calc(-1 * var(--hang)) 0; z-index: 1; --fg-3: var(--fg-3-lift); }
   .card .r-cardh i { width: 20px; height: 13px; flex: none; background: var(--fg-3); -webkit-mask: url(/landing/frameworks/nuxt-mark.svg) center / contain no-repeat; mask: url(/landing/frameworks/nuxt-mark.svg) center / contain no-repeat; }
-  .card pre { padding: var(--sp16) var(--sp16) var(--sp20); font: var(--t-code); color: var(--fg-2); white-space: pre; }
+  .card pre { padding: var(--sp16) var(--sp16) var(--sp20); font: var(--t-code); color: var(--fg-2); white-space: pre-wrap; }
+  .card .r-cardh { height: auto; min-height: 40px; padding-block: var(--sp8); white-space: normal; overflow-wrap: anywhere; }
   .card pre .l { display: block; min-height: 20px; }
   /* syntax: keywords and strings carry the colour; punctuation is fg-3, since --syn-punc measures under 6:1 on the card */
   .card .kw { color: var(--syn-kw); }
@@ -223,10 +227,12 @@ onBeforeUnmount(() => {
   .mo &.in .link { transition: transform .5s var(--ease) var(--d, 0s); }
   .mo &.in .row.focal .rail i::after { transition: opacity .5s var(--ease) 1.2s, transform .5s var(--ease) 1.2s; }
 
-  @media (max-width: 1180px) {
+  @media (max-width: 1263px) {
     .card { grid-area: 1 / 8 / 2 / -1; }
-    .fields { grid-template-columns: 224px 160px; }
-    .f.hash .m span { display: block; }
+    .fields { grid-template-columns: 224px 120px; }
+  }
+  @media (max-width: 1000px) {
+    .cols { column-gap: var(--sp12); grid-template-columns: 16px 72px 240px 144px 64px minmax(0, 1fr) 136px; }
   }
   @media (max-width: 860px) {
     .sh h2, .sh .lede { grid-column: 1 / -1; }
@@ -249,13 +255,19 @@ onBeforeUnmount(() => {
     .row.gap .act { grid-column: 2 / span 2; }
     .row.gap .act span { display: block; }
 
-    .detail { padding: var(--sp8) var(--sp16) var(--sp40) var(--sp48); }
+    .summary { padding: var(--sp16); }
+    .detail { padding: var(--sp20) var(--sp16) var(--sp24) var(--sp48); }
     .fields { grid-template-columns: minmax(0, 1fr); }
     .f.hash { grid-column: 1; }
-    .f.hash .m span { display: block; }
     .fig .g12 { padding-bottom: 0; }
     .detail { min-height: 0; }
     .card { grid-area: 2 / 1 / 3 / -1; margin: var(--sp16) 0 0; }
+  }
+  @media (max-width: 370px) {
+    .cols { column-gap: var(--sp8); padding-inline: var(--sp8) var(--sp12); }
+    .row .act b { font: var(--t-code); }
+    .detail { padding-left: var(--sp16); }
+    .f .m { overflow-wrap: anywhere; }
   }
 }
 </style>

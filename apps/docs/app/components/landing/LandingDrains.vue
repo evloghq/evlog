@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { afterFonts, revealInView, spaces } from '~/utils/landing/dom'
 
+defineProps<{ date: string }>()
+
 // marks: tuned toward equal optical size
 const MARKS: Record<string, { scale: number, aspect: number }> = { axiom: { scale: 0.8, aspect: 1.16 }, sentry: { scale: 0.96, aspect: 1.13 }, fs: { scale: 0.94, aspect: 1.25 } }
 
 const root = useTemplateRef<HTMLElement>('root')
+const routes = shallowRef<{ slug: string, path: string }[]>([])
+const highlighted = ref('')
 const stops: (() => void)[] = []
 
 onMounted(() => {
@@ -58,28 +62,43 @@ onMounted(() => {
     }
   }
 
-  // leaders: out of the card at the middle of each composeDrains entry, up a riser in the gap, into the tool's mark.
-  // The first entry turns nearest the card, so the three never cross.
-  const body = el.querySelector<HTMLElement>('.p-body')!, svg = el.querySelector<SVGSVGElement>('.ld')!, card = el.querySelector<HTMLElement>('.card')!
-  const draw = () => {
-    const B = body.getBoundingClientRect(), C = card.getBoundingClientRect()
-    svg.setAttribute('width', String(B.width))
-    svg.setAttribute('height', String(B.height))
-    svg.setAttribute('viewBox', `0 0 ${B.width} ${B.height}`)
-    if (innerWidth <= 1263) {
-      svg.innerHTML = ''
-      return
+  const body = el.querySelector<HTMLElement>('.p-body')!
+  const card = el.querySelector<HTMLElement>('.card')!
+  const pairs = [...el.querySelectorAll<HTMLElement>('pre.d [data-to]')].map((line) => {
+    const slug = line.dataset.to!
+    const tool = el.querySelector<HTMLElement>(`[data-drain="${slug}"]`)!
+    for (const node of [line, tool]) {
+      node.addEventListener('pointerenter', () => {
+        highlighted.value = slug
+      })
+      node.addEventListener('pointerleave', () => {
+        highlighted.value = ''
+      })
     }
-    // the card's ring is the pixel outside its box: a leader starts right after it
-    const x0 = Math.round(C.right - B.left) + 1
-    let g = ''
-    el.querySelectorAll<HTMLElement>('pre.d [data-to]').forEach((l, i) => {
-      const L = l.getBoundingClientRect(), s = el.querySelector(`[data-drain="${l.dataset.to}"] .slot`)!.getBoundingClientRect()
-      const y1 = Math.round(L.top + L.height / 2 - B.top) + 0.5, y2 = Math.round(s.top + s.height / 2 - B.top) + 0.5
-      const xr = x0 + 12 * (i + 1) + 0.5, x2 = Math.round(s.left - B.left) - 8
-      g += `<line x1="${x0}" x2="${xr}" y1="${y1}" y2="${y1}"/><line x1="${xr}" x2="${xr}" y1="${Math.min(y1, y2) - 0.5}" y2="${Math.max(y1, y2) + 0.5}"/><line x1="${xr}" x2="${x2}" y1="${y2}" y2="${y2}"/>`
+    return { line, slug, tool, slot: tool.querySelector('.slot')! }
+  })
+
+  const draw = () => {
+    const bounds = body.getBoundingClientRect()
+    const stacked = getComputedStyle(card).position !== 'absolute'
+    const center = (r: DOMRect) => Math.floor(r.top + r.height / 2 - bounds.top) + 0.5
+    const x = stacked ? 12.5 : card.getBoundingClientRect().right - bounds.left
+    routes.value = pairs.map(({ line, slug, tool, slot }, i) => {
+      // Run the last few pixels under each opaque frame, even at fractional zoom.
+      const endX = tool.getBoundingClientRect().left - bounds.left + 6
+      const endY = center(slot.getBoundingClientRect())
+      if (stacked) {
+        return { slug, path: `M${x} 0 V${endY - 9} q0 9 9 9 H${endX}` }
+      }
+
+      // The top destination turns first so none of the routes cross.
+      const y = center(line.getBoundingClientRect())
+      const turn = Math.floor(x + (endX - 6 - x) * (i + 1) / (pairs.length + 1)) + 0.5
+      const r = Math.min(18, Math.abs(endY - y) / 2)
+      const dy = Math.sign(endY - y) * r
+      const path = `M${x - 6} ${y} H${turn - r} q${r} 0 ${r} ${dy} V${endY - dy} q0 ${dy} ${r} ${dy} H${endX}`
+      return { slug, path }
     })
-    svg.innerHTML = g
   }
 
   const layout = () => {
@@ -109,21 +128,24 @@ onBeforeUnmount(() => {
 <template>
   <section id="drains" ref="root" class="sec" data-section="landing-drains">
     <div class="wrap">
-      <div class="g12 sh c">
+      <div class="g12 sh">
         <p class="lbl">
-          Drains
+          <NuxtLink to="/extend/drain-pipeline">
+            Drains
+          </NuxtLink>
         </p>
-        <h2>Send each event to the tools<br class="br"> you already&nbsp;use</h2>
+        <h2>Send each event to the tools you already&nbsp;use</h2>
         <p class="lede">
           You choose what each tool gets: every event to Axiom and to <code>.evlog/logs</code> for your coding agent, only errors to Sentry. Each drain retries on its own, so a 429 from Axiom holds its events until <code>Retry-After</code> and no response&nbsp;waits.
         </p>
       </div>
   
-      <div class="fig">
-        <div class="panel r-panel lifted" role="img" aria-label="One failed checkout, POST /api/checkout 502 in 212 ms at 14:20:07, as three tools show it. Axiom, which gets every event, lists it between a cart and a search request. Sentry, which gets errors only, opened the issue FetchError: request to https://api.stripe.com/v1/payment_intents failed, reason: read ECONNRESET. The file .evlog/logs/2026-12-09.jsonl, which gets every event, holds it on line 781. Axiom answered 429 and its drain paused for 60 seconds; its pipeline still delivered every event. Delivered: Axiom 1,284, Sentry 37, the file 1,284. Dropped: 0 for each.">
+      <div class="fig" :data-route="highlighted">
+        <div class="panel r-panel lifted" role="img" :aria-label="`One failed checkout, POST /api/checkout 502 in 212 ms at 14:20:07, as three tools show it. Axiom, which gets every event, lists it between a cart and a search request. Sentry, which gets errors only, opened the issue FetchError: request to https://api.stripe.com/v1/payment_intents failed, reason: read ECONNRESET. The file .evlog/logs/${date}.jsonl, which gets every event, holds it on line 781. Axiom answered 429 and its drain paused for 60 seconds; its pipeline still delivered every event. Delivered: Axiom 1,284, Sentry 37, the file 1,284. Dropped: 0 for each.`">
           <div class="p-head">
             <span class="tn">shop</span>
             <span class="env">production</span>
+            <span class="event">POST /api/checkout <b>502</b> · 212 ms</span>
           </div>
           <div class="p-body">
             <div class="dsts">
@@ -164,19 +186,25 @@ onBeforeUnmount(() => {
               </div>
               <div class="dst" data-drain="fs">
                 <div class="dh">
-                  <span class="slot"><span class="mk" /></span><span class="nm fs">.evlog/logs<span class="dt">/2026-12-09.jsonl</span></span><span class="rule">every event</span><span class="sts"><span><span class="dl">1,284</span> <span class="k">delivered</span></span><span><span class="dr">0</span> <span class="k">dropped</span></span></span>
+                  <span class="slot"><span class="mk" /></span><span class="nm fs">.evlog/logs<span class="dt">/{{ date }}.jsonl</span></span><span class="rule">every event</span><span class="sts"><span><span class="dl">1,284</span> <span class="k">delivered</span></span><span><span class="dr">0</span> <span class="k">dropped</span></span></span>
                 </div>
                 <div class="crop ed" data-fade="tb">
                   <div class="ln">
                     <span class="no" /><code>"level":"info","service":"shop","environment":"production"}</code>
                   </div>
                   <div class="ln on" data-event>
-                    <span class="no">781</span><code>{"method":"POST","path":"/api/checkout","requestId":"7c3e9a1f-52b4-4d0e-9b8a-0f6d2c41e8b5","user":{"id":"u_7"},"cart":{"items":2,"total":84.5},"payment":{"provider":"stripe","attempt":1},"error":{"name":"FetchError","message":"request to https://api.stripe.com/v1/payment_intents failed, reason: read ECONNRESET","stack":"FetchError: request to https://api.stripe.com/v1/payment_intents failed, reason: read ECONNRESET\n{{ spaces(4) }}at ClientRequest.&lt;anonymous&gt; (server/utils/stripe.ts:41:11)","status":502},"status":502,"durationMs":212,"duration":"212ms","timestamp":"2026-12-09T14:20:07.588Z","level":"error","service":"shop","environment":"production"}</code>
+                    <span class="no">781</span><code>{"method":"POST","path":"/api/checkout","requestId":"7c3e9a1f-52b4-4d0e-9b8a-0f6d2c41e8b5","user":{"id":"u_7"},"cart":{"items":2,"total":84.5},"payment":{"provider":"stripe","attempt":1},"error":{"name":"FetchError","message":"request to https://api.stripe.com/v1/payment_intents failed, reason: read ECONNRESET","stack":"FetchError: request to https://api.stripe.com/v1/payment_intents failed, reason: read ECONNRESET\n{{ spaces(4) }}at ClientRequest.&lt;anonymous&gt; (server/utils/stripe.ts:41:11)","status":502},"status":502,"durationMs":212,"duration":"212ms","timestamp":"{{ date }}T14:20:07.588Z","level":"error","service":"shop","environment":"production"}</code>
                   </div>
                 </div>
               </div>
             </div>
-            <svg class="ld" aria-hidden="true" />
+            <svg class="ld" aria-hidden="true">
+              <g v-for="(route, index) in routes" :key="route.slug" :class="{ tracing: highlighted === route.slug }" :style="{ '--order': index }">
+                <path class="wire" :d="route.path" />
+                <path class="pulse" :d="route.path" pathLength="100" />
+                <path v-if="highlighted === route.slug" class="pulse trace" :d="route.path" pathLength="100" />
+              </g>
+            </svg>
           </div>
         </div>
   
@@ -198,10 +226,6 @@ onBeforeUnmount(() => {
    composeDrains to the tool it feeds, so the code that routes sits next to what it routed. Each tool's header carries
    what its own pipeline counted; Axiom's also says it answered 429 and its drain paused. */
 .lp #drains {
-  .sh.c { text-align: center; }
-  .sh.c .lbl { justify-content: center; }
-  .sh.c h2 { grid-column: 3 / span 8; padding-right: 0; }
-  .sh.c .lede { grid-column: 4 / span 6; margin-top: var(--sp24); }
   .lede code { white-space: nowrap; }
 
   /* --cw: the card's width, set by its header (file name and the pipeline defaults on one line) */
@@ -210,22 +234,25 @@ onBeforeUnmount(() => {
   .p-head { display: flex; align-items: center; gap: var(--sp12); height: 48px; padding: 0 var(--sp24); box-shadow: inset 0 -1px var(--edge); }
   .p-head .tn { font: 500 14px/20px var(--sans); color: var(--fg); }
   .p-head .env { font: var(--t-code); color: var(--fg-3); }
+  .p-head .event { margin-left: auto; font: var(--t-code); color: var(--fg); }
+  .event b { font-weight: 400; color: var(--diff-del-fg); }
 
   /* the card's column, the leaders' gap, then one block per destination */
-  .p-body { position: relative; display: grid; grid-template-columns: var(--cw) var(--sp48) minmax(0, 1fr); min-height: calc(var(--card-h) + 2 * var(--sp24)); padding: var(--sp24); }
+  .p-body { position: relative; isolation: isolate; display: grid; grid-template-columns: var(--cw) 104px minmax(0, 1fr); min-height: calc(var(--card-h) + 2 * var(--sp24)); padding: var(--sp24); }
   .dsts { grid-column: 3; display: flex; flex-direction: column; gap: var(--sp16); min-width: 0; }
+  .dst { background: var(--lift-2); border-radius: var(--r2); box-shadow: 0 0 0 1px var(--edge); transition: box-shadow .2s; }
 
   /* a destination: its mark, its name, what the config sends it, what its pipeline counted; then the tool itself */
-  .dh { display: flex; align-items: center; gap: var(--sp8); height: 40px; white-space: nowrap; }
+  .dh { display: flex; align-items: center; gap: var(--sp8); padding-inline: var(--sp12); height: 44px; box-shadow: inset 0 -1px var(--edge); white-space: nowrap; }
   .dh .nm { font: 500 14px/20px var(--sans); color: var(--fg); }
   .dh .nm.fs { font: var(--t-code); }
-  .dh .rule { margin-left: var(--sp4); font: var(--t-code); color: var(--fg-2); }
+  .dh .rule { margin-left: var(--sp4); font: var(--t-code); color: var(--ink-blue); }
   .dh .sts { display: flex; gap: var(--sp16); margin-left: auto; font: var(--t-code); color: var(--fg); }
   .dh .sts .k { color: var(--fg-3); }
-  .dh .note { color: var(--diff-del-fg); }
+  .dh .note { color: var(--syn-num); }
   .slot { position: relative; flex: none; width: 24px; height: 24px; }
   .mk { position: absolute; inset: 0; background: var(--fg); -webkit-mask: var(--src) var(--mx) var(--my) / var(--mw) var(--mh) no-repeat; mask: var(--src) var(--mx) var(--my) / var(--mw) var(--mh) no-repeat; }
-  .crop { border-radius: var(--r1); background: var(--lift-2); font: var(--t-code); }
+  .crop { font: var(--t-code); }
 
   /* Axiom: the query result, its own column names, one row per event */
   .tb { padding-bottom: var(--sp4); }
@@ -233,16 +260,15 @@ onBeforeUnmount(() => {
   .tr.th { height: 32px; color: var(--fg-3); box-shadow: inset 0 -1px var(--edge); margin-bottom: var(--sp4); }
   .tr .r { text-align: right; }
   .tr .t, .tr .m { color: var(--fg-3); }
-  .tr.on { position: relative; background: var(--band); color: var(--fg); }
+  .tr.on { position: relative; background: var(--wash); color: var(--fg); }
   .tr.on .s { color: var(--diff-del-fg); }
-  /* where the leaders are not drawn, the accent marks the followed event in the first tool instead */
   .tr .mark { display: none; position: absolute; left: var(--sp4); top: 11px; }
   .tr .mark circle { fill: var(--accent); }
 
   /* Sentry: the issue the error opened */
-  .se { padding: var(--sp12) var(--sp16); }
+  .se { padding: var(--sp12) var(--sp16); overflow-wrap: anywhere; }
   .se .ti { display: flex; align-items: baseline; gap: var(--sp12); }
-  .se .ty { font: 500 14px/20px var(--sans); color: var(--fg); }
+  .se .ty { font: 500 14px/20px var(--sans); color: var(--diff-del-fg); }
   .se .tx { color: var(--fg-3); }
   .se .msg { margin-top: var(--sp4); font: var(--t-ui); color: var(--fg-2); }
   .se .meta { display: flex; gap: var(--sp16); margin-top: var(--sp8); color: var(--fg-3); }
@@ -259,8 +285,20 @@ onBeforeUnmount(() => {
   .ed .jn { color: var(--syn-num); }
 
   /* the leaders: one per composeDrains entry, from its line at the card's edge to its tool's mark */
-  .ld { position: absolute; left: 0; top: 0; pointer-events: none; }
-  .ld line { stroke: var(--accent); }
+  .ld { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; fill: none; }
+  .ld g { color: #657daa; transition: color .18s; }
+  .ld .wire { stroke: currentColor; }
+  .ld .pulse { stroke: #cde9ff; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 11 110; stroke-dashoffset: 12; filter: drop-shadow(0 0 3px #4387ff); }
+  .ld .tracing { color: #98c6ff; }
+  &.in .pulse { animation: trace-route 1.35s ease-in-out calc(.1s + .16s * var(--order)) backwards; }
+  .ld .tracing .trace { animation: trace-route .95s ease-in-out; }
+  .fig[data-route="axiom"] :is([data-to="axiom"], [data-drain="axiom"]),
+  .fig[data-route="sentry"] :is([data-to="sentry"], [data-drain="sentry"]),
+  .fig[data-route="fs"] :is([data-to="fs"], [data-drain="fs"]) {
+    &.dst { box-shadow: 0 0 0 1px #5475a9, 0 0 20px #326eff0d; }
+    &.l { background: linear-gradient(90deg, #467fff0a, #467fff30); color: #d2e6ff; }
+    .mk { background: #aacbff; }
+  }
 
   /* the evlog piece: the whole config file, over the panel's left side, as tall as the tools beside it (an editor runs
      on past its last line) */
@@ -269,49 +307,52 @@ onBeforeUnmount(() => {
   .card pre .l { display: block; min-height: 20px; }
   .card pre.p { display: none; }
   /* the three entries the leaders leave from: a band to the card's edge */
-  .card pre.d .l[data-to] { margin: 0 calc(-1 * var(--sp16)); padding: 0 var(--sp16); background: var(--band); }
+  .card [data-to] { margin: 0 calc(-1 * var(--sp16)); padding: 0 var(--sp16); background: var(--wash); color: var(--ink-blue); }
   /* syntax: keywords and strings carry the colour; punctuation is fg-3, since --syn-punc measures under 6:1 here */
   .card .kw { color: var(--syn-kw); }
   .card .fn { color: var(--syn-fn); }
   .card .str { color: var(--syn-str); }
   .card .pn { color: var(--fg-3); }
 
-  /* once on enter: the leaders run from the code to the tools */
-  .mo &:not(.in) .ld { clip-path: inset(0 100% 0 0); }
-  .mo &.in .ld { clip-path: inset(0 0 0 0); transition: clip-path .8s var(--ease) .2s; }
-
-  /* the card beside the tools needs the whole 1200 px grid; narrower, the tools would be too narrow or the card half
-     empty, so the tools take the panel's width, the card follows the panel and overlaps its foot, and the leaders go */
-  @media (max-width: 1263px) {
-    .p-body { display: block; min-height: 0; padding: var(--sp24) var(--sp24) var(--sp48); }
-    .ld { display: none; }
+  @media (min-width: 1181px) {
+    .dh .nm .dt { display: none; }
+    .dh .sts { gap: var(--sp8); }
+    .tr { column-gap: var(--sp8); padding-inline: var(--sp12); }
+  }
+  @media (min-width: 1181px) and (max-width: 1263px) {
+    .dh .sts > :last-child { display: none; }
+  }
+  @media (max-width: 1180px) {
+    .p-body { display: block; min-height: 0; padding: var(--sp24) var(--sp24) var(--sp48) var(--sp40); }
     .card { position: relative; left: auto; top: auto; bottom: auto; width: auto; margin: calc(-1 * var(--sp32)) var(--sp24) 0; }
     .tr .mark { display: block; }
   }
   /* phone: Axiom keeps time, path and status; the counts go under the name; the file line wraps into more rows, so its
      crop grows to keep it whole down to its error name */
   @media (max-width: 860px) {
-    .sh.c { text-align: left; }
-    .sh.c .lbl { justify-content: flex-start; }
-    .sh.c h2, .sh.c .lede { grid-column: 1 / -1; }
-    .sh.c .lede { margin-top: var(--sp16); }
-    .sh .br { display: none; }
     .p-head { padding: 0 var(--sp16); }
-    .p-body { padding: var(--sp8) var(--sp16) var(--sp48); }
-    .tr { grid-template-columns: 96px minmax(0, 1fr) 32px; padding: 0 var(--sp12) 0 var(--sp16); column-gap: var(--sp12); }
+    .p-head .env { display: none; }
+    .p-body { padding: var(--sp8) var(--sp12) var(--sp48) var(--sp32); }
+    .tr { grid-template-columns: 88px minmax(0, 1fr) 44px; padding: 0 var(--sp12) 0 var(--sp16); column-gap: var(--sp12); }
     .tr .m, .tr .d { display: none; }
-    .dh { flex-wrap: wrap; height: auto; row-gap: 0; padding: var(--sp4) 0 var(--sp8); }
-    .dh .sts { flex-basis: 100%; flex-wrap: wrap; row-gap: 0; margin-left: var(--sp32); }
+    .dh { flex-wrap: wrap; height: auto; row-gap: var(--sp4); padding: var(--sp12); }
+    .dh .sts { flex-basis: 100%; flex-wrap: wrap; row-gap: 0; }
     .dh .note { flex-basis: 100%; }
     .se { padding: var(--sp12); }
     .ed { height: 224px; }
     .ed .ln { padding-right: var(--sp12); column-gap: var(--sp12); }
     .card { margin-inline: var(--sp8); }
     .card .r-cardh .m { display: none; }
-    .card pre { padding-inline: var(--sp12); }
+    .card pre { padding-inline: var(--sp12); white-space: pre-wrap; overflow-wrap: anywhere; }
     .card pre.d { display: none; }
     .card pre.p { display: block; }
     .dh .nm .dt { display: none; }
   }
+  @media (max-width: 389px) {
+    .tr { grid-template-columns: minmax(0, 1fr) 44px; }
+    .tr > :first-child:not(.mark), .tr .t, .p-head .tn { display: none; }
+    .p-head .event { margin-left: 0; }
+  }
 }
+@keyframes trace-route { to { stroke-dashoffset: -101; } }
 </style>

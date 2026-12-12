@@ -15,7 +15,9 @@ onBeforeUnmount(() => stop())
     <div class="wrap">
       <header class="sh g12">
         <p class="lbl">
-          AI SDK
+          <NuxtLink to="/use-cases/ai-sdk/overview">
+            AI SDK
+          </NuxtLink>
         </p>
         <h2>See what the model did and what it&nbsp;cost</h2>
         <p class="lede">
@@ -43,10 +45,13 @@ onBeforeUnmount(() => stop())
           </p>
         </div>
 
-        <figure class="card pop" role="img" aria-label="The request's wide event: POST /api/assistant, status 200, in 9.31 seconds, at 15:04:22.913. Step 1 finished with tool-calls, then lookupOrder ran in 182 ms and succeeded. Step 2 finished with tool-calls, then refundOrder ran for 4.81 s, about half the request, and failed: Payment provider timed out. Step 3 finished with stop. gen_ai.request.model claude-fable-5.2, gen_ai.usage.input_tokens 13204, gen_ai.usage.output_tokens 304, gen_ai.usage.estimated_cost 0.117792 dollars.">
+        <figure class="card pop" role="img" aria-label="The request's wide event: POST /api/assistant, status 200, in 9.31 seconds, at 15:04:22.913. Step 1 finished with tool-calls, then lookupOrder ran in 182 ms and succeeded. Step 2 finished with tool-calls, then refundOrder ran for 4.81 s, about half the request, and failed: Payment provider timed out. Step 3 finished with stop. Across three calls, claude-fable-5.2 used 13,204 input tokens and 304 output tokens at an estimated cost of $0.117792.">
           <figcaption class="r-cardh">
             <span><span class="d">POST</span> <span class="p">/api/assistant</span></span><span class="ok">200</span><span class="d">in 9.31s</span><span class="m">15:04:22.913</span>
           </figcaption>
+          <p class="result-line">
+            Refund failed <strong>4.81 s</strong>
+          </p>
           <ol class="st">
             <li class="r s">
               <span class="l">step 1</span><span class="f">tool-calls</span>
@@ -65,11 +70,11 @@ onBeforeUnmount(() => stop())
             </li>
           </ol>
           <dl class="fs">
-            <div><dt>gen_ai.request.model</dt><dd>"claude-fable-5.2"</dd></div>
-            <div><dt>gen_ai.usage.input_tokens</dt><dd>13204</dd></div>
-            <div><dt>gen_ai.usage.output_tokens</dt><dd>304</dd></div>
+            <div><dt>Model</dt><dd>claude-fable-5.2</dd></div>
+            <div><dt>Input tokens</dt><dd>13,204</dd></div>
+            <div><dt>Output tokens</dt><dd>304</dd></div>
             <div class="c">
-              <dt>gen_ai.usage.estimated_cost</dt><dd>0.117792</dd>
+              <dt>Estimated cost · 3 calls</dt><dd>$0.117792</dd>
             </div>
           </dl>
         </figure>
@@ -102,7 +107,7 @@ onBeforeUnmount(() => stop())
   .ch b { font-weight: 500; color: var(--fg); }
   .ms { grid-column: 1; grid-row: 3; display: flex; flex-direction: column; gap: var(--sp16); padding: var(--sp24) 0 var(--sp24) var(--sp24); }
   /* the bubble hugs its text, rounded up to a whole pixel so its fill lands on the device grid */
-  .me { align-self: flex-end; width: calc-size(fit-content, round(up, size, 1px)); max-width: round(down, 80%, 1px); padding: var(--sp8) var(--sp12); border-radius: var(--r2); background: var(--surface-3); color: var(--fg); }
+  .me { align-self: flex-end; width: calc-size(fit-content, round(up, size, 1px)); max-width: round(down, 80%, 1px); padding: var(--sp12) var(--sp16); border-radius: var(--r2) var(--r2) 0 var(--r2); background: var(--wash); color: var(--fg); }
   .who { font: 400 12px/20px var(--sans); color: var(--fg-3); margin-bottom: var(--sp4); }
   .cp { grid-column: 1; grid-row: 4; display: flex; align-items: center; height: 40px; margin: 0 0 var(--sp24) var(--sp24); padding: 0 var(--sp12); border-radius: var(--r2); box-shadow: inset 0 0 0 1px var(--edge); color: var(--fg-3); }
 
@@ -111,6 +116,7 @@ onBeforeUnmount(() => stop())
   .r-cardh .p { color: var(--fg); }
   .r-cardh .ok { color: var(--diff-add-fg); }
   .r-cardh .d { color: var(--fg-3); }
+  .result-line { display: flex; justify-content: space-between; padding: var(--sp20) var(--pi) 0; }
   .st { list-style: none; padding: var(--sp8) 0; }
   .r { --lx: 36px; position: relative; display: grid; grid-template-columns: 24px 104px minmax(0, 1fr) 48px 12px; column-gap: var(--sp12); grid-template-rows: 36px; align-items: center; padding: 0 var(--pi); }
   .r.s .l { grid-column: 1 / span 2; color: var(--fg-2); }
@@ -128,15 +134,16 @@ onBeforeUnmount(() => stop())
   .bar { grid-column: 3; position: relative; height: 4px; background: var(--rule-2); }
   .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: max(2px, round(var(--w), 1px)); background: var(--fg-3); transform-origin: left; }
   .r.t.on { background: var(--band); padding-bottom: var(--sp8); }
-  .r.t.on .bar i { background: var(--accent); }
+  .r.t.on .bar i { background: var(--bar-blue); }
   .r.t.on .du { color: var(--fg); }
   .r.t.on .rl { position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
   .r.t .er { grid-column: 2 / -1; color: var(--diff-del-fg); line-height: 20px; }
-  .fs { display: grid; grid-template-columns: 208px minmax(0, 1fr); row-gap: var(--sp12); padding: var(--sp20) var(--pi) var(--sp24); box-shadow: inset 0 1px var(--rule-2); }
-  .fs > div { display: contents; }
-  .fs dt { color: var(--fg-3); white-space: nowrap; }
-  .fs dd { color: var(--fg-2); white-space: nowrap; }
-  .fs .c dd { color: var(--fg); }
+  .fs { display: grid; row-gap: var(--sp8); padding: var(--sp20) var(--pi) var(--sp24); box-shadow: inset 0 1px var(--rule-2); }
+  .fs > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp8); }
+  .fs dt { font: var(--t-ui); }
+  .fs dd { color: var(--fg); }
+  .fs .c { margin-top: var(--sp4); padding-top: var(--sp12); border-top: 1px solid var(--edge); }
+  .fs .c dd { color: var(--ink-blue); font: var(--t-head); letter-spacing: var(--tr-head); }
 
   /* ── the code that wrote the event, under the chat ── */
   .code { grid-column: 1; grid-row: 2; }
@@ -157,11 +164,9 @@ onBeforeUnmount(() => stop())
   .mo &:not(.in) .r.t.on { background-color: transparent; }
   .mo &:not(.in) .r.t.on .rl { opacity: 0; }
 
-  /* 861–1180: the code wraps under a hanging indent, never inside a string */
-  @media (max-width: 1180px) {
+  @media (max-width: 1263px) {
     .code pre { white-space: pre-wrap; }
-    .code .cl { padding-left: 4ch; text-indent: -4ch; }
-    .code .str { white-space: nowrap; }
+    .code .cl { padding-left: 4ch; text-indent: -4ch; overflow-wrap: anywhere; }
   }
   /* phone: the chat, then the event, then the code */
   @media (max-width: 860px) {
@@ -174,9 +179,6 @@ onBeforeUnmount(() => stop())
     .card .r-cardh .m { display: none; }
     .code { grid-row: 3; }
     .r { --lx: 24px; grid-template-columns: 16px 88px minmax(0, 1fr) 40px 12px; column-gap: var(--sp8); }
-    .fs { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
-    .fs dd { margin-bottom: var(--sp8); }
-    .fs > div:last-child dd { margin-bottom: 0; }
   }
 }
 </style>

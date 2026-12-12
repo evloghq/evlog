@@ -36,7 +36,9 @@ onBeforeUnmount(() => {
   <section id="pr" ref="root" class="sec wrap" data-section="landing-pr">
     <div class="g12 sh">
       <p class="lbl">
-        Pull requests
+        <NuxtLink to="/cli/ci">
+          Pull requests
+        </NuxtLink>
       </p>
       <h2>Logging gaps fail the check</h2>
       <p class="lede">
@@ -68,23 +70,29 @@ onBeforeUnmount(() => {
               </h3>
               <div class="alert">
                 <p class="at">
-                  <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h5l4 4v5l-4 4h-5l-4-4v-5z" /><path d="M8 4.5v4" /><path d="M8 10.5v1" /></svg>Caution
+                  <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h5l4 4v5l-4 4h-5l-4-4v-5z" /><path d="M8 4.5v4" /><path d="M8 10.5v1" /></svg>Below min-score 77
                 </p>
-                <strong>needs work · below min-score 77</strong>
+                <strong>Missing <code>log.audit()</code> on the new partial refund route</strong>
               </div>
               <p>23 instrumented · 2 partial · 9 dark</p>
               <details open>
                 <summary><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5l3.5 3.5 3.5-3.5" /></svg>Fix first (3)</summary>
                 <ul>
-                  <li><code>ALL /api/auth/:all*</code> <a href="#"><code>server/api/auth/[...all].ts:1</code></a>: <code>wide-event</code>, <code>context</code>, <code>audit</code></li>
+                  <li><code>ALL /api/auth/:all*</code> <code>server/api/auth/[...all].ts:1</code>: <code>wide-event</code>, <code>context</code>, <code>audit</code></li>
                   <li class="new">
-                    <code>POST /api/orders/:id/refund-partial</code> <a href="#"><code>server/api/orders/[id]/refund-partial.post.ts:1</code></a>: <code>wide-event</code>, <code>context</code>, <code>audit</code>
+                    <code>POST /api/orders/:id/refund-partial</code> <code>server/api/orders/[id]/refund-partial.post.ts:1</code>: <code>wide-event</code>, <code>context</code>, <code>audit</code>
                   </li>
-                  <li><code>GET /api/test/catalog/payment-declined</code> <a href="#"><code>server/api/test/catalog/payment-declined.get.ts:11</code></a>: <code>wide-event</code>, <code>context</code>, <code>audit</code></li>
+                  <li><code>GET /api/test/catalog/payment-declined</code> <code>server/api/test/catalog/payment-declined.get.ts:11</code>: <code>wide-event</code>, <code>context</code>, <code>audit</code></li>
                 </ul>
               </details>
               <p class="sub">
-                <a href="#">evlog map</a> v1.0.0-beta.4 · <a href="#">how the score works</a> · <a href="#">what each check expects</a>
+                <NuxtLink to="/cli/map">
+                  evlog map
+                </NuxtLink> · <NuxtLink to="/cli/scoring">
+                  how the score works
+                </NuxtLink> · <NuxtLink to="/cli/rules">
+                  what each check expects
+                </NuxtLink>
               </p>
             </div>
           </div>
@@ -183,10 +191,12 @@ onBeforeUnmount(() => {
   .md { padding: var(--sp16); font: var(--t-ui); color: var(--fg-2); }
   .md h3 { font: var(--t-head); letter-spacing: var(--tr-head); color: var(--fg); }
   .md > * + * { margin-top: var(--sp16); }
-  .alert { padding-left: var(--sp16); border-left: 1px solid var(--line); }
-  .alert .at { display: flex; align-items: center; gap: var(--sp8); font-weight: 500; color: var(--fg-2); }
+  .alert { padding-left: var(--sp16); border-left: 2px solid var(--diff-del-fg); }
+  .md h3 .n, .alert strong code { color: var(--diff-del-fg); }
+  .alert .at { display: flex; align-items: center; gap: var(--sp8); font-weight: 500; color: var(--diff-del-fg); }
   .alert strong { display: block; margin-top: var(--sp8); font-weight: 500; color: var(--fg); }
-  details summary { display: flex; align-items: center; gap: var(--sp8); list-style: none; color: var(--fg-2); cursor: default; }
+  details summary { display: flex; width: fit-content; align-items: center; gap: var(--sp8); list-style: none; color: var(--ink-blue); cursor: pointer; }
+  details:not([open]) summary svg { transform: rotate(-90deg); }
   details summary::-webkit-details-marker { display: none; }
   details ul { margin-top: var(--sp8); padding-left: var(--sp20); }
   details li { font: 400 14px/24px var(--sans); color: var(--fg-3); }
@@ -197,12 +207,13 @@ onBeforeUnmount(() => {
      The PR's own handler is one step brighter. */
   .md code { font: 400 12px/20px var(--mono); color: var(--fg-3); white-space: nowrap; }
   .md li > code:first-child { color: var(--fg-2); margin-right: var(--sp8); }
-  .md li.new > code:first-child { color: var(--fg); }
+  .md li.new > code:first-child { color: var(--ink-blue); }
   .md li.new code { color: var(--fg-2); }
   /* routes and paths may wrap on a phone; check ids never break */
-  .md li > code:first-child, .md a code { white-space: normal; overflow-wrap: anywhere; }
+  .md li > code:nth-child(-n+2) { white-space: normal; overflow-wrap: anywhere; }
   .md .sub { font: 400 12px/20px var(--sans); color: var(--fg-3); }
-  .md .sub a { color: var(--fg-2); }
+  .md .sub a { color: var(--ink-blue); }
+  .md .sub a:hover { text-decoration: underline; }
 
   /* ── the merge box ── */
   .mb .gut .st { color: var(--fg); }
@@ -212,8 +223,8 @@ onBeforeUnmount(() => {
   .checks { list-style: none; }
   .checks li { position: relative; display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); font: var(--t-ui); color: var(--fg-3); white-space: nowrap; }
   .checks li + li { border-top: 1px solid var(--rule); }
-  .checks .ok .ico { color: var(--fg-3); }
-  .checks .no .ico { color: var(--fg); }
+  .checks .ok .ico { color: var(--diff-add-fg); }
+  .checks .no .ico { color: var(--diff-del-fg); }
   .checks b { font-weight: 500; color: var(--fg); margin-right: var(--sp4); }
   .checks .focal { background: var(--lift-1); box-shadow: inset 1px 0 0 var(--accent); color: var(--fg-2); }
   /* the leader ends on the card's left border, where the dot sits; it is drawn 19 px down the 40 px row so it fills one whole pixel row.
@@ -258,7 +269,7 @@ onBeforeUnmount(() => {
     .card .shape { white-space: normal; }
     .card .shape > span { padding-left: calc(var(--ci) + var(--sp32)); text-indent: calc(-1 * var(--sp16)); white-space: pre-wrap; }
   }
-  @media (max-width: 860px) {
+  @media (max-width: 1024px) {
     .fig { container-type: normal; padding-bottom: 0; }
     .pr { grid-column: 1 / -1; padding: 0 var(--sp12) var(--sp12); --fade: 56px; }
     .pr > .before { padding: var(--sp12) 0 var(--sp16); }

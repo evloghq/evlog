@@ -59,12 +59,17 @@ useSeoMeta({
 // a visit that arrives by client-side navigation never ran the head script before its first paint
 if (import.meta.client) landingFlags(document, navigator)
 
+// Hydrate with the prerendered day before switching the examples to the visitor's UTC day.
+const now = useState('landing-now', () => Date.now())
+const today = computed(() => new Date(now.value).toISOString().slice(0, 10))
+const yesterday = computed(() => new Date(now.value - 86_400_000).toISOString().slice(0, 10))
 const root = useTemplateRef<HTMLElement>('root')
 let stop = () => {}
 // a label's width is fractional; each button is widened to the next whole pixel once the fonts are in, so its trailing
 // icon and everything after it in the row stay on the device grid
 onMounted(() => {
-  stop = afterFonts(() => wholeWidth(root.value!.querySelectorAll<HTMLElement>('.btn')))
+  now.value = Date.now()
+  stop = afterFonts(() => wholeWidth(root.value!.querySelectorAll<HTMLElement>('main .btn')))
 })
 onBeforeUnmount(() => {
   stop()
@@ -77,14 +82,14 @@ onBeforeUnmount(() => {
     <LandingHero />
     <main>
       <LandingCore />
-      <LandingSignals />
-      <LandingAgent />
-      <LandingAi />
       <LandingSampling />
-      <LandingDrains />
-      <LandingPr />
+      <LandingDrains :key="today" :date="today" />
+      <LandingAgent />
+      <LandingSignals />
+      <LandingAi />
       <LandingAudit />
-      <LandingOnboard />
+      <LandingPr />
+      <LandingOnboard :expired-on="yesterday" />
       <LandingClose />
     </main>
   </div>

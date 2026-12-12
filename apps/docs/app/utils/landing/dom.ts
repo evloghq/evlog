@@ -1,19 +1,15 @@
-// Before first paint, on <html>: `mo` lets the sections animate (not under reduced motion or automation), `still` drops
-// every transition, and --k scales the hero's model in a viewport shorter than 900 px so the poster paints where the
-// model will be. The page inlines its source as a head script, so `document` and `navigator` arrive as arguments: the
+// The page inlines this as a head script, so `document` and `navigator` arrive as arguments: the
 // server bundle replaces those globals wherever the function is compiled.
 export function landingFlags(doc: Document, nav: Navigator) {
   const html = doc.documentElement
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   html.classList.toggle('mo', !reduced && !nav.webdriver)
   html.classList.toggle('still', reduced)
-  if (innerWidth > 860) html.style.setProperty('--k', String(Math.min(1, Math.max(720, innerHeight) / 900)))
 }
 
 export function clearLandingFlags() {
   const html = document.documentElement
   html.classList.remove('mo', 'still')
-  html.style.removeProperty('--k')
 }
 
 // spaces a terminal or a code line aligns with, which the template compiler would otherwise collapse

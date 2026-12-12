@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { version } from 'evlog/package.json'
 import { startClose } from '~/utils/landing/close'
 
 const root = useTemplateRef<HTMLElement>('root')
@@ -25,7 +26,7 @@ onBeforeUnmount(() => stop())
           </NuxtLink>
         </div>
       </div>
-      <figure class="scene" aria-label="The shop from the top of the page, after npx evlog init: every part is lit, the receipts task on top of the server included. A checkout crosses the app, the task it runs lights its drawer, and the checkout's event now carries the receipt.">
+      <figure class="scene" aria-label="A successful checkout lights up the receipts task on the server. The checkout event shows that the shop sent the receipt.">
         <div class="stage" aria-hidden="true">
           <picture><source media="(max-width: 860px)" srcset="/landing/close/poster-390.webp"><img class="poster" src="/landing/close/poster-1264.webp" alt="" decoding="async"></picture>
           <canvas />
@@ -54,10 +55,10 @@ onBeforeUnmount(() => stop())
         <div class="sign">
           <a class="brand" href="#" aria-label="evlog"><svg class="sym" viewBox="0 0 16 16" aria-hidden="true"><circle class="ring" cx="8" cy="8" r="6.5" /><circle class="dot" cx="8" cy="8" r="3" /></svg><span class="wm">evlog</span></a>
           <p class="tag">
-            Stop digging through logs
+            Observability for you and your agents
           </p>
           <p class="st">
-            <span>v2.39.0</span><span>MIT</span><span>0 dependencies</span>
+            <span>v{{ version }}</span><span>MIT</span><span>0 dependencies</span>
           </p>
         </div>
         <nav class="links" aria-label="evlog links">
@@ -81,19 +82,16 @@ onBeforeUnmount(() => stop())
 </template>
 
 <style>
-/* The hero's shop again, after `npx evlog init`. The hero leaves one part dark, the receipts task with
-   no logger; here a checkout crosses the app, the task it runs climbs into that drawer and its lamp comes on, and its
-   field lands on the checkout's event. The model is the hero's (scene, camera, materials), drawn by close.ts
-   over a poster of its lit frame, which is frame zero, the reduced-motion frame and the frame without WebGPU.
-   The accent is only on the request's path and the drawer that lit, and on the event's new field. */
+/* The lit frame doubles as the poster for reduced motion and browsers without WebGPU. */
 .lp #start {
   .bk { position: relative; height: 720px; }
   .sh { position: relative; z-index: 2; pointer-events: none; }
   .sh > * { pointer-events: auto; }
-  .sh h2 { font: var(--t-display); letter-spacing: var(--tr-display); }
+  .sh h2 { font: var(--t-display); letter-spacing: -.055em; }
   .sh .lede { grid-column: 1 / span 4; margin-top: var(--sp32); }
   /* 48: the copy button's "Copied" rises 36 px above the field */
   .do { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp12); margin-top: var(--sp48); }
+  .do .cmd { height: 46px; border-radius: 15px; padding-inline: 16px 8px; }
 
   .scene { position: absolute; inset: 0 calc(-1 * var(--pad)); }
   .stage { position: absolute; inset: 0; }
@@ -124,8 +122,8 @@ onBeforeUnmount(() => stop())
   .ev .d, .ev .k { color: var(--fg-3); }
   .ev .v { color: var(--fg); }
   .ev .m { color: var(--fg-2); }
-  .ev .a { color: var(--acc-ink); }
-  .ev [data-new] { overflow: hidden; }
+  .ev .a { color: var(--ink-blue); }
+  .ev [data-new] { overflow: hidden; background: linear-gradient(90deg, transparent, var(--wash) var(--ind) 75%, transparent); }
 
   .foot { margin-top: var(--sp96); padding-top: var(--sp48); box-shadow: inset 0 1px var(--rule); }
   .f-top { align-items: stretch; }
@@ -136,7 +134,7 @@ onBeforeUnmount(() => stop())
   .sign .tag { margin-top: var(--sp12); font: var(--t-ui); color: var(--fg-2); }
   .st { display: flex; gap: var(--sp24); margin-top: auto; padding-top: var(--sp24); font: var(--t-code); color: var(--fg-3); }
   .links { grid-column: 9 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gut); }
-  .links p { margin-bottom: var(--sp12); font: var(--t-ui); color: var(--fg-3); }
+  .links p { margin-bottom: var(--sp16); font: var(--t-ui); color: var(--ink-blue); }
   .links ul { display: grid; row-gap: var(--sp8); list-style: none; font: var(--t-ui); white-space: nowrap; }
 
   @media (max-width: 1180px) {
@@ -150,18 +148,26 @@ onBeforeUnmount(() => stop())
   @media (max-width: 860px) {
     .bk { height: auto; }
     .sh .lede { grid-column: 1 / -1; margin-top: var(--sp16); }
-    .do { margin-top: var(--sp48); }
-    .do .cmd { width: 100%; }
+    .do { margin-top: var(--sp40); }
+    .do > * { min-width: 100%; max-width: 100%; }
+    .do .btn { justify-content: center; }
+    .do .btn .ar { margin: 0; }
     .scene { position: relative; inset: auto; margin: var(--sp16) calc(-1 * var(--pad)) 0; }
     .stage { position: relative; height: 288px; }
     .poster { left: calc(var(--cx, calc(50% - 16px)) - 179px); top: 0; width: 390px; height: 288px; }
-    .ev { --mid: 10px; --ind: 20px; --tx: 6px; position: static; visibility: visible; margin: 0 var(--pad); font: var(--t-code); }
+    /* Resizing from desktop leaves the projected camera coordinates on the event. */
+    .ev { --mid: 10px; --ind: 20px; --tx: 6px; position: static; transform: none !important; visibility: visible; margin: 0 var(--pad); font: var(--t-code); }
     .ev .eh { min-height: 40px; }
     .ev .tree { margin-top: var(--sp8); }
     .foot { margin-top: var(--sp64); padding-top: var(--sp32); }
     .sign, .links { grid-column: 1 / -1; }
     .links { grid-row: 1; margin-bottom: var(--sp48); }
     .st { padding-top: var(--sp32); }
+  }
+  @media (max-width: 359px) {
+    .links { column-gap: var(--sp8); }
+    .links ul { white-space: normal; }
+    .st { gap: var(--sp12); }
   }
 }
 </style>

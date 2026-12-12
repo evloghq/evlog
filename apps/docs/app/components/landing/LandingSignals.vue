@@ -63,11 +63,13 @@ onBeforeUnmount(() => {
     <div class="wrap">
       <header class="sh g12">
         <p class="lbl">
-          Signals
+          <NuxtLink to="/use-cases/signals/overview">
+            Signals
+          </NuxtLink>
         </p>
-        <h2>Catch the 200s that failed</h2>
+        <h2>Did checkout actually create an order?</h2>
         <p class="lede">
-          The checkout said “Thanks! We will email you shortly.” and returned 200, yet the payment still needed 3-D Secure and no order exists. <code>defineSignal()</code> from <code>@evlog/signals</code> has a model judge every checkout 200, and <code>keep:&nbsp;0.8</code> keeps the ones it flags past&nbsp;sampling.
+          A signal asks a model a question about each matching event. Here, it checks for failed purchases even when the server returns <code>200 OK</code>. You can filter your logs by the answer.
         </p>
       </header>
 
@@ -106,24 +108,24 @@ onBeforeUnmount(() => {
           </div>
 
           <aside class="insp">
-            <div class="ih"><span><span class="mt">POST</span> /api/checkout</span><span class="ok">200</span><span class="ts">14:02:12.517</span>
-              <span class="x"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg></span></div>
+            <div class="ih">
+              <span><span class="mt">POST</span> /api/checkout</span><span class="ok">200</span><span class="ts">14:02:12.517</span>
+            </div>
             <p class="rd" data-focal>
-              <b>200, but no order exists.</b> The payment still needs 3-D Secure, so the customer paid nothing and only saw the fallback message.
+              <span class="result-line">Checkout said thanks. <strong>No order exists.</strong></span> The bank still needs the customer to verify the payment.
             </p>
             <div class="vd">
               <p class="vh">
                 <svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><circle class="ring" cx="7.5" cy="7.5" r="7" /><circle class="dot acc" cx="7.5" cy="7.5" r="3" /></svg><span><span class="p">signals.</span>silent-failure</span>
               </p>
               <dl class="vk" style="--w: 93%; --t: 80%">
-                <dt>value</dt><dd><span class="big">true</span></dd>
-                <dt>confidence</dt><dd class="cf">
-                  <span>0.93</span><span class="th">keep 0.8</span>
+                <dt>Confidence</dt><dd class="cf">
+                  <span class="big">0.93</span><span class="th">keep 0.8</span>
                 </dd>
                 <dd class="mtr">
                   <i /><b /></dd>
-                <dt>kept</dt><dd class="kp2">
-                  <span>true</span><span class="hint">promoted past sampling</span>
+                <dt>Kept</dt><dd class="kp2">
+                  <span class="hint">Promoted past sampling</span>
                 </dd>
               </dl>
             </div>
@@ -167,7 +169,7 @@ onBeforeUnmount(() => {
 .lp #signals {
   /* the inspector holds the last five columns of the grid, the table the first seven */
   .sg { --pi: var(--sp24); --insp: round(down, 5 * (100% - 11 * var(--gut)) / 12 + 4 * var(--gut), 1px); --hang: var(--sp48);
-    --tcols: 128px 72px 144px 104px 80px 104px minmax(0, 1fr);
+    --tcols: 19% 11% 22% 15% 10% 14% 9%;
     display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--gut); align-items: start; padding-bottom: var(--hang); }
   .ex { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr) var(--insp); overflow: hidden; font: var(--t-code); border: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-panel); }
 
@@ -181,7 +183,7 @@ onBeforeUnmount(() => {
   .tq .rng { margin-left: auto; color: var(--fg-3); white-space: nowrap; }
 
   .row { display: grid; grid-template-columns: var(--tcols); position: relative; flex: none; }
-  .row > * { padding: 0 var(--sp16); white-space: nowrap; }
+  .row > * { padding-inline: var(--sp8); white-space: nowrap; }
   .row > :first-child { padding-left: var(--pi); }
   .gh { height: 28px; align-items: end; color: var(--fg-3); }
   .gh .grp { grid-column: 5 / span 3; position: relative; padding-bottom: var(--sp4); }
@@ -200,9 +202,9 @@ onBeforeUnmount(() => {
   .rs > .row + .row { box-shadow: inset 0 1px var(--rule); }
   .rs .v { position: relative; }
   .rs .f { color: var(--fg-3); }
-  .rs .row.on { background: var(--lift-2); color: var(--fg); }
+  .rs .row.on { background: var(--wash); color: var(--ink-blue); }
   .rs .row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
-  .rs .row.on .v::before { content: ""; position: absolute; left: 4px; top: 7px; width: 6px; height: 6px; border-radius: 3px; background: var(--accent); }
+  .rs .row.on .v::before { content: ""; position: absolute; left: -4px; top: 7px; width: 6px; height: 6px; border-radius: 3px; background: var(--bar-blue); }
 
   /* ── inspector ── */
   .insp { min-width: 0; box-shadow: inset 1px 0 var(--edge); --kc: 128px; }
@@ -210,11 +212,9 @@ onBeforeUnmount(() => {
   .ih .mt { color: var(--fg-3); }
   .ih .ok { color: var(--diff-add-fg); }
   .ih .ts { margin-left: auto; color: var(--fg-3); }
-  .ih .x { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r1); flex: none; }
-  .ih .x path { fill: none; stroke: var(--fg-3); }
   /* the explorer's reading of the open row, in its own voice: sans, under its head, above anything the event carries */
   .rd { padding: var(--sp20) var(--pi); box-shadow: inset 0 -1px var(--rule); font: var(--t-ui); color: var(--fg-2); }
-  .rd b { font-weight: 500; color: var(--fg); }
+  .rd .result-line { display: block; margin-bottom: var(--sp8); }
 
   .vd { padding: var(--sp20) var(--pi); box-shadow: inset 0 -1px var(--rule); }
   .vh { display: flex; align-items: center; gap: var(--sp12); height: 24px; font: var(--t-cmd); color: var(--fg); }
@@ -223,13 +223,13 @@ onBeforeUnmount(() => {
   .vk { display: grid; grid-template-columns: var(--kc) minmax(0, 1fr); align-items: baseline; row-gap: var(--sp8); margin-top: var(--sp12); }
   .vk dt { color: var(--fg-3); }
   .vk dd { color: var(--fg); font: var(--t-cmd); display: flex; align-items: baseline; gap: var(--sp12); }
-  .vk .big { font: var(--t-head); letter-spacing: var(--tr-head); }
+  .vk .big { font: var(--t-head); letter-spacing: var(--tr-head); color: var(--ink-blue); }
   .vk .cf { position: relative; }
-  .vk .th { position: absolute; white-space: nowrap; left: calc(round(down, var(--t), 1px) + .5px); top: 0; transform: translateX(-50%); color: var(--fg-3); }
+  .vk .th { position: absolute; white-space: nowrap; left: calc(round(down, var(--t), 1px) + .5px); bottom: 0; transform: translateX(-50%); color: var(--fg-2); font: var(--t-code); }
   .vk .hint { font: var(--t-ui); color: var(--fg-3); }
   /* confidence against the keep threshold: a 4 px bar, its fill at 0.93 and one 8 px tick at 0.8 */
   .mtr { grid-column: 2; position: relative; height: 4px; margin: var(--sp4) 0 var(--sp4); background: var(--rule-2); }
-  .mtr i { position: absolute; left: 0; top: 0; bottom: 0; width: round(var(--w), 1px); background: var(--fg-3); transform-origin: left; }
+  .mtr i { position: absolute; left: 0; top: 0; bottom: 0; width: round(var(--w), 1px); background: var(--bar-blue); transform-origin: left; }
   .mtr b { position: absolute; left: round(down, var(--t), 1px); top: -2px; width: 1px; height: 8px; background: var(--fg); }
 
   .fl { padding: var(--sp20) var(--pi) var(--sp24); }
@@ -240,14 +240,14 @@ onBeforeUnmount(() => {
   .fs dd { color: var(--fg-3); }
   /* the three fields the reading points at: brighter, on one band one tone up that groups them; the band's 8 px inset
      sits in the inspector's padding, so the keys stay on the column of the keys above */
-  .fs > .e { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: var(--sp4); margin: 0 calc(-1 * var(--sp8)); padding: var(--sp4) var(--sp8); background: var(--surface-3); border-radius: var(--r-sm); }
+  .fs > .e { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: var(--sp4); margin: 0 calc(-1 * var(--sp8)); padding: var(--sp8); background: var(--wash); border-radius: var(--r-sm); overflow-wrap: anywhere; }
   .fs > .e dt { color: var(--fg-2); }
   .fs > .e dd { color: var(--fg); }
 
   /* ── the definition behind the verdict: over the table's foot, on its text edge, hanging --hang under the panel ── */
   .card { grid-column: 1 / -1; grid-row: 1; align-self: end; z-index: 1; width: calc(100% - var(--insp) - 2 * var(--pi));
     margin: 0 0 calc(-1 * var(--hang)) var(--pi); --fg-3: var(--fg-3-lift); }
-  .card pre { padding: var(--sp16); font: var(--t-code); color: var(--fg-2); white-space: pre; }
+  .card pre { padding: var(--sp16); font: var(--t-code); color: var(--fg-2); white-space: pre-wrap; }
   /* syntax: keywords and strings carry the colour; punctuation is fg-3, since --syn-punc measures under 6:1 on the card */
   .card .kw { color: var(--syn-kw); }
   .card .fn { color: var(--syn-fn); }
@@ -255,7 +255,7 @@ onBeforeUnmount(() => {
   .card .str { color: var(--syn-str); }
   .card .nm { color: var(--fg); }
   .card .pn { color: var(--fg-3); }
-  .card .cl { display: block; }
+  .card .cl { display: block; padding-left: 4ch; text-indent: -4ch; }
 
   /* ── once on enter: the verdicts land on every row, then the kept one is selected and its bar crosses the threshold ── */
   .mo & .rs .v, .mo & .rs .c, .mo & .rs .kp { transition: opacity .32s var(--ease) var(--d); }
@@ -268,39 +268,35 @@ onBeforeUnmount(() => {
   .mo &:not(.in) .rs .row.on::before, .mo &:not(.in) .rs .row.on .v::before, .mo &:not(.in) .vh svg { opacity: 0; }
   .mo &:not(.in) .mtr i { transform: scaleX(0); }
 
-  /* 861–1180: the inspector keeps 384 px, the table drops confidence, and the code wraps under a hanging indent */
+  /* The inspector keeps the verdict's confidence and sampling decision at every width. */
   @media (max-width: 1180px) {
-    .sg { --insp: 384px; --tcols: 120px 64px 144px 96px 72px minmax(0, 1fr); }
-    .row > :nth-child(6) { display: none; }
-    .gh .grp { grid-column: 5 / span 2; }
+    .sg { --insp: 360px; --pi: var(--sp16); --tcols: 112px 128px minmax(0, 1fr) 120px; }
+    .row > :nth-child(2), .row > :nth-child(6), .row > :nth-child(7) { display: none; }
+    .gh .grp { grid-column: 4; }
     .gh .grp .l { display: none; }
     .gh .grp .s { display: inline; }
-    .card pre { white-space: pre-wrap; }
-    .card .cl { padding-left: 4ch; text-indent: -4ch; }
+    .tq .rng { display: none; }
   }
-  /* phone: the table keeps timestamp, order.id and the verdict (the filter says status = 200); the inspector and the
-     card stack under it */
   @media (max-width: 860px) {
     .sg { grid-template-rows: auto auto; row-gap: var(--sp16); --pi: var(--sp16); padding-bottom: 0; }
-    .vk .kp2 { flex-wrap: wrap; row-gap: 0; }
-    .vk .kp2 .hint { flex-basis: 100%; }
     .ex { grid-template-columns: minmax(0, 1fr); --tcols: 112px minmax(0, 1fr) 120px; }
-    .row > * { padding: 0 var(--sp8); }
-    .row > :nth-child(2), .row > :nth-child(3), .row > :nth-child(6), .row > :nth-child(7) { display: none; }
+    .tv { grid-row: 2; border-top: 1px solid var(--edge); }
+    .row > :nth-child(3) { display: none; }
     .gh .grp { grid-column: 3 / span 1; }
     .gh .grp::after { left: var(--sp16); right: var(--sp8); }
     /* the verdict column keeps 16 px on its left for the kept row's dot */
     .row > :nth-child(5) { padding-left: var(--sp16); }
-    .gh .grp .l { display: none; }
-    .gh .grp .s { display: inline; }
-    .tq .rng { display: none; }
     .rs { --fade: 64px; }
-    .insp { box-shadow: inset 0 1px var(--edge); }
-    .ih { box-shadow: inset 0 1px var(--edge), inset 0 -1px var(--rule); }
+    .insp { box-shadow: none; }
     .card { grid-row: 2; align-self: start; margin: 0; width: auto; }
-    /* the code keeps its lines and runs past the narrow card under a right fade */
-    .card pre { white-space: pre; overflow: hidden; --fade: 32px; -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--fade)); mask-image: linear-gradient(to left, transparent, #000 var(--fade)); }
-    .card .cl { padding-left: 0; text-indent: 0; }
+  }
+  @media (max-width: 359px) {
+    .tv .row { grid-template-columns: 1fr 1fr; }
+    .row > :first-child, .ih .ts, .tq svg { display: none; }
+    .gh .grp { grid-column: 2; }
+    .insp { --kc: 96px; }
+    .fs { --kc: 122px; }
+    .q { gap: var(--sp8); }
   }
 }
 </style>

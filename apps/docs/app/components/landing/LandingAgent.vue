@@ -1,284 +1,147 @@
 <script setup lang="ts">
-import { afterFonts, revealInView, spaces, wholeWidth } from '~/utils/landing/dom'
+import { revealInView } from '~/utils/landing/dom'
 
+const slow = [
+  { time: '14:10:42', id: 'usr_7016', items: 5, duration: '2.14s' },
+  { time: '14:35:23', id: 'usr_58ec', items: 5, duration: '2.11s' },
+  { time: '14:27:07', id: 'usr_e30b', items: 3, duration: '2.08s' },
+  { time: '14:35:42', id: 'usr_e927', items: 2, duration: '2.04s' },
+]
 const root = useTemplateRef<HTMLElement>('root')
-const stops: (() => void)[] = []
-
+let stop = () => {}
 onMounted(() => {
-  const el = root.value!
-  // output blocks and the diff are as wide as their longest line; a whole pixel keeps their edges on the device grid
-  stops.push(afterFonts(() => wholeWidth(el.querySelectorAll<HTMLElement>('.t-prod, .t-diff'))))
-  stops.push(revealInView(el, el.querySelector('.t-prod.focal')!, 1, false))
+  stop = revealInView(root.value!, root.value!.querySelector('.timing')!, 0.5)
 })
-onBeforeUnmount(() => {
-  for (const stop of stops) stop()
-})
+onBeforeUnmount(() => stop())
 </script>
 
 <template>
-  <section id="agent" ref="root" class="sec" data-section="landing-agent">
-    <div class="wrap">
-      <div class="ag g12">
-        <header class="sh">
-          <p class="lbl">
-            Coding agents
+  <section id="agent" ref="root" class="sec wrap" data-section="landing-agent">
+    <header class="sh g12">
+      <p class="lbl">
+        <NuxtLink to="/cli/logs">
+          Coding agents
+        </NuxtLink>
+      </p>
+      <h2>Why did checkout slow down?</h2>
+      <p class="lede">
+        Your agent runs <code>evlog logs slow</code> and finds that all 2,914 slow checkouts missed the tax cache. The fix is one line in the cache key.
+      </p>
+    </header>
+
+    <div class="fig r-panel lifted">
+      <figure class="session">
+        <figcaption class="r-cardh">
+          <i aria-hidden="true" /> ~/shop <span class="m">eu-west-1 · a41f9c2</span>
+        </figcaption>
+        <div class="body">
+          <p class="prompt">
+            checkout got slow in eu-west-1 after a41f9c2, fix it
           </p>
-          <h2>Hand the fix to your coding agent</h2>
-          <p class="lede">
-            Checkout got slow in eu-west-1 after a deploy. <code>evlog logs</code> reads production as wide events, so your coding agent filters by the field that explains the slowdown before it opens a&nbsp;file.
-          </p>
-        </header>
-        <aside class="ev" aria-label="One slow checkout in eu-west-1 as a production wide event, the kind the agent reads">
-          <header class="ev-h">
-            <span>production</span><span class="sep">·</span><b>POST /api/checkout</b><span class="sep">·</span><span class="rid">d2836575</span><span class="m">200 · 1.90s</span>
-          </header>
-          <dl>
-            <div class="fd">
-              <dt>requestId</dt><dd>d2836575-3cb1-4280-9b06-758295899694</dd>
+          <code>pnpm <em>evlog logs slow</em> --path <span>/api/checkout</span> --where <span>region=eu-west-1</span> --since <span>50m</span> --limit <span>4</span></code>
+          <div class="sample">
+            <p>4 of 2,914 events · slower than 500ms</p>
+            <div v-for="event in slow" :key="event.id" class="row">
+              <span>{{ event.time }}</span><span class="ok">200</span><span class="duration">{{ event.duration }}</span><span class="user">{{ event.id }} · {{ event.items }} items</span><span>tax.cache=<b>miss</b></span>
             </div>
-            <div class="fd">
-              <dt>user.id</dt><dd>usr_c7ee</dd>
-            </div>
-            <div class="fd">
-              <dt>user.plan</dt><dd>free</dd>
-            </div>
-            <div class="fd">
-              <dt>cart.items</dt><dd>3</dd>
-            </div>
-            <div class="fd">
-              <dt>cart.total</dt><dd>95</dd>
-            </div>
-            <div class="fd">
-              <dt>cart.currency</dt><dd>EUR</dd>
-            </div>
-            <div class="fd hit">
-              <dt>tax.cache</dt><dd>miss</dd>
-            </div>
-            <div class="fd">
-              <dt>tax.country</dt><dd>DE</dd>
-            </div>
-            <div class="fd">
-              <dt>tax.lookupMs</dt><dd>1525</dd>
-            </div>
-            <div class="fd">
-              <dt>commitHash</dt><dd>a41f9c2e7d0b5c93f1a6e8b24d07c5a9e3f1b6d2</dd>
-            </div>
-            <div class="fd">
-              <dt>region</dt><dd>eu-west-1</dd>
-            </div>
-          </dl>
-        </aside>
-        <div class="ag-win">
-          <div class="term" role="figure" aria-label="A coding agent session in a terminal: the developer asks for a fix, the agent reads the slow checkouts in eu-west-1 with evlog logs, counts them again with tax.cache=miss and gets the same number, then changes the cache key in server/utils/tax.ts">
-            <div class="term-bar" aria-hidden="true">
-              <i /><i /><i /><p>~/shop</p>
-            </div>
-            <div class="term-body">
-              <div class="t-u">
-                <span class="pr">&gt;</span><p>checkout got slow in eu-west-1 after a41f9c2, fix it</p>
-              </div>
-              <div class="t-s">
-                <p>Reading the slow checkouts in eu-west-1 since the deploy.</p>
-              </div>
-              <div class="t-k">
-                <p class="kh">
-                  <b>Bash</b><span class="pa">(</span><code><span class="x-bin">pnpm</span> <span class="x-bin">evlog</span> <span class="x-bin">logs</span> <span class="x-bin">slow</span> <span class="x-fl">--path</span> /api/checkout <span class="x-fl">--where</span> region=eu-west-1 <span class="x-fl">--since</span> 50m <span class="x-fl">--limit</span> 4</code><span class="pa">)</span>
-                </p><div class="t-r">
-                  <p class="t-prod">
-                    <span class="o o-cy">Vercel prj_shop (production) · 2026-12-08 13:58 → 2026-12-08 14:48 UTC</span><span class="o o-dim">4 of 2914 events · vercel prj_shop (production) · slower than 500ms · region=eu-west-1 · since 2026-12-08T13:58:00.000Z</span><span class="o o-row"><span class="o-t">14:10:42</span><span class="o-sp">{{ spaces(2) }}</span><span>POST</span><span class="o-sp">{{ spaces(3) }}</span><span>/api/checkout</span><span class="o-sp">{{ spaces(26) }}</span><span class="o-ok">200</span><span class="o-sp">{{ spaces(4) }}</span><span class="o-d">2.14s</span><span class="o-sp">{{ spaces(2) }}</span><span class="o-f">user.id=usr_7016 cart.items=5 <span class="o-hi">tax.cache=miss</span></span></span><span class="o o-row"><span class="o-t">14:35:23</span><span class="o-sp">{{ spaces(2) }}</span><span>POST</span><span class="o-sp">{{ spaces(3) }}</span><span>/api/checkout</span><span class="o-sp">{{ spaces(26) }}</span><span class="o-ok">200</span><span class="o-sp">{{ spaces(4) }}</span><span class="o-d">2.11s</span><span class="o-sp">{{ spaces(2) }}</span><span class="o-f">user.id=usr_58ec cart.items=5 <span class="o-hi">tax.cache=miss</span></span></span><span class="o o-row"><span class="o-t">14:27:07</span><span class="o-sp">{{ spaces(2) }}</span><span>POST</span><span class="o-sp">{{ spaces(3) }}</span><span>/api/checkout</span><span class="o-sp">{{ spaces(26) }}</span><span class="o-ok">200</span><span class="o-sp">{{ spaces(4) }}</span><span class="o-d">2.08s</span><span class="o-sp">{{ spaces(2) }}</span><span class="o-f">user.id=usr_e30b cart.items=3 <span class="o-hi">tax.cache=miss</span></span></span><span class="o o-row"><span class="o-t">14:35:42</span><span class="o-sp">{{ spaces(2) }}</span><span>POST</span><span class="o-sp">{{ spaces(3) }}</span><span>/api/checkout</span><span class="o-sp">{{ spaces(26) }}</span><span class="o-ok">200</span><span class="o-sp">{{ spaces(4) }}</span><span class="o-d">2.04s</span><span class="o-sp">{{ spaces(2) }}</span><span class="o-f">user.id=usr_e927 cart.items=2 <span class="o-hi">tax.cache=miss</span></span></span><span class="o o-fold">… +2 lines</span>
-                  </p>
-                </div>
-              </div>
-              <div class="t-s">
-                <p>All four missed the tax cache. Counting the slow ones that did:</p>
-              </div>
-              <div class="t-k">
-                <p class="kh">
-                  <b>Bash</b><span class="pa">(</span><code><span class="x-bin">pnpm</span> <span class="x-bin">evlog</span> <span class="x-bin">logs</span> <span class="x-bin">slow</span> <span class="x-fl">--path</span> /api/checkout <span class="x-fl">--where</span> region=eu-west-1 <span class="x-fl">--where</span> <span class="x-new">tax.cache=miss</span> <span class="x-fl">--since</span> 50m <span class="x-fl">--json</span> <span class="x-fl">|</span> <span class="x-bin">jq</span> .matched</code><span class="pa">)</span>
-                </p><div class="t-r">
-                  <div class="t-prod focal">
-                    <p>2914</p>
-                  </div>
-                </div>
-              </div>
-              <div class="t-s c">
-                <p>Same count: all 2,914 slow checkouts in eu-west-1 missed the tax cache.</p>
-              </div>
-              <div class="t-k">
-                <p class="kh">
-                  <b>Read</b><span class="pa">(</span>server/utils/tax.ts<span class="pa">)</span>
-                </p><div class="t-r">
-                  <p class="dim">
-                    <span>17 lines</span>
-                  </p>
-                </div>
-              </div>
-              <div class="t-s">
-                <p>The cache key holds the cart id, so no two checkouts share an entry. Keying it by country.</p>
-              </div>
-              <div class="t-k"><p class="kh">
-                <b>Update</b><span class="pa">(</span>server/utils/tax.ts<span class="pa">)</span>
-              </p><div class="t-r"><p><span class="n-add">+1</span> <span class="n-del">-1</span></p>
-                <div class="t-diff">
-                  <div class="dl ctx">
-                    <span class="dn">6</span><span class="ds">{{ spaces(1) }}</span><code><span class="y-kw">export</span> <span class="y-kw">async</span> <span class="y-kw">function</span> <span class="y-fn">vatRate</span>(log: RequestLogger, cart: Cart): Promise&lt;number&gt; {</code>
-                  </div>
-                  <div class="dl del">
-                    <span class="dn">7</span><span class="ds">-</span><code>{{ spaces(2) }}<span class="y-kw">const</span> key = <span class="y-str">`${cart.country}:${cart.id}`</span></code>
-                  </div>
-                  <div class="dl add">
-                    <span class="dn">7</span><span class="ds">+</span><code>{{ spaces(2) }}<span class="y-kw">const</span> key = cart.country</code>
-                  </div>
-                  <div class="dl ctx">
-                    <span class="dn">8</span><span class="ds">{{ spaces(1) }}</span><code>{{ spaces(2) }}<span class="y-kw">const</span> cached = rates.<span class="y-fn">get</span>(key)</code>
-                  </div>
-                </div>
-              </div></div>
-              <div class="t-s c">
-                <p>Done. The VAT rate is now cached per country, so checkouts share one lookup per country.</p>
-              </div>
-            </div>
-            <div class="t-in" aria-hidden="true">
-              <span class="pr">&gt;</span><i /></div>
-            <p class="t-st">
-              <span>1 file changed</span><span class="n-add">+1</span> <span class="n-del">-1</span>
-            </p>
           </div>
+          <code>pnpm <em>evlog logs slow</em> --path <span>/api/checkout</span> --where <span>region=eu-west-1</span> --where <b>tax.cache=miss</b> --since <span>50m</span> --json | jq .matched</code>
         </div>
-      </div>
+        <p class="result-line" data-focal>
+          <strong>2,914 of 2,914</strong> missed the tax cache
+        </p>
+      </figure>
+
+      <aside class="ev" aria-label="One slow checkout in eu-west-1 as a production wide event, the kind the agent reads">
+        <header class="r-cardh">
+          POST /api/checkout <span class="m"><span class="ok">200</span> · 1.90s</span>
+        </header>
+        <div class="body">
+          <div class="timing">
+            <p class="result-line">
+              Tax lookup <strong>1,525 ms</strong>
+            </p>
+            <div class="track" aria-hidden="true">
+              <i />
+            </div>
+            <p>0 ms <span>1,900 ms</span></p>
+          </div>
+          <dl>
+            <dt>tax.cache</dt><dd>miss</dd>
+            <dt>tax.country</dt><dd>DE</dd>
+            <dt>user</dt><dd>usr_c7ee · free</dd>
+            <dt>cart</dt><dd>3 items · 95 EUR</dd>
+            <dt>region</dt><dd>eu-west-1</dd>
+            <dt>requestId</dt><dd>d2836575-3cb1-4280-9b06-758295899694</dd>
+            <dt>commitHash</dt><dd>a41f9c2e7d0b5c93f1a6e8b24d07c5a9e3f1b6d2</dd>
+          </dl>
+        </div>
+      </aside>
+
+      <figure class="fix">
+        <figcaption>
+          <code>server/utils/tax.ts</code>
+          <p>The cache key holds the cart id, so no two checkouts share an entry. Keying it by country.</p>
+        </figcaption>
+        <div class="diff">
+          <code>- const key = `${cart.country}:${cart.id}`</code>
+          <code>+ const key = cart.country</code>
+        </div>
+      </figure>
     </div>
   </section>
 </template>
 
 <style>
-/* One coding-agent session in a terminal window, and over its title bar one of the slow eu-west-1 checkouts it reads.
-   Grammar, one treatment per role: the developer's turn sits on a band; the agent's words hang off a dot; a tool call
-   is a name and its arguments; what a tool returned hangs off a corner gutter, and what evlog returned is set on its
-   own inset surface in the CLI's own colours; the diff is tinted. The accent marks the one count that answers.
-   From 1264 the window runs past the viewport's right edge and fades there; no line of the session reaches the fade. */
 .lp #agent {
-  overflow-x: clip;
-  .ag { align-items: start; }
-  .ag > .sh { grid-column: 1 / span 7; grid-row: 1; display: block; }
-  .ag > .sh h2 { padding-right: 0; }
-  .ag > .sh .lede { margin-top: var(--sp24); }
-
-  /* the production event: the hero's slow checkout, field for field */
-  .ev { grid-column: 8 / -1; grid-row: 1 / span 2; z-index: 2; position: relative; background: var(--surface-2); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); font: var(--t-code); --fg-3: var(--fg-3-lift); }
-  .ev-h { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); box-shadow: inset 0 -1px var(--rule-2); color: var(--fg-2); white-space: nowrap; }
-  .ev-h b { font-weight: 400; color: var(--fg); }
-  .ev-h .sep { color: var(--fg-3); }
-  .ev-h .m { margin-left: auto; color: var(--fg-3); }
-  .ev dl { padding: var(--sp8) 0 var(--sp12); }
-  .fd { display: grid; grid-template-columns: 13ch minmax(0, 1fr); column-gap: var(--sp16); padding: 0 var(--sp16); }
-  .fd dt { color: var(--fg-3); }
-  .fd dd { color: var(--fg); word-break: break-all; }
-  .fd.hit { background: var(--band); }
-
-  /* the window; a wrapper carries the edge fade, with room for the window's shadow inside its own box */
-  .ag-win { grid-column: 1 / -1; grid-row: 2; margin: calc(var(--fig) - var(--sp48)) 0 calc(-1 * var(--sp48)) calc(-1 * var(--sp48)); padding: var(--sp48) 0 var(--sp48) var(--sp48); --fade: 160px;
-    margin-right: calc(-1 * ((100vw - min(100vw, var(--wrap) + 2 * var(--pad))) / 2 + var(--pad)) - 1px); }
-  .term { background: var(--ground); border-radius: var(--r-lg) 0 0 var(--r-lg); box-shadow: var(--shadow-panel); font: var(--t-code); color: var(--fg-2); font-variant-ligatures: none; }
-  .term-bar { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); border-radius: var(--r-lg) 0 0 0; background: var(--surface); box-shadow: inset 0 -1px var(--rule-2); }
-  .term-bar i { width: 12px; height: 12px; border-radius: 50%; background: var(--rule-2); }
-  .term-bar p { margin-left: var(--sp8); color: var(--fg-3-lift); }
-  .term-body { display: flex; flex-direction: column; gap: var(--sp16); padding: var(--sp24) var(--sp24) var(--sp20); }
-  .term p, .term code { font: inherit; color: inherit; white-space: pre; }
-
-  /* the developer's turn */
-  .t-u { display: grid; grid-template-columns: 24px minmax(0, 1fr); padding: var(--sp8) var(--sp12) var(--sp8) 0; border-radius: var(--r-sm); background: var(--surface-2); color: var(--fg); }
-  .t-u .pr, .t-in .pr { text-align: center; color: var(--fg-3-lift); }
-  /* the agent's words and its tool calls share one marker column */
-  .t-s, .t-k { display: grid; grid-template-columns: 24px minmax(0, 1fr); }
-  .t-s::before, .t-k::before { content: ""; width: 6px; height: 6px; margin: 7px 0 0 9px; border-radius: 50%; background: var(--fg-3); }
-  .t-k::before { background: var(--diff-add-mark); }
-  .t-s.c p { color: var(--fg); }
-  .t-k > * { grid-column: 2; }
-  .kh b { font-weight: 400; color: var(--fg); }
-  .kh .pa, .kh .x-fl { color: var(--fg-3); }
-  .kh .x-bin, .kh .x-new { color: var(--fg); }
-  /* what a tool returned hangs off a corner gutter under the call */
-  .t-r { position: relative; margin-top: var(--sp4); padding-left: var(--sp24); --corner: 10px; }
-  .t-r::before { content: ""; position: absolute; left: var(--sp8); top: 0; width: 8px; height: var(--corner); border: solid var(--line); border-width: 0 0 1px 1px; }
-  .t-r:has(> .t-prod:first-child) { --corner: 18px; }
-  .t-r .dim { color: var(--fg-3); }
-  .n-add { color: var(--diff-add-fg); }
-  .n-del { color: var(--diff-del-fg); }
-
-  /* what evlog printed: its own inset surface, in the colours the CLI paints (cyan banner, dim meta, green 2xx) */
-  .t-prod { width: max-content; max-width: 100%; padding: var(--sp8) var(--sp12); border-radius: var(--r-sm); background: var(--surface); --fg-3: var(--fg-3-lift); }
-  .t-prod .o { display: block; min-height: 20px; }
-  .o-cy { color: var(--syn-str); }
-  .o-dim, .o-row .o-t, .o-row .o-d { color: var(--fg-3); }
-  .o-row .o-ok { color: var(--diff-add-fg); }
-  .o-row .o-hi { color: var(--fg); }
-  .o-fold { color: var(--fg-3); }
-  /* the count that answers: the system's focus mark, a dot in a ring */
-  .t-prod.focal p { position: relative; padding-left: 24px; color: var(--fg); }
-  .t-prod.focal p::before, .t-prod.focal p::after { content: ""; position: absolute; border-radius: 50%; }
-  .t-prod.focal p::before { left: 4.5px; top: 7px; width: 6px; height: 6px; background: var(--accent); }
-  .t-prod.focal p::after { left: 0; top: 2.5px; width: 15px; height: 15px; box-shadow: inset 0 0 0 1px var(--accent-ring); }
-
-  /* the diff: line numbers, signs, tinted rows; syntax colour only for keywords and strings */
-  /* a row's tint paints over the box's inset ring, so each row draws the ring's two sides again over its own tint */
-  .t-diff { width: max-content; max-width: 100%; margin-top: var(--sp8); padding: var(--sp4) 0; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--edge); }
-  .dl { display: grid; grid-template-columns: 4ch 3ch minmax(0, 1fr); padding-right: var(--sp16); box-shadow: inset 1px 0 var(--edge), inset -1px 0 var(--edge); }
-  .dl .dn { text-align: right; color: var(--fg-3); }
-  .dl .ds { text-align: center; }
-  .dl code { color: var(--fg-2); }
-  .dl.add { background: var(--diff-add-bg); }
-  .dl.add .dn { color: var(--diff-add-fg); }
-  .dl.add .ds { color: var(--diff-add-mark); }
-  .dl.add code { color: var(--fg); }
-  .dl.del { background: var(--diff-del-bg); }
-  .dl.del .dn { color: var(--diff-del-fg); }
-  .dl.del .ds { color: var(--diff-del-mark); }
-  .y-kw { color: var(--syn-kw); }
-  .y-str { color: var(--syn-str); }
-  .y-fn { color: var(--syn-fn); }
-
-  /* the idle input and the status line under it */
-  .t-in { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; height: 40px; margin: 0 var(--sp24); border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--edge); }
-  .t-in i { width: 7px; height: 16px; background: var(--fg-3); }
-  .t-st { display: flex; gap: var(--sp8); padding: var(--sp8) var(--sp24) var(--sp16); color: var(--fg-3); }
-
-  /* once on enter: the focus mark lands on the count */
-  .mo &:not(.in) .t-prod.focal p::before, .mo &:not(.in) .t-prod.focal p::after { opacity: 0; transform: scale(.4); }
-  .mo &.in .t-prod.focal p::before { transition: opacity .4s var(--ease) .3s, transform .4s var(--ease) .3s; }
-  .mo &.in .t-prod.focal p::after { transition: opacity .5s var(--ease) .5s, transform .5s var(--ease) .5s; }
-
-  @media (min-width: 1264px) {
-    .ag-win { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); }
-  }
-  /* under 1264 the window fits the grid, its lines wrap at the column, and the event hangs off its bottom-right corner */
-  @media (max-width: 1263px) {
-    .ag > .sh { grid-column: 1 / -1; }
-    .ag-win { margin: var(--fig) 0 0; padding: 0; }
-    .term, .term-bar { border-radius: var(--r-lg) var(--r-lg) 0 0; }
-    .term { border-radius: var(--r-lg); }
-    .term p, .term code { white-space: pre-wrap; }
-    .kh code, .o-cy, .o-dim { overflow-wrap: anywhere; }
-    .ev { grid-column: 6 / -1; grid-row: 3; margin-top: calc(-1 * var(--sp8)); }
+  .fig { --pi: var(--sp24); --miss: #ffbf79; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); font: var(--t-code); color: var(--fg-2); overflow: hidden; }
+  .fig code { display: block; font: var(--t-code); overflow-wrap: anywhere; }
+  .session { display: flex; flex-direction: column; background: var(--ground); }
+  .r-cardh { height: 44px; padding: 0 var(--pi); background: var(--surface); }
+  .r-cardh i { width: 9px; height: 9px; margin-right: 36px; border-radius: 50%; background: #f87b74; box-shadow: 15px 0 #f4c065, 30px 0 #72ca8e; }
+  .ev { border-left: 1px solid var(--edge); background: var(--surface-2); }
+  .body { display: grid; gap: var(--sp20); padding: var(--pi); }
+  .prompt { display: flex; gap: var(--sp12); background: var(--wash); border-left: 2px solid var(--bar-blue); padding: var(--sp12); font: var(--t-cmd); color: var(--fg); }
+  .prompt::before { content: '❯'; color: var(--ink-blue); }
+  .session code { position: relative; padding-left: var(--sp20); }
+  .session code::before { content: '$'; position: absolute; left: 0; color: var(--syn-kw); user-select: none; }
+  .session em { color: var(--syn-str); font-style: normal; }
+  .session code span { color: var(--fg); }
+  .sample { border-left: 1px solid var(--lead); margin-left: 3px; padding-left: var(--sp16); }
+  .sample p, .row span:first-child, .timing p:last-child, dt { color: var(--fg-3-lift); }
+  .sample p { margin-bottom: var(--sp8); }
+  .row { display: flex; justify-content: space-between; line-height: 24px; }
+  .ok { color: var(--diff-add-fg); }
+  .duration { color: var(--fg); }
+  .session b, dd:first-of-type { color: var(--miss); font-weight: 400; }
+  .session .result-line { margin-top: auto; padding: var(--sp20) var(--pi); border-top: 1px solid var(--edge); background: linear-gradient(105deg, var(--wash), var(--surface)); }
+  .session strong { margin-right: var(--sp4); }
+  .timing p { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--sp4); }
+  .track { height: 16px; margin: var(--sp16) 0 var(--sp8); background: var(--lead); border-radius: 2px; }
+  .track i { display: block; width: calc(1525 / 1900 * 100%); height: 100%; background: repeating-linear-gradient(-55deg, transparent 0 4px, #fff3 4px 6px), var(--bar-blue); border-radius: inherit; transform-origin: left; }
+  .mo &:not(.in) .track i { transform: scaleX(0); }
+  .mo &.in .track i { transition: transform .8s var(--ease); }
+  dl { display: grid; grid-template-columns: 12ch minmax(0, 1fr); gap: var(--sp16); border-top: 1px solid var(--edge); padding-top: var(--sp20); }
+  dd { color: var(--fg); overflow-wrap: anywhere; }
+  .fix { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--pi); align-items: center; padding: var(--pi); border-top: 1px solid var(--edge); }
+  .fix figcaption code { color: var(--fg-3); margin-bottom: var(--sp8); }
+  .fix p { font: var(--t-body); color: var(--fg); text-wrap: pretty; }
+  .diff { border-radius: var(--r-sm); overflow: hidden; }
+  .diff code { padding: var(--sp8) var(--sp12); }
+  .diff code:first-child { background: var(--diff-del-bg); color: var(--diff-del-fg); }
+  .diff code:last-child { background: var(--diff-add-bg); color: var(--diff-add-fg); }
+  @media (max-width: 1000px) {
+    .fig { --pi: var(--sp16); }
+    .row .user { display: none; }
   }
   @media (max-width: 860px) {
-    .ag > .sh .lede { margin-top: var(--sp16); }
-    .term-body { padding: var(--sp20) var(--sp12) var(--sp20); }
-    .t-u, .t-s, .t-k, .t-in { grid-template-columns: 20px minmax(0, 1fr); }
-    .t-s::before, .t-k::before { margin-left: 7px; }
-    .t-r { padding-left: var(--sp16); }
-    .t-r::before { left: var(--sp4); width: 6px; }
-    .kh code { word-break: break-all; }
-    .t-prod { padding: var(--sp8); }
-    .t-prod .o-row { display: flex; flex-wrap: wrap; column-gap: var(--sp8); }
-    .o-row .o-sp { display: none; }
-    .o-row .o-f { flex-basis: 100%; }
-    .dl { grid-template-columns: 3ch 2ch minmax(0, 1fr); padding-right: var(--sp8); }
-    .t-in { margin: 0 var(--sp12); }
-    .t-st { padding: var(--sp8) var(--sp12) var(--sp16); }
-    .ev { grid-column: 1 / -1; margin: calc(-1 * var(--sp8)) 0 0 var(--sp16); }
-    .fd { column-gap: var(--sp8); padding: 0 var(--sp12); }
-    .ev-h { padding: 0 var(--sp12); }
-    .ev-h .m { display: none; }
+    .fig { grid-template-columns: minmax(0, 1fr); }
+    .ev { border-left: none; border-top: 1px solid var(--edge); }
+    .session strong { display: block; }
+    .fix { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 340px) {
+    .sample { padding-left: 0; margin-left: 0; border: none; }
   }
 }
 </style>
