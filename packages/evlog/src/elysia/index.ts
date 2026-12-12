@@ -53,6 +53,18 @@ export function useLogger(): AuditableLogger {
   return logger
 }
 
+/**
+ * Non-throwing twin of {@link useLogger}. Returns the active request logger
+ * or `undefined` when called outside an active `evlog()` plugin context.
+ */
+export function getLogger<T extends object = Record<string, unknown>>(): AuditableLogger<T> | undefined
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation.
+export function getLogger(): AuditableLogger | undefined {
+  const logger = storage.getStore()
+  if (!logger || !activeLoggers.has(logger)) return undefined
+  return logger
+}
+
 interface ElysiaContext {
   request: Request
   path: string

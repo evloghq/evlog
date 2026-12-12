@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Elysia } from 'elysia'
 import { createError } from '../../src/error'
 import { initLogger } from '../../src/logger'
-import { evlog, useLogger } from '../../src/elysia/index'
+import { evlog, getLogger, useLogger } from '../../src/elysia/index'
 import {
   assertDrainCalledWith,
   assertEnrichBeforeDrain,
@@ -487,6 +487,21 @@ describe('evlog/elysia', () => {
   describe('useLogger()', () => {
     it('throws outside middleware context', () => {
       expect(() => useLogger()).toThrow('[evlog] useLogger()')
+    })
+
+    it('getLogger() returns undefined outside context and the active logger inside', async () => {
+      expect(getLogger()).toBeUndefined()
+      let inside: unknown
+      const app = new Elysia()
+        .use(evlog())
+        .get('/api/get-logger', ({ log }) => {
+          inside = getLogger() === log
+          return { ok: true }
+        })
+
+      await request(app, '/api/get-logger')
+      expect(inside).toBe(true)
+      expect(getLogger()).toBeUndefined()
     })
 
     it('keeps working with logging disabled while a concurrent request ends', async () => {

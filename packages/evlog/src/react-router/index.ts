@@ -4,7 +4,7 @@ import { defineFrameworkIntegration } from '../shared/integration'
 import type { BaseEvlogOptions } from '../shared/middleware'
 import { createLoggerStorage } from '../shared/storage'
 
-const { storage, useLogger } = createLoggerStorage(
+const { storage, useLogger, getLogger } = createLoggerStorage(
   'middleware context. Make sure the evlog middleware is added to your route.',
   'evlog:react-router',
 )
@@ -27,7 +27,7 @@ export const loggerContext = createContext<ForkableLogger>()
 
 export type EvlogReactRouterOptions = BaseEvlogOptions
 
-export { useLogger }
+export { getLogger, useLogger }
 
 interface ReactRouterContext {
   request: Request
