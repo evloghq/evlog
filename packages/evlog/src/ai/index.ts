@@ -498,7 +498,6 @@ function createContextResolver(
       let state = perRequest.get(log)
       if (!state) {
         state = createAccumulatorState(options)
-        if (subscribers) state.subscribers = subscribers
         state._log = log
         perRequest.set(log, state)
       }
@@ -621,9 +620,11 @@ export function createAILogger(log: AILoggerSource, options?: AILoggerOptions): 
     },
 
     onUpdate: (callback: AIMetadataListener) => {
-      subscribers.add(callback)
+      const targetSubscribers = staticState ? subscribers : resolve()?.state.subscribers
+      if (!targetSubscribers) return () => {}
+      targetSubscribers.add(callback)
       return () => {
-        subscribers.delete(callback)
+        targetSubscribers.delete(callback)
       }
     },
 

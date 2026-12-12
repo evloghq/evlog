@@ -388,7 +388,8 @@ describe('withEvlog', () => {
   })
 
   it('works with non-Request first argument (server actions) without phantom HTTP fields', async () => {
-    const withEvlog = createWithEvlog({ pretty: false })
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
 
     const handler = withEvlog((formData: FormData) => {
       const logger = evlogStorage.getStore()!
@@ -401,14 +402,13 @@ describe('withEvlog', () => {
     const result = await handler(formData)
 
     expect(result).toEqual({ success: true })
-    expect(consoleSpy).toHaveBeenCalled()
-    const [[output]] = consoleSpy.mock.calls
-    const parsed = JSON.parse(output)
-    expect(parsed.source).toBe('server-action')
-    expect(parsed.action).toBe('checkout')
-    expect(parsed.method).toBeUndefined()
-    expect(parsed.path).toBeUndefined()
-    expect(parsed.status).toBeUndefined()
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.source).toBe('server-action')
+    expect(event.action).toBe('checkout')
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
+    expect(event.status).toBeUndefined()
   })
 
   it('sets operation and source on server actions via withEvlog(handler, { operation })', async () => {
@@ -494,6 +494,33 @@ describe('withEvlog', () => {
     expect(event.source).toBe('server-action')
     expect(event.method).toBeUndefined()
     expect(event.path).toBeUndefined()
+  })
+
+  it('retains a throwing server action when sampling keeps status 500 without adding status to the event', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({
+      pretty: false,
+      drain: drainMock,
+      sampling: {
+        rates: { error: 0 },
+        keep: [{ status: 500 }],
+      },
+    })
+
+    const failingAction = withEvlog(
+      () => {
+        throw new Error('database unavailable')
+      },
+      { operation: 'order.save' },
+    )
+
+    await expect(failingAction()).rejects.toThrow('database unavailable')
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.level).toBe('error')
+    expect(event.operation).toBe('order.save')
+    expect(event.source).toBe('server-action')
+    expect(event.status).toBeUndefined()
   })
 
   it('passes through when logging is disabled and keeps useLogger() working', async () => {

@@ -1,5 +1,6 @@
 import { createLogger, getGlobalDrain, initLogger, isEnabled, isLoggerLocked, noopLogger, outputWideEvent, shouldKeep } from '../logger'
 import type { DrainWindow } from '../logger'
+import { extractErrorStatus } from '../shared/errors'
 import { defineFrameworkIntegration } from '../shared/integration'
 import { pickBaseEvlogOptions, resolveMiddlewarePluginRunner, runEnrichAndDrain } from '../shared/middleware'
 import type { MiddlewareLoggerOptions } from '../shared/middleware'
@@ -160,11 +161,12 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
       forkable.set({ status })
     }
 
+    const retentionStatus = status ?? (error ? extractErrorStatus(error) : undefined)
     const durationMs = elapsedMs(startTime)
     let forceKeep: boolean
     if (baseOptions.keep || pluginRunner.hasKeep) {
       const tailCtx = {
-        status,
+        status: retentionStatus,
         duration: durationMs,
         path: middlewareOptions.path,
         method: middlewareOptions.method,
@@ -175,7 +177,7 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
       if (pluginRunner.hasKeep) await pluginRunner.runKeep(tailCtx)
       forceKeep = tailCtx.shouldKeep || shouldKeep(tailCtx)
     } else {
-      forceKeep = shouldKeep({ status, duration: durationMs, path: middlewareOptions.path })
+      forceKeep = shouldKeep({ status: retentionStatus, duration: durationMs, path: middlewareOptions.path })
     }
 
     const emittedEvent = forkable.emit({ _forceKeep: forceKeep, _durationMs: durationMs })

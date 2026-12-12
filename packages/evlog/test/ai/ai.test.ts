@@ -2207,8 +2207,53 @@ describe('createAILogger', () => {
           usage: createMockUsage(),
         }))
 
-        await expect(wrapMock(aiUndefined, model).doGenerate(createMockCallOptions())).resolves.toBeDefined()
-        await expect(wrapMock(aiThrowing, model).doGenerate(createMockCallOptions())).resolves.toBeDefined()
+        const resultUndefined = await wrapMock(aiUndefined, model).doGenerate(createMockCallOptions())
+        expect(resultUndefined.content).toEqual([{ type: 'text', text: 'ok' }])
+        expect(model.doGenerate).toHaveBeenCalledTimes(1)
+
+        const resultThrowing = await wrapMock(aiThrowing, model).doGenerate(createMockCallOptions())
+        expect(resultThrowing.content).toEqual([{ type: 'text', text: 'ok' }])
+        expect(model.doGenerate).toHaveBeenCalledTimes(2)
+      })
+
+      it('isolates onUpdate subscriptions per concurrent request on a resolver-backed singleton', async () => {
+        const als = new AsyncLocalStorage<RequestLogger>()
+        const ai = createAILogger(() => als.getStore(), { output: true })
+        const modelA = createMockModel()
+        const modelB = createMockModel()
+        vi.mocked(modelA.doGenerate).mockResolvedValue(asGenerateResult({
+          content: [{ type: 'text', text: 'secret-for-A' }],
+          finishReason: createFinishReason(),
+          usage: createMockUsage({ inputTotal: 10, outputTotal: 5 }),
+        }))
+        vi.mocked(modelB.doGenerate).mockResolvedValue(asGenerateResult({
+          content: [{ type: 'text', text: 'secret-for-B' }],
+          finishReason: createFinishReason(),
+          usage: createMockUsage({ inputTotal: 20, outputTotal: 8 }),
+        }))
+
+        const updatesA: Array<string | undefined> = []
+        const updatesB: Array<string | undefined> = []
+
+        const logA = createMockLogger()
+        const logB = createMockLogger()
+
+        await Promise.all([
+          als.run(logA, async () => {
+            const unsub = ai.onUpdate(meta => updatesA.push(meta.output))
+            await Promise.resolve()
+            await wrapMock(ai, modelA).doGenerate(createMockCallOptions())
+            unsub()
+          }),
+          als.run(logB, async () => {
+            const unsub = ai.onUpdate(meta => updatesB.push(meta.output))
+            await wrapMock(ai, modelB).doGenerate(createMockCallOptions())
+            unsub()
+          }),
+        ])
+
+        expect(updatesA).toEqual(['secret-for-A'])
+        expect(updatesB).toEqual(['secret-for-B'])
       })
 
       it('shares per-request state between singleton createAILogger and createEvlogIntegration', async () => {
