@@ -919,6 +919,32 @@ describe('createMiddlewareLogger', () => {
       expect((event.error as Record<string, unknown>).stack).toBeUndefined()
     })
 
+    it('preserves diagnostics for thrown arrays and non-error objects without error fields', async () => {
+      const { drain } = createPipelineSpies()
+      const arrayFinish = createMiddlewareLogger({ method: 'POST', path: '/api/array', drain }).finish
+      const arrayEvent = defined(await arrayFinish({ error: ['database offline'] }), 'array event')
+      expect(arrayEvent).toMatchObject({ level: 'error', status: 500, error: { message: 'database offline' } })
+
+      const plainFinish = createMiddlewareLogger({ method: 'POST', path: '/api/plain-obj', drain }).finish
+      const plainEvent = defined(await plainFinish({ error: { reason: 'upstream timeout' } }), 'plain event')
+      expect(plainEvent).toMatchObject({ level: 'error', status: 500, error: { message: '{"reason":"upstream timeout"}' } })
+
+      const circular: Record<string, unknown> = Object.create(null)
+      circular.self = circular
+      const circularFinish = createMiddlewareLogger({ method: 'POST', path: '/api/circular', drain }).finish
+      const circularEvent = defined(await circularFinish({ error: circular }), 'circular event')
+      expect(circularEvent).toMatchObject({ level: 'error', status: 500, error: { message: '[Unserializable error]' } })
+    })
+
+    it('tolerate a thrown error-like object with a Symbol status without throwing', async () => {
+      const { drain } = createPipelineSpies()
+      const { finish } = createMiddlewareLogger({ method: 'POST', path: '/api/symbol-status', drain })
+
+      const event = defined(await finish({ error: { message: 'bad', status: Symbol('bad') } }), 'symbol event')
+
+      expect(event).toMatchObject({ level: 'error', status: 500, error: { message: 'bad' } })
+    })
+
     it('does not record an error when finish() is called without an error key', async () => {
       const { finish } = createMiddlewareLogger({ method: 'GET', path: '/api/ok' })
 

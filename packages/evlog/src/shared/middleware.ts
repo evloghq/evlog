@@ -90,18 +90,51 @@ export interface MiddlewareLoggerResult {
   skipped: boolean
 }
 
+const ERROR_LIKE_KEYS = ['name', 'message', 'stack', 'cause', 'code', 'status', 'statusText', 'statusCode', 'statusMessage', 'data', 'internal', 'why', 'fix', 'link'] as const
+
+function hasErrorLikeField(value: object): boolean {
+  const record = value as Record<string, unknown>
+  return ERROR_LIKE_KEYS.some(key => record[key] !== undefined)
+}
+
+function formatThrownValue(thrown: unknown): string {
+  if (Array.isArray(thrown)) {
+    try {
+      return String(thrown)
+    } catch {
+      // Fall through to JSON serialization.
+    }
+  }
+  if (typeof thrown === 'object' && thrown !== null) {
+    try {
+      const json = JSON.stringify(thrown)
+      if (json !== undefined) return json
+    } catch {
+      // Fall through to String() / fixed fallback.
+    }
+  }
+  try {
+    return String(thrown)
+  } catch {
+    return '[Unserializable error]'
+  }
+}
+
 /**
- * Normalize a caught value for `logger.error()`. Objects and functions pass
- * through untouched so structured fields (`status`, `why`, `code`, ...) stay
- * intact and `String()` never runs on values with a throwing `toPrimitive`;
- * primitives (including falsy ones like `0`, `''`, `null`, `false`, `undefined`)
- * are wrapped in an `Error`.
+ * Normalize a caught value for `logger.error()`. `Error` instances, functions,
+ * and non-array objects carrying structured error fields (`message`, `status`,
+ * `why`, `code`, ...) pass through untouched so their fields stay intact;
+ * primitives (including falsy ones like `0`, `''`, `null`, `false`, `undefined`),
+ * arrays, and plain objects with no error fields are safely wrapped in an `Error`.
  */
 function toRecordedError(thrown: unknown): Error {
-  if (typeof thrown === 'function' || (typeof thrown === 'object' && thrown !== null)) {
+  if (thrown instanceof Error || typeof thrown === 'function') {
     return thrown as Error
   }
-  return new Error(String(thrown))
+  if (typeof thrown === 'object' && thrown !== null && !Array.isArray(thrown) && hasErrorLikeField(thrown)) {
+    return thrown as Error
+  }
+  return new Error(formatThrownValue(thrown))
 }
 
 const noopResult: MiddlewareLoggerResult = {

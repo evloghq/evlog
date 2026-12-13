@@ -196,6 +196,13 @@ at Object.handler (file:///Users/dev/project/server/api/test.get.ts:100:0)`)
   })
 })
 
+describe('parseStackFrames', () => {
+  it('returns an empty array when stack is a truthy non-string', () => {
+    expect(parseStackFrames([] as unknown as string)).toEqual([])
+    expect(parseStackFrames(42 as unknown as string)).toEqual([])
+  })
+})
+
 describe('readCodeSnippet', () => {
   beforeEach(() => {
     registerPrettyErrorSnippetReader(readCodeSnippetFromDisk)

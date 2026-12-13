@@ -104,6 +104,8 @@ describe('extractErrorStatus', () => {
     expect(toolkit.extractErrorStatus({ status: 'bad' })).toBe(500)
     expect(toolkit.extractErrorStatus({ status: NaN })).toBe(500)
     expect(toolkit.extractErrorStatus({ statusCode: Infinity })).toBe(500)
+    expect(toolkit.extractErrorStatus({ status: Symbol('bad') })).toBe(500)
+    expect(toolkit.extractErrorStatus({ status: Object.create(null) })).toBe(500)
   })
 
   it('coerces string numbers', () => {
