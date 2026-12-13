@@ -108,4 +108,12 @@ describe('unmarkedRows', () => {
     expect(unmarkedRows(rows, [marker], [`${dir}sentry.ts`])).toEqual([])
     expect(unmarkedRows(rows, [], ['packages/evlog/src/shared/sentry.ts'])).toEqual([])
   })
+
+  it('lists an adapter without a client package until any marker sits in its files', () => {
+    const dir = 'packages/evlog/src/adapters/'
+    const docOnly = [{ files: ['polylane.ts'], package: null, pin: null }]
+    const docMarker = { ...marker, kind: 'doc', package: undefined, file: `${dir}polylane.ts` }
+    expect(unmarkedRows(docOnly, [marker], [`${dir}polylane.ts`]).map(r => r.files[0])).toEqual(['polylane.ts'])
+    expect(unmarkedRows(docOnly, [docMarker], [`${dir}polylane.ts`])).toEqual([])
+  })
 })

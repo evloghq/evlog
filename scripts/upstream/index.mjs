@@ -53,7 +53,7 @@ if (values.json) {
     console.log(`  ${r.file}:${r.line}  ${r.status}${range}${extra ? ` (${extra})` : ''}\n    ${markerTarget(r)}`)
   }
   if (unmarked.length > 0) {
-    console.log(`\nunmarked (${unmarked.length}): pinned adapters with no @upstream marker`)
-    for (const row of unmarked) console.log(`  ${row.files.join(', ')}  ${row.package}`)
+    console.log(`\nunmarked (${unmarked.length}): adapters with no @upstream marker following their client or docs`)
+    for (const row of unmarked) console.log(`  ${row.files.join(', ')}  ${row.package ?? 'docs only'}`)
   }
 }

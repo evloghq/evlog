@@ -43,4 +43,4 @@ The marker holds no version. In a drain adapter, the pin is the adapter's `Align
 | `pin-unset` | The adapter has no pin yet; the target exists in the latest release, and nothing is compared |
 | `unpinned` | No adapter row names the package and the lockfile does not install it; the target exists in the latest release, and nothing is compared |
 
-`unmarked` lists adapters with a pinned client and no marker following it.
+`unmarked` lists adapters in the alignment table with no marker following their client, or with no marker at all when the row names no client and only the provider's docs apply.

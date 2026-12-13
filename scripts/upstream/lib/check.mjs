@@ -64,11 +64,13 @@ export async function checkMarker(marker, rows, io, { head = false } = {}) {
 
 const isAdapterFile = (file, row) => file.includes('/adapters/') && row.files.includes(basename(file))
 
-/** Adapter rows with a client package and no marker for it in any of their files. */
+/**
+ * Adapter rows whose files hold no marker following them: none for the row's client
+ * package, or none at all when the row names no client and only its docs apply.
+ */
 export function unmarkedRows(rows, markers, scannedFiles) {
-  return rows.filter(row => row.package
-    && scannedFiles.some(file => isAdapterFile(file, row))
-    && !markers.some(m => m.package === row.package && isAdapterFile(m.file, row)))
+  return rows.filter(row => scannedFiles.some(file => isAdapterFile(file, row))
+    && !markers.some(m => isAdapterFile(m.file, row) && (!row.package || m.package === row.package)))
 }
 
 // The markup and typography entities doc sites emit; a complete decoder would need a dependency.

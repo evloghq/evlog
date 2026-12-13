@@ -65,7 +65,10 @@ const LOKI_FIELDS: ConfigField<LokiConfig>[] = [
   { key: 'retries' },
 ]
 
-/** Resolve the push URL, tolerating an endpoint that already carries the path. */
+/**
+ * Resolve the push URL, tolerating an endpoint that already carries the path.
+ * @upstream https://grafana.com/docs/loki/latest/reference/loki-http-api/ "POST /loki/api/v1/push"
+ */
 export function resolveLokiPushUrl(endpoint: string): string {
   const trimmed = trimTrailingSlashes(endpoint)
   return trimmed.endsWith(LOKI_PUSH_PATH) ? trimmed : `${trimmed}${LOKI_PUSH_PATH}`
