@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { NavigationItem } from 'comark-content'
 import { en } from '@nuxt/ui/locale'
+import { useEventListener, useNetwork } from '@vueuse/core'
 
 const content = useDocsContent()
 const route = useRoute()
@@ -9,17 +10,49 @@ const { data: navigation } = await useAsyncData('navigation', () => content.valu
   watch: [() => content.value.routeBase],
 })
 
-// Client-only: an SSR value gets baked into the page's ISR entry and would pin search to a stale commit.
-const { data: sha } = useAsyncData(
-  () => `content-head:${content.value.apiBase}`,
-  () => $fetch<{ sha: string | null }>(`${content.value.apiBase}/head`).then(({ sha }) => sha),
-  { server: false, watch: [() => content.value.apiBase] }
-)
-
 const navTree = computed<NavigationItem[]>(() => prefixNavigation(navigation.value ?? [], content.value.routeBase))
+const pages = computed(() => pageIndex(navTree.value))
 
 provide('navigation', navTree)
-provide('sha', sha)
+provide('docs-pages', pages)
+
+if (import.meta.client && !import.meta.dev) {
+  const { vueApp } = useNuxtApp()
+  const { saveData, effectiveType, isOnline } = useNetwork()
+  const canPrefetch = () => isOnline.value && !document.hidden && !saveData.value && !effectiveType.value?.includes('2g')
+  const load = (names: string[]) => prefetchComponents(names.filter(name => vueApp.component(name)))
+
+  async function prefetch(href: string) {
+    const path = localPagePath(href, content.value.routeBase)
+    if (!path || path === content.value.path) return
+    const item = pages.value.get(prefixLink(path, content.value.routeBase))
+    if (!item) return
+    const body = readDocsPage(content.value, path)
+    if (Array.isArray(item.components)) {
+      const [page] = await Promise.all([body, load(item.components)])
+      return page
+    }
+    // A guide updated since the build may have only frontmatter in the index.
+    const page = await body
+    if (page) await load(pageComponents(page.nodes))
+    return page
+  }
+  const warm = (href: string) => prefetch(href).catch(error => console.warn('Could not prefetch', href, error))
+  const speculate = (href: string) => canPrefetch() ? warm(href) : undefined
+  provide(DOCS_PREFETCH, speculate)
+  const intent = createPageIntent(speculate)
+  useRuntimeHook('link:prefetch', intent.hover)
+  useRouter().beforeEach((to) => {
+    intent.cancel()
+    void warm(to.path)
+  })
+  // Taps have no hover interval. Start the request before the pointer comes up.
+  useEventListener('pointerdown', (event) => {
+    const href = (event.target as Element).closest('a')?.getAttribute('href')
+    if (!href || event.button !== 0 || !canPrefetch()) return
+    void warm(href)
+  })
+}
 
 const locale = extendLocale(en, { messages: { commandPalette: { placeholder: 'Search the docs' } } })
 
@@ -43,11 +76,11 @@ useSeoMeta({
 </script>
 
 <template>
-  <UApp :locale :scroll-body="false">
+  <UApp :locale :scroll-body="false" :toaster="null">
     <NuxtLoadingIndicator :height="1" color="var(--ui-text-highlighted)" />
 
     <template v-if="isLanding">
-      <LandingHeader />
+      <LazyLandingHeader />
       <NuxtPage />
     </template>
 
@@ -56,7 +89,7 @@ useSeoMeta({
     </DocsShell>
 
     <ClientOnly>
-      <AppSearch :navigation="navTree" />
+      <LazyAppSearch :navigation="navTree" />
     </ClientOnly>
   </UApp>
 </template>

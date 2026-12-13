@@ -42,16 +42,14 @@ function measure() {
 }
 
 watch(active, () => nextTick(measure))
-useResizeObserver(list, measure)
-useResizeObserver(panel, ([entry]) => {
-  height.value = entry?.target.getBoundingClientRect().height
-})
-
-onMounted(() => {
+useResizeObserver(list, () => {
   measure()
-  requestAnimationFrame(() => {
+  if (!indicator.travels) requestAnimationFrame(() => {
     indicator.travels = true
   })
+})
+useResizeObserver(panel, ([entry]) => {
+  height.value = entry?.borderBoxSize[0]?.blockSize
 })
 
 function select(index: number) {
@@ -101,13 +99,10 @@ const source = () => {
           <DocsFilename :name="tab.label" />
         </button>
       </div>
-      <DocsCopyButton :source />
+      <DocsCodeActions :key="active" :target="panel" :source />
     </div>
 
-    <div
-      class="overflow-hidden transition-[height] duration-[280ms] ease-(--d-ease)"
-      :style="{ height: height ? `${height}px` : undefined }"
-    >
+    <div class="d-resize" :style="{ height: height ? `${height}px` : undefined }">
       <div ref="panel" role="tabpanel">
         <div :key="active" :class="switched ? 'd-tab-in' : ''">
           <component :is="tabs[active]?.node" />
