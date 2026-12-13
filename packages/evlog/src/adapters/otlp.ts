@@ -8,6 +8,7 @@ import type { OtlpAttributeValue } from '../shared/event'
 import { formatEventSummary, isPlainObject, toOtlpAttributeValue } from '../shared/event'
 import { DrainDeliveryError, EVLOG_VERSION } from '../shared/http'
 import { OTEL_SEVERITY_NUMBER, OTEL_SEVERITY_TEXT } from '../shared/severity'
+import { SPAN_ID_PATTERN, TRACE_ID_PATTERN, toTraceContextId } from '../shared/trace-context'
 import type { OTLPPartialSuccess } from './otlp-response'
 
 /**
@@ -126,15 +127,6 @@ async function withProtobufEncoder(config: ResolvedOTLPConfig): Promise<Resolved
   if (config.protocol !== 'http/protobuf') return config
   const { encodeOTLPLogsRequest } = await import('./otlp-protobuf')
   return { ...config, encodeProtobuf: encodeOTLPLogsRequest }
-}
-
-const TRACE_ID_PATTERN = /^[\da-f]{32}$/i
-const SPAN_ID_PATTERN = /^[\da-f]{16}$/i
-
-/** A W3C trace context id in OTLP's lowercase hex form, or `undefined` when malformed or all zeros. */
-function toTraceContextId(value: unknown, pattern: RegExp): string | undefined {
-  if (typeof value !== 'string' || !pattern.test(value) || /^0+$/.test(value)) return undefined
-  return value.toLowerCase()
 }
 
 const toAttributeValue = toOtlpAttributeValue

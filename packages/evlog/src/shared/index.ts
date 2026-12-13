@@ -15,6 +15,7 @@ export {
   bindStreamingResponseLifecycle,
   type StreamCompleteMeta,
 } from './streamResponse'
+export * from './chunk'
 export * from './compose'
 export { formatPublicEnvKeys, getRuntimeConfig, resolveAdapterConfig } from './config'
 export type { ConfigField } from './config'
@@ -30,9 +31,12 @@ export * from './headers'
 export * from './http'
 export * from './integration'
 export * from './middleware'
+export { bindNodeResponseLifecycle } from './nodeResponse'
 export * from './plugin'
 export * from './routes'
 export * from './severity'
+export { flushPendingDrains } from './shutdown'
+export * from './trace-context'
 
 /**
  * Copy a deprecated config field onto its replacement when the replacement is

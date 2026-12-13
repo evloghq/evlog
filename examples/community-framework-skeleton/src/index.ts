@@ -13,11 +13,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { RequestLogger } from 'evlog'
 import {
-  createLoggerStorage,
   defineFrameworkIntegration,
   type BaseEvlogOptions,
 } from 'evlog/toolkit'
-// On Workers / edge, prefer: import { createLoggerStorage } from 'evlog/toolkit/storage'
+import { createLoggerStorage } from 'evlog/toolkit/storage'
 
 /** The framework's per-request context shape. */
 export interface MyFrameworkContext {
@@ -86,7 +85,7 @@ export function evlog(options: EvlogMyFrameworkOptions = {}): MyFrameworkMiddlew
       await runWith(() => next())
       await finish({ status: ctx.res.statusCode })
     } catch (error) {
-      await finish({ error: error instanceof Error ? error : new Error(String(error)) })
+      await finish({ error })
       throw error
     }
   }
