@@ -147,7 +147,6 @@ const { open: searchOpen } = useContentSearch()
 const history = useReadingHistory()
 const router = useRouter()
 const pageMap = inject<ComputedRef<Map<string, NavigationItem>>>('docs-pages')!
-const navigated = useDocsNavigated()
 
 const surroundMeta = computed(() => {
   const [prev, next] = surround.value
@@ -306,10 +305,7 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
       class="mx-auto flex w-full max-w-[74rem] justify-center gap-14 px-5 sm:px-8"
       :class="focus ? 'xl:justify-center' : 'xl:justify-between'"
     >
-      <article
-        class="w-full max-w-[44rem] min-w-0 pt-10 pb-32 text-[15px]/[1.72] text-muted lg:pt-14"
-        :class="{ 'docs-article-arrive': navigated }"
-      >
+      <article class="w-full max-w-[44rem] min-w-0 pt-10 pb-32 text-[15px]/[1.72] text-muted lg:pt-14">
         <!-- Below lg the top bar is gone, so the page says where it sits itself. -->
         <p v-if="place" class="mb-3 text-[13px] text-dimmed lg:hidden">
           <NuxtLink v-if="place.to" :to="place.to">
@@ -420,19 +416,3 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
     </div>
   </div>
 </template>
-
-<style scoped>
-/* Subtle non-hiding page arrival on client navigations: text is immediately visible (0.86 opacity, zero layout shift). */
-@media (prefers-reduced-motion: no-preference) {
-  .docs-article-arrive {
-    animation: docs-article-arrive 170ms var(--d-ease);
-  }
-}
-
-@keyframes docs-article-arrive {
-  from {
-    opacity: 0.86;
-    transform: translateY(3px);
-  }
-}
-</style>
