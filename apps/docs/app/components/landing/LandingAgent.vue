@@ -66,7 +66,7 @@ onBeforeUnmount(() => stop())
             <dt>tax.cache</dt><dd>miss</dd>
             <dt>tax.country</dt><dd>DE</dd>
             <dt>user</dt><dd>usr_c7ee · free</dd>
-            <dt>cart</dt><dd>3 items · 95 EUR</dd>
+            <dt>cart</dt><dd>3 items · €95.00</dd>
             <dt>region</dt><dd>eu-west-1</dd>
             <dt>requestId</dt><dd>d2836575-3cb1-4280-9b06-758295899694</dd>
             <dt>commitHash</dt><dd>a41f9c2e7d0b5c93f1a6e8b24d07c5a9e3f1b6d2</dd>

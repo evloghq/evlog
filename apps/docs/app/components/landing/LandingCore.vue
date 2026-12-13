@@ -3,7 +3,7 @@ import { afterFonts, spaces, wholeWidth } from '~/utils/landing/dom'
 
 const fields = [
   { key: 'user', value: 'usr_c7ee', detail: 'Free plan', line: 6 },
-  { key: 'cart', value: '3 items', detail: '95.00 total', line: 9 },
+  { key: 'cart', value: '3 items', detail: '€95.00 total', line: 9 },
   { key: 'tax', value: 'DE', detail: '19% VAT', line: 12 },
 ]
 const pinned = ref('')

@@ -74,7 +74,7 @@ const number = new Intl.NumberFormat('en-US')
         <LandingTopic topic="sampling" />
         <h2>Send less, keep the request you&nbsp;needed</h2>
         <p class="lede">
-          <code>info: 10</code> sends about one healthy request in ten. <code>keep</code> sees the outcome first, so a request that failed or took 1&nbsp;s or more is always sent, and a signal’s <code>keep</code> adds the 200 that only looked&nbsp;fine.
+          With <code>info: 10</code>, evlog sends about one healthy request in ten. The <code>keep</code> rules see how each request ended, so one that failed or took 1&nbsp;s or more is always sent, and a <a href="#signals">signal</a> can keep a 200 that only looked&nbsp;fine.
         </p>
       </div>
 
@@ -137,9 +137,9 @@ const number = new Intl.NumberFormat('en-US')
                   </li>
                 </ul>
                 <p class="cap">
-                  {{ lineBytes }} B for four lines, {{ eventBytes }} B for one event: the checkout measured on the <NuxtLink to="/reference/cost">
+                  {{ lineBytes }} B for four lines, {{ eventBytes }} B for one event. The <NuxtLink to="/reference/cost">
                     cost&nbsp;page
-                  </NuxtLink>.
+                  </NuxtLink> measures the same checkout.
                 </p>
               </div>
             </aside>

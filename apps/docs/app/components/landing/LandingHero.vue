@@ -111,7 +111,7 @@ function reflect(event: PointerEvent) {
         <span><span>Observability</span><br>for you<br class="wide"> and <br class="narrow">your agents</span>
       </h1>
       <p class="sub">
-        Debug production without piecing together scattered logs. evlog captures the user, timing, and errors in <a href="#core">one wide event per request</a>.
+        Every request in your TypeScript app leaves <a href="#core">one event</a>: what happened, why, and how to fix it. evlog keeps it that way <a href="#pr">on every pull request</a>.
       </p>
       <LandingActions agent>
         Fix your logs
