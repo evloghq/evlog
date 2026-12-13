@@ -7,7 +7,8 @@ import { sendBatchToOTLP } from './otlp'
 
 /**
  * HyperDX cloud OTLP HTTP base URL.
- * @see https://hyperdx.io/docs/install/opentelemetry — “Our OpenTelemetry HTTP endpoint is hosted at `https://in-otel.hyperdx.io` …”
+ * @see https://hyperdx.io/docs/install/opentelemetry
+ * @upstream https://hyperdx.io/docs/install/opentelemetry "Our OpenTelemetry HTTP endpoint is hosted at https://in-otel.hyperdx.io"
  */
 export const HYPERDX_DEFAULT_OTLP_HTTP_ENDPOINT = 'https://in-otel.hyperdx.io'
 
@@ -44,6 +45,7 @@ const HYPERDX_FIELDS: ConfigField<HyperDXConfig>[] = [
 /**
  * Map HyperDX config to {@link OTLPConfig}: same wire format as HyperDX’s documented `otlphttp` exporter
  * (`endpoint` + `authorization` header).
+ * @upstream npm:@hyperdx/node-logger packages/node-logger/src/logger.ts#DEFAULT_OTEL_LOGS_EXPORTER_URL
  */
 export function toHyperDXOTLPConfig(config: HyperDXConfig): OTLPConfig {
   return {

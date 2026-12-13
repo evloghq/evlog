@@ -81,6 +81,7 @@ function formatPolylaneMessage(event: WideEvent, durationMs?: number): string {
 
 /**
  * Resolve the Polylane JSON events ingest URL (`<endpoint>/v1/<dataset>`).
+ * @upstream https://docs.polylane.com/connect/telemetry "Send a POST request to https://events.polylane.com/v1/<dataset>"
  */
 export function resolvePolylaneUrl(config: Pick<PolylaneConfig, 'endpoint' | 'dataset'>): string {
   const base = trimTrailingSlashes((config.endpoint ?? '').trim()) || DEFAULT_POLYLANE_ENDPOINT
@@ -93,6 +94,7 @@ export function resolvePolylaneUrl(config: Pick<PolylaneConfig, 'endpoint' | 'da
  * numeric `duration` in milliseconds, `statusCode` mirrored from `status`, and a
  * headline `message` when none was set. Every other wide-event field is preserved
  * as a queryable attribute.
+ * @upstream https://docs.polylane.com/connect/telemetry "duration The duration in milliseconds."
  */
 export function toPolylaneEvent(event: WideEvent, serviceName?: string): Record<string, unknown> {
   const out: Record<string, unknown> = { ...event }
@@ -115,6 +117,7 @@ export function toPolylaneEvent(event: WideEvent, serviceName?: string): Record<
   return out
 }
 
+// @upstream https://docs.polylane.com/connect/telemetry "Set the service name in the x-polylane-service header"
 function encodePolylaneRequest(events: WideEvent[], config: PolylaneConfig): HttpDrainRequest {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',

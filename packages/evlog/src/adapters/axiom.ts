@@ -115,6 +115,7 @@ export function createAxiomDrain(overrides?: Partial<AxiomConfig>) {
 /** Axiom ingests at most 10,000 events per batch: larger batches are split. */
 const AXIOM_MAX_EVENTS_PER_REQUEST = 10_000
 
+// @upstream npm:@axiomhq/js packages/js/src/client.ts#BaseClient.ingestRaw
 function encodeAxiomRequest(events: WideEvent[], config: AxiomConfig): HttpDrainRequest {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -171,6 +172,7 @@ async function logIngestWarnings(response: Response): Promise<void> {
   }
 }
 
+// @upstream npm:@axiomhq/js packages/js/src/httpClient.ts#resolveIngestUrl
 function resolveIngestUrl(config: AxiomConfig): string {
   const encodedDataset = encodeURIComponent(config.dataset)
 

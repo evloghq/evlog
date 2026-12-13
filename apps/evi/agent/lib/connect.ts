@@ -6,6 +6,7 @@ import { canAccessAdminTools } from './trust'
  * Admin gate for a connection's auth: maintainer and schedule sessions get
  * the granted credential; anyone else gets a terminal error instead of a
  * silent authorization challenge.
+ * @upstream npm:@vercel/connect package/dist/eve/connection-authorization.d.ts#EveConnectAuthorizationDefinition
  */
 export function adminGatedAuth<T>(grant: (ctx: SessionContext) => T) {
   return (ctx: SessionContext) => {
