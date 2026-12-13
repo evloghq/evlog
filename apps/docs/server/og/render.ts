@@ -34,6 +34,7 @@ function text(font: Font, value: string, [x, y]: [number, number], style: { size
 
 const titleTracking = -0.04
 const bodyTracking = -0.02
+const bodyWidth = 704
 
 function fitText(font: Font, value: string, style: { tracking: number, maxSize: number, maxHeight: number, column: number }) {
   const { tracking, maxSize, maxHeight, column } = style
@@ -66,8 +67,8 @@ function fitText(font: Font, value: string, style: { tracking: number, maxSize: 
   throw new Error('Text does not fit the social image')
 }
 
-export function fitTitle(font: Font, title: string) {
-  return fitText(font, title, { tracking: titleTracking, maxSize: 76, maxHeight: 186, column: 756 })
+export function fitTitle(font: Font, title: string, hasPanel = false) {
+  return fitText(font, title, { tracking: titleTracking, maxSize: 76, maxHeight: 186, column: hasPanel ? bodyWidth : 756 })
 }
 
 export function rackDisplay(fonts: { mono: Uint8Array, medium: Uint8Array }) {
@@ -100,11 +101,11 @@ export function createOgRenderer(assets: { light: Uint8Array, regular: Uint8Arra
   const wordmark = text(medium, 'evlog', [56, 76], { size: 38, tracking: -0.06 })
 
   return (card: Card) => {
-    const title = fitTitle(light, card.title)
+    const title = fitTitle(light, card.title, !!card.display)
     const description = card.description.replaceAll('`', '')
     const intro = description.split(/(?<=[.!?])\s+/)[0]!
     const summary = card.kind === 'docs' && intro.length >= 50 ? intro : description
-    const body = fitText(regular, summary, { tracking: bodyTracking, maxSize: 32, maxHeight: 128, column: 704 })
+    const body = fitText(regular, summary, { tracking: bodyTracking, maxSize: 32, maxHeight: 128, column: bodyWidth })
     const titleHeight = title.lines.length * title.size * 1.06
     const bodyHeight = summary ? body.lines.length * body.size * 1.36 + 14 : 0
     const top = 336 - (titleHeight + bodyHeight) / 2

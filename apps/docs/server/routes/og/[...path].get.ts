@@ -1,10 +1,12 @@
 import adapter from 'bytes:../../og/adapter.webp'
 import terminal from 'bytes:../../og/console.webp'
+import cyan from 'bytes:../../og/panel-cyan.webp'
+import violet from 'bytes:../../og/panel-violet.webp'
 import panel from 'bytes:../../og/panel.webp'
 import record from 'bytes:../../og/record.webp'
 import traces from 'bytes:../../og/traces.webp'
 import { splitVersionPath, type DocsVersion } from '../../../utils/docs-version'
-import { panelDisplay } from '../../og/panel'
+import { panelDisplay, panelView } from '../../og/panel'
 import { createOgRenderer } from '../../og/render'
 import { collections } from '#nuxt-icon-server-bundle'
 import light from 'bytes:../../../public/landing/fonts/geist-300.woff'
@@ -12,6 +14,8 @@ import regular from 'bytes:../../../public/landing/fonts/geist-400.woff'
 import medium from 'bytes:../../../public/landing/fonts/geist-500.woff'
 
 const render = createOgRenderer({ light, regular, medium })
+
+const panels = { panel, 'panel-cyan': cyan, 'panel-violet': violet }
 
 const featured = new Map([
   ['/learn/wide-events', record],
@@ -34,12 +38,13 @@ export default defineEventHandler(async (event) => {
   if (typeof title !== 'string') throw createError({ statusCode: 404 })
 
   const artwork = featured.get(contentPath)
+  const view = panelView(contentPath)
   const image = await render({
     kind: 'docs',
     title,
     description: seo?.description || description || '',
-    artwork: artwork ?? panel,
-    display: artwork ? undefined : await panelDisplay(navigation?.icon ?? icon, collections),
+    artwork: artwork ?? panels[view.scene],
+    display: artwork ? undefined : await panelDisplay(view, navigation?.icon ?? icon, collections),
   })
   setResponseHeader(event, 'content-type', 'image/png')
   setResponseHeader(event, 'cache-control', 'public, max-age=300, s-maxage=300')

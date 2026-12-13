@@ -7,7 +7,7 @@ import { icons as brands } from '@iconify-json/simple-icons'
 import { describe, expect, it } from 'vitest'
 import { create } from 'fontkitten'
 import sharp from 'sharp'
-import { panelDisplay } from '../server/og/panel'
+import { panelDisplay, panelView } from '../server/og/panel'
 import { createOgRenderer, fitTitle } from '../server/og/render'
 
 const asset = (file: string) => readFileSync(resolve(import.meta.dirname, '../public/landing', file))
@@ -33,30 +33,48 @@ describe('social images', () => {
 
   it('changes only the screen when the navigation icon changes', async () => {
     const collections = { 'lucide': () => lucide, 'simple-icons': () => brands }
-    const page = { kind: 'docs' as const, artwork: art('panel.webp'), title: 'evlog map', description: '' }
-    const display = await panelDisplay('i-lucide-radar', collections)
-    const logo = await panelDisplay('i-simple-icons-nuxtdotjs', collections)
-    expect(logo).toBe(await panelDisplay('i-simple-icons-nuxt', collections))
+    const view = panelView('/cli/rules')
+    const page = { kind: 'docs' as const, artwork: art(`${view.scene}.webp`), title: 'Rules', description: '' }
+    const display = await panelDisplay(view, 'i-lucide-radar', collections)
+    const logo = await panelDisplay(view, 'i-simple-icons-nuxtdotjs', collections)
+    expect(logo).toBe(await panelDisplay(view, 'i-simple-icons-nuxt', collections))
     const radar = await render({ ...page, display })
     const nuxt = await render({ ...page, display: logo })
     const pixels = (image: Buffer, left: number, width: number) => sharp(image).extract({ left, top: 0, width, height: 630 }).raw().toBuffer()
     expect((await pixels(radar, 0, 890)).equals(await pixels(nuxt, 0, 890))).toBe(true)
     expect((await pixels(radar, 890, 220)).equals(await pixels(nuxt, 890, 220))).toBe(false)
-    const book = await panelDisplay('i-lucide-book-open', collections)
-    expect(await panelDisplay(undefined, collections)).toBe(book)
-    expect(await panelDisplay('i-lucide-missing-icon', collections)).toBe(book)
+    const book = await panelDisplay(view, 'i-lucide-book-open', collections)
+    expect(await panelDisplay(view, undefined, collections)).toBe(book)
+    expect(await panelDisplay(view, 'i-lucide-missing-icon', collections)).toBe(book)
   })
 
-  it('keeps the icon centered when its SVG viewBox has a nonzero origin', async () => {
+  it.each([
+    ['/cli/rules', 'panel', 1054, 318],
+    ['/cli/map', 'panel-cyan', 1001, 347],
+    ['/integrate/frameworks/nuxt', 'panel-violet', 1054, 338],
+  ] as const)('projects an off-center mark onto the right of the screen for %s regardless of viewBox origin', async (path, scene, left, top) => {
+    const view = panelView(path)
+    expect(view.scene).toBe(scene)
     const icons = {
-      origin: { body: '<circle cx="12" cy="8" r="6" fill="currentColor"/>' },
-      offset: { left: 5, top: -3, body: '<circle cx="17" cy="5" r="6" fill="currentColor"/>' },
+      origin: { body: '<circle cx="21" cy="8" r="1" fill="currentColor"/>' },
+      offset: { left: 5, top: -3, body: '<circle cx="26" cy="5" r="1" fill="currentColor"/>' },
     }
     const custom = () => ({ prefix: 'custom', width: 24, height: 16, icons })
-    const page = { kind: 'docs' as const, artwork: art('panel.webp'), title: 'Adapter', description: '' }
-    const origin = await render({ ...page, display: await panelDisplay('i-custom-origin', { custom }) })
-    const offset = await render({ ...page, display: await panelDisplay('i-custom-offset', { custom }) })
+    const page = { kind: 'docs' as const, artwork: art(`${scene}.webp`), title: 'Adapter', description: '' }
+    const origin = await render({ ...page, display: await panelDisplay(view, 'i-custom-origin', { custom }) })
+    const offset = await render({ ...page, display: await panelDisplay(view, 'i-custom-offset', { custom }) })
     expect(offset.equals(origin)).toBe(true)
+    const mark = await sharp(origin).extract({ left, top, width: 1, height: 1 }).greyscale().raw().toBuffer()
+    expect(mark[0]).toBeGreaterThan(220)
+  })
+
+  it('keeps a long API name clear of the angled panel', async () => {
+    const view = panelView('/use-cases/better-auth/middleware')
+    const display = await panelDisplay(view, 'i-lucide-key', { lucide: () => lucide })
+    const page = { kind: 'docs' as const, artwork: art(`${view.scene}.webp`), display, description: '' }
+    const panel = async (title: string) => sharp(await render({ ...page, title }))
+      .extract({ left: 760, top: 0, width: 440, height: 630 }).raw().toBuffer()
+    expect((await panel('createAuthMiddleware')).equals(await panel('Auth'))).toBe(true)
   })
 
   it('keeps a long heading complete to the left of the illustration', () => {

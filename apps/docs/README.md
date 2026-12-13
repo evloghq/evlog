@@ -38,7 +38,9 @@ pnpm --filter evlog-docs dev
 
 For a new docs page, set `title`, `description` and `navigation.icon` in frontmatter. The [image route](./server/routes/og/[...path].get.ts) prefers `seo.description` over `description` and draws the navigation icon on a shared 3D panel. It uses the top-level `icon` if you omit `navigation.icon`. Nuxt bundles Lucide, Simple Icons and the site's custom icons locally. A missing or unknown icon gets an open book.
 
-Open `/og/cli/map.png` for an example: `i-lucide-radar` comes from the page itself. The [share metadata](./app/composables/useShareImage.ts) points Open Graph and Twitter at the same 1200 × 630 PNG. Keep the plain `evlog` wordmark, Geist type and line fitting in the [renderer](./server/og/render.ts). Keep page titles out of the artwork.
+Compare `/og/cli/map.png`, `/og/cli/rules.png` and `/og/integrate/frameworks/nuxt.png`. The [panel renderer](./server/og/panel.ts) hashes the unversioned page path to pick a camera angle and lighting. Editing the title, changing the icon or adding another page leaves that choice alone.
+
+The [share metadata](./app/composables/useShareImage.ts) points Open Graph and Twitter at the same 1200 × 630 PNG. Keep the plain `evlog` wordmark, Geist type and line fitting in the [renderer](./server/og/render.ts). Keep page titles out of the artwork.
 
 ### Render the landing or a sample post
 
@@ -71,9 +73,38 @@ PY
 pnpm --filter evlog-docs og:art /tmp/traces.png
 ```
 
-The [art script](./scripts/og-art.ts) fades all four edges to transparent and writes `apps/docs/server/og/traces.webp`. Check the cutout over a grid so a dark background can't hide a hard edge. The panel's screen uses a [projection](./server/og/panel.ts) tied to its camera. Keep that camera fixed unless you also recalibrate the projection.
+The [art script](./scripts/og-art.ts) fades all four edges to transparent and writes `apps/docs/server/og/traces.webp`. Check the cutout over a grid so a dark background can't hide a hard edge.
 
 Import the WebP with `bytes:` in the image route and add the unversioned path to `featured`, following `/compare/opentelemetry`. Leave the path out to use the default panel. A post can use the WebP by name without a `featured` entry.
+
+### Render the shared panel
+
+The three scenes in [panel.blend](../../assets/og/panel.blend) share one model. Each has its own camera and strip lights. Keep the glass dark and the color in the metal reflections. Run this from the repository root after editing the model, lights or cameras:
+
+```bash
+uv run --no-project --python 3.11 --with bpy==5.0.1 python - <<'PY'
+from pathlib import Path
+import bpy
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Vector
+
+bpy.ops.wm.open_mainfile(filepath=str(Path('assets/og/panel.blend').resolve()))
+for scene in bpy.data.scenes:
+    bpy.context.window.scene = scene
+    bpy.context.view_layer.update()
+    def project(x, z):
+        v = world_to_camera_view(scene, scene.camera, Vector((x, -0.584, z)))
+        return Vector((500 * v.x, 630 * (1 - v.y)))
+    center = project(0, 0)
+    columns = [project(1, 0) - center, project(0, -1) - center, center]
+    print(scene.name, *(f'{n:.3f}' for column in columns for n in column))
+    scene.render.filepath = f'/tmp/{scene.name}.png'
+    bpy.ops.render.render(write_still=True)
+PY
+pnpm --filter evlog-docs og:art /tmp/panel.png /tmp/panel-cyan.png /tmp/panel-violet.png
+```
+
+Match each printed matrix to its scene in [panel.ts](./server/og/panel.ts). The script projects the front of the display at Y = -0.584. If you move the display, update that coordinate first. Check all three icons against the corner marks on the glass.
 
 ### Check every card before a PR
 
