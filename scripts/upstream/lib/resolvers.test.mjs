@@ -11,7 +11,7 @@ vi.mock('node:child_process', () => ({
   },
 }))
 
-const { doc, locked, npm, published, ref, rename } = await import('./upstream.mjs')
+const { doc, npm, pinned, published, ref, rename } = await import('./upstream.mjs')
 
 /** Answers each request from `routes` by exact URL; anything else is a 404. */
 function serve(routes) {
@@ -99,9 +99,9 @@ describe('rename', () => {
   })
 })
 
-describe('locked', () => {
-  it('returns the version the workspace lockfile resolves, and null for a package it does not install', () => {
-    expect(locked('vitest')).toMatch(/^\d+\.\d+\.\d+/)
-    expect(locked('a-package-no-importer-installs')).toBeNull()
+describe('pinned', () => {
+  it('returns the reviewed version stored in pins.json, and null for a package without one', () => {
+    expect(pinned('eve')).toMatch(/^\d+\.\d+\.\d+/)
+    expect(pinned('a-package-without-a-pin')).toBeNull()
   })
 })

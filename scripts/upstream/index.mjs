@@ -9,7 +9,7 @@
  *
  * Markers are `@upstream` comments in package sources and Evi. A drain adapter's
  * pin is its `Aligned to` cell in the create-adapter upstream-alignment
- * reference; any other marker is pinned to the version the lockfile installs. A finding says
+ * reference; any other marker is pinned by `pins.json`. A finding says
  * where to look. Whether it matters to evlog is for the reader to judge.
  */
 
