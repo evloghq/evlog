@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { afterFonts, revealInView, spaces, wholeWidth } from '~/utils/landing/dom'
+import { afterFonts, observeFigure, revealInView, spaces, wholeWidth } from '~/utils/landing/dom'
 
 const root = useTemplateRef<HTMLElement>('root')
 const stops: (() => void)[] = []
@@ -10,8 +10,7 @@ onMounted(() => {
   // section still ends --section under the card
   const fig = el.querySelector<HTMLElement>('.fig')!, pr = el.querySelector<HTMLElement>('.pr')!, card = el.querySelector<HTMLElement>('.card')!
   const reserve = () => {
-    fig.style.paddingBottom = ''
-    const hang = card.getBoundingClientRect().bottom - pr.getBoundingClientRect().bottom
+    const hang = card.offsetHeight ? card.getBoundingClientRect().bottom - pr.getBoundingClientRect().bottom : 0
     fig.style.paddingBottom = `${Math.max(0, Math.ceil(hang))}px`
   }
   reserve()
@@ -22,10 +21,8 @@ onMounted(() => {
     whole()
     reserve()
   }))
-  const ro = new ResizeObserver(reserve)
-  ro.observe(pr)
-  stops.push(() => ro.disconnect())
-  stops.push(revealInView(el, el.querySelector('.checks .focal')!, 1, false))
+  stops.push(observeFigure(pr, reserve))
+  stops.push(revealInView(el, fig, 0.3, false))
 })
 onBeforeUnmount(() => {
   for (const stop of stops) stop()
@@ -36,9 +33,12 @@ onBeforeUnmount(() => {
   <section id="pr" ref="root" class="sec wrap" data-section="landing-pr">
     <div class="g12 sh">
       <LandingTopic topic="pr" />
-      <h2>Logging gaps fail the check</h2>
-      <p class="lede">
-        A teammate adds a refund route and forgets to log it. On each pull request, <code>evlog map</code> scores every entry point in the app. A new handler that moves money without <code>log.audit()</code> pulls the score under your <code>min-score</code>, and the check fails before anyone&nbsp;merges.
+      <h2>Catch missing logs before you merge</h2>
+      <p class="lede story">
+        A teammate adds a way to change several roles at once. Run <code>evlog map</code> on the pull request to catch what’s missing: this route never records who changed the roles.
+      </p>
+      <p class="lede technical">
+        <code>evlog map</code> flags the new auth route for missing <code>log.audit()</code>. Set <code>min-score</code> to 77 in the evlog GitHub Action. With a project score of 74, this required check fails.
       </p>
     </div>
 
@@ -49,7 +49,7 @@ onBeforeUnmount(() => {
             <div class="gut">
               <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.5" /></svg>
             </div>
-            <p>orders: partial refunds<code>3e9b1d4</code></p>
+            <p>bulk role changes<code>3e9b1d4</code></p>
           </div>
         </div>
         <article class="tl cm" aria-label="Comment from github-actions">
@@ -68,25 +68,30 @@ onBeforeUnmount(() => {
                 <p class="at">
                   <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h5l4 4v5l-4 4h-5l-4-4v-5z" /><path d="M8 4.5v4" /><path d="M8 10.5v1" /></svg>Below min-score 77
                 </p>
-                <strong>Missing <code>log.audit()</code> on the new partial refund route</strong>
+                <strong>Missing <code>log.audit()</code> on the new bulk role route</strong>
               </div>
-              <p>23 instrumented · 2 partial · 9 dark</p>
-              <details open>
+              <p class="story">
+                This team requires the evlog check to pass before merging. Record the admin and the roles they changed, then run the check again.
+              </p>
+              <p class="technical">
+                23 instrumented · 2 partial · 9 dark
+              </p>
+              <details class="technical" open>
                 <summary><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5l3.5 3.5 3.5-3.5" /></svg>Fix first (3)</summary>
                 <ul>
                   <li><code>ALL /api/auth/:all*</code> <code>server/api/auth/[...all].ts:1</code>: <code>wide-event</code>, <code>context</code>, <code>audit</code></li>
                   <li class="new">
-                    <code>POST /api/orders/:id/refund-partial</code> <code>server/api/orders/[id]/refund-partial.post.ts:1</code>: <code>wide-event</code>, <code>context</code>, <code>audit</code>
+                    <code>POST /api/auth/roles/bulk</code> <code>server/api/auth/roles/bulk.post.ts:1</code>: <code>wide-event</code>, <code>context</code>, <code>audit</code>
                   </li>
-                  <li><code>GET /api/test/catalog/payment-declined</code> <code>server/api/test/catalog/payment-declined.get.ts:11</code>: <code>wide-event</code>, <code>context</code>, <code>audit</code></li>
+                  <li><code>GET /api/auth/session</code> <code>server/api/auth/session.get.ts:11</code>: <code>wide-event</code>, <code>context</code>, <code>audit</code></li>
                 </ul>
               </details>
               <p class="sub">
-                <NuxtLink to="/cli/map">
+                <NuxtLink to="/cli/map" prefetch-on="interaction">
                   evlog map
-                </NuxtLink> · <NuxtLink to="/cli/scoring">
+                </NuxtLink> · <NuxtLink to="/cli/scoring" prefetch-on="interaction">
                   how the score works
-                </NuxtLink> · <NuxtLink to="/cli/rules">
+                </NuxtLink> · <NuxtLink to="/cli/rules" prefetch-on="interaction">
                   what each check expects
                 </NuxtLink>
               </p>
@@ -94,7 +99,7 @@ onBeforeUnmount(() => {
           </div>
         </article>
 
-        <section class="tl mb" aria-label="Checks">
+        <section class="tl mb technical" aria-label="Checks">
           <div class="gut">
             <span class="st"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></span>
           </div>
@@ -119,19 +124,19 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <aside class="card pop" data-focal aria-label="evlog map on the new entry point"><span class="r-cardh"><span class="p">$</span>evlog map <span class="f">server/api/orders/[id]/refund-partial.post.ts</span></span><div class="in"><div class="ep">
-            <span>POST&nbsp;&nbsp;&nbsp;/api/orders/:id/refund-partial $</span><span>20/100</span>
+          <aside class="card pop" data-focal aria-label="evlog map on the new entry point"><span class="r-cardh"><span class="p">$</span>evlog map <span class="f">server/api/auth/roles/bulk.post.ts</span></span><div class="in"><div class="ep">
+            <span>POST&nbsp;&nbsp;&nbsp;/api/auth/roles/bulk A</span><span>20/100</span>
           </div><div class="k">
             FLAGGED SENSITIVE BECAUSE
           </div><div class="why">
-            money: path says "refund"
+            auth: path says "auth"
           </div><div class="k">
             SUGGESTED SHAPE · Nuxt
           </div><div class="shape"><span>export default defineEventHandler(async (event) =&gt; {</span>
             <span class="add">{{ spaces(2) }}const log = useLogger(event)</span>
             <span class="add">{{ spaces(2) }}log.set({ user: { id }, order: { id, total } })</span>
             <span class="add">{{ spaces(2) }}log.audit({</span>
-            <span class="add">{{ spaces(4) }}action: 'orders.refund-partial',</span>
+            <span class="add">{{ spaces(4) }}action: 'auth.roles.bulk',</span>
             <span class="add">{{ spaces(4) }}actor: { type: 'user', id: user.id },</span>
             <span class="add">{{ spaces(2) }}})</span>
             <span>})</span></div><div class="gain">
@@ -149,6 +154,8 @@ onBeforeUnmount(() => {
    the small radius. The card lies over the merge box's empty right, from column 7 to 24 px inside the box's right
    edge, and hangs --hang under the crop. */
 .lp #pr {
+  .mo &:not(.in) .alert { translate: 0 8px; opacity: .35; }
+  .mo &.in .alert { transition: translate .5s var(--ease) .2s, opacity .5s var(--ease) .2s; }
   .fig { container-type: inline-size; padding-bottom: var(--sp96); }
   /* the crop sits on the ground, outlined by a ring; the pull request runs on above it, so the ring and the first
      timeline item fade in from the top over --fade, and the comment starts below the band */

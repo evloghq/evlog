@@ -26,18 +26,28 @@ const groups = {
   <section id="start" class="sec wrap" data-section="landing-close">
     <footer class="g12">
       <div class="setup">
-        <h2>Add evlog to your&nbsp;app</h2>
-        <p class="lede">
-          One command finds your framework, installs evlog, wires it in and writes the rules your coding agent follows.
+        <h2>What did you wish you’d logged?</h2>
+        <p class="lede story">
+          Ask your agent to set up evlog. Repeat the request that failed and ask what the log tells you.
         </p>
-        <LandingActions>
-          Read the quick start
+        <p class="lede technical">
+          Run <code>evlog init</code>, add the missing field with <code>log.set()</code> and repeat the request. Check the event in your terminal.
+        </p>
+        <LandingActions agent>
+          Quick start
         </LandingActions>
       </div>
       <nav aria-label="evlog links">
         <div v-for="(links, group) in groups" :key="group">
           <p>{{ group }}</p>
-          <NuxtLink v-for="link in links" :key="link.to" class="ln" :to="link.to" :external="link.to === '/llms.txt'">
+          <NuxtLink
+            v-for="link in links"
+            :key="link.to"
+            class="ln"
+            :to="link.to"
+            :external="link.to === '/llms.txt'"
+            prefetch-on="interaction"
+          >
             {{ link.label }}
           </NuxtLink>
         </div>
@@ -62,10 +72,16 @@ const groups = {
 .lp #start {
   padding-block: var(--sp80) var(--sp24);
   footer { align-items: baseline; font: var(--t-ui); }
-  .setup { grid-column: 1 / span 5; }
+  .setup { grid-column: 1 / span 5; display: grid; grid-template-columns: minmax(0, 1fr); }
   h2 { font: 400 32px/36px var(--sans); letter-spacing: -.045em; }
-  .lede { margin-top: var(--sp12); max-width: 420px; font: 400 15px/24px var(--sans); text-wrap: balance; }
-  .actions { margin-top: var(--sp24); }
+  .lede { grid-area: 2 / 1; margin-top: var(--sp12); max-width: 420px; font: 400 15px/24px var(--sans); text-wrap: balance; }
+  .actions { margin-top: var(--sp40); flex-wrap: wrap; }
+  .prompt .tip { top: auto; bottom: calc(100% + 6px); z-index: 1; }
+  @media (max-width: 440px) {
+    .actions:has(.prompt) { width: 100%; grid-template-columns: 1fr; row-gap: var(--sp8); }
+    .prompt .tip { right: auto; bottom: calc(200% + var(--sp8) + 6px); }
+    .actions .prompt + .cmd { justify-self: center; }
+  }
   nav { grid-column: 6 / -1; display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: var(--gut); }
   nav div { display: grid; justify-items: start; }
   nav p { font-weight: 500; margin-bottom: 12px; }
@@ -104,8 +120,8 @@ const groups = {
   }
   @media (max-width: 540px) {
     h2 { font-size: clamp(26px, 8vw, 32px); }
-    nav { grid-template-columns: 1fr 1fr; margin-top: var(--sp32); row-gap: 24px; }
-    nav a { line-height: 40px; }
+    nav { grid-template-columns: 1fr 1fr; margin-top: var(--sp24); row-gap: var(--sp16); }
+    nav a { line-height: 36px; }
     nav p { margin-bottom: 6px; }
     .colophon { margin-top: var(--sp24); }
     .packages { grid-area: 1 / 1 / 2 / -1; width: 100%; justify-content: space-between; }

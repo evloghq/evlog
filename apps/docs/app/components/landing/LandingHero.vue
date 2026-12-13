@@ -15,13 +15,13 @@ const demos = [
   },
   {
     to: '#core', name: 'Wide events',
-    output: [['POST /api/checkout', '1.20 s'], ['usr_c7ee · 3 items', '402 Card declined']],
-    code: ['log.set({ user: { id: user.id } })', 'log.set({ cart: { items: 3 } })'],
+    output: [['POST /api/tickets', '47 ms'], ['ord_8812 · bot_7', '403 Forbidden']],
+    code: ['log.set({ order: { id: order.id } })', 'log.set({ actor: { id: actor.id } })'],
   },
   {
     to: '#errors', name: 'Structured errors',
-    output: [['Why', 'Card declined by issuer'], ['Fix', 'Try another payment method']],
-    code: ['why: \'Card declined by issuer\',', 'fix: \'Try another payment method\''],
+    output: [['Why', 'Viewers cannot open tickets'], ['Fix', 'Ask an admin to review access']],
+    code: ['why: \'Viewers cannot open tickets\',', 'fix: \'Ask an admin to review access\''],
   },
   {
     to: '/learn/redaction', name: 'Redaction',
@@ -40,23 +40,23 @@ const demos = [
   },
   {
     to: '#agent', name: 'Coding agents',
-    output: [['Slow checkouts', '2,914'], ['Tax cache misses', '2,914']],
-    code: ['evlog logs slow --since 50m \\', '  --path /api/checkout'],
+    output: [['Ticket requests denied', '19'], ['From bot_7', '17']],
+    code: ['evlog logs --path /api/tickets \\', '  --status 403 --where team.id=acme'],
   },
   {
     to: '#signals', name: 'Signals',
-    output: [['Checkout returned', '200 OK'], ['Payment pending', 'No order created']],
-    code: ['ask: \'Did checkout fail?\',', 'keep: 0.8'],
+    output: [['Chat returned', '200 OK'], ['False promise', '0.93 confidence']],
+    code: ['ask: \'Did the bot overpromise?\',', 'keep: 0.8,'],
   },
   {
     to: '#ai', name: 'AI tracing',
-    output: [['Model calls', '3'], ['refundOrder', 'Failed after 4.81 s']],
-    code: ['const ai = createAILogger(log)', 'const model = ai.wrap(baseModel)'],
+    output: [['Model calls', '3'], ['openTicket', 'Failed after 47 ms']],
+    code: ['const ai = createAILogger(log)', 'createEvlogIntegration(ai)'],
   },
   {
     to: '#audit', name: 'Audit logs',
-    output: [['Refund · ord_8812', '€129.00'], ['Issued by', 'Theo Martin']],
-    code: ['log.audit({ action: \'order.refund\',', '  actor, target, reason })'],
+    output: [['bot_7', 'editor → viewer'], ['Changed by', 'Theo Martin']],
+    code: ['log.audit({ action: \'member.role\',', '  actor, target, reason, changes })'],
   },
   {
     to: '#pr', name: 'Pull requests',
@@ -79,7 +79,7 @@ function select(index: number) {
   selected.value = index
   // NuxtLink replaces its anchor when switching between a fragment and a docs route.
   if (document.activeElement?.matches('.rack .slot, .rack .display a')) {
-    nextTick(() => display.value?.querySelector('a')?.focus({ preventScroll: true }))
+    nextTick(() => display.value?.querySelector('a')?.focus())
   }
 }
 
@@ -111,7 +111,7 @@ function reflect(event: PointerEvent) {
         <span><span>Observability</span><br>for you<br class="wide"> and <br class="narrow">your agents</span>
       </h1>
       <p class="sub">
-        Debug production without piecing together scattered logs. evlog captures the user, timing, and errors in <a href="#core">one wide event per request</a>.
+        evlog is a TypeScript logger that records <a href="#core">one event per request</a>. See what happened in production and <a href="#pr">catch missing logs before you merge</a>.
       </p>
       <LandingActions agent>
         Fix your logs
@@ -160,7 +160,7 @@ function reflect(event: PointerEvent) {
         </button>
         <i class="led" aria-hidden="true" />
         <div ref="display" class="display">
-          <NuxtLink :to="active.to" aria-describedby="example">
+          <NuxtLink :to="active.to" aria-describedby="example" prefetch-on="interaction">
             <span :key="selected">{{ active.name }}</span>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" /></svg>
           </NuxtLink>
@@ -247,6 +247,7 @@ function reflect(event: PointerEvent) {
 }
 .lp .hero .sub { margin-top: 26px; max-width: min(41vw, 448px); font-size: 18px; line-height: 1.55; letter-spacing: -.018em; text-wrap: balance; }
 .lp .hero .sub a { color: var(--fg); }
+.lp .hero .sub a[href="#core"] { white-space: nowrap; }
 .lp .hero .sub a:hover { text-decoration: underline #94b5ff; text-underline-offset: .2em; }
 .lp .hero .actions { margin-top: 28px; }
 .lp .hero .actions > * { pointer-events: auto; }
@@ -453,7 +454,8 @@ function reflect(event: PointerEvent) {
   transition: opacity .2s, color .2s;
 }
 .lp .rack .dial button:last-child { align-items: end; }
-.lp .rack .dial button[aria-disabled="true"] { opacity: .2; cursor: default; }
+.lp .rack .dial button[aria-disabled="true"] { opacity: 1; cursor: default; }
+.lp .rack .dial button[aria-disabled="true"] svg { opacity: .2; }
 .lp .rack .dial button[aria-disabled="false"]:is(:hover, :focus-visible) { opacity: 1; color: white; }
 .lp .rack .dial button:focus-visible { outline-offset: -2px; }
 .lp .rack .dial svg { stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; transition: translate .25s var(--ease); }

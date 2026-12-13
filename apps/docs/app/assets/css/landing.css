@@ -103,7 +103,15 @@
 .lp .brand { color: var(--fg); font: 500 22px/1 var(--sans); letter-spacing: -.06em; }
 
 .lp { --nav-height: 56px; }
-.lp main :is(.sec, :focus-visible) { scroll-margin-top: var(--nav-height); }
+.lp main { --reading-top: var(--nav-height); padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+.lp main :is(.sec, .sec :focus-visible) { scroll-margin-top: var(--reading-top); }
+.lp main .sec :focus-visible { scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom)); }
+/* Both descriptions size the same grid cell so wrapping never moves the demo or the footer actions. */
+.lp main :is(.sh, .setup) > .lede { transition: opacity .16s var(--ease), translate .18s var(--ease); }
+.lp main[data-view=story] .technical, .lp main[data-view=technical] .story {
+  &:not(.sh > .lede, .setup > .lede) { display: none !important; }
+  &:is(.sh > .lede, .setup > .lede) { visibility: hidden; opacity: 0; translate: 0 4px; }
+}
 
 /* ── the hero's type and actions; the model, its overlay and the event slot are in LandingHero.vue ── */
 .lp h1 { font: var(--t-display); letter-spacing: var(--tr-display); white-space: nowrap; }
@@ -144,7 +152,7 @@
 .lp .sh { align-items: baseline; }
 .lp main .sh .lbl { grid-column: 1 / -1; margin-bottom: var(--sp16); }
 .lp .sh h2 { grid-column: 1 / span 6; padding-right: var(--sp32); text-wrap: balance; }
-.lp .sh .lede { grid-column: 7 / span 6; text-wrap: pretty; }
+.lp .sh .lede { grid-column: 7 / span 6; grid-row: 2; text-wrap: pretty; }
 .lp main .lbl { display: flex; }
 .lp main .lbl a { display: inline-flex; align-items: center; gap: var(--sp8); color: var(--ink-blue); font: 500 14px/20px var(--sans); }
 .lp main .lbl a::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); transition: translate .2s var(--ease); }
@@ -177,7 +185,7 @@
   .lp main { --section: var(--sp48); --fig: var(--sp24); --t-title: 400 32px/36px var(--sans); --t-head: 400 20px/26px var(--sans); }
   .lp .sh h2, .lp .sh .lede { grid-column: 1 / -1; }
   .lp .sh h2 { padding-right: 0; }
-  .lp .sh .lede { margin-top: var(--sp16); }
+  .lp .sh .lede { grid-row: 3; margin-top: var(--sp16); }
 }
 
 /* ── elevation, edge fades, diff and syntax colour: sections use these names only ── */

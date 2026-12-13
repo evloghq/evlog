@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { readingAnchorIndex } from '../app/utils/landing/dom'
 import { examples } from '../app/utils/landing/examples'
 
 const contentDir = resolve(import.meta.dirname, '../content')
@@ -19,6 +20,13 @@ describe('landing navigation', () => {
   const landing = resolve(import.meta.dirname, '../app/components/landing')
   const header = readFileSync(resolve(landing, 'LandingHeader.vue'), 'utf8')
 
+  it('pins a visible landmark when switching detail between chapters', () => {
+    // The previous demo shrinks by hundreds of pixels, but the next heading is already in view.
+    expect(readingAnchorIndex([-490, -210, 278, 530], 56, 800)).toBe(2)
+    expect(readingAnchorIndex([-490, 55.8, 278, 530], 56, 800)).toBe(1)
+    expect(readingAnchorIndex([-490, -210, 735], 56, 800)).toBe(1)
+  })
+
   it('gives each section a distinct use case in page order', () => {
     const page = readFileSync(resolve(import.meta.dirname, '../app/pages/index.vue'), 'utf8')
     const sections = [...page.matchAll(/<(Landing\w+)\b/g)].flatMap(([, component]) => {
@@ -26,12 +34,24 @@ describe('landing navigation', () => {
       const topic = source.match(/<LandingTopic topic="([^"]+)"/)?.[1]
       if (!topic) return []
       expect(source).toContain(`<section id="${topic}"`)
+      for (const mode of ['story', 'technical']) {
+        expect(source, `${topic} needs an introduction in ${mode} mode`).toContain(`class="lede ${mode}"`)
+      }
       return [topic]
     })
     expect(Object.keys(examples)).toEqual(sections)
     const labels = Object.values(examples).map(example => example.useCase.trim())
     expect(labels).not.toContain('')
     expect(new Set(labels).size).toBe(sections.length)
+    const names = Object.values(examples).map(example => example.name.trim())
+    expect(names).not.toContain('')
+    expect(new Set(names).size).toBe(sections.length)
+  })
+
+  it('links Markdown readers to the same use cases as the landing page', () => {
+    const markdown = readFileSync(resolve(contentDir, 'index.md'), 'utf8')
+    const links = [...markdown.matchAll(/\]\((\/[^)]+)\)/g)].map(([, path]) => path)
+    expect(links).toEqual(expect.arrayContaining(Object.values(examples).map(example => example.to)))
   })
 
   it('links to existing documentation', () => {

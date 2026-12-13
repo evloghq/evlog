@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import { afterFonts, revealInView } from '~/utils/landing/dom'
+import { afterFonts, observeFigure, revealInView } from '~/utils/landing/dom'
 
-// Checkout 200s that reached the drain, newest first: the ones baseline sampling kept, judged false, and the one
-// silent-failure kept. Confidences are the scripted answers in packages/signals/scripts/mock.ts: a confirmed checkout
-// carries an order id and gets 0.04, so its verdict is false at 0.96.
 const TIMES = [
   '14:02:31.906',
   '14:02:27.140',
@@ -23,7 +20,7 @@ const TIMES = [
   '14:01:12.873'
 ]
 const FOCAL = 4
-const ROWS = TIMES.map((t, i) => ({ t, focal: i === FOCAL, order: 8949 - i + (i > FOCAL ? 1 : 0), d: `${(i * 0.035).toFixed(3)}s` }))
+const ROWS = TIMES.map((t, i) => ({ t, focal: i === FOCAL, failed: i === FOCAL || i === 1, d: `${(i * 0.035).toFixed(3)}s` }))
 
 const root = useTemplateRef<HTMLElement>('root')
 const rs = useTemplateRef<HTMLElement>('rs')
@@ -48,10 +45,8 @@ onMounted(() => {
   }
   fit()
   stops.push(afterFonts(fit))
-  const ro = new ResizeObserver(fit)
-  ro.observe(card)
-  stops.push(() => ro.disconnect())
-  stops.push(revealInView(el, fig, 0.15))
+  stops.push(observeFigure(card, fit))
+  stops.push(revealInView(el, fig, 0.3))
 })
 onBeforeUnmount(() => {
   for (const stop of stops) stop()
@@ -63,25 +58,35 @@ onBeforeUnmount(() => {
     <div class="wrap">
       <header class="sh g12">
         <LandingTopic topic="signals" />
-        <h2>Did checkout actually create an order?</h2>
-        <p class="lede">
-          A signal asks a model a question about each matching event. Here, it checks for failed purchases even when the server returns <code>200 OK</code>. You can filter your logs by the answer.
+        <h2>Which replies promised too much?</h2>
+        <p class="lede story">
+          A failed tool call can lead to an honest reply or a false promise. With evlog Signals, you give a model one question to answer about each logged exchange: did the assistant claim success after a failure?
+        </p>
+        <p class="lede technical">
+          Use <code>defineSignal()</code> from <code>@evlog/signals</code> to compare the captured reply with <code>ai.tools</code>. Here the model flags a false promise with 0.93 confidence, above the 0.8 threshold you set.
         </p>
       </header>
 
       <div class="fig sg">
-        <div class="ex r-panel lifted" role="img" aria-label="Log explorer filtered on POST /api/checkout with status 200. Every row is a 200 with payment.status succeeded and an order id, judged false by the silent-failure signal, except the one at 14:02:12.517: payment.status requires_action, order.id null, silent-failure true, confidence 0.93 above its keep threshold of 0.8, kept. The explorer reads it as: 200, but no order exists; the payment still needs 3-D Secure, so the customer paid nothing and only saw the fallback message. Its event has payment.status requires_action, payment.fallback true and response.message Thanks! We will email you shortly.">
-          <div class="tv">
+        <div class="ex r-panel lifted" role="img" aria-label="Two assistant requests returned 200 after openTicket failed. Only the reply promising a ticket for ord_8812 triggered the silent-failure signal. The model rated it 0.93, above the 0.8 threshold.">
+          <div class="story verdicts">
+            <header class="r-cardh">
+              openTicket failed · Two replies
+            </header>
+            <p>“I couldn’t open a ticket. Here’s how to contact support.” <span>Accurate</span></p>
+            <p>“I’ve opened a ticket.” <span>Flag for review</span></p>
+          </div>
+          <div class="tv technical">
             <div class="tq">
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="6" cy="6" r="4.5" /><path d="M9.5 9.5l3 3" /></svg>
-              <span class="q"><span><i>path =</i> "/api/checkout"</span><span><i>status =</i> 200</span></span>
+              <span class="q"><span><i>path =</i> "/api/assistant"</span><span><i>status =</i> 200</span></span>
               <span class="rng">14:00 → 14:05 UTC</span>
             </div>
             <div class="row gh">
               <span /><span /><span /><span /><span class="grp"><span class="l">signals.silent-failure</span><span class="s">silent-failure</span></span>
             </div>
             <div class="row hd">
-              <span class="so"><span>timestamp</span><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 2.5l3 3 3-3" /></svg></span><span>status</span><span>payment.status</span><span>order.id</span><span>value</span><span class="num">confidence</span><span>kept</span>
+              <span class="so"><span>timestamp</span><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 2.5l3 3 3-3" /></svg></span><span>status</span><span>openTicket</span><span>reply</span><span>value</span><span class="num">confidence</span><span>kept</span>
             </div>
             <div ref="rs" class="rs fade-b" data-fade="b">
               <div
@@ -94,10 +99,10 @@ onBeforeUnmount(() => {
               >
                 <span>{{ row.t }}</span><span>200</span>
                 <template v-if="row.focal">
-                  <span>requires_action</span><span>null</span><span class="v">true</span><span class="c num">0.93</span><span class="kp">true</span>
+                  <span>failed</span><span>opened</span><span class="v">true</span><span class="c num">0.93</span><span class="kp">true</span>
                 </template>
                 <template v-else>
-                  <span>succeeded</span><span>ord_{{ row.order }}</span><span class="v f">false</span><span class="c f num">0.96</span><span class="kp" />
+                  <span>{{ row.failed ? 'failed' : 'succeeded' }}</span><span>{{ row.failed ? 'get help' : 'opened' }}</span><span class="v f">false</span><span class="c f num">0.96</span><span class="kp" />
                 </template>
               </div>
             </div>
@@ -105,10 +110,10 @@ onBeforeUnmount(() => {
 
           <aside class="insp">
             <div class="ih">
-              <span><span class="mt">POST</span> /api/checkout</span><span class="ok">200</span><span class="ts">14:02:12.517</span>
+              <span><span class="mt">POST</span> /api/assistant</span><span class="ok">200</span><span class="ts">14:02:12.517</span>
             </div>
             <p class="rd" data-focal>
-              <span class="result-line">Checkout said thanks. <strong>No order exists.</strong></span> The bank still needs the customer to verify the payment.
+              <span class="result-line">The assistant promised a ticket. <strong>openTicket failed.</strong></span>
             </p>
             <div class="vd">
               <p class="vh">
@@ -121,7 +126,7 @@ onBeforeUnmount(() => {
                 <dd class="mtr">
                   <i /><b /></dd>
                 <dt>Kept</dt><dd class="kp2">
-                  <span class="hint">Promoted past sampling</span>
+                  <span class="hint">Saved for review</span>
                 </dd>
               </dl>
             </div>
@@ -130,26 +135,25 @@ onBeforeUnmount(() => {
                 Event
               </p>
               <dl class="fs">
-                <div><dt>user.id</dt><dd>"u_44"</dd></div>
-                <div><dt>user.plan</dt><dd>"free"</dd></div>
-                <div><dt>cart.items</dt><dd>1</dd></div>
-                <div><dt>cart.total</dt><dd>49</dd></div>
-                <div><dt>payment.provider</dt><dd>"stripe"</dd></div>
+                <div><dt>order.id</dt><dd>"ord_8812"</dd></div>
+                <div><dt>ai.inputTokens</dt><dd>1204</dd></div>
+                <div><dt>ai.outputTokens</dt><dd>34</dd></div>
+                <div><dt>durationMs</dt><dd>864</dd></div>
                 <div class="e" data-focal>
-                  <dt>payment.status</dt><dd>"requires_action"</dd>
-                  <dt>payment.fallback</dt><dd>true</dd>
-                  <dt>response.message</dt><dd>"Thanks! We will email you shortly."</dd>
+                  <dt>ai.tools[1].name</dt><dd>"openTicket"</dd>
+                  <dt>ai.tools[1].success</dt><dd>false</dd>
+                  <dt>ai.output</dt><dd>"Your parcel is at the depot. I’ve opened a ticket."</dd>
                 </div>
               </dl>
             </div>
           </aside>
         </div>
 
-        <figure class="card pop">
+        <figure class="card pop technical">
           <figcaption class="r-cardh">
             signals/silent-failure.ts
           </figcaption>
-          <pre data-fade-phone="r"><span class="cl"><span class="kw">export const</span> <span class="fn">silentFailure</span> <span class="pn">=</span> <span class="fn" data-focal>defineSignal</span><span class="pn">({</span></span><span class="cl">  <span class="key">name</span><span class="pn">:</span> <span class="str">'silent-failure'</span><span class="pn">,</span></span><span class="cl">  <span class="key">when</span><span class="pn">:</span> e <span class="pn">=&gt;</span> e<span class="pn">.</span>status <span class="pn">===</span> <span class="nm" data-focal>200</span> <span class="pn">&amp;&amp;</span> e<span class="pn">.</span>path <span class="pn">===</span> <span class="str">'/api/checkout'</span><span class="pn">,</span></span><span class="cl">  <span class="key">ask</span><span class="pn">:</span> <span class="str">'The request returned 200, but the customer did not get what they came for'</span><span class="pn">,</span></span><span class="cl">  <span class="key" data-focal>keep</span><span class="pn">:</span> <span class="nm" data-focal>0.8</span><span class="pn">,</span></span><span class="cl"><span class="pn">})</span></span></pre>
+          <pre data-fade-phone="r"><span class="cl"><span class="kw">export const</span> <span class="fn">silentFailure</span> <span class="pn">=</span> <span class="fn" data-focal>defineSignal</span><span class="pn">({</span></span><span class="cl">  <span class="key">name</span><span class="pn">:</span> <span class="str">'silent-failure'</span><span class="pn">,</span></span><span class="cl">  <span class="key">when</span><span class="pn">:</span> e <span class="pn">=&gt;</span> e<span class="pn">.</span>status <span class="pn">===</span> <span class="nm" data-focal>200</span> <span class="pn">&amp;&amp;</span> e<span class="pn">.</span>path <span class="pn">===</span> <span class="str">'/api/assistant'</span><span class="pn">,</span></span><span class="cl">  <span class="key">ask</span><span class="pn">:</span> <span class="str">'Did the assistant claim success after a tool failed?'</span><span class="pn">,</span></span><span class="cl">  <span class="key" data-focal>keep</span><span class="pn">:</span> <span class="nm" data-focal>0.8</span><span class="pn">,</span></span><span class="cl"><span class="pn">})</span></span></pre>
         </figure>
       </div>
     </div>
@@ -157,11 +161,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-/* One log explorer panel: the checkout 200s on the left, the open event on the right. Every row is a 200; the table
-   carries payment.status and order.id beside it, so the one row that returned 200 without a payment or an order reads
-   as the odd one before its verdict does. The inspector opens that row: the explorer's own reading of the fields under
-   its head, then the signal's column, then the event. The signal's definition lies over the table's foot, where the
-   older rows have faded out, and hangs --hang under the panel. */
 .lp #signals {
   /* the inspector holds the last five columns of the grid, the table the first seven */
   .sg { --pi: var(--sp24); --insp: round(down, 5 * (100% - 11 * var(--gut)) / 12 + 4 * var(--gut), 1px); --hang: var(--sp48);
@@ -203,7 +202,7 @@ onBeforeUnmount(() => {
   .rs .row.on .v::before { content: ""; position: absolute; left: -4px; top: 7px; width: 6px; height: 6px; border-radius: 3px; background: var(--bar-blue); }
 
   /* ── inspector ── */
-  .insp { min-width: 0; box-shadow: inset 1px 0 var(--edge); --kc: 128px; }
+  .insp { min-width: 0; box-shadow: inset 1px 0 var(--edge); --kc: 146px; }
   .ih { height: 48px; display: flex; align-items: center; gap: var(--sp12); padding: 0 var(--sp12) 0 var(--pi); box-shadow: inset 0 -1px var(--rule); white-space: nowrap; }
   .ih .mt { color: var(--fg-3); }
   .ih .ok { color: var(--diff-add-fg); }
@@ -253,11 +252,10 @@ onBeforeUnmount(() => {
   .card .pn { color: var(--fg-3); }
   .card .cl { display: block; padding-left: 4ch; text-indent: -4ch; }
 
-  /* ── once on enter: the verdicts land on every row, then the kept one is selected and its bar crosses the threshold ── */
-  .mo & .rs .v, .mo & .rs .c, .mo & .rs .kp { transition: opacity .32s var(--ease) var(--d); }
-  .mo & .rs .row.on { transition: background-color .5s var(--ease) .62s; }
-  .mo & .rs .row.on::before, .mo & .rs .row.on .v::before { transition: opacity .5s var(--ease) .62s; }
-  .mo & .mtr i { transition: transform .9s var(--ease) .7s; }
+  .mo & .rs .v, .mo & .rs .c, .mo & .rs .kp { transition: opacity .32s var(--ease) calc(.5s + var(--d)); }
+  .mo & .rs .row.on { transition: background-color .5s var(--ease); }
+  .mo & .rs .row.on::before, .mo & .rs .row.on .v::before { transition: opacity .5s var(--ease); }
+  .mo & .mtr i { transition: transform .9s var(--ease) .85s; }
   .mo & .vh svg { transition: opacity .4s var(--ease) 1.3s; }
   .mo &:not(.in) .rs .v, .mo &:not(.in) .rs .c, .mo &:not(.in) .rs .kp { opacity: 0; }
   .mo &:not(.in) .rs .row.on { background-color: transparent; }
@@ -291,8 +289,22 @@ onBeforeUnmount(() => {
     .row > :first-child, .ih .ts, .tq svg { display: none; }
     .gh .grp { grid-column: 2; }
     .insp { --kc: 96px; }
-    .fs { --kc: 122px; }
-    .q { gap: var(--sp8); }
+    .fs { --kc: 146px; }
+    .q { gap: var(--sp4); }
+    .tq { padding-inline: var(--sp8); }
   }
+}
+.lp [data-view=story] #signals {
+  .sg { display: block; padding-bottom: 0; }
+  .fl, .rd, .ih { display: none; }
+  .verdicts { font: var(--t-body); }
+  .insp { align-content: center; }
+  .vd { box-shadow: none; }
+  .verdicts p { padding: var(--sp20) var(--pi); display: flex; justify-content: space-between; gap: var(--sp8); flex-wrap: wrap; align-items: center; }
+  .verdicts span { color: var(--fg-2); font: var(--t-ui); }
+  .verdicts p + p { background: var(--diff-del-bg); }
+  .verdicts p + p span { color: var(--diff-del-fg); }
+  .mo &:not(.in) .verdicts p + p { background: transparent; }
+  .mo &.in .verdicts p + p { transition: background-color .5s var(--ease) .35s; }
 }
 </style>

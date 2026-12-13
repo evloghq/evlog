@@ -5,26 +5,27 @@ import { spaces } from '~/utils/landing/dom'
 // n counts the sampled-out requests before each event that reaches the drain.
 const SENT = [
   { n: 8, m: 'GET', p: '/api/products', s: 200, d: '24 ms', k: 'info: 10' },
-  { n: 3, m: 'POST', p: '/api/checkout', s: 200, d: '1.84 s', k: 'duration: 1000' },
+  { n: 3, m: 'POST', p: '/api/tickets', s: 200, d: '1.84 s', k: 'duration: 1000' },
   { n: 9, m: 'GET', p: '/api/cart', s: 200, d: '11 ms', k: 'info: 10' },
-  { n: 5, m: 'POST', p: '/api/checkout', s: 502, d: '212 ms', k: 'status: 400' },
+  { n: 5, m: 'POST', p: '/api/tickets', s: 502, d: '212 ms', k: 'status: 400' },
   { n: 7, m: 'GET', p: '/api/search', s: 200, d: '46 ms', k: 'info: 10' },
-  { n: 3, m: 'POST', p: '/api/checkout', s: 200, d: '388 ms', k: 'silent-failure' },
   { n: 6, m: 'POST', p: '/api/cart/items', s: 200, d: '33 ms', k: 'info: 10' },
   { n: 5, m: 'GET', p: '/api/session', s: 200, d: '8 ms', k: 'info: 10' },
   { n: 10, m: 'GET', p: '/api/search', s: 200, d: '1.26 s', k: 'duration: 1000' },
-  { n: 6, m: 'POST', p: '/api/checkout', s: 200, d: '192 ms', k: 'info: 10' },
+  { n: 6, m: 'POST', p: '/api/tickets', s: 200, d: '192 ms', k: 'info: 10' },
   { n: 8, m: 'GET', p: '/api/orders', s: 200, d: '59 ms', k: 'info: 10' },
-  { n: 7, m: 'POST', p: '/api/checkout', s: 402, d: '317 ms', k: 'status: 400' },
+  { n: 7, m: 'GET', p: '/api/tracking', s: 200, d: '182 ms', k: 'info: 10' },
   { n: 4, m: 'GET', p: '/api/products', s: 200, d: '17 ms', k: 'info: 10' },
   { n: 9, m: 'GET', p: '/api/stock', s: 200, d: '36 ms', k: 'info: 10' },
   { n: 8, m: 'POST', p: '/api/cart/items', s: 200, d: '41 ms', k: 'info: 10' },
-  { n: 7, m: 'GET', p: '/api/orders', s: 200, d: '1.12 s', k: 'duration: 1000' },
+  { n: 7, m: 'POST', p: '/api/tickets', s: 403, d: '47 ms', k: 'status: 400' },
+  { n: 0, m: 'POST', p: '/api/assistant', s: 200, d: '864 ms', k: 'silent-failure' },
 ]
 const traffic = SENT.flatMap(r => [...Array<null>(r.n).fill(null), r])
 const rules = [...new Set(SENT.map(r => r.k))]
 const windowSize = 100
-const stepMs = 180
+const replyTime = Date.UTC(2026, 0, 1, 14, 2, 12, 517)
+const stepMs = 333
 const cursor = ref(traffic.length - 1)
 const paused = ref(false)
 const panel = useTemplateRef<HTMLElement>('panel')
@@ -37,7 +38,7 @@ watch([visible, page, motion, paused], () => {
   else pause()
 })
 
-const time = (id: number) => new Date(Date.UTC(2026, 0, 1, 14, 20, 0, id * stepMs)).toISOString().slice(11, 23)
+const time = (id: number) => new Date(replyTime + (id - traffic.length + 1) * stepMs).toISOString().slice(11, 23)
 const recent = computed(() => {
   const sent = []
   let kept = ''
@@ -72,9 +73,12 @@ const number = new Intl.NumberFormat('en-US')
     <div class="wrap">
       <div class="g12 sh">
         <LandingTopic topic="sampling" />
-        <h2>Send less, keep the request you&nbsp;needed</h2>
-        <p class="lede">
-          <code>info: 10</code> sends about one healthy request in ten. <code>keep</code> sees the outcome first, so a request that failed or took 1&nbsp;s or more is always sent, and a signal’s <code>keep</code> adds the 200 that only looked&nbsp;fine.
+        <h2>Which logs are worth keeping?</h2>
+        <p class="lede story">
+          The chat looked successful. Sampling just 10% of replies could lose the evidence. Tell evlog to keep errors, slow requests and replies that Signals flagged, then sample the rest.
+        </p>
+        <p class="lede technical">
+          evlog’s status rule keeps the 403. The chat returned 200 in 864&nbsp;ms, under your one-second cutoff. The <a href="#signals"><code>silent-failure</code> signal</a> keeps that event despite the 10% sample rate.
         </p>
       </div>
 
@@ -93,7 +97,7 @@ const number = new Intl.NumberFormat('en-US')
           </div>
           <div class="timeline">
             <p class="result-line">
-              <strong>{{ sent.length }} sent</strong> · {{ windowSize - sent.length }} sampled out
+              <strong>{{ sent.length }} kept</strong> · {{ windowSize - sent.length }} skipped
               <span class="progress">Last {{ windowSize }} requests</span>
             </p>
             <svg class="ticks" :viewBox="`0 0 ${windowSize} 32`" preserveAspectRatio="none" aria-hidden="true">
@@ -106,19 +110,19 @@ const number = new Intl.NumberFormat('en-US')
           <div class="p-body">
             <div class="stream" role="table" aria-label="Latest eight events sent">
               <div class="cols" role="row">
-                <span class="t">Time</span><span>Latest events</span><span class="r">Status</span><span class="r">Duration</span><span class="by r">Sent by</span>
+                <span class="t" role="columnheader">Time</span><span role="columnheader">Latest events</span><span class="r" role="columnheader">Status</span><span class="r" role="columnheader">Duration</span><span class="by r" role="columnheader">Sent by</span>
               </div>
-              <TransitionGroup name="arrival" tag="div" class="rows">
+              <TransitionGroup name="arrival" tag="div" class="rows" role="rowgroup">
                 <div v-for="(r, i) in sent.slice(0, 8)" :key="r.id" class="rq" :class="{ active: i === 0 }" role="row">
-                  <span class="t">{{ r.t }}</span>
-                  <span><span class="m">{{ r.m }}</span> <span class="p">{{ r.p }}</span></span>
-                  <span class="s r" :class="{ err: r.s >= 400 }">{{ r.s }}</span>
-                  <span class="d r">{{ r.d }}</span>
-                  <span class="by" :data-focal="i === 0 ? '' : undefined"><span class="chip">{{ r.k }}</span></span>
+                  <span class="t" role="cell">{{ r.t }}</span>
+                  <span role="cell"><span class="m">{{ r.m }}</span> <span class="p">{{ r.p }}</span></span>
+                  <span class="s r" role="cell" :class="{ err: r.s >= 400 }">{{ r.s }}</span>
+                  <span class="d r" role="cell">{{ r.d }}</span>
+                  <span class="by" role="cell" :data-focal="i === 0 ? '' : undefined"><span class="chip">{{ r.k }}</span></span>
                 </div>
               </TransitionGroup>
             </div>
-            <aside class="sum" aria-label="What was sent">
+            <aside class="sum technical" aria-label="What was sent">
               <div>
                 <h3>Sent by</h3>
                 <ul class="by-list">
@@ -137,9 +141,9 @@ const number = new Intl.NumberFormat('en-US')
                   </li>
                 </ul>
                 <p class="cap">
-                  {{ lineBytes }} B for four lines, {{ eventBytes }} B for one event: the checkout measured on the <NuxtLink to="/reference/cost">
-                    cost&nbsp;page
-                  </NuxtLink>.
+                  Estimates use the <NuxtLink to="/reference/cost" prefetch-on="interaction">
+                    checkout benchmark
+                  </NuxtLink> sizes: {{ lineBytes }} B for four lines, {{ eventBytes }} B for one event.
                 </p>
               </div>
             </aside>
@@ -270,5 +274,11 @@ const number = new Intl.NumberFormat('en-US')
   @media (max-width: 349px) {
     .rq .m { display: none; }
   }
+}
+.lp [data-view=story] #sampling {
+  .fig { padding-bottom: 0; }
+  .card { display: none; }
+  .p-body { display: block; }
+  .stream { padding-bottom: var(--sp16); }
 }
 </style>

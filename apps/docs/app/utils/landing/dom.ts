@@ -18,11 +18,12 @@ export const spaces = (n: number) => ' '.repeat(n)
 // A box with a fractional width puts every edge after it between device pixels; widened to the next whole pixel, it and
 // what follows stay on the grid.
 export function wholeWidth(els: Iterable<HTMLElement>) {
-  for (const el of els) {
-    el.style.width = ''
-    const w = el.getBoundingClientRect().width
-    if (w) el.style.width = `${Math.ceil(w)}px`
-  }
+  const elements = [...els]
+  for (const el of elements) el.style.width = ''
+  const widths = elements.map(el => Math.ceil(el.getBoundingClientRect().width))
+  elements.forEach((el, i) => {
+    if (widths[i]) el.style.width = `${widths[i]}px`
+  })
 }
 
 export function afterFonts(fn: () => void) {
@@ -33,6 +34,20 @@ export function afterFonts(fn: () => void) {
   return () => {
     live = false
   }
+}
+
+// Prefer the first visible landmark over the top of a demo that may shrink above the viewport.
+export function readingAnchorIndex(tops: number[], mast: number, height: number) {
+  const visible = tops.findIndex(y => y >= mast - 1 && y <= height * 0.6)
+  return visible >= 0 ? visible : Math.max(0, tops.findLastIndex(y => y < mast))
+}
+
+// Measure before restoring the scroll position. ResizeObserver runs after that first layout.
+export function observeFigure(element: HTMLElement, measure: () => void) {
+  const observer = new ResizeObserver(measure)
+  observer.observe(element)
+  watch(useState<boolean>('landing-technical'), measure, { flush: 'post' })
+  return () => observer.disconnect()
 }
 
 /**

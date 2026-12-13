@@ -61,6 +61,7 @@ if (import.meta.client) landingFlags(document, navigator)
 
 // Hydrate with the prerendered day before switching the examples to the visitor's UTC day.
 const now = useState('landing-now', () => Date.now())
+const technical = useState('landing-technical', () => true)
 const today = computed(() => new Date(now.value).toISOString().slice(0, 10))
 const yesterday = computed(() => new Date(now.value - 86_400_000).toISOString().slice(0, 10))
 onMounted(() => {
@@ -73,14 +74,15 @@ onBeforeUnmount(clearLandingFlags)
   <div class="lp">
     <LandingHeader />
     <LandingHero />
-    <main>
+    <main :data-view="technical ? 'technical' : 'story'">
+      <LandingReader v-model="technical" />
       <LandingCore />
-      <LandingSampling />
+      <LandingAi />
+      <LandingAudit />
       <LandingDrains :key="today" :date="today" />
       <LandingAgent />
       <LandingSignals />
-      <LandingAi />
-      <LandingAudit />
+      <LandingSampling />
       <LandingPr />
       <LandingOnboard :expired-on="yesterday" />
       <LandingClose />

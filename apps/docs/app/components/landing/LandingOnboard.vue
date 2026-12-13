@@ -7,7 +7,7 @@ const root = useTemplateRef<HTMLElement>('root')
 let stop = () => {}
 
 onMounted(() => {
-  stop = revealInView(root.value!, root.value!.querySelector('.t-prod.focal')!, 1, false)
+  stop = revealInView(root.value!, root.value!.querySelector('.t-s.c')!, 0.5, false)
 })
 onBeforeUnmount(() => stop())
 </script>
@@ -17,21 +17,24 @@ onBeforeUnmount(() => stop())
     <div class="wrap">
       <header class="sh g12">
         <LandingTopic topic="onboard" />
-        <h2>Your agent sets up evlog</h2>
-        <p class="lede">
-          <code>npx evlog init</code> wires evlog in and writes its logging rules into AGENTS.md, so your agent puts each request's context on one event and gives every error a why and a fix. When a request fails in development, the agent reads that event from <code>.evlog/logs</code>.
+        <h2>Teach your agent what to log</h2>
+        <p class="lede story">
+          Ask your agent to set up evlog. The installer adds logging instructions to <code>AGENTS.md</code>. When your agent builds invitations, it can record why a link failed and tell you who can send a new one.
+        </p>
+        <p class="lede technical">
+          Run <code>npx evlog init</code> to add evlog’s conventions to <code>AGENTS.md</code>. Here the agent adds <code>why</code> and <code>fix</code> to <code>createError()</code>, then checks the failure with <code>evlog logs errors</code>.
         </p>
       </header>
       <div class="ob fig g12">
-        <div class="term" role="figure" aria-label="A coding agent session in a terminal, three turns. Asked to set up evlog, the agent runs npx evlog init, which installs evlog, writes the config, adds its rules to AGENTS.md and installs the evlog skills. Asked for discount codes, it edits the checkout handler with log.set and a createError carrying why and fix. Told a code fails, it reads the error event with evlog logs and finds the code expired.">
+        <div class="term" role="figure" aria-label="A coding agent finds an expired invitation in the logs.">
           <div class="term-bar" aria-hidden="true">
             <i /><i /><i /><p>~/shop</p>
           </div>
           <div class="term-body">
-            <div class="t-u">
+            <div class="t-u technical">
               <span class="pr">01</span><p>set up evlog in this app</p>
             </div>
-            <div class="t-k">
+            <div class="t-k technical">
               <p class="kh">
                 <b>Bash</b><span class="pa">(</span><code><span class="x-bin">npx evlog init</span></code><span class="pa">)</span>
               </p><div class="t-r">
@@ -40,14 +43,14 @@ onBeforeUnmount(() => stop())
                 </p>
               </div>
             </div>
-            <div class="t-u">
-              <span class="pr">02</span><p>let customers use a discount code at checkout</p>
+            <div class="t-u technical">
+              <span class="pr">02</span><p>let people join a workspace by invitation</p>
             </div>
             <div class="t-s cue">
               <p>AGENTS.md asks for one event per request and a why and a fix on every error.</p>
             </div>
-            <div class="t-k"><p class="kh">
-              <b>Update</b><span class="pa">(</span>server/api/checkout.post.ts<span class="pa">)</span>
+            <div class="t-k technical"><p class="kh">
+              <b>Update</b><span class="pa">(</span>server/api/invites/join.post.ts<span class="pa">)</span>
             </p><div class="t-r"><p><span class="n-add">+15</span> <span class="n-del">-2</span></p>
               <div class="t-diff">
                 <div class="dl add">
@@ -63,10 +66,10 @@ onBeforeUnmount(() => stop())
                   <span class="dn" /><span class="ds" /><code>… 4 lines</code>
                 </div>
                 <div class="dl add">
-                  <span class="dn">8</span><span class="ds">+</span><code>{{ spaces(2) }}<span class="y-kw">if</span> (discount) log.<span class="y-fn">set</span>({ discount: { code, percent: discount.percent } })</code>
+                  <span class="dn">8</span><span class="ds">+</span><code>{{ spaces(2) }}<span class="y-kw">if</span> (invite) log.<span class="y-fn">set</span>({ team: { id: invite.teamId } })</code>
                 </div>
                 <div class="dl add">
-                  <span class="dn">9</span><span class="ds">+</span><code>{{ spaces(2) }}<span class="y-kw">if</span> (discount &amp;&amp; Date.<span class="y-fn">parse</span>(discount.endsOn) &lt; Date.<span class="y-fn">now</span>()) {</code>
+                  <span class="dn">9</span><span class="ds">+</span><code>{{ spaces(2) }}<span class="y-kw">if</span> (invite &amp;&amp; Date.<span class="y-fn">parse</span>(invite.expiresAt) &lt; Date.<span class="y-fn">now</span>()) {</code>
                 </div>
                 <div class="dl add">
                   <span class="dn">10</span><span class="ds">+</span><code>{{ spaces(4) }}<span class="y-kw">throw</span> <span class="y-fn">createError</span>({</code>
@@ -75,10 +78,10 @@ onBeforeUnmount(() => stop())
                   <span class="dn" /><span class="ds" /><code>… 2 lines</code>
                 </div>
                 <div class="dl add">
-                  <span class="dn">13</span><span class="ds">+</span><code>{{ spaces(6) }}why: <span class="y-str">`${code} ended on ${discount.endsOn}`</span>,</code>
+                  <span class="dn">13</span><span class="ds">+</span><code>{{ spaces(6) }}why: <span class="y-str">`Invite expired on ${invite.expiresAt}`</span>,</code>
                 </div>
                 <div class="dl add">
-                  <span class="dn">14</span><span class="ds">+</span><code>{{ spaces(6) }}fix: <span class="y-str">'Remove the code to pay full price'</span>,</code>
+                  <span class="dn">14</span><span class="ds">+</span><code>{{ spaces(6) }}fix: <span class="y-str">'Ask an admin for a new invitation'</span>,</code>
                 </div>
                 <div class="dl add">
                   <span class="dn">15</span><span class="ds">+</span><code>{{ spaces(4) }}})</code>
@@ -89,19 +92,19 @@ onBeforeUnmount(() => stop())
               </div>
             </div></div>
             <div class="t-u">
-              <span class="pr">03</span><p>WELCOME10 doesn't work at checkout</p>
+              <span class="pr technical">03</span><p>I can’t join the Acme workspace</p>
             </div>
             <div class="t-k">
               <p class="kh">
                 <b>Bash</b><span class="pa">(</span><code><span class="x-bin">pnpm evlog logs errors</span> <span class="x-fl">--limit</span> 1</code><span class="pa">)</span>
               </p><div class="t-r">
                 <p class="t-prod focal">
-                  <span class="o o-row f"><span class="o-t">22:55:31</span><span class="o-sp">{{ spaces(2) }}</span><span>POST</span><span class="o-sp">{{ spaces(3) }}</span><span>/api/checkout</span><span class="o-sp">{{ spaces(26) }}</span><span class="o-err">400</span><span class="o-sp">{{ spaces(6) }}</span><span class="o-d">4ms</span><span class="o-sp">{{ spaces(2) }}</span><span class="o-f o-err"><span class="o-x" role="img" aria-label="✗" /> EvlogError: Discount expired · <span class="o-why">WELCOME10 ended on {{ expiredOn }}</span></span></span>
+                  <span class="o o-row f"><span class="o-t">22:55:31</span><span class="o-sp">{{ spaces(2) }}</span><span>POST</span><span class="o-sp">{{ spaces(3) }}</span><span>/api/invites/join</span><span class="o-sp">{{ spaces(22) }}</span><span class="o-err">400</span><span class="o-sp">{{ spaces(6) }}</span><span class="o-d">4ms</span><span class="o-sp">{{ spaces(2) }}</span><span class="o-f o-err"><span class="o-x" role="img" aria-label="✗" /> EvlogError: Invite expired · <span class="o-why">Invite expired on {{ expiredOn }}</span></span></span>
                 </p>
               </div>
             </div>
             <div class="t-s c">
-              <p>WELCOME10 expired on {{ expiredOn }}. To reactivate it, update endsOn in server/utils/discounts.ts.</p>
+              The invitation expired on {{ expiredOn }}. Ask an Acme admin to send a new one.
             </div>
           </div>
         </div>
@@ -278,5 +281,14 @@ onBeforeUnmount(() => stop())
     .ml { column-gap: var(--sp8); padding: 0 var(--sp12); }
     .md-h { padding: 0 var(--sp12); }
   }
+}
+.lp [data-view=story] #onboard {
+  .cue, .md { display: none; }
+  .ob > .term { grid-column: 1 / -1; }
+  .t-s.c { font: var(--t-body); color: var(--fg); }
+  .t-u { display: block; padding-inline: var(--sp16); }
+  .t-s.c::before { background: var(--ink-blue); }
+  .mo &:not(.in) .t-s.c { translate: 0 5px; opacity: .5; }
+  .mo &.in .t-s.c { transition: translate .4s var(--ease), opacity .4s var(--ease); }
 }
 </style>

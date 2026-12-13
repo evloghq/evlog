@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { afterFonts, revealInView, wholeWidth } from '~/utils/landing/dom'
+import { afterFonts, observeFigure, revealInView, wholeWidth } from '~/utils/landing/dom'
 
 const root = useTemplateRef<HTMLElement>('root')
 const stops: (() => void)[] = []
@@ -15,10 +15,10 @@ onMounted(() => {
     detail.style.setProperty('--room', innerWidth > 860 ? `${Math.ceil(card.offsetHeight - hang + 16)}px` : '0px')
   }
   room()
-  const ro = new ResizeObserver(room)
-  ro.observe(card)
-  stops.push(() => ro.disconnect())
+  stops.push(observeFigure(card, room))
   stops.push(revealInView(el, el.querySelector('.fig')!, 0.35, false))
+  const reply = el.querySelector<HTMLElement>('.reply')!
+  stops.push(revealInView(reply, reply, 0.5))
 })
 onBeforeUnmount(() => {
   for (const stop of stops) stop()
@@ -29,26 +29,41 @@ onBeforeUnmount(() => {
   <section id="audit" ref="root" class="sec wrap" data-section="landing-audit">
     <div class="g12 sh">
       <LandingTopic topic="audit" />
-      <h2>Who refunded order ord_8812?</h2>
-      <p class="lede">
-        Finance found a 129.00 EUR refund and needs to know who issued it and why. <code>log.audit()</code> adds the action, its actor and its target to the request’s own wide event. Wrapped in <code>signed()</code>, the drain hashes each audit event with the hash of the one before it, so a row edited or deleted later breaks the&nbsp;chain.
+      <h2>Who changed the assistant’s permissions?</h2>
+      <p class="lede story">
+        The same assistant opened tickets this morning. With evlog audit logs, your app records who changed a role, what changed and why. Use the bot ID from the 403 to find the change.
+      </p>
+      <p class="lede technical">
+        The role handler calls <code>log.audit()</code> with the admin, target, reason and before-and-after values. Search evlog’s audit trail for <code>bot_7</code>. The last role change came ten minutes before the 403.
       </p>
     </div>
 
     <div class="fig">
-      <div class="g12">
-        <div class="pane r-panel lifted" role="region" aria-label="Audit trail for order ord_8812">
+      <div class="story role-change r-panel lifted">
+        <div>
+          <p>13:52:43 · member.role · bot_7</p>
+          <p class="result-line">
+            Theo Martin changed the assistant’s role
+          </p>
+          <p>Reason: Quarterly access review</p>
+        </div>
+        <p class="roles">
+          Editor <span aria-hidden="true" /><span class="sr">to</span> <strong>Viewer</strong>
+        </p>
+      </div>
+      <div class="g12 technical">
+        <div class="pane r-panel lifted" role="region" aria-label="Audit trail for Acme workspace member bot_7">
           <div class="hd">
             <div class="t">
-              <h3>Audit trail</h3><span class="chip">ord_8812</span><span class="n">3 events</span>
+              <h3>Audit trail</h3><span class="chip">acme · bot_7</span><span class="n">3 events</span>
             </div>
             <span class="src">.audit/ · hash-chain · sha256</span>
           </div>
           <div class="summary" data-focal>
             <p class="result-line">
-              <strong>Theo Martin</strong> refunded <strong>€129.00</strong>
+              <strong>Theo Martin</strong> changed bot_7 to <strong>viewer</strong>
             </p>
-            <p>Parcel lost in transit</p>
+            <p>Quarterly access review</p>
           </div>
           <div class="cols ch">
             <span>UTC</span><span>action</span><span>actor</span><span>outcome</span><span class="chl">prevHash / hash</span>
@@ -64,8 +79,8 @@ onBeforeUnmount(() => {
           <div class="cols row" style="--pbp: 12px; --d: 0s" data-prev="d63f850eff51e59078e6c9380420ccad9ebafae9ad0a324607c115eb2db2ae74" data-hash="8e53773c2f4343e6b9c4f6ba75bc3e57c890311ff489308514228e7f8ede0046">
             <span class="rail"><i /></span>
             <span class="time">11:24:06</span>
-            <span class="act"><b>order.create</b><span>POST /api/checkout</span></span>
-            <span class="who"><b>usr_51d0</b><span>user</span></span>
+            <span class="act"><b>member.add</b><span>POST /api/members</span></span>
+            <span class="who"><b>Mina Lee</b><span>user</span></span>
             <span class="out">success</span>
             <span class="chain"><i class="link" /><span>prevHash</span><span class="v">d63f850e</span><span>hash</span><span class="v">8e53773c</span></span>
           </div>
@@ -73,8 +88,8 @@ onBeforeUnmount(() => {
           <div class="cols row" style="--pbp: 16px; --d: .2s" data-prev="8e53773c2f4343e6b9c4f6ba75bc3e57c890311ff489308514228e7f8ede0046" data-hash="9c7a378895d22b2374becfdfa61cd71cb5068a328603dc46ddb014d7873bc3cf">
             <span class="rail"><i /></span>
             <span class="time">11:24:09</span>
-            <span class="act"><b>order.pay</b><span>POST /api/webhooks/payment</span></span>
-            <span class="who"><b>payment-webhook</b><span>api</span></span>
+            <span class="act"><b>member.role</b><span>PATCH /api/members/bot_7</span></span>
+            <span class="who"><b>Mina Lee</b><span>user · admin</span></span>
             <span class="out">success</span>
             <span class="chain"><i class="link" /><span>prevHash</span><span class="v">8e53773c</span><span>hash</span><span class="v">9c7a3788</span></span>
           </div>
@@ -88,17 +103,16 @@ onBeforeUnmount(() => {
 
           <div class="cols row focal" data-focal style="--pbp: 12px; --d: .8s" data-prev="a350826d11c542a96dfa76c02232ac2a93f849b7e8525b6471ad2fe31237678d" data-hash="97bf81ce105ce35e5bdc6a2d832322c795fdacd50dfc5c5f85e532da08b2d9aa">
             <span class="rail"><i /></span>
-            <span class="time">15:12:43</span>
-            <span class="act"><b>order.refund</b><span>POST /api/orders/ord_8812/refund</span></span>
-            <span class="who"><b>Theo Martin</b><span>user · support</span></span>
+            <span class="time">13:52:43</span>
+            <span class="act"><b>member.role</b><span>PATCH /api/members/bot_7</span></span>
+            <span class="who"><b>Theo Martin</b><span>user · admin</span></span>
             <span class="out">success</span>
             <span class="chain"><i class="link" /><span>prevHash</span><span class="v">a350826d</span><span>hash</span><span class="v">97bf81ce</span></span>
           </div>
           <div class="detail">
             <div class="fields">
               <div class="f chg"><span>changes</span>
-                <p><span class="k">status</span><span class="del">paid</span> <span class="ar">→</span> <span class="add">refunded</span></p>
-                <p><span class="k">refunded</span><span class="del">0.00</span> <span class="ar">→</span> <span class="add">129.00</span></p>
+                <p><span class="k">role</span><span class="del">editor</span> <span class="ar">→</span> <span class="add">viewer</span></p>
               </div>
               <div class="f"><span>response</span>
                 <p>200 in 184 ms</p>
@@ -112,23 +126,54 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <figure class="card pop" aria-label="The handler that recorded the refund">
+        <figure class="card pop" aria-label="The handler that recorded the role change">
           <figcaption class="r-cardh">
-            <i />server/api/orders/[id]/refund.post.ts
+            <i />server/api/members/[id].patch.ts
           </figcaption>
-          <pre><span class="l">log<span class="pn">.</span><span class="fn">set</span><span class="pn">({</span> <span class="key">user</span><span class="pn">: {</span> <span class="key">role</span><span class="pn">:</span> user<span class="pn">.</span>role <span class="pn">} })</span></span><span class="l" /><span class="l">log<span class="pn">.</span><span class="fn">audit</span><span class="pn">({</span></span><span class="l">  <span class="key">action</span><span class="pn">:</span> <span class="str">'order.refund'</span><span class="pn">,</span></span><span class="l">  <span class="key">actor</span><span class="pn">: {</span> <span class="key">type</span><span class="pn">:</span> <span class="str">'user'</span><span class="pn">,</span> <span class="key">id</span><span class="pn">:</span> user<span class="pn">.</span>id<span class="pn">,</span></span><span class="l">    <span class="key">displayName</span><span class="pn">:</span> user<span class="pn">.</span>name <span class="pn">},</span></span><span class="l">  <span class="key">target</span><span class="pn">: {</span> <span class="key">type</span><span class="pn">:</span> <span class="str">'order'</span><span class="pn">,</span> <span class="key">id</span><span class="pn">:</span> order<span class="pn">.</span>id <span class="pn">},</span></span><span class="l">  <span class="key">reason</span><span class="pn">:</span> body<span class="pn">.</span>reason<span class="pn">,</span></span><span class="l">  <span class="key">changes</span><span class="pn">:</span> <span class="fn">auditDiff</span><span class="pn">(</span>order<span class="pn">,</span> refunded<span class="pn">,</span></span><span class="l">    <span class="pn">{</span> <span class="key">includeBefore</span><span class="pn">:</span> <span class="kw">true</span> <span class="pn">}),</span></span><span class="l"><span class="pn">})</span></span></pre>
+          <pre><span class="l">log<span class="pn">.</span><span class="fn">set</span><span class="pn">({</span> <span class="key">user</span><span class="pn">: {</span> <span class="key">role</span><span class="pn">:</span> user<span class="pn">.</span>role <span class="pn">} })</span></span><span class="l" /><span class="l">log<span class="pn">.</span><span class="fn">audit</span><span class="pn">({</span></span><span class="l">  <span class="key">action</span><span class="pn">:</span> <span class="str">'member.role'</span><span class="pn">,</span></span><span class="l">  <span class="key">actor</span><span class="pn">: {</span> <span class="key">type</span><span class="pn">:</span> <span class="str">'user'</span><span class="pn">,</span> <span class="key">id</span><span class="pn">:</span> user<span class="pn">.</span>id<span class="pn">,</span></span><span class="l">    <span class="key">displayName</span><span class="pn">:</span> user<span class="pn">.</span>name <span class="pn">},</span></span><span class="l">  <span class="key">target</span><span class="pn">: {</span> <span class="key">type</span><span class="pn">:</span> <span class="str">'member'</span><span class="pn">,</span> <span class="key">id</span><span class="pn">:</span> member<span class="pn">.</span>id <span class="pn">},</span></span><span class="l">  <span class="key">reason</span><span class="pn">:</span> body<span class="pn">.</span>reason<span class="pn">,</span></span><span class="l">  <span class="key">changes</span><span class="pn">:</span> <span class="fn">auditDiff</span><span class="pn">(</span>member<span class="pn">,</span> updated<span class="pn">,</span></span><span class="l">    <span class="pn">{</span> <span class="key">includeBefore</span><span class="pn">:</span> <span class="kw">true</span> <span class="pn">}),</span></span><span class="l"><span class="pn">})</span></span></pre>
         </figure>
       </div>
+    </div>
+    <div id="resolution" class="reply g12">
+      <div>
+        <p>Support opens the ticket</p>
+        <code class="technical">POST /api/tickets <b>201</b></code>
+        <code class="technical">ord_8812 → #421</code>
+        <b class="story">16:25 · Ticket #421</b>
+      </div>
+      <blockquote class="result-line">
+        “Sorry we kept you waiting. The depot needs your apartment number. You can add it to <strong>ticket #421</strong>.”
+      </blockquote>
     </div>
   </section>
 </template>
 
 <style>
 /* One panel from an admin view a team builds on evlog audit events, and the handler that wrote the focal entry.
-   The panel runs the full grid. The handler lies on columns 9 to 12 over the right of the refund's detail, which the
+   The panel runs the full grid. The handler lies on columns 9 to 12 over the right of the role change's detail, which the
    detail's fields leave empty, at least 16 px under the focal row, and hangs --hang under the panel. */
 .lp #audit {
   .fig .g12 { --hang: var(--sp48); align-items: end; padding-bottom: var(--hang); }
+  .role-change, .roles { display: flex; align-items: center; justify-content: space-between; gap: var(--sp24); }
+  .role-change { flex-wrap: wrap; padding: var(--sp24); color: var(--fg-2); font: var(--t-ui); }
+  .role-change .result-line { margin-block: var(--sp8); }
+  .role-change p:first-child { font: var(--t-code); color: var(--ink-blue); }
+  .roles { flex: 1; min-width: min(100%, 220px); max-width: 420px; gap: var(--sp16); font: var(--t-body); }
+  .roles strong { padding: var(--sp4) var(--sp12); background: var(--wash); color: var(--ink-blue); border-radius: var(--r-sm); font-weight: 500; }
+  .roles [aria-hidden] { position: relative; flex: 1; height: 1px; background: var(--bar-blue); transform-origin: left; }
+  .roles [aria-hidden]::after { content: ''; position: absolute; top: -3px; right: 0; width: 7px; height: 7px; border: solid var(--bar-blue); border-width: 1px 1px 0 0; rotate: 45deg; }
+  .mo &:not(.in) .roles [aria-hidden] { transform: scaleX(0); }
+  .mo &.in .roles [aria-hidden] { transition: transform .7s var(--ease); }
+  .reply { margin-top: var(--sp48); row-gap: var(--sp16); align-items: center; scroll-margin-top: calc(var(--reading-top) + var(--sp24)); }
+  .reply > div { grid-column: 1 / span 4; font: var(--t-ui); color: var(--fg-2); }
+  .reply code { display: block; font: var(--t-code); }
+  .reply p { margin-bottom: var(--sp8); }
+  .reply b { color: var(--diff-add-fg); font-weight: 400; }
+  .reply blockquote { grid-column: 5 / -1; padding-left: var(--sp24); border-left: 2px solid var(--bar-blue); text-wrap: pretty; }
+  .mo & .reply code, .mo & .reply blockquote { transition: opacity .4s var(--ease), translate .5s var(--ease); }
+  .mo & .reply code + code { transition-delay: .18s; }
+  .mo & .reply blockquote { transition-delay: .42s; }
+  .mo & .reply:not(.in) :is(code, blockquote) { opacity: 0; translate: 0 6px; }
 
   .pane { grid-area: 1 / 1 / 2 / -1; align-self: stretch; position: relative; border: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-panel); }
   .hd { display: flex; align-items: center; justify-content: space-between; gap: var(--sp24); height: 56px; padding: 0 var(--sp24); box-shadow: inset 0 -1px 0 var(--rule-2); }
@@ -199,7 +244,6 @@ onBeforeUnmount(() => {
   .f .del { color: var(--diff-del-fg); background: var(--diff-del-bg); }
   .f .add { color: var(--diff-add-fg); background: var(--diff-add-bg); }
   .f .ar { color: var(--fg-3); }
-  .f.chg p + p { margin-top: var(--sp4); }
   .f.hash { grid-column: 1 / span 2; }
   .f.hash .m span { display: block; }
   .f.hash .m b { font-weight: 400; color: var(--fg); }
@@ -231,6 +275,7 @@ onBeforeUnmount(() => {
     .cols { column-gap: var(--sp12); grid-template-columns: 16px 72px 240px 144px 64px minmax(0, 1fr) 136px; }
   }
   @media (max-width: 860px) {
+    .reply > div, .reply blockquote { grid-column: 1 / -1; }
     .sh h2, .sh .lede { grid-column: 1 / -1; }
     .sh h2 { padding-right: 0; }
     .hd { height: auto; flex-direction: column; align-items: flex-start; gap: var(--sp4); padding: var(--sp16); }

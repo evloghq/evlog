@@ -52,12 +52,18 @@ function leaveMenu(event: FocusEvent) {
   if (event.relatedTarget instanceof Node && !menu.value!.contains(event.relatedTarget)) closeMenu()
 }
 
-onKeyStroke('Escape', () => {
+function dismissMenu() {
   opening.stop()
   if (!menu.value!.open) return
   const restoreFocus = menu.value!.contains(document.activeElement)
   closeMenu()
   if (restoreFocus) menu.value!.querySelector('summary')!.focus()
+}
+
+onKeyStroke('Escape', dismissMenu)
+// Search restores focus to the element active when it opens. Menu links disappear.
+watch(search, (open) => {
+  if (open) dismissMenu()
 })
 
 onClickOutside(menu, closeMenu)
@@ -109,13 +115,13 @@ onClickOutside(menu, closeMenu)
               <pre><code v-for="(line, index) in preview.evidence" :key="index">{{ line }}</code></pre>
             </div>
             <div class="shortcuts">
-              <NuxtLink v-for="link in links" :key="link.to" :to="link.to" @click="closeMenu">
+              <NuxtLink v-for="link in links" :key="link.to" :to="link.to" prefetch-on="interaction" @click="closeMenu">
                 {{ link.label }}
               </NuxtLink>
             </div>
           </div>
         </details>
-        <NuxtLink v-for="link in links" :key="link.to" :to="link.to">
+        <NuxtLink v-for="link in links" :key="link.to" :to="link.to" prefetch-on="interaction">
           {{ link.label }}
         </NuxtLink>
       </div>

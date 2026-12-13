@@ -7,7 +7,7 @@ const example = computed(() => examples[props.topic])
 
 <template>
   <p class="lbl">
-    <NuxtLink :to="example.to">
+    <NuxtLink :to="example.to" prefetch-on="interaction">
       {{ example.name }}
     </NuxtLink>
   </p>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { afterFonts, revealInView, spaces } from '~/utils/landing/dom'
+import { afterFonts, revealInView } from '~/utils/landing/dom'
 
 defineProps<{ date: string }>()
 
@@ -29,8 +29,9 @@ onMounted(() => {
       })
       const bound = c.closest('.ed')!.getBoundingClientRect().bottom
       if (c.getBoundingClientRect().bottom <= bound) continue
-      c.style.maxHeight = `${bound - c.getBoundingClientRect().top}px`
-      for (const span of [...c.querySelectorAll('span')]) {
+      // Reading the next span after trimming the previous one forces a layout per token during a mode switch.
+      const clipped: { span: HTMLElement, keep: number }[] = []
+      for (const span of c.querySelectorAll('span')) {
         const r = span.getBoundingClientRect()
         if (r.bottom <= bound) continue
         const t = span.firstChild as Text, rg = document.createRange()
@@ -45,6 +46,11 @@ onMounted(() => {
             else hi = mid - 1
           }
         }
+        clipped.push({ span, keep })
+      }
+      c.style.maxHeight = `${bound - c.getBoundingClientRect().top}px`
+      for (const { span, keep } of clipped) {
+        const t = span.firstChild as Text
         span.after(document.createTextNode(t.data.slice(keep)))
         if (keep) t.data = t.data.slice(0, keep)
         else span.remove()
@@ -101,23 +107,26 @@ onMounted(() => {
     })
   }
 
+  const editor = el.querySelector<HTMLElement>('.ed')!
+  let paintedWidth = 0
   const layout = () => {
-    paint()
+    const width = editor.offsetWidth
+    if (width && width !== paintedWidth) {
+      paint()
+      if (document.fonts.status === 'loaded') paintedWidth = width
+    }
     placeMarks()
     draw()
   }
-  layout()
-  stops.push(afterFonts(layout))
-  // the leaders follow the body's height too: the file line's wrap settles once the fonts are in
-  let last = ''
-  const ro = new ResizeObserver(() => {
-    const b = body.getBoundingClientRect(), k = `${b.width}×${b.height}`
-    if (k === last) return
-    last = k
-    layout()
-  })
-  ro.observe(body)
-  stops.push(() => ro.disconnect())
+  // A reading mode change resizes every demo, including ones far outside the viewport.
+  const ro = new ResizeObserver(layout)
+  const nearby = new IntersectionObserver(([entry]) => {
+    if (entry?.isIntersecting) ro.observe(body)
+    else ro.unobserve(body)
+  }, { rootMargin: '600px' })
+  nearby.observe(body)
+  if (document.fonts.status === 'loading') stops.push(afterFonts(layout))
+  stops.push(() => nearby.disconnect(), () => ro.disconnect())
   stops.push(revealInView(el, el.querySelector('.fig')!, 0.35))
 })
 onBeforeUnmount(() => {
@@ -130,18 +139,22 @@ onBeforeUnmount(() => {
     <div class="wrap">
       <div class="g12 sh">
         <LandingTopic topic="drains" />
-        <h2>Send each event to the tools you already&nbsp;use</h2>
-        <p class="lede">
-          You choose what each tool gets: every event to Axiom and to <code>.evlog/logs</code> for your coding agent, only errors to Sentry. Each drain retries on its own, so a 429 from Axiom holds its events until <code>Retry-After</code> and no response&nbsp;waits.
+        <h2>Send the same error to your team and your agent</h2>
+        <p class="lede story">
+          Support has opened the ticket. Who else hit that error? Configure evlog to send errors to Sentry and write a local log file your coding agent can search.
+        </p>
+        <p class="lede technical">
+          Give each evlog drain its own filter and retry policy. Axiom can pause for 60 seconds after a 429 while Sentry Logs and <code>.evlog/logs</code> still receive the 403.
         </p>
       </div>
   
       <div class="fig" :data-route="highlighted">
-        <div class="panel r-panel lifted" role="img" :aria-label="`One failed checkout, POST /api/checkout 502 in 212 ms at 14:20:07, as three tools show it. Axiom, which gets every event, lists it between a cart and a search request. Sentry, which gets errors only, opened the issue FetchError: request to https://api.stripe.com/v1/payment_intents failed, reason: read ECONNRESET. The file .evlog/logs/${date}.jsonl, which gets every event, holds it on line 781. Axiom answered 429 and its drain paused for 60 seconds; its pipeline still delivered every event. Delivered: Axiom 1,284, Sentry 37, the file 1,284. Dropped: 0 for each.`">
+        <div class="panel r-panel lifted" role="img" aria-label="Axiom asks evlog to wait one minute. Sentry and the local file still receive the ticket error.">
           <div class="p-head">
-            <span class="tn">shop</span>
-            <span class="env">production</span>
-            <span class="event">POST /api/checkout <b>502</b> · 212 ms</span>
+            <span class="story">POST /api/tickets · 403 · ord_8812</span>
+            <span class="tn technical">shop</span>
+            <span class="env technical">production</span>
+            <span class="event technical">POST /api/tickets <b>403</b> · 47 ms</span>
           </div>
           <div class="p-body">
             <div class="dsts">
@@ -149,18 +162,21 @@ onBeforeUnmount(() => {
                 <div class="dh">
                   <span class="slot"><span class="mk" /></span><span class="nm">Axiom</span><span class="rule">every event</span><span class="sts"><span class="note">429, paused 60 s</span><span><span class="dl">1,284</span> <span class="k">delivered</span></span><span><span class="dr">0</span> <span class="k">dropped</span></span></span>
                 </div>
+                <p class="story delivery">
+                  429 · Retrying in 60 seconds
+                </p>
                 <div class="crop tb">
                   <div class="tr th">
                     <span>_time</span><span class="m">method</span><span>path</span><span class="r">status</span><span class="r d">duration</span>
                   </div>
                   <div class="tr">
-                    <span class="t">14:20:07.402</span><span class="m">GET</span><span>/api/cart</span><span class="r s">200</span><span class="r d">11ms</span>
+                    <span class="t">14:02:11.997</span><span class="m">GET</span><span>/api/tracking</span><span class="r s">200</span><span class="r d">182ms</span>
                   </div>
                   <div class="tr on" data-event>
-                    <svg class="mark" width="6" height="6" viewBox="0 0 6 6" aria-hidden="true"><circle cx="3" cy="3" r="3" /></svg><span class="t">14:20:07.588</span><span class="m">POST</span><span>/api/checkout</span><span class="r s">502</span><span class="r d">212ms</span>
+                    <svg class="mark" width="6" height="6" viewBox="0 0 6 6" aria-hidden="true"><circle cx="3" cy="3" r="3" /></svg><span class="t">14:02:12.184</span><span class="m">POST</span><span>/api/tickets</span><span class="r s">403</span><span class="r d">47ms</span>
                   </div>
                   <div class="tr">
-                    <span class="t">14:20:07.749</span><span class="m">GET</span><span>/api/search</span><span class="r s">200</span><span class="r d">46ms</span>
+                    <span class="t">14:02:12.517</span><span class="m">POST</span><span>/api/assistant</span><span class="r s">200</span><span class="r d">864ms</span>
                   </div>
                 </div>
               </div>
@@ -168,15 +184,18 @@ onBeforeUnmount(() => {
                 <div class="dh">
                   <span class="slot"><span class="mk" /></span><span class="nm">Sentry</span><span class="rule">errors only</span><span class="sts"><span><span class="dl">37</span> <span class="k">delivered</span></span><span><span class="dr">0</span> <span class="k">dropped</span></span></span>
                 </div>
+                <p class="story delivery">
+                  Error sent · TICKET_DENIED
+                </p>
                 <div class="crop se" data-event>
                   <p class="ti">
-                    <span class="ty">FetchError</span><span class="tx">POST /api/checkout</span>
+                    <span class="ty">EvlogError</span><span class="tx">POST /api/tickets</span>
                   </p>
                   <p class="msg">
-                    request to https://api.stripe.com/v1/payment_intents failed, reason: read&nbsp;ECONNRESET
+                    Ticket creation denied · Viewers cannot open tickets
                   </p>
                   <p class="meta">
-                    <span class="id">SHOP-2Q</span><span>14:20:07</span><span>1 event</span>
+                    <span class="id">Logs</span><span>14:02:12</span><span>error</span>
                   </p>
                 </div>
               </div>
@@ -184,12 +203,15 @@ onBeforeUnmount(() => {
                 <div class="dh">
                   <span class="slot"><span class="mk" /></span><span class="nm fs">.evlog/logs<span class="dt">/{{ date }}.jsonl</span></span><span class="rule">every event</span><span class="sts"><span><span class="dl">1,284</span> <span class="k">delivered</span></span><span><span class="dr">0</span> <span class="k">dropped</span></span></span>
                 </div>
+                <p class="story delivery">
+                  Saved locally · actor.id = bot_7
+                </p>
                 <div class="crop ed" data-fade="tb">
                   <div class="ln">
                     <span class="no" /><code>"level":"info","service":"shop","environment":"production"}</code>
                   </div>
                   <div class="ln on" data-event>
-                    <span class="no">781</span><code>{"method":"POST","path":"/api/checkout","requestId":"7c3e9a1f-52b4-4d0e-9b8a-0f6d2c41e8b5","user":{"id":"u_7"},"cart":{"items":2,"total":84.5},"payment":{"provider":"stripe","attempt":1},"error":{"name":"FetchError","message":"request to https://api.stripe.com/v1/payment_intents failed, reason: read ECONNRESET","stack":"FetchError: request to https://api.stripe.com/v1/payment_intents failed, reason: read ECONNRESET\n{{ spaces(4) }}at ClientRequest.&lt;anonymous&gt; (server/utils/stripe.ts:41:11)","status":502},"status":502,"durationMs":212,"duration":"212ms","timestamp":"{{ date }}T14:20:07.588Z","level":"error","service":"shop","environment":"production"}</code>
+                    <span class="no">781</span><code>{"method":"POST","path":"/api/tickets","requestId":"3e414dd1-2445-4b97-96c0-626fcb24bc25","team":{"id":"acme","region":"EU"},"order":{"id":"ord_8812","status":"held"},"actor":{"id":"bot_7","role":"viewer"},"error":{"name":"EvlogError","code":"TICKET_DENIED","message":"Ticket creation denied","data":{"why":"Viewers cannot open tickets","fix":"Ask a workspace admin to review the role"},"status":403},"status":403,"durationMs":47,"duration":"47ms","timestamp":"{{ date }}T14:02:12.184Z","level":"error","service":"shop","environment":"production"}</code>
                   </div>
                 </div>
               </div>
@@ -217,7 +239,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-/* One failed checkout, read where the team reads it: a row in Axiom, an issue in Sentry, a line in today's file under
+/* One denied request, read where the team reads it: a row in Axiom, a log in Sentry, a line in today's file under
    .evlog/logs. The config that sent it lies over the panel's left side, and one leader runs from each entry of
    composeDrains to the tool it feeds, so the code that routes sits next to what it routed. Each tool's header carries
    what its own pipeline counted; Axiom's also says it answered 429 and its drain paused. */
@@ -261,7 +283,7 @@ onBeforeUnmount(() => {
   .tr .mark { display: none; position: absolute; left: var(--sp4); top: 11px; }
   .tr .mark circle { fill: var(--accent); }
 
-  /* Sentry: the issue the error opened */
+  /* Sentry excludes 4xx errors from issues but still ingests the log. */
   .se { padding: var(--sp12) var(--sp16); overflow-wrap: anywhere; }
   .se .ti { display: flex; align-items: baseline; gap: var(--sp12); }
   .se .ty { font: 500 14px/20px var(--sans); color: var(--diff-del-fg); }
@@ -349,6 +371,16 @@ onBeforeUnmount(() => {
     .tr > :first-child:not(.mark), .tr .t, .p-head .tn { display: none; }
     .p-head .event { margin-left: 0; }
   }
+}
+.lp [data-view=story] #drains {
+  .card, .crop, .dh .sts, .dh .rule, .dh .nm .dt { display: none; }
+  .card { position: static; }
+  .p-head { font: var(--t-ui); }
+  .p-body { display: block; min-height: 0; padding: var(--sp20) var(--sp16) var(--sp20) var(--sp48); }
+  .dst { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: var(--sp12) var(--sp16); gap: var(--sp4) var(--sp16); }
+  .dh { box-shadow: none; padding: 0; height: 24px; }
+  .delivery { font: var(--t-ui); color: var(--fg-2); }
+  .dst:first-child .delivery { color: var(--syn-num); }
 }
 @keyframes trace-route { to { stroke-dashoffset: -101; } }
 </style>
