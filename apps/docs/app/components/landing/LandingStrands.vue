@@ -18,7 +18,9 @@ const firstShow = watch(animate, async (shown) => {
   firstShow()
   const target = canvas.value!
   const { createStrands } = await import('~/utils/landing/gpu')
-  renderer.value = await createStrands(target, dispose)
+  const effect = await createStrands(target, dispose)
+  if (canvas.value === target) renderer.value = effect
+  else effect?.dispose()
 })
 
 let u = 0.45

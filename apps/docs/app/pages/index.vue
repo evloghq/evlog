@@ -76,7 +76,7 @@ onBeforeUnmount(clearLandingFlags)
     <LandingHero />
     <LandingLogos />
     <main :data-view="technical ? 'technical' : 'story'">
-      <LandingReader v-model="technical" />
+      <LandingReader :key="`reader-${today}`" v-model="technical" />
       <LandingCore />
       <LandingAi />
       <LandingAudit />
