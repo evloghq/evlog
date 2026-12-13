@@ -55,6 +55,7 @@ overrides:
   '@agent-browser/eve>zod': ^4.6.7
   satori>fflate: ^0.8.3
   typed-rest-client>qs: ^6.17.1
+  'vgpu@0.6.0>@modelcontextprotocol/server': ^2.5.0
   # Same purpose, but these cross the major (or 0.x minor) their dependents
   # declare: re-check them when those dependents are bumped.
   fontless>esbuild: ^0.28.2
