@@ -9,6 +9,7 @@ export {
   buildAuditFields,
   defineAuditAction,
   mockAudit,
+  relayAudit,
   signed,
   withAudit,
   withAuditMethods,
@@ -20,18 +21,22 @@ export type {
   AuditInput,
   AuditMatcher,
   AuditMethod,
-  AuditOnlyOptions,
   AuditPatchOp,
   AuditableLogger,
   DefinedAuditAction,
   DrainFn,
   ForkableLogger,
   MockAudit,
+  RelayAuditEntry,
+  RelayAuditOptions,
+  RelayAuditResult,
   SignedChainState,
   SignedOptions,
   WithAuditContext,
   WithAuditOptions,
 } from './audit'
+export { createAuditLog, memoryAuditStore, sqlAuditStore } from './audit-log'
+export type { AuditLog, AuditLogOptions, AuditPage, AuditQuery, AuditStore, SqlAuditStoreOptions } from './audit-log'
 export {
   defineAuditCatalog,
   defineError,
