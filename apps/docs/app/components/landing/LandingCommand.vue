@@ -1,17 +1,14 @@
 <script setup lang="ts">
-const props = defineProps<{ agent?: boolean }>()
-
 // A site serving a prerelease installs it from its npm dist-tag.
 const beta = rootVersion(configuredVersions())?.prerelease
 const command = beta ? 'npx evlog@beta init' : 'npx evlog init'
 const prompt = `Set up evlog in this app. Run \`${command} --json\` in the app directory and complete any manual steps for its framework. Make a local request and show me the wide event it produced, including the route, status, and duration.`
-const text = computed(() => props.agent ? prompt : command)
 
 const done = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 async function copy() {
-  await navigator.clipboard.writeText(text.value)
+  await navigator.clipboard.writeText(prompt)
   done.value = true
   clearTimeout(timer)
   timer = setTimeout(() => {
@@ -25,38 +22,31 @@ onBeforeUnmount(() => clearTimeout(timer))
 <template>
   <button
     type="button"
-    class="cmd"
-    :class="{ done, prompt: agent }"
-    :data-copy="text"
-    :aria-label="agent ? 'Onboard your agent: copy setup prompt' : `Copy install command: ${command}`"
+    class="prompt"
+    :class="{ done }"
+    :data-copy="prompt"
+    aria-label="Onboard your agent: copy setup prompt"
     @click="copy"
   >
-    <span v-if="agent" aria-hidden="true">Onboard your agent</span>
-    <code v-else>{{ command }}</code>
+    <span aria-hidden="true">Onboard your agent</span>
     <span class="cp">
       <svg class="i-copy" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /><rect x="5.5" y="5.5" width="8" height="8" rx="1" /></svg><svg class="i-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
     </span>
     <span class="tip" aria-hidden="true">
-      <template v-if="agent">
-        <UIcon name="i-simple-icons-claude" mode="svg" />
-        <UIcon name="i-simple-icons-cursor" mode="svg" />
-        <UIcon name="i-simple-icons-githubcopilot" mode="svg" />
-        {{ done ? 'Prompt copied' : 'Copy setup prompt' }}
-      </template>
-      <template v-else>
-        {{ done ? 'Copied' : 'Copy command' }}
-      </template>
+      <UIcon name="i-simple-icons-claude" mode="svg" />
+      <UIcon name="i-simple-icons-cursor" mode="svg" />
+      <UIcon name="i-simple-icons-githubcopilot" mode="svg" />
+      {{ done ? 'Prompt copied' : 'Copy setup prompt' }}
     </span>
     <span class="sr" role="status">{{ done ? 'Copied' : '' }}</span>
   </button>
 </template>
 
 <style>
-.lp .actions .cmd {
+.lp .actions .prompt {
   background: linear-gradient(#ffffff08, transparent) #14161b;
   color: #d9dfe9;
   box-shadow: inset 0 0 0 1px #d5e3ff20, inset 0 1px #ffffff0a, 0 2px 4px #0003;
-  code { color: inherit; font: 13px/20px var(--mono); letter-spacing: -.025em; }
   .cp { display: grid; color: #a6afbe; transition: color .2s; }
   .cp svg { grid-area: 1 / 1; transition: opacity .16s, scale .24s var(--ease); }
   .i-ok, &.done .i-copy { opacity: 0; scale: .6; }
@@ -90,7 +80,7 @@ onBeforeUnmount(() => clearTimeout(timer))
     &:hover .tip { opacity: 1; translate: none; transition-delay: .2s; }
   }
   @media (max-width: 1160px) {
-    &.prompt .tip { right: 0; top: auto; bottom: calc(100% + 3px); padding-block: 3px; }
+    .tip { right: 0; top: auto; bottom: calc(100% + 3px); padding-block: 3px; }
   }
 }
 </style>

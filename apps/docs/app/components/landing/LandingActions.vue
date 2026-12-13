@@ -1,14 +1,9 @@
-<script setup lang="ts">
-defineProps<{ agent?: boolean }>()
-</script>
-
 <template>
   <div class="actions">
     <NuxtLink class="start-link" to="/start/quick-start">
       <slot />
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12m-5-5 5 5-5 5" /></svg>
     </NuxtLink>
-    <LandingCommand v-if="agent" agent />
     <LandingCommand />
   </div>
 </template>
@@ -49,19 +44,19 @@ defineProps<{ agent?: boolean }>()
   .start-link:hover svg { translate: 3px 0; }
   .start-link:active { background-color: #c6cfde; box-shadow: inset 0 1px 3px #091b4440; }
   @media (max-width: 1160px) {
-    &:has(.prompt) { display: grid; width: fit-content; grid-template-columns: auto auto; row-gap: 4px; }
-    .prompt + .cmd { grid-column: 1 / -1; justify-self: start; padding: 0; background: transparent; box-shadow: none; }
+    display: grid;
+    width: fit-content;
+    grid-template-columns: auto auto;
   }
   @media (max-width: 440px) {
-    &:not(:has(.prompt)) { flex-direction: column; align-items: stretch; }
     > :is(a, button) { height: 44px; }
   }
   @media (max-width: 389px) {
-    gap: 4px 8px;
+    column-gap: 8px;
     .start-link, .prompt { font-size: 13px; padding-inline: 10px; gap: 6px; }
   }
   @media (max-width: 344px) {
-    gap: 4px 6px;
+    column-gap: 6px;
     .start-link, .prompt { padding-inline: 7px; gap: 4px; }
   }
 }

@@ -114,7 +114,7 @@ function reflect(event: PointerEvent) {
         <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -->
         evlog is a TypeScript observability library that records <NuxtLink to="/learn/wide-events" prefetch-on="interaction">one wide event per request</NuxtLink>. See what happened in production and <a href="#pr">catch missing logs before you merge</a>.
       </p>
-      <LandingActions agent>
+      <LandingActions>
         Fix your logs
       </LandingActions>
     </div>
@@ -533,7 +533,6 @@ function reflect(event: PointerEvent) {
   .lp .hero h1 .narrow { display: inline; }
   .lp .hero .sub { max-width: 420px; font: var(--t-body); margin-top: var(--sp20); }
   .lp .hero .actions { margin-top: var(--sp24); }
-  .lp .hero .actions .prompt + .cmd { justify-self: center; color: var(--fg-2); }
   .lp .hero .rack {
     position: relative;
     left: calc(50% - .563 * var(--rack));

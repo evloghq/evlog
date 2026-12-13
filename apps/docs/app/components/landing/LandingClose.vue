@@ -42,7 +42,7 @@ const groups = {
         <p class="lede technical">
           Run <code>evlog init</code>, add the missing field with <code>log.set()</code> and repeat the request. Check the event in your terminal.
         </p>
-        <LandingActions agent>
+        <LandingActions>
           Quick start
         </LandingActions>
       </div>
@@ -87,9 +87,8 @@ const groups = {
   .actions { margin-top: var(--sp40); flex-wrap: wrap; }
   .prompt .tip { top: auto; bottom: calc(100% + 6px); z-index: 1; }
   @media (max-width: 440px) {
-    .actions:has(.prompt) { width: 100%; grid-template-columns: 1fr; row-gap: var(--sp8); }
+    .actions { width: 100%; grid-template-columns: 1fr; row-gap: var(--sp8); }
     .prompt .tip { right: auto; bottom: calc(200% + var(--sp8) + 6px); }
-    .actions .prompt + .cmd { justify-self: center; }
   }
   nav { grid-column: 6 / -1; display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: var(--gut); }
   nav div { display: grid; align-content: start; justify-items: start; }
