@@ -77,9 +77,9 @@ export default defineNuxtConfig({
     domain: siteUrl,
     title: 'evlog',
     description:
-      'A modern TypeScript logger for everything you ship. Simple structured logs, wide events, and structured errors in one API - for scripts, libraries, jobs, edge, and requests.',
+      'A TypeScript observability library built on wide events: one structured event per request or job, with structured errors, audit logs and drains.',
     notes: [
-      'evlog is an MIT-licensed TypeScript logging library for structured logs, wide events, and actionable errors. Start with one route or job; the migration guides show how to bring existing logging patterns to evlog.',
+      'evlog is an MIT-licensed TypeScript observability library built on wide events, with structured errors, audit logs and drains. Start with one route or job; the migration guides show how to bring existing logging patterns to evlog.',
       'Wide events replace log lines: log.set accumulates context, createError carries why and fix.',
       'The CLI ships `evlog map`, a deterministic observability score that gates in CI.',
       'When to use evlog: you ship TypeScript and want one structured event per request, job, or script run, with the context attached as the work happens instead of scattered across log lines.',
