@@ -4,7 +4,7 @@ import { en } from '@nuxt/ui/locale'
 import { useEventListener, useNetwork } from '@vueuse/core'
 
 const content = useDocsContent()
-const route = useRoute()
+const router = useRouter()
 
 const { data: navigation } = await useAsyncData('navigation', () => content.value.client.navigation(), {
   watch: [() => content.value.routeBase],
@@ -42,7 +42,7 @@ if (import.meta.client && !import.meta.dev) {
   provide(DOCS_PREFETCH, speculate)
   const intent = createPageIntent(speculate)
   useRuntimeHook('link:prefetch', intent.hover)
-  useRouter().beforeEach((to) => {
+  router.beforeEach((to) => {
     intent.cancel()
     void warm(to.path)
   })
@@ -56,7 +56,14 @@ if (import.meta.client && !import.meta.dev) {
 
 const locale = extendLocale(en, { messages: { commandPalette: { placeholder: 'Search the docs' } } })
 
-const isLanding = computed(() => route.name === 'index')
+// Nuxt's useRoute updates after the new page mounts. The page needs DocsShell's providers during setup.
+const isLanding = computed(() => router.currentRoute.value.name === 'index')
+
+// Catch the first shortcut while the lazy search component downloads.
+const { open } = useContentSearch()
+const stopShortcut = defineShortcuts({
+  meta_k: { usingInput: true, handler: () => open.value = !open.value },
+})
 
 useHead({
   htmlAttrs: { lang: 'en' },
@@ -86,7 +93,7 @@ useSeoMeta({
     </DocsShell>
 
     <ClientOnly>
-      <LazyAppSearch :navigation="navTree" />
+      <LazyAppSearch :navigation="navTree" :landing="isLanding" @ready="stopShortcut" />
     </ClientOnly>
   </UApp>
 </template>

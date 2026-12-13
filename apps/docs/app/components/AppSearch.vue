@@ -4,16 +4,14 @@ import { matchingSections } from '~/utils/toc'
 
 const props = defineProps<{
   navigation: NavigationItem[]
+  landing: boolean
 }>()
+const emit = defineEmits<{ ready: [] }>()
 
-// UContentSearch preloads the command palette on mount. Hand it the shortcut on first
-// intent and keep it mounted for the close animation and focus restoration.
+// Keep the palette mounted after first intent for the close animation and focus restoration.
 const { open } = useContentSearch()
 const intent = useSearchIntent()
 const activated = computed<boolean>(previous => previous || intent.value || open.value)
-const stopShortcut = defineShortcuts({
-  meta_k: { usingInput: true, handler: () => open.value = !open.value },
-})
 
 // Preload the command palette chunks once the browser is idle after first paint,
 // so the very first Cmd+K or click opens with zero async-chunk wait.
@@ -143,11 +141,11 @@ const groups = computed(() => {
   const recentGroup = recentItems.length
     ? [{ id: 'recent', label: 'Recently visited', items: recentItems, postFilter: browseOnly }]
     : []
+  const leadingGroups = props.landing ? recentGroup : [...recentGroup, actionGroup]
 
   if (props.navigation.some((item) => item.children?.length)) {
     return [
-      ...recentGroup,
-      actionGroup,
+      ...leadingGroups,
       ...props.navigation
         .filter((section) => section.children?.length)
         .map((section) => ({
@@ -159,7 +157,7 @@ const groups = computed(() => {
         .filter((group) => group.items.length > 0),
     ]
   }
-  return [...recentGroup, actionGroup, { id: 'docs', items: pageItems(props.navigation), postFilter: browseOnly }]
+  return [...leadingGroups, { id: 'docs', items: pageItems(props.navigation), postFilter: browseOnly }]
 })
 </script>
 
@@ -179,7 +177,7 @@ const groups = computed(() => {
     :groups
     :loading="!local && status === 'loading' && Boolean(query)"
     :class="{ 'd-section-search': local }"
-    @vue:mounted="stopShortcut"
+    @vue:mounted="emit('ready')"
   >
     <template #empty>
       <span v-if="local">No matching headings on this page.</span>
