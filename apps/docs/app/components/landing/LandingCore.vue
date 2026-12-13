@@ -141,10 +141,13 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="fw technical">
-        <p>One integration per framework. Handlers call the same <code>useLogger()</code> and <code>log.set()</code> in each.</p>
+        <!-- eslint-disable vue/singleline-html-element-content-newline -->
+        <p><NuxtLink class="ln" to="/integrate/frameworks/overview" prefetch-on="interaction">One integration per framework</NuxtLink>. Handlers call the same <code>useLogger()</code> and <code>log.set()</code> in each.</p>
         <ul aria-label="Framework integrations">
-          <li><i style="--src:url(/landing/frameworks/nuxt-mark.svg);--w:20px;--h:13px;--bw:20px;--mx:0px;--my:3.5px" />Nuxt</li><li><i style="--src:url(/landing/frameworks/next-mark.svg);--w:14.5px;--h:14.5px;--bw:15px;--mx:0.5px;--my:3px" />Next.js</li><li><i style="--src:url(/landing/frameworks/nitro-mark.svg);--w:14.5px;--h:14.5px;--bw:15px;--mx:0.5px;--my:3px" />Nitro</li><li><i style="--src:url(/landing/frameworks/sveltekit-mark.svg);--w:14.5px;--h:17.5px;--bw:15px;--mx:0.5px;--my:1.5px" />SvelteKit</li><li><i style="--src:url(/landing/frameworks/react-router-mark.svg);--w:24px;--h:13px;--bw:24px;--mx:0px;--my:3.5px" />React Router</li><li><i style="--src:url(/landing/frameworks/nestjs-mark.svg);--w:15.5px;--h:15.5px;--bw:16px;--mx:0.5px;--my:2.5px" />NestJS</li><li><i style="--src:url(/landing/frameworks/hono-mark.svg);--w:15px;--h:19px;--bw:15px;--mx:0px;--my:0.5px" />Hono</li><li><i style="--src:url(/landing/frameworks/express-mark.svg);--w:21px;--h:15.5px;--bw:21px;--mx:0px;--my:2.5px" />Express</li><li><i style="--src:url(/landing/frameworks/fastify-mark.svg);--w:20.5px;--h:13px;--bw:21px;--mx:0.5px;--my:3.5px" />Fastify</li><li><i style="--src:url(/landing/frameworks/elysia-mark.svg);--w:14px;--h:18px;--bw:14px;--mx:0px;--my:1px" />Elysia</li><li><i style="--src:url(/landing/frameworks/orpc-mark.svg);--w:15px;--h:15px;--bw:15px;--mx:0px;--my:2.5px" />oRPC</li>
+          <li><NuxtLink to="/integrate/frameworks/nuxt" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/nuxt-mark.svg);--w:20px;--h:13px;--bw:20px;--mx:0px;--my:3.5px" />Nuxt</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/nextjs" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/next-mark.svg);--w:14.5px;--h:14.5px;--bw:15px;--mx:0.5px;--my:3px" />Next.js</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/nitro" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/nitro-mark.svg);--w:14.5px;--h:14.5px;--bw:15px;--mx:0.5px;--my:3px" />Nitro</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/sveltekit" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/sveltekit-mark.svg);--w:14.5px;--h:17.5px;--bw:15px;--mx:0.5px;--my:1.5px" />SvelteKit</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/react-router" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/react-router-mark.svg);--w:24px;--h:13px;--bw:24px;--mx:0px;--my:3.5px" />React Router</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/nestjs" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/nestjs-mark.svg);--w:15.5px;--h:15.5px;--bw:16px;--mx:0.5px;--my:2.5px" />NestJS</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/hono" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/hono-mark.svg);--w:15px;--h:19px;--bw:15px;--mx:0px;--my:0.5px" />Hono</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/express" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/express-mark.svg);--w:21px;--h:15.5px;--bw:21px;--mx:0px;--my:2.5px" />Express</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/fastify" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/fastify-mark.svg);--w:20.5px;--h:13px;--bw:21px;--mx:0.5px;--my:3.5px" />Fastify</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/elysia" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/elysia-mark.svg);--w:14px;--h:18px;--bw:14px;--mx:0px;--my:1px" />Elysia</NuxtLink></li><li><NuxtLink to="/integrate/frameworks/orpc" prefetch-on="interaction"><i style="--src:url(/landing/frameworks/orpc-mark.svg);--w:15px;--h:15px;--bw:15px;--mx:0px;--my:2.5px" />oRPC</NuxtLink></li>
         </ul>
+        <p>Coming from pino, winston or OpenTelemetry? <NuxtLink class="ln" to="/reference/vs-other-loggers" prefetch-on="interaction">See how evlog compares</NuxtLink>.</p>
+        <!-- eslint-enable vue/singleline-html-element-content-newline -->
       </div>
     </div>
   </section>
@@ -270,9 +273,12 @@ onBeforeUnmount(() => {
   .fw p { font: var(--t-ui); color: var(--fg-2); }
   .fw p code { font: var(--t-ui); font-family: var(--mono); color: var(--fg); }
   .fw ul { display: flex; flex-wrap: wrap; gap: var(--sp16) var(--sp40); margin-top: var(--sp20); list-style: none; }
-  .fw li { display: flex; align-items: center; gap: var(--sp8); font: var(--t-ui); color: var(--fg-3); white-space: nowrap; }
+  .fw ul + p { margin-top: var(--sp20); }
+  .fw li { display: flex; font: var(--t-ui); color: var(--fg-3); white-space: nowrap; }
+  .fw li a { display: flex; align-items: center; gap: var(--sp8); transition: color .2s var(--ease); }
+  .fw li a:hover { color: var(--fg); }
   /* the mark's box is whole pixels; the mark sits inside it on half pixels */
-  .fw li i { flex: none; width: var(--bw); height: 20px; background: var(--fg-3); -webkit-mask: var(--src) var(--mx) var(--my) / var(--w) var(--h) no-repeat; mask: var(--src) var(--mx) var(--my) / var(--w) var(--h) no-repeat; }
+  .fw li i { flex: none; width: var(--bw); height: 20px; background: currentColor; -webkit-mask: var(--src) var(--mx) var(--my) / var(--w) var(--h) no-repeat; mask: var(--src) var(--mx) var(--my) / var(--w) var(--h) no-repeat; }
 
   @media (max-width: 1263px) {
     .cf { --lh: 20px; }

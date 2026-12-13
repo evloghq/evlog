@@ -67,13 +67,20 @@ watch(search, (open) => {
 })
 
 onClickOutside(menu, closeMenu)
+
+// The header only renders on the landing, where a link to "/" does not navigate.
+function toTop() {
+  window.scrollTo({ top: 0 })
+}
 </script>
 
 <template>
   <header class="mast" data-section="landing-header">
     <nav class="wrap" aria-label="Main">
       <div class="identity">
-        <a class="brand" href="#" aria-label="evlog home">evlog</a>
+        <NuxtLink class="brand" to="/" aria-label="evlog home" @click="toTop">
+          evlog
+        </NuxtLink>
         <a class="version" href="https://github.com/evloghq/evlog/releases">v{{ version }}</a>
       </div>
       <div class="routes">
