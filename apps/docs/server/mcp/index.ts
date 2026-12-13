@@ -4,7 +4,7 @@ import { posthogClient } from '../utils/posthog'
 
 export default defineMcpServer({
   instructions:
-    'Read skill:// resources for evlog patterns and conventions. Use lookup-evlog-docs for current v2/v3 docs, audit-evlog-project for peerDependencies and v3 readiness, diagnose-evlog-issue for live GitHub issues and releases, and estimate-log-cost for log pricing. Never send real secrets or PII to this server.',
+    'Read skill:// resources for evlog patterns and conventions, and evlog:// resources for the docs index, adapter catalog, and log pricing rates. Use lookup-evlog-docs for current v2/v3 docs and estimate-log-cost for log pricing. Never send real secrets or PII to this server.',
   intent: true,
   model: true,
   feedback: true,
