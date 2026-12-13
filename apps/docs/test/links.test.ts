@@ -58,10 +58,10 @@ describe('landing navigation', () => {
     const paths = [...header.matchAll(/to: '([^']+)'/g)].map(([, path]) => path!)
     expect(paths.length).toBeGreaterThan(0)
     const footer = readFileSync(resolve(landing, 'LandingClose.vue'), 'utf8')
-    const actions = readFileSync(resolve(landing, 'LandingActions.vue'), 'utf8')
-    const setup = [...actions.matchAll(/to="([^"]+)"/g)].map(([, path]) => path!)
-    expect(setup).toContain('/start/quick-start')
-    paths.push(...setup)
+    const templates = readdirSync(landing).map(file => readFileSync(resolve(landing, file), 'utf8')).join('\n')
+    const inline = [...templates.matchAll(/\sto="(\/[^"]*)"/g)].map(([, path]) => path!)
+    expect(inline).toEqual(expect.arrayContaining(['/start/quick-start', '/learn/wide-events', '/integrate/frameworks/nuxt', '/reference/vs-other-loggers']))
+    paths.push(...inline)
     for (const [, path] of footer.matchAll(/to: '(\/[^']+)'/g)) {
       if (path !== '/llms.txt') paths.push(path!)
     }

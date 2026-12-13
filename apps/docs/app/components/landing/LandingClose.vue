@@ -8,6 +8,15 @@ const groups = {
     { label: 'Introduction', to: '/start/introduction' },
     { label: 'Quick start', to: '/start/quick-start' },
     { label: 'Integrations', to: '/integrate/overview' },
+    { label: 'Node.js logging', to: '/use-cases/structured-logging-nodejs' },
+    { label: 'Frontend logging', to: '/use-cases/client-logging' },
+  ],
+  Compare: [
+    { label: 'Pino', to: '/compare/pino' },
+    { label: 'Winston', to: '/compare/winston' },
+    { label: 'OpenTelemetry', to: '/compare/opentelemetry' },
+    { label: 'LogTape', to: '/compare/logtape' },
+    { label: 'consola', to: '/compare/consola' },
   ],
   Source: [
     { label: 'GitHub', to: 'https://github.com/evloghq/evlog' },
@@ -82,8 +91,8 @@ const groups = {
     .prompt .tip { right: auto; bottom: calc(200% + var(--sp8) + 6px); }
     .actions .prompt + .cmd { justify-self: center; }
   }
-  nav { grid-column: 6 / -1; display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: var(--gut); }
-  nav div { display: grid; justify-items: start; }
+  nav { grid-column: 6 / -1; display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: var(--gut); }
+  nav div { display: grid; align-content: start; justify-items: start; }
   nav p { font-weight: 500; margin-bottom: 12px; }
   nav a { line-height: 36px; }
   nav a::after { bottom: 5px; }
@@ -110,10 +119,11 @@ const groups = {
     padding-top: var(--sp48);
     .setup, nav { grid-column: 1 / -1; }
     .lede { max-width: 460px; }
-    nav { margin-top: var(--sp48); grid-template-columns: repeat(4, 1fr); }
+    nav { margin-top: var(--sp48); grid-template-columns: repeat(5, 1fr); }
     .colophon { margin-top: var(--sp40); }
   }
   @media (max-width: 820px) {
+    nav { grid-template-columns: repeat(3, 1fr); }
     .colophon { display: grid; grid-template-columns: 1fr auto; gap: 4px var(--sp12); justify-items: start; padding-top: var(--sp16); }
     .packages { margin: 0; gap: var(--sp16); }
     .return, .colophon > .ln { justify-self: end; }

@@ -111,7 +111,8 @@ function reflect(event: PointerEvent) {
         <span><span>Observability</span><br>for you<br class="wide"> and <br class="narrow">your agents</span>
       </h1>
       <p class="sub">
-        evlog is a TypeScript logger that records <a href="#core">one event per request</a>. See what happened in production and <a href="#pr">catch missing logs before you merge</a>.
+        <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -->
+        evlog is a TypeScript observability library that records <NuxtLink to="/learn/wide-events" prefetch-on="interaction">one wide event per request</NuxtLink>. See what happened in production and <a href="#pr">catch missing logs before you merge</a>.
       </p>
       <LandingActions agent>
         Fix your logs
@@ -247,7 +248,7 @@ function reflect(event: PointerEvent) {
 }
 .lp .hero .sub { margin-top: 26px; max-width: min(41vw, 448px); font-size: 18px; line-height: 1.55; letter-spacing: -.018em; text-wrap: balance; }
 .lp .hero .sub a { color: var(--fg); }
-.lp .hero .sub a[href="#core"] { white-space: nowrap; }
+.lp .hero .sub a[href="/learn/wide-events"] { white-space: nowrap; }
 .lp .hero .sub a:hover { text-decoration: underline #94b5ff; text-underline-offset: .2em; }
 .lp .hero .actions { margin-top: 28px; }
 .lp .hero .actions > * { pointer-events: auto; }
