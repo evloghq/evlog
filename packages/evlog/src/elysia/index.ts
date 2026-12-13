@@ -53,6 +53,18 @@ export function useLogger(): AuditableLogger {
   return logger
 }
 
+/**
+ * Non-throwing twin of {@link useLogger}. Returns the active request logger
+ * or `undefined` when called outside an active `evlog()` plugin context.
+ */
+export function getLogger<T extends object = Record<string, unknown>>(): AuditableLogger<T> | undefined
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation.
+export function getLogger(): AuditableLogger | undefined {
+  const logger = storage.getStore()
+  if (!logger || !activeLoggers.has(logger)) return undefined
+  return logger
+}
+
 interface ElysiaContext {
   request: Request
   path: string
@@ -156,12 +168,20 @@ export function evlog(options: EvlogElysiaOptions = {}) {
         releaseLogger(state.logger)
       })
     })
-    .onAfterResponse({ as: 'global' }, async ({ request, set }) => {
+    .onAfterResponse({ as: 'global' }, async (ctx) => {
+      const { request, set } = ctx
       const state = requestState.get(request)
       if (!state || emitted.has(request)) return
       emitted.add(request)
       if (state.skipped) return clearAsyncLocalStorage(storage)
-      await state.finish({ status: set.status as number || 200 })
+      const value = (ctx as { responseValue?: unknown; response?: unknown }).responseValue
+        ?? (ctx as { response?: unknown }).response
+      const setStatus = typeof set.status === 'number' ? set.status : undefined
+      // Mirror Elysia's status merge: a status-200 Response adopts an explicit set.status override.
+      const status = value instanceof Response && value.status !== 200
+        ? value.status
+        : (setStatus ?? (value instanceof Response ? value.status : 200))
+      await state.finish({ status })
       releaseLogger(state.logger)
     })
     .onError({ as: 'global' }, async ({ request, error }) => {

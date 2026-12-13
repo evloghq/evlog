@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Elysia } from 'elysia'
 import { createError } from '../../src/error'
 import { initLogger } from '../../src/logger'
-import { evlog, useLogger } from '../../src/elysia/index'
+import { evlog, getLogger, useLogger } from '../../src/elysia/index'
 import {
   assertDrainCalledWith,
   assertEnrichBeforeDrain,
@@ -100,6 +100,48 @@ describe('evlog/elysia', () => {
       level: 'info',
     })
     expect(event.duration).toBeDefined()
+  })
+
+  it('emits event with the status of a returned Response object', async () => {
+    const { drain } = createPipelineSpies()
+    const app = new Elysia()
+      .use(evlog({ drain }))
+      .post('/api/chat', () => new Response(JSON.stringify({ error: 'rate limited' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json' },
+      }))
+
+    const res = await request(app, '/api/chat', { method: 'POST' })
+    expect(res.status).toBe(429)
+    await waitForDrainCalls(drain)
+
+    assertHttpEventEmitted(drain, {
+      path: '/api/chat',
+      method: 'POST',
+      status: 429,
+      level: 'info',
+    })
+  })
+
+  it('preserves set.status override when returning a status-200 Response', async () => {
+    const { drain } = createPipelineSpies()
+    const app = new Elysia()
+      .use(evlog({ drain }))
+      .post('/api/items', ({ set }) => {
+        set.status = 201
+        return new Response('created')
+      })
+
+    const res = await request(app, '/api/items', { method: 'POST' })
+    expect(res.status).toBe(201)
+    await waitForDrainCalls(drain)
+
+    assertHttpEventEmitted(drain, {
+      path: '/api/items',
+      method: 'POST',
+      status: 201,
+      level: 'info',
+    })
   })
 
   it('accumulates context set by route handler', async () => {
@@ -445,6 +487,21 @@ describe('evlog/elysia', () => {
   describe('useLogger()', () => {
     it('throws outside middleware context', () => {
       expect(() => useLogger()).toThrow('[evlog] useLogger()')
+    })
+
+    it('getLogger() returns undefined outside context and the active logger inside', async () => {
+      expect(getLogger()).toBeUndefined()
+      let inside: unknown
+      const app = new Elysia()
+        .use(evlog())
+        .get('/api/get-logger', ({ log }) => {
+          inside = getLogger() === log
+          return { ok: true }
+        })
+
+      await request(app, '/api/get-logger')
+      expect(inside).toBe(true)
+      expect(getLogger()).toBeUndefined()
     })
 
     it('keeps working with logging disabled while a concurrent request ends', async () => {

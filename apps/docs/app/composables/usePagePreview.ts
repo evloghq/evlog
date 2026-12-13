@@ -1,36 +1,50 @@
-import { extractPreview, type PagePreview } from '~/utils/preview'
+import { onScopeDispose, shallowRef, type InjectionKey } from 'vue'
+import { extractPreview, localPagePath, type PagePreview } from '../utils/preview'
 
-const cache = new Map<string, Promise<PagePreview | undefined>>()
+export const DOCS_PREVIEW: InjectionKey<ReturnType<typeof usePagePreview>['events']> = Symbol('docs-preview')
 
-/**
- * Title, description and section headings of the docs page a link points to, fetched once per
- * page when a reader first hovers a link to it. Links into another version or off-site return undefined.
- */
-export function usePagePreview(href: MaybeRefOrGetter<string | undefined>) {
-  const content = useDocsContent()
-  const preview = shallowRef<PagePreview>()
+export function usePagePreview(base: string, read: (path: string) => Promise<unknown>) {
+  const preview = shallowRef<PagePreview & { href: string, anchor: HTMLAnchorElement }>()
+  const open = shallowRef(false)
+  let timer: ReturnType<typeof setTimeout> | undefined
 
-  const target = computed(() => {
-    const value = toValue(href)
-    if (!value?.startsWith('/') || value.startsWith('//')) return undefined
-    const base = content.value.routeBase
-    const path = value.split('#')[0]!.replace(/\/$/, '') || '/'
-    if (base && !path.startsWith(base)) return undefined
-    const local = base ? path.slice(base.length) || '/' : path
-    // A link into another mounted version is a different content source.
-    if (!base && /^\/v\d+(?:\/|$)/.test(local)) return undefined
-    return local
-  })
-
-  async function load() {
-    const path = target.value
-    if (!path || preview.value) return
-    const key = `${content.value.apiBase}:${path}`
-    if (!cache.has(key)) {
-      cache.set(key, content.value.client.get(path).then(extractPreview).catch(() => undefined))
-    }
-    preview.value = await cache.get(key)
+  function close() {
+    clearTimeout(timer)
+    timer = undefined
+    open.value = false
   }
 
-  return { target, preview, load }
+  function enter(event: FocusEvent | PointerEvent) {
+    if ('pointerType' in event && event.pointerType === 'touch') return
+    const anchor = event.currentTarget as HTMLAnchorElement
+    if (open.value && preview.value?.anchor === anchor) return clearTimeout(timer)
+    close()
+    const href = anchor.getAttribute('href')
+    if (!href) return
+    const path = localPagePath(href, base)
+    if (!path) return
+    const intent = setTimeout(async () => {
+      const page = await read(path).catch(() => undefined)
+      if (timer !== intent) return
+      const data = extractPreview(page)
+      if (!data) return
+      preview.value = { ...data, href, anchor }
+      open.value = true
+    }, 160)
+    timer = intent
+  }
+
+  // Give the pointer time to cross the gap between the anchor and the floating card.
+  function leave() {
+    if (!open.value) return close()
+    clearTimeout(timer)
+    timer = setTimeout(close, 120)
+  }
+
+  onScopeDispose(close)
+  return {
+    preview, open, close, leave,
+    keep: () => clearTimeout(timer),
+    events: { pointerenter: enter, pointerleave: leave, focus: enter, blur: leave, click: close },
+  }
 }

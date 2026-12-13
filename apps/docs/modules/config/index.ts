@@ -210,6 +210,7 @@ export default defineNuxtModule<DocsOptions>({
       const isr = options.isr!
       const rules: Record<string, Record<string, unknown>> = {
         '/': { isr },
+        '/api/content/get/**': { isr },
         // Raw markdown mirrors of every page, for agents.
         '/raw/**': { isr, robots: 'noindex' },
         // Global content indexes.

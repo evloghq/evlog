@@ -147,7 +147,7 @@ onBeforeUnmount(() => {
           Give each evlog drain its own filter and retry policy. Axiom can pause for 60 seconds after a 429 while Sentry Logs and <code>.evlog/logs</code> still receive the 403.
         </p>
       </div>
-  
+
       <div class="fig" :data-route="highlighted">
         <div class="panel r-panel lifted" role="img" aria-label="Axiom asks evlog to wait one minute. Sentry and the local file still receive the ticket error.">
           <div class="p-head">
@@ -225,7 +225,7 @@ onBeforeUnmount(() => {
             </svg>
           </div>
         </div>
-  
+
         <figure class="card pop" aria-label="evlog.config.ts: one pipeline per drain, composed into one drain, with Sentry wrapped so it only gets errors">
           <figcaption class="r-cardh">
             evlog.config.ts<span class="m">per drain: batch 50 or 5 s, 3 attempts, buffer 1,000</span>

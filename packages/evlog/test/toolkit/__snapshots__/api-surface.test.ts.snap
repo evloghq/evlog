@@ -129,6 +129,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./elysia": [
     "evlog",
+    "getLogger",
     "useLogger",
   ],
   "./enrichers": [
@@ -148,10 +149,12 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./express": [
     "evlog",
+    "getLogger",
     "useLogger",
   ],
   "./fastify": [
     "evlog",
+    "getLogger",
     "useLogger",
   ],
   "./fs": [
@@ -163,6 +166,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./hono": [
     "evlog",
+    "getLogger",
     "useLogger",
   ],
   "./http": [
@@ -194,6 +198,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./nestjs": [
     "EvlogModule",
+    "getLogger",
     "useLogger",
   ],
   "./next": [
@@ -201,6 +206,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "createEvlog",
     "createEvlogError",
     "evlogMiddleware",
+    "getLogger",
     "log",
     "useLogger",
   ],
@@ -237,6 +243,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   "./nuxt": [],
   "./orpc": [
     "evlog",
+    "getLogger",
     "useLogger",
     "withEvlog",
   ],
@@ -270,6 +277,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./react-router": [
     "evlog",
+    "getLogger",
     "loggerContext",
     "useLogger",
   ],
@@ -298,6 +306,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "createEvlogHooks",
     "evlog",
     "evlogHandleError",
+    "getLogger",
     "useLogger",
   ],
   "./toolkit": [
@@ -306,9 +315,13 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "EVLOG_VERSION",
     "OTEL_SEVERITY_NUMBER",
     "OTEL_SEVERITY_TEXT",
+    "SPAN_ID_PATTERN",
+    "TRACE_ID_PATTERN",
     "applyDeprecatedAlias",
     "attachForkToLogger",
+    "bindNodeResponseLifecycle",
     "bindStreamingResponseLifecycle",
+    "chunkSerialized",
     "composeDrains",
     "composeEnrichers",
     "composeKeep",
@@ -328,6 +341,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "extractSafeHeaders",
     "extractSafeNodeHeaders",
     "flattenRecord",
+    "flushPendingDrains",
     "forkBackgroundLogger",
     "formatEventSummary",
     "formatPublicEnvKeys",
@@ -355,11 +369,18 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "toLoggerConfig",
     "toMiddlewareOptions",
     "toOtlpAttributeValue",
+    "toTraceContextId",
     "toTypedAttributeValue",
+    "utf8ByteLength",
     "withEvlogIdentityHeaders",
   ],
   "./toolkit/storage": [
+    "bindAsyncLocalStorage",
+    "clearAsyncLocalStorage",
     "createLoggerStorage",
+    "createSharedEnterWithStorage",
+    "patchAsyncLocalStorageEnterWith",
+    "supportsAsyncLocalStorageEnterWith",
   ],
   "./vite": [
     "createAutoImportsPlugin",

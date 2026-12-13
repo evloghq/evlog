@@ -55,7 +55,12 @@ async function emitWithTailSampling(
   const runner = getGlobalPluginRunner()
   if (runner.hasKeep) await runner.runKeep(tailCtx)
 
-  return requestLog.emit({ _forceKeep: tailCtx.shouldKeep, _durationMs: durationMs })
+  const defaultLevel = status >= 500 ? 'error' as const : undefined
+  return requestLog.emit({
+    _forceKeep: tailCtx.shouldKeep,
+    _durationMs: durationMs,
+    ...(defaultLevel ? { _defaultLevel: defaultLevel } : {}),
+  })
 }
 
 const DEFAULT_TRANSPORT_ENDPOINT = '/api/_evlog/ingest'

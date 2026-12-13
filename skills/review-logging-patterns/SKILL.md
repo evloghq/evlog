@@ -226,19 +226,24 @@ export const POST = withEvlog(async (request: Request) => {
 })
 ```
 
-**Step 3: Server Actions.** Same `withEvlog()` wrapper:
+**Step 3: Server Actions.** Same `withEvlog()` wrapper, with optional `{ operation }` metadata. Server actions emit `source: 'server-action'` (and `operation` when named or inferred from a named function) without phantom HTTP `method`, `path`, or `status` fields:
 
 ```typescript
 // app/actions.ts
 'use server'
 import { withEvlog, useLogger } from '@/lib/evlog'
 
-export const checkout = withEvlog(async (formData: FormData) => {
-  const log = useLogger()
-  log.set({ action: 'checkout', source: 'server-action' })
-  return { success: true }
-})
+export const checkout = withEvlog(
+  async (formData: FormData) => {
+    const log = useLogger()
+    log.set({ cart: { items: 3 } })
+    return { success: true }
+  },
+  { operation: 'checkout.submit' },
+)
 ```
+
+In Next.js and React codebases running `eslint-plugin-react-hooks` or Biome React rules, calling `useLogger()` inside a non-component helper can trigger `rules-of-hooks`. Use `getLogger()` (non-throwing, returns `undefined` outside a request context) or alias `useLogger` at that call site.
 
 **Step 4: Middleware** (optional, sets `x-request-id` + timing headers):
 
@@ -1099,9 +1104,10 @@ Built-in redaction scrubs sensitive data from wide events **before** console out
 evlog: { redact: false }
 
 // Add custom paths on top of built-ins
+// Single-segment names without dots or wildcards act as shorthand for `**.name` (case-insensitive)
 evlog: {
   redact: {
-    paths: ['user.password', 'headers.authorization'],
+    paths: ['password', 'user.ssn', 'headers.authorization'],
   }
 }
 
@@ -1154,11 +1160,44 @@ evlog: {
 
 Works in all frameworks: Nuxt (`evlog` config), Nitro (`evlog()` module options), Next.js (`createEvlog()`), standalone (`initLogger()`), and all middleware integrations (Hono, Express, Fastify, Elysia, NestJS).
 
+Redaction defaults to on only when `NODE_ENV === 'production'`. In Docker multi-stage builds, set `ENV NODE_ENV=production` in the runtime stage (not only the builder stage), or production containers will stay in dev mode with pretty output and redaction off. When `NODE_ENV` is unset at runtime (such as on Cloudflare Workers), pass `redact: true` explicitly to enable redaction; set `env: { environment: 'production' }` separately for the event environment label.
+
+---
+
+## Background Work Tied to a Request (`log.fork()`)
+
+When a request schedules deferred work (webhooks, `waitUntil`, Next.js `after()`, fire-and-forget jobs), the parent request event emits as soon as the response finishes. Mutating the parent logger after emit drops fields. Use `log.fork(label, fn)` instead of rolling a custom `AsyncLocalStorage` wrapper:
+
+```typescript
+export const POST = withEvlog(async (request: Request) => {
+  const log = useLogger()
+  log.set({ webhook: { platform: 'slack' } })
+
+  // Emits a separate wide event carrying `operation` and `_parentRequestId`,
+  // and registers its lifetime with the runtime's waitUntil / after() automatically.
+  void log.fork('webhook.process', async () => {
+    const bgLog = useLogger()
+    bgLog.set({ eventType: 'mention' })
+    await handleWebhook(request)
+  })
+
+  return new Response('OK')
+})
+```
+
+`log.fork()` scopes a forked request logger in `AsyncLocalStorage` for the callback, sets `operation` and `_parentRequestId` for correlation, and never rejects. On `evlog/effect` and `evlog/workers` (no ALS), use nested `withLogger` or `createRequestLogger({ operation, waitUntil: ctx.waitUntil.bind(ctx) })` (setting `_parentRequestId`, recording errors with `log.error(error)`, and calling `log.emit()` in `finally`) with `ctx.waitUntil()`. On Workers, that standalone logger emits through the global drain, so set the drain in `initWorkersLogger({ drain })`; a drain passed only to `withEvlog(handler, { drain })` does not receive it.
+
+---
+
+## Testing with evlog
+
+Use `initLogger({ silent: true })` to quiet console output in tests while keeping request loggers, `useLogger()`, and drain assertions active. Pass `enabled: false` only when you want evlog to return a no-op logger and skip emitting and draining completely.
+
 ---
 
 ## AI SDK Integration
 
-Capture token usage, tool calls, model info, streaming metrics, tool execution timing, cost estimation, and embedding metadata from the Vercel AI SDK into wide events. Import from `evlog/ai`. Requires `ai >=6.0.168 <8.0.0` as a peer dependency.
+Capture token usage, tool calls, model info, streaming metrics, tool execution timing, cost estimation, and embedding metadata from the Vercel AI SDK into wide events. Import from `evlog/ai`. Requires `ai >=6.0.0 <8.0.0` as a peer dependency.
 
 ### Basic setup (middleware)
 
@@ -1175,6 +1214,17 @@ const result = streamText({
 ```
 
 `ai.wrap()` uses model middleware to transparently capture all LLM calls. Works with `generateText`, `streamText`, and `ToolLoopAgent`.
+
+For module-level singleton models or agents shared across concurrent requests, pass a logger resolver function (`() => useLogger()`) to `createAILogger`, `createAIMiddleware`, or `createEvlogIntegration`. Each request gets its own isolated accumulator keyed by its active `RequestLogger`, and calls outside a request context become no-ops:
+
+```typescript
+import { createAILogger, createEvlogIntegration } from 'evlog/ai'
+import { useLogger } from '@/lib/evlog'
+
+const ai = createAILogger(() => useLogger())
+export const model = ai.wrap('anthropic/claude-sonnet-4.6')
+export const telemetry = createEvlogIntegration(ai)
+```
 
 ### Telemetry integration (deeper observability)
 
@@ -1307,6 +1357,10 @@ See [references/structured-errors.md](references/structured-errors.md) for commo
 | Flat log data `{ uid, n, t }` | Grouped objects: `{ user: {...}, cart: {...} }` |
 | Logging sensitive data `log.set({ user: body })` | Explicit fields: `{ user: { id: body.id, plan: body.plan } }` + enable `redact: true` |
 | Putting support-only IDs in `why` / `message` | Use `createError({ ..., internal: { ... } })` for non-user-facing diagnostics |
+| Calling `log.set()` inside `waitUntil` / `after()` on the parent request logger | Use `log.fork('label', fn)` so deferred work gets its own correlated wide event |
+| Expanding dozens of `body.password`, `data.password` redact paths | Pass `'password'` once; single-segment `redact.paths` entries match `**.password` case-insensitively |
+| Using `initLogger({ enabled: false })` in tests that assert drained events | Use `initLogger({ silent: true, drain })` to mute console output while keeping drains active |
+| Missing `ENV NODE_ENV=production` in the runtime stage of a Dockerfile | Set `NODE_ENV=production` in the runtime image so production JSON output, sampling, and redaction activate |
 
 See [references/code-review.md](references/code-review.md) for the full checklist.
 

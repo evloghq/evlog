@@ -37,6 +37,8 @@
     "risk-score:test": "vitest run --root scripts/risk-score",
     "health": "node scripts/health/index.mjs",
     "health:test": "vitest run --root scripts/health",
+    "upstream": "node scripts/upstream/index.mjs",
+    "upstream:test": "vitest run --root scripts/upstream",
     "risk-score:record": "node scripts/risk-score/record.mjs",
     "cli:sandbox": "node scripts/cli-sandbox.mjs",
     "test:coverage": "pnpm --filter evlog --filter @evlog/cli run test:coverage",
@@ -65,7 +67,8 @@
     "turbo": "^2.11.11",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.3.14",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": "24.x"

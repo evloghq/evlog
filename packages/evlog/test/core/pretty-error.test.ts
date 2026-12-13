@@ -189,6 +189,18 @@ describe('compactStackForStorage', () => {
     expect(compactStackForStorage(stack)).toBe(`Error: boom
 at Object.handler (file:///Users/dev/project/server/api/test.get.ts:100:0)`)
   })
+
+  it('returns undefined when stack is a truthy non-string', () => {
+    expect(compactStackForStorage([] as unknown as string)).toBeUndefined()
+    expect(compactStackForStorage(42 as unknown as string)).toBeUndefined()
+  })
+})
+
+describe('parseStackFrames', () => {
+  it('returns an empty array when stack is a truthy non-string', () => {
+    expect(parseStackFrames([] as unknown as string)).toEqual([])
+    expect(parseStackFrames(42 as unknown as string)).toEqual([])
+  })
 })
 
 describe('readCodeSnippet', () => {

@@ -1,11 +1,150 @@
 import type { DocsContent } from './content'
 
-interface SearchSection {
+export interface SearchSection {
   id: string
   title: string
   titles: string[]
   level: number
   content: string
+}
+
+const BM25_K1 = 1.2
+const BM25_B = 0.75
+
+/** Tokenize prose, code identifiers, and paths into searchable lowercase terms. */
+export function tokenizeSearchText(text: string): string[] {
+  const tokens: string[] = []
+  const matches = text.toLowerCase().match(/[a-z0-9]+(?:[-_./][a-z0-9]+)*/g)
+  if (!matches) return tokens
+
+  for (const raw of matches) {
+    tokens.push(raw)
+    if (/[-_./]/.test(raw)) {
+      for (const part of raw.split(/[-_./]+/)) {
+        if (part.length > 1) tokens.push(part)
+      }
+    }
+  }
+  return tokens
+}
+
+function termFrequencies(tokens: string[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const token of tokens) {
+    counts.set(token, (counts.get(token) ?? 0) + 1)
+  }
+  return counts
+}
+
+/**
+ * BM25-rank sections against `query` with field weights for title, breadcrumb/path, and body,
+ * plus an exact-phrase bonus.
+ */
+export function rankDocSections(sections: readonly SearchSection[], query: string, limit = 10): SearchSection[] {
+  const trimmed = query.trim().toLowerCase()
+  const queryTerms = [...new Set(tokenizeSearchText(trimmed))]
+  if (!queryTerms.length || !sections.length) return []
+
+  const indexed = sections.map((section) => {
+    const titleText = section.title.toLowerCase()
+    const pathText = [section.id, ...section.titles].join(' ').toLowerCase()
+    const bodyText = section.content.toLowerCase()
+
+    const titleTokens = tokenizeSearchText(titleText)
+    const pathTokens = tokenizeSearchText(pathText)
+    const bodyTokens = tokenizeSearchText(bodyText)
+
+    return {
+      section,
+      titleText,
+      bodyText,
+      titleFreq: termFrequencies(titleTokens),
+      pathFreq: termFrequencies(pathTokens),
+      bodyFreq: termFrequencies(bodyTokens),
+      titleLen: titleTokens.length || 1,
+      pathLen: pathTokens.length || 1,
+      bodyLen: bodyTokens.length || 1,
+    }
+  })
+
+  const docCount = indexed.length
+  const avgTitleLen = indexed.reduce((sum, doc) => sum + doc.titleLen, 0) / docCount
+  const avgPathLen = indexed.reduce((sum, doc) => sum + doc.pathLen, 0) / docCount
+  const avgBodyLen = indexed.reduce((sum, doc) => sum + doc.bodyLen, 0) / docCount
+
+  const docFreq = new Map<string, number>()
+  for (const term of queryTerms) {
+    let count = 0
+    for (const doc of indexed) {
+      if (doc.titleFreq.has(term) || doc.pathFreq.has(term) || doc.bodyFreq.has(term)) count++
+    }
+    docFreq.set(term, count)
+  }
+
+  const bm25 = (tf: number, len: number, avgLen: number) =>
+    (tf * (BM25_K1 + 1)) / (tf + BM25_K1 * (1 - BM25_B + BM25_B * (len / avgLen)))
+
+  return indexed
+    .map((doc) => {
+      let score = 0
+      let matchedTerms = 0
+
+      for (const term of queryTerms) {
+        const df = docFreq.get(term) ?? 0
+        if (df === 0) continue
+        const idf = Math.log((docCount - df + 0.5) / (df + 0.5) + 1)
+
+        const titleTf = doc.titleFreq.get(term) ?? 0
+        const pathTf = doc.pathFreq.get(term) ?? 0
+        const bodyTf = doc.bodyFreq.get(term) ?? 0
+        if (!titleTf && !pathTf && !bodyTf) continue
+
+        matchedTerms++
+        if (titleTf) score += idf * 3.0 * bm25(titleTf, doc.titleLen, avgTitleLen)
+        if (pathTf) score += idf * 2.0 * bm25(pathTf, doc.pathLen, avgPathLen)
+        if (bodyTf) score += idf * 1.0 * bm25(bodyTf, doc.bodyLen, avgBodyLen)
+      }
+
+      if (score === 0) return { section: doc.section, score: 0 }
+
+      // Reward sections covering a larger share of the query terms and verbatim phrases.
+      score *= 0.5 + 0.5 * (matchedTerms / queryTerms.length)
+      if (trimmed.includes(' ')) {
+        if (doc.titleText.includes(trimmed)) score += 4
+        if (doc.bodyText.includes(trimmed)) score += 2
+      }
+      return { section: doc.section, score }
+    })
+    .filter(entry => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(entry => entry.section)
+}
+
+/** Return a compact snippet centered around the first matching query term. */
+export function extractSearchSnippet(content: string, query: string, maxLength = 260): string {
+  const clean = content.replace(/\s+/g, ' ').trim()
+  if (clean.length <= maxLength) return clean
+
+  const lower = clean.toLowerCase()
+  const terms = tokenizeSearchText(query)
+  let hit = lower.indexOf(query.trim().toLowerCase())
+  if (hit === -1) {
+    for (const term of terms) {
+      const idx = lower.indexOf(term)
+      if (idx !== -1 && (hit === -1 || idx < hit)) hit = idx
+    }
+  }
+
+  if (hit === -1 || hit < maxLength / 2) {
+    return `${clean.slice(0, maxLength - 1).trimEnd()}…`
+  }
+
+  const start = Math.max(0, hit - Math.floor(maxLength / 3))
+  const end = Math.min(clean.length, start + maxLength - 2)
+  const prefix = start > 0 ? '…' : ''
+  const suffix = end < clean.length ? '…' : ''
+  return `${prefix}${clean.slice(start, end).trim()}${suffix}`
 }
 
 // Building the index parses every document — the most expensive read in the app. The built sections
@@ -26,27 +165,11 @@ export function invalidateSearchSections(content: DocsContent): void {
 }
 
 /**
- * Keyword-score the search index against `query` and return the best sections.
+ * BM25-score the search index against `query` and return the best sections.
  */
 export async function searchDocSections(content: DocsContent, query: string, limit = 10): Promise<SearchSection[]> {
   const sections = await buildSearchSections(content)
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
-
-  return sections
-    .map((section) => {
-      const haystackTitle = [section.title, ...section.titles].join(' ').toLowerCase()
-      const haystackContent = section.content.toLowerCase()
-      let score = 0
-      for (const term of terms) {
-        if (haystackTitle.includes(term)) score += 3
-        if (haystackContent.includes(term)) score += 1
-      }
-      return { section, score }
-    })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((entry) => entry.section)
+  return rankDocSections(sections, query, limit)
 }
 
 /** Walk every document's AST, one section per heading — the shape `UContentSearch` takes as `files`. */
