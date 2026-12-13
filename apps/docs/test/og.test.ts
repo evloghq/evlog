@@ -47,6 +47,18 @@ describe('social images', () => {
     expect(await panelDisplay('i-lucide-missing-icon', collections)).toBe(book)
   })
 
+  it('keeps the icon centered when its SVG viewBox has a nonzero origin', async () => {
+    const icons = {
+      origin: { body: '<circle cx="12" cy="8" r="6" fill="currentColor"/>' },
+      offset: { left: 5, top: -3, body: '<circle cx="17" cy="5" r="6" fill="currentColor"/>' },
+    }
+    const custom = () => ({ prefix: 'custom', width: 24, height: 16, icons })
+    const page = { kind: 'docs' as const, artwork: art('panel.webp'), title: 'Adapter', description: '' }
+    const origin = await render({ ...page, display: await panelDisplay('i-custom-origin', { custom }) })
+    const offset = await render({ ...page, display: await panelDisplay('i-custom-offset', { custom }) })
+    expect(offset.equals(origin)).toBe(true)
+  })
+
   it('keeps a long heading complete to the left of the illustration', () => {
     const title = 'evlog and OpenTelemetry: connect logs to traces'
     const font = create(light)

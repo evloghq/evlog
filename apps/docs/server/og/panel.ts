@@ -9,7 +9,13 @@ async function findIcon(name: string, collections: Collections) {
   if (!set) return
   const icon = set.icons[set.aliases?.[key]?.parent ?? key]
   if (!icon) return
-  return { body: icon.body, width: icon.width ?? set.width ?? 16, height: icon.height ?? set.height ?? 16 }
+  return {
+    body: icon.body,
+    left: icon.left ?? set.left ?? 0,
+    top: icon.top ?? set.top ?? 0,
+    width: icon.width ?? set.width ?? 16,
+    height: icon.height ?? set.height ?? 16,
+  }
 }
 
 export async function panelDisplay(name: string | undefined, collections: Collections) {
@@ -25,6 +31,6 @@ export async function panelDisplay(name: string | undefined, collections: Collec
       </pattern>
     </defs>
     <rect x="-1.1" y="-1.1" width="2.2" height="2.2" rx=".18" fill="url(#pixels)"/>
-    <g color="#e4efff" transform="scale(${scale}) translate(${-icon.width / 2} ${-icon.height / 2})">${icon.body}</g>
+    <g color="#e4efff" transform="scale(${scale}) translate(${-icon.left - icon.width / 2} ${-icon.top - icon.height / 2})">${icon.body}</g>
   </g>`
 }
