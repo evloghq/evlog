@@ -277,7 +277,7 @@ function reflect(event: PointerEvent) {
   position: absolute;
   z-index: 1;
   left: 57.3%;
-  top: calc(50% + clamp(250px, 48svh - 48px, 412px));
+  top: calc(50% + clamp(250px, 48svh - 64px, 396px));
   translate: -50% -50%;
   display: flex;
   align-items: center;

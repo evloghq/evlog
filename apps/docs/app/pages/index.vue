@@ -74,6 +74,7 @@ onBeforeUnmount(clearLandingFlags)
   <div class="lp">
     <LandingHeader />
     <LandingHero />
+    <LandingLogos />
     <main :data-view="technical ? 'technical' : 'story'">
       <LandingReader v-model="technical" />
       <LandingCore />
