@@ -49,9 +49,9 @@ describe('social images', () => {
   })
 
   it.each([
-    ['/cli/rules', 'panel', 1054, 318],
-    ['/cli/map', 'panel-cyan', 1001, 347],
-    ['/integrate/frameworks/nuxt', 'panel-violet', 1054, 338],
+    ['/cli/rules', 'scan', 1059, 307],
+    ['/learn/redaction', 'display', 1066, 311],
+    ['/integrate/frameworks/nuxt', 'scan', 1059, 307],
   ] as const)('projects an off-center mark onto the right of the screen for %s regardless of viewBox origin', async (path, scene, left, top) => {
     const view = panelView(path)
     expect(view.scene).toBe(scene)

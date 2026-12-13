@@ -38,7 +38,7 @@ pnpm --filter evlog-docs dev
 
 For a new docs page, set `title`, `description` and `navigation.icon` in frontmatter. The [image route](./server/routes/og/[...path].get.ts) prefers `seo.description` over `description` and draws the navigation icon on a shared 3D panel. It uses the top-level `icon` if you omit `navigation.icon`. Nuxt bundles Lucide, Simple Icons and the site's custom icons locally. A missing or unknown icon gets an open book.
 
-Compare `/og/cli/map.png`, `/og/cli/rules.png` and `/og/integrate/frameworks/nuxt.png`. The [panel renderer](./server/og/panel.ts) hashes the unversioned page path to pick a camera angle and lighting. Editing the title, changing the icon or adding another page leaves that choice alone.
+Compare `/og/learn/redaction.png` and `/og/integrate/frameworks/nuxt.png`. The [panel renderer](./server/og/panel.ts) hashes the unversioned page path to pick one of two views of the same rack. Editing the title, changing the icon or adding another page leaves that choice alone.
 
 The [share metadata](./app/composables/useShareImage.ts) points Open Graph and Twitter at the same 1200 × 630 PNG. Keep the plain `evlog` wordmark, Geist type and line fitting in the [renderer](./server/og/render.ts). Keep page titles out of the artwork.
 
@@ -46,7 +46,7 @@ The [share metadata](./app/composables/useShareImage.ts) points Open Graph and T
 
 Run commands from the repository root with the Node version in `.node-version`. The landing serves `apps/docs/public/og.png` directly. Edit its headline and short description in [og.ts](./scripts/og.ts). If the hero rack or its readout changes, run `pnpm --filter evlog-docs og:art` to rebuild `rack.webp`. Run `pnpm --filter evlog-docs og` after changing the rack, landing copy or renderer.
 
-For a post, pass an output path, a finished scene name, a title and a description. Use `traces`, `record`, `adapter`, `checkout` or `console`. `panel` is the blank display for docs. The command writes a PNG without creating a blog route:
+For a post, pass an output path, a finished scene name, a title and a description. Use `traces`, `record`, `adapter`, `checkout`, `console`, `cables`, `score`, `sampling` or `refund`. Reserve the blank screens (`scan` and `display`) for docs icons. The command writes a PNG without creating a blog route:
 
 ```bash
 pnpm --filter evlog-docs og /tmp/post.png traces \
@@ -57,7 +57,7 @@ pnpm --filter evlog-docs og /tmp/post.png traces \
 ### Give one page a custom illustration
 
 1. Pick a physical object that explains the page at thumbnail size. `record` brings four inputs into one event. `traces` joins two cables. Reuse an existing scene if it fits.
-2. For new artwork, duplicate the closest [Blender 5 scene](../../assets/og/). Keep its orthographic camera, strip lights and Cycles settings. Use satin metal, dark glass and a small blue indicator. Keep the subject sharp in the center. Pack textures into the `.blend` file so it opens on another machine.
+2. For new artwork, duplicate the closest [Blender 5 scene](../../assets/og/). Keep its camera, strip lights and Cycles settings. Use satin metal, dark glass and a small blue indicator. Keep the subject sharp in the center. Pack textures into the `.blend` file so it opens on another machine.
 3. Save and reopen the scene before rendering a transparent 1000 × 1260 PNG. This checks that the saved file contains everything the next person needs. The example below uses `uv` to render `traces` without opening the Blender interface. Replace `traces` in both commands with your scene name.
 
 ```bash
@@ -79,7 +79,9 @@ Import the WebP with `bytes:` in the image route and add the unversioned path to
 
 ### Render the shared panel
 
-The three scenes in [panel.blend](../../assets/og/panel.blend) share one model. Each has its own camera and strip lights. Keep the glass dark and the color in the metal reflections. Run this from the repository root after editing the model, lights or cameras:
+The [studio script](./scripts/og-studio.ts) renders the `evlog map` score on `scan` and the sampling and AI SDK examples on `display`. Edit the readouts there. The script also saves both screens blank for navigation icons. `cables` shows the connections on the Drain Pipeline page.
+
+Run this from the repository root to render the three scenes:
 
 ```bash
 uv run --no-project --python 3.11 --with bpy==5.0.1 python - <<'PY'
@@ -88,23 +90,24 @@ import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
-bpy.ops.wm.open_mainfile(filepath=str(Path('assets/og/panel.blend').resolve()))
-for scene in bpy.data.scenes:
-    bpy.context.window.scene = scene
+for name in ('scan', 'display', 'cables'):
+    bpy.ops.wm.open_mainfile(filepath=str(Path(f'assets/og/{name}.blend').resolve()))
+    scene = bpy.context.scene
     bpy.context.view_layer.update()
-    def project(x, z):
-        v = world_to_camera_view(scene, scene.camera, Vector((x, -0.584, z)))
+    def project(x, z, y=-0.067):
+        v = world_to_camera_view(scene, scene.camera, Vector((x, y, z)))
         return Vector((500 * v.x, 630 * (1 - v.y)))
-    center = project(0, 0)
-    columns = [project(1, 0) - center, project(0, -1) - center, center]
-    print(scene.name, *(f'{n:.3f}' for column in columns for n in column))
-    scene.render.filepath = f'/tmp/{scene.name}.png'
+    a, b, c, d = [project(x, z) for x, z in [(-1.09, .62), (1.09, .62), (1.09, -.62), (-1.09, -.62)]]
+    columns = [(b - a + c - d) / (2 * 872), (d - a + c - b) / (2 * 496), project(0, 0)]
+    print(name, *(f'{n:.5f}' for column in columns for n in column))
+    print('led', project(-1.46, .17, -.018), 'edge', project(-1.685, 0, 0).x, 'slope', (b.y - a.y) / (b.x - a.x))
+    scene.render.filepath = f'/tmp/{name}.png'
     bpy.ops.render.render(write_still=True)
 PY
-pnpm --filter evlog-docs og:art /tmp/panel.png /tmp/panel-cyan.png /tmp/panel-violet.png
+pnpm --filter evlog-docs og:art /tmp/scan.png /tmp/display.png /tmp/cables.png
 ```
 
-Match each printed matrix to its scene in [panel.ts](./server/og/panel.ts). The script projects the front of the display at Y = -0.584. If you move the display, update that coordinate first. Check all three icons against the corner marks on the glass.
+If you move a camera, copy the printed `led`, `edge` and `slope` into `shots` in the studio script. For `scan` and `display`, also copy the six matrix values into [panel.ts](./server/og/panel.ts). Rerun `og:art` and check that the icons and readouts sit inside the glass.
 
 ### Check every card before a PR
 

@@ -20,7 +20,7 @@ function width(font: Font, value: string, tracking: number) {
 }
 
 // librsvg cannot load a web font. Measure and draw the same outlines regardless of host fonts.
-function text(font: Font, value: string, [x, y]: [number, number], style: { size: number, tracking?: number, fill?: string }) {
+export function text(font: Font, value: string, [x, y]: [number, number], style: { size: number, tracking?: number, fill?: string }) {
   const { size, tracking = 0, fill = '#fff' } = style
   const scale = size / font.unitsPerEm
   let pen = 0

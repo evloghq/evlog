@@ -1,9 +1,12 @@
 import adapter from 'bytes:../../og/adapter.webp'
+import cables from 'bytes:../../og/cables.webp'
 import terminal from 'bytes:../../og/console.webp'
-import cyan from 'bytes:../../og/panel-cyan.webp'
-import violet from 'bytes:../../og/panel-violet.webp'
-import panel from 'bytes:../../og/panel.webp'
+import display from 'bytes:../../og/display.webp'
 import record from 'bytes:../../og/record.webp'
+import refund from 'bytes:../../og/refund.webp'
+import sampling from 'bytes:../../og/sampling.webp'
+import scan from 'bytes:../../og/scan.webp'
+import score from 'bytes:../../og/score.webp'
 import traces from 'bytes:../../og/traces.webp'
 import { splitVersionPath, type DocsVersion } from '../../../utils/docs-version'
 import { panelDisplay, panelView } from '../../og/panel'
@@ -15,14 +18,18 @@ import medium from 'bytes:../../../public/landing/fonts/geist-500.woff'
 
 const render = createOgRenderer({ light, regular, medium })
 
-const panels = { panel, 'panel-cyan': cyan, 'panel-violet': violet }
+const panels = { display, scan }
 
 const featured = new Map([
   ['/learn/wide-events', record],
+  ['/learn/sampling', sampling],
+  ['/extend/drain-pipeline', cables],
+  ['/use-cases/ai-sdk/overview', refund],
   ['/compare/opentelemetry', traces],
   ['/integrate/adapters/hybrid/otlp', traces],
   ['/integrate/overview', adapter],
   ['/cli/overview', terminal],
+  ['/cli/map', score],
 ])
 
 export default defineEventHandler(async (event) => {

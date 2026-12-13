@@ -3,11 +3,10 @@ import type { IconifyJSON } from '@iconify-json/lucide'
 
 type Collections = Record<string, () => IconifyJSON | Promise<IconifyJSON>>
 
-// Each camera in panel.blend projects the display's X and negative Z axes, then its center.
-const views = [
-  { scene: 'panel', matrix: '95.101 -34.354 13.550 96.154 300.077 337.273' },
-  { scene: 'panel-violet', matrix: '92.530 6.826 -22.574 103.869 300.951 333.877' },
-  { scene: 'panel-cyan', matrix: '99.092 24.920 -11.014 101.582 244.279 332.908' },
+// The camera projects an 872 × 496 readout centered on the glass into the 500 × 630 crop.
+export const views = [
+  { scene: 'display', matrix: '0.29992 -0.02543 0.00014 0.32227 323.71 315' },
+  { scene: 'scan', matrix: '0.28240 -0.05138 0.00026 0.34304 318.67 315' },
 ] as const
 
 export function panelView(contentPath: string) {
@@ -34,14 +33,8 @@ export async function panelDisplay(view: typeof views[number], name: string | un
   const icon = await findIcon(name ?? '', collections) ?? await findIcon('i-lucide-book-open', collections)
   if (!icon) throw new Error('Missing Lucide book icon in the Nuxt server bundle')
 
-  const scale = 1.52 / Math.max(icon.width, icon.height)
+  const scale = 382 / Math.max(icon.width, icon.height)
   return `<g transform="translate(700 0) matrix(${view.matrix})">
-    <defs>
-      <pattern id="pixels" patternUnits="userSpaceOnUse" width=".055" height=".055">
-        <circle cx=".0275" cy=".0275" r=".009" fill="#9db8d4" opacity=".24"/>
-      </pattern>
-    </defs>
-    <rect x="-1.1" y="-1.1" width="2.2" height="2.2" rx=".18" fill="url(#pixels)"/>
-    <g color="#e4efff" transform="scale(${scale}) translate(${-icon.left - icon.width / 2} ${-icon.top - icon.height / 2})">${icon.body}</g>
+    <g color="#e6edf4" transform="scale(${scale}) translate(${-icon.left - icon.width / 2} ${-icon.top - icon.height / 2})">${icon.body}</g>
   </g>`
 }

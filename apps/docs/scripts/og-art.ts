@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import sharp from 'sharp'
 import { rackDisplay } from '../server/og/render.ts'
+import { studio } from './og-studio.ts'
 
 // Fade the alpha, not the background, so the same cutouts work over a grid.
 const fade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="630">
@@ -17,16 +18,19 @@ const fade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="500" he
 </svg>`)
 
 const output = (name: string) => resolve(import.meta.dirname, `../server/og/${name}.webp`)
+const asset = (file: string) => readFileSync(resolve(import.meta.dirname, '../public/landing', file))
+const mono = asset('fonts/commit-mono-400.woff')
 const mask = { input: fade, blend: 'dest-in' as const }
 const files = process.argv.slice(2)
 if (files.length) {
   for (const file of files) {
+    const name = basename(file, '.png')
+    if (await studio(file, name, mono, output)) continue
     await sharp(file).resize(500, 630).sharpen({ sigma: 0.8 }).composite([mask])
-      .webp({ quality: 96 }).toFile(output(basename(file, '.png')))
+      .webp({ quality: 96 }).toFile(output(name))
   }
 } else {
-  const asset = (file: string) => readFileSync(resolve(import.meta.dirname, '../public/landing', file))
-  const display = rackDisplay({ mono: asset('fonts/commit-mono-400.woff'), medium: asset('fonts/geist-500.woff') })
+  const display = rackDisplay({ mono, medium: asset('fonts/geist-500.woff') })
   await sharp(asset('hero/rack-satin.webp')).resize(700).extract({ left: 114, top: 0, width: 500, height: 630 })
     .composite([{ input: display }, mask]).webp({ quality: 96 }).toFile(output('rack'))
 }
