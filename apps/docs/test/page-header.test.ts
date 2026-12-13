@@ -135,4 +135,12 @@ describe('the page header', () => {
     expect(opticalHang('Axiom')).toBe(0)
     expect(opticalHang('evlog map')).toBe(0)
   })
+
+  it('swaps the main documentation article immediately without an entrance animation on page change', () => {
+    const slugPage = readFileSync(resolve(import.meta.dirname, '../app/pages/[...slug].vue'), 'utf8')
+    const articleOpenTag = slugPage.match(/<article\b[^>]*>/)?.[0] ?? ''
+    expect(articleOpenTag).not.toContain('docs-article-arrive')
+    expect(slugPage).not.toContain('docs-article-arrive')
+    expect(slugPage).not.toMatch(/<style\b/)
+  })
 })
