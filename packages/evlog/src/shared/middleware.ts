@@ -81,13 +81,27 @@ export interface MiddlewareLoggerOptions extends BaseEvlogOptions {
 
 export interface MiddlewareLoggerResult {
   logger: AuditableLogger
-  finish: (opts?: { status?: number; error?: Error }) => Promise<WideEvent | null>
+  finish: (opts?: { status?: number; error?: unknown }) => Promise<WideEvent | null>
   /**
    * Finish request logging, deferring emit until a streaming response body completes.
    * Returns the original response or a wrapped copy when the body is a stream.
    */
   finishResponse: (response: Response, opts?: { status?: number }) => Promise<Response>
   skipped: boolean
+}
+
+/**
+ * Normalize a caught value for `logger.error()`. Objects and functions pass
+ * through untouched so structured fields (`status`, `why`, `code`, ...) stay
+ * intact and `String()` never runs on values with a throwing `toPrimitive`;
+ * primitives (including falsy ones like `0`, `''`, `null`, `false`, `undefined`)
+ * are wrapped in an `Error`.
+ */
+function toRecordedError(thrown: unknown): Error {
+  if (typeof thrown === 'function' || (typeof thrown === 'object' && thrown !== null)) {
+    return thrown as Error
+  }
+  return new Error(String(thrown))
 }
 
 const noopResult: MiddlewareLoggerResult = {
@@ -299,7 +313,7 @@ export function createMiddlewareLogger(options: MiddlewareLoggerOptions): Middle
     })
   }
 
-  const finish = (opts?: { status?: number; error?: Error }): Promise<WideEvent | null> => {
+  const finish = (opts?: { status?: number; error?: unknown }): Promise<WideEvent | null> => {
     return performFinish(logger, opts)
   }
 
@@ -310,14 +324,17 @@ export function createMiddlewareLogger(options: MiddlewareLoggerOptions): Middle
 
   async function performFinish(
     requestLogger: RequestLogger,
-    opts?: { status?: number; error?: Error },
+    opts?: { status?: number; error?: unknown },
     drainOptions: MiddlewareLoggerOptions = options,
   ): Promise<WideEvent | null> {
-    const { status, error } = opts ?? {}
+    const status = opts?.status
+    const hasError = opts !== undefined && Object.hasOwn(opts, 'error')
+      && (opts.error !== undefined || status === undefined)
+    const recordedError = hasError ? toRecordedError(opts.error) : undefined
 
-    if (error) {
-      requestLogger.error(error)
-      const errorStatus = extractErrorStatus(error)
+    if (recordedError) {
+      requestLogger.error(recordedError)
+      const errorStatus = extractErrorStatus(recordedError)
       requestLogger.set({ status: errorStatus })
     } else if (status !== undefined) {
       requestLogger.set({ status })
@@ -325,8 +342,8 @@ export function createMiddlewareLogger(options: MiddlewareLoggerOptions): Middle
 
     const durationMs = elapsedMs(startTime)
 
-    const resolvedStatus = error
-      ? extractErrorStatus(error)
+    const resolvedStatus = recordedError
+      ? extractErrorStatus(recordedError)
       : status ?? (requestLogger.getContext().status as number | undefined)
 
     let forceKeep: boolean
@@ -373,7 +390,7 @@ export function createMiddlewareLogger(options: MiddlewareLoggerOptions): Middle
         event: emittedEvent,
         status: resolvedStatus,
         durationMs,
-        error,
+        error: recordedError,
       })
     }
 

@@ -855,4 +855,78 @@ describe('createMiddlewareLogger', () => {
       expect(printed.some(text => text.includes('"path":"/api/plain"'))).toBe(true)
     })
   })
+
+  describe('error normalization in finish()', () => {
+    it.each([
+      ['0', 0, '0'],
+      ['empty string', '', ''],
+      ['null', null, 'null'],
+      ['false', false, 'false'],
+      ['undefined with error key present', undefined, 'undefined'],
+    ])('records a falsy thrown value (%s) as an error event', async (_label, thrown, expectedMessage) => {
+      const { drain } = createPipelineSpies()
+      const { finish } = createMiddlewareLogger({ method: 'POST', path: '/api/falsy', drain })
+
+      const event = defined(await finish({ error: thrown }), 'emitted event')
+
+      expect(event.level).toBe('error')
+      expect(event.status).toBe(500)
+      expect(event.error).toMatchObject({ message: expectedMessage })
+    })
+
+    it('preserves status and structured fields on a thrown error-like object', async () => {
+      const { drain } = createPipelineSpies()
+      const { finish } = createMiddlewareLogger({ method: 'POST', path: '/api/error-like', drain })
+
+      const event = defined(
+        await finish({ error: { message: 'Out of stock', status: 409, why: 'No units left' } }),
+        'emitted event',
+      )
+
+      expect(event.level).toBe('error')
+      expect(event.status).toBe(409)
+      expect(event.error).toMatchObject({ message: 'Out of stock', why: 'No units left' })
+    })
+
+    it('handles a null-prototype object and a function with throwing Symbol.toPrimitive', async () => {
+      const { drain } = createPipelineSpies()
+      const bare = Object.assign(Object.create(null), { status: 410 })
+      const bareFinish = createMiddlewareLogger({ method: 'POST', path: '/api/bare', drain }).finish
+      const bareEvent = defined(await bareFinish({ error: bare }), 'bare event')
+      expect(bareEvent).toMatchObject({ level: 'error', status: 410 })
+
+      const throwingFn = Object.assign(() => {}, {
+        [Symbol.toPrimitive]() {
+          throw new Error('no primitive')
+        },
+      })
+      const fnFinish = createMiddlewareLogger({ method: 'POST', path: '/api/fn', drain }).finish
+      const fnEvent = defined(await fnFinish({ error: throwingFn }), 'fn event')
+      expect(fnEvent).toMatchObject({ level: 'error', status: 500 })
+      expect(fnEvent.error).toBeDefined()
+    })
+
+    it('does not throw in development when a thrown error-like object has a non-string stack', async () => {
+      const { drain } = createPipelineSpies()
+      initLogger({ env: { service: 'test-app', environment: 'development' }, pretty: false, drain })
+      const { finish } = createMiddlewareLogger({ method: 'POST', path: '/api/bad-stack', drain })
+
+      const event = defined(await finish({ error: { message: 'failed', stack: [] } }), 'emitted event')
+
+      expect(event.level).toBe('error')
+      expect(event.status).toBe(500)
+      expect(event.error).toMatchObject({ message: 'failed' })
+      expect((event.error as Record<string, unknown>).stack).toBeUndefined()
+    })
+
+    it('does not record an error when finish() is called without an error key', async () => {
+      const { finish } = createMiddlewareLogger({ method: 'GET', path: '/api/ok' })
+
+      const event = defined(await finish({ status: 200 }), 'emitted event')
+
+      expect(event.level).toBe('info')
+      expect(event.status).toBe(200)
+      expect(event.error).toBeUndefined()
+    })
+  })
 })

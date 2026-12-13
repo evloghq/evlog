@@ -39,15 +39,45 @@ describe('evlog/toolkit barrel exports', () => {
     expect(toolkit.forkBackgroundLogger).toBeTypeOf('function')
     expect(toolkit.runEnrichAndDrain).toBeTypeOf('function')
   })
+
+  it('exports flushPendingDrains, bindNodeResponseLifecycle, chunking, and trace-context helpers', () => {
+    expect(toolkit.flushPendingDrains).toBeTypeOf('function')
+    expect(toolkit.bindNodeResponseLifecycle).toBeTypeOf('function')
+    expect(toolkit.chunkSerialized).toBeTypeOf('function')
+    expect(toolkit.utf8ByteLength).toBeTypeOf('function')
+    expect(toolkit.toTraceContextId).toBeTypeOf('function')
+    expect(toolkit.TRACE_ID_PATTERN).toBeInstanceOf(RegExp)
+    expect(toolkit.SPAN_ID_PATTERN).toBeInstanceOf(RegExp)
+  })
 })
 
 describe('evlog/toolkit/storage', () => {
-  it('exports createLoggerStorage', () => {
+  it('exports createLoggerStorage and enterWith scope helpers', () => {
     expect(toolkitStorage.createLoggerStorage).toBeTypeOf('function')
+    expect(toolkitStorage.createSharedEnterWithStorage).toBeTypeOf('function')
+    expect(toolkitStorage.bindAsyncLocalStorage).toBeTypeOf('function')
+    expect(toolkitStorage.clearAsyncLocalStorage).toBeTypeOf('function')
+    expect(toolkitStorage.patchAsyncLocalStorageEnterWith).toBeTypeOf('function')
+    expect(toolkitStorage.supportsAsyncLocalStorageEnterWith).toBeTypeOf('function')
   })
 
   it('shares its storage with the deprecated toolkit barrel re-export', () => {
     expect(toolkit.createLoggerStorage('barrel test').storage).toBe(toolkitStorage.createLoggerStorage('barrel test').storage)
+  })
+})
+
+describe('toTraceContextId', () => {
+  it('normalizes valid trace and span ids to lowercase hex', () => {
+    expect(toolkit.toTraceContextId('4BF92F3577B34DA6A3CE929D0E0E4736', toolkit.TRACE_ID_PATTERN)).toBe('4bf92f3577b34da6a3ce929d0e0e4736')
+    expect(toolkit.toTraceContextId('00F067AA0BA902B7', toolkit.SPAN_ID_PATTERN)).toBe('00f067aa0ba902b7')
+  })
+
+  it('rejects malformed, non-string, and all-zero ids', () => {
+    expect(toolkit.toTraceContextId('0'.repeat(32), toolkit.TRACE_ID_PATTERN)).toBeUndefined()
+    expect(toolkit.toTraceContextId('0'.repeat(16), toolkit.SPAN_ID_PATTERN)).toBeUndefined()
+    expect(toolkit.toTraceContextId('not-a-trace-id', toolkit.TRACE_ID_PATTERN)).toBeUndefined()
+    expect(toolkit.toTraceContextId(12345, toolkit.SPAN_ID_PATTERN)).toBeUndefined()
+    expect(toolkit.toTraceContextId(undefined, toolkit.TRACE_ID_PATTERN)).toBeUndefined()
   })
 })
 

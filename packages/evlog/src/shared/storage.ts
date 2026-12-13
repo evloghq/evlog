@@ -49,3 +49,12 @@ export function createLoggerStorage(contextHint: string, id: string = contextHin
 
   return { storage, useLogger, getLogger }
 }
+
+export {
+  bindAsyncLocalStorage,
+  clearAsyncLocalStorage,
+  createSharedEnterWithStorage,
+  patchAsyncLocalStorageEnterWith,
+  supportsAsyncLocalStorageEnterWith,
+} from './asyncStorageScope'
+export type { AsyncLocalStorageLike } from './asyncStorageScope'
