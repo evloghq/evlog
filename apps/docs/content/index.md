@@ -1,11 +1,13 @@
 ---
 title: evlog | Observability for you and your agents
-description: evlog is a TypeScript logger that records one event per request. See what happened in production and catch missing logs before you merge.
+description: evlog is a TypeScript observability library that records one wide event per request. See what happened in production and catch missing logs before you merge.
 navigation: false
 seo:
-  title: "evlog | TypeScript logger and observability library"
-  description: "evlog is a TypeScript logger for structured logs and wide events. Capture one event per request with the context you and your coding agents need to debug failures."
+  title: "evlog: TypeScript observability library for wide events"
+  description: "evlog is a TypeScript observability library built on wide events, with structured errors, audit logs and drains. Debug production with your agents."
 ---
+
+evlog is a TypeScript observability library built on [wide events](/learn/wide-events): each request or job emits one structured event with the context you added along the way. It also covers [structured errors](/learn/structured-errors), [audit logs](/use-cases/audit/overview), AI SDK tracing, sampling, redaction and [drains](/extend/drain-pipeline) to Axiom, Sentry, OpenTelemetry and more, with integrations for Nuxt, Next.js, SvelteKit, Nitro, TanStack Start, Hono, Express, NestJS and [other frameworks](/integrate/frameworks/overview).
 
 “Where’s my order? I never heard back.” The chat returned `200 OK` and the assistant promised a ticket. Support can’t find it.
 
