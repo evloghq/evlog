@@ -15,7 +15,7 @@ function routeOf(file: string) {
 const routes = new Set(files.map(routeOf))
 
 describe('docs MCP tool examples', () => {
-  const tool = readFileSync(resolve(import.meta.dirname, '../server/mcp/tools/get-page.ts'), 'utf8')
+  const tool = readFileSync(resolve(import.meta.dirname, '../server/mcp/tools/lookup-evlog-docs.ts'), 'utf8')
   const paths = [...tool.matchAll(/e\.g\. (\/[\w/-]+)/g)].map(([, path]) => path!)
   const [, section] = tool.match(/e\.g\. \["([^"]+)"\]/) ?? []
 
