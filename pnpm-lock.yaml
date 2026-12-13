@@ -141,6 +141,9 @@ importers:
       defu:
         specifier: ^6.1.7
         version: 6.1.7
+      fontkitten:
+        specifier: ^1.0.3
+        version: 1.0.3
       forges:
         specifier: ^0.3.2
         version: 0.3.2
@@ -183,6 +186,9 @@ importers:
       rangi:
         specifier: 2.2.0
         version: 2.2.0
+      sharp:
+        specifier: ^0.35.5
+        version: 0.35.5(@types/node@25.9.9)
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5

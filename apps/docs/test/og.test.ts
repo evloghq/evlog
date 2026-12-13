@@ -1,0 +1,101 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { icons as lucide } from '@iconify-json/lucide'
+import { icons as brands } from '@iconify-json/simple-icons'
+import { describe, expect, it } from 'vitest'
+import { create } from 'fontkitten'
+import sharp from 'sharp'
+import { panelDisplay } from '../server/og/panel'
+import { createOgRenderer, fitTitle } from '../server/og/render'
+
+const asset = (file: string) => readFileSync(resolve(import.meta.dirname, '../public/landing', file))
+const artDir = resolve(import.meta.dirname, '../server/og')
+const art = (file: string) => readFileSync(resolve(artDir, file))
+const light = asset('fonts/geist-300.woff')
+const render = createOgRenderer({
+  light,
+  regular: asset('fonts/geist-400.woff'),
+  medium: asset('fonts/geist-500.woff'),
+})
+
+describe('social images', () => {
+  const scenes = readdirSync(artDir).filter(file => file.endsWith('.webp'))
+  it.each(scenes)('fades %s to transparency on all sides without dimming the center', async (file) => {
+    const { data, info: { width, height } } = await sharp(art(file)).extractChannel('alpha').raw().toBuffer({ resolveWithObject: true })
+    expect([width, height]).toEqual([500, 630])
+    const edge = data.filter((_, i) => i < width || i >= width * (height - 1) || i % width === 0 || i % width === width - 1)
+    expect(Math.max(...edge)).toBe(0)
+    expect(data[315 * width + 270]).toBe(255)
+    expect(data.filter(alpha => alpha > 10 && alpha < 245).length).toBeGreaterThan(1000)
+  })
+
+  it('changes only the screen when the navigation icon changes', async () => {
+    const collections = { 'lucide': () => lucide, 'simple-icons': () => brands }
+    const page = { kind: 'docs' as const, artwork: art('panel.webp'), title: 'evlog map', description: '' }
+    const display = await panelDisplay('i-lucide-radar', collections)
+    const logo = await panelDisplay('i-simple-icons-nuxtdotjs', collections)
+    expect(logo).toBe(await panelDisplay('i-simple-icons-nuxt', collections))
+    const radar = await render({ ...page, display })
+    const nuxt = await render({ ...page, display: logo })
+    const pixels = (image: Buffer, left: number, width: number) => sharp(image).extract({ left, top: 0, width, height: 630 }).raw().toBuffer()
+    expect((await pixels(radar, 0, 890)).equals(await pixels(nuxt, 0, 890))).toBe(true)
+    expect((await pixels(radar, 890, 220)).equals(await pixels(nuxt, 890, 220))).toBe(false)
+    const book = await panelDisplay('i-lucide-book-open', collections)
+    expect(await panelDisplay(undefined, collections)).toBe(book)
+    expect(await panelDisplay('i-lucide-missing-icon', collections)).toBe(book)
+  })
+
+  it('keeps a long heading complete to the left of the illustration', () => {
+    const title = 'evlog and OpenTelemetry: connect logs to traces'
+    const font = create(light)
+    if (font.isCollection) throw new Error('Expected a single Geist font')
+    const { lines, size } = fitTitle(font, title)
+    expect(lines).toEqual(['evlog and OpenTelemetry:', 'connect logs to traces'])
+    expect(size).toBeGreaterThanOrEqual(66)
+    expect(size).toBeLessThanOrEqual(82)
+    for (const line of lines) {
+      const units = font.glyphsForString(line).reduce((sum, glyph) => sum + glyph.advanceWidth, 0)
+      expect((units / font.unitsPerEm - (line.length - 1) * 0.04) * size).toBeLessThanOrEqual(756)
+    }
+  })
+
+  it('renders distinct 1200 × 630 PNGs for pages with the same title', async () => {
+    const page = { artwork: art('record.webp'), title: 'Recipes', description: 'Replay events from a local file.' }
+    const docs = await render({ kind: 'docs', ...page })
+    const other = await render({ kind: 'docs', ...page, description: 'Ask a model why checkout failed.' })
+    const post = await render({ kind: 'blog', ...page })
+    const landing = await render({ ...page, kind: 'landing', artwork: art('rack.webp') })
+    for (const image of [docs, other, post, landing]) {
+      expect(image.toString('ascii', 1, 4)).toBe('PNG')
+      expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([1200, 630])
+    }
+    expect(docs.equals(other)).toBe(false)
+    expect(docs.equals(post)).toBe(false)
+  })
+
+  it('uses the requested scene and copy instead of the checkout sample for a new post', async ({ onTestFinished }) => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'evlog-og-'))
+    onTestFinished(() => rmSync(dir, { recursive: true }))
+    const output = resolve(dir, 'post.png')
+    const title = 'Where the trace went missing'
+    const description = 'The worker started a new trace for every job.'
+    execFileSync(process.execPath, [resolve(import.meta.dirname, '../scripts/og.ts'), output, 'traces', title, description])
+    const expected = await render({ kind: 'blog', artwork: art('traces.webp'), title, description })
+    expect(readFileSync(output).equals(expected)).toBe(true)
+  })
+
+  it('illustrates events, connected traces and the sample post differently', async () => {
+    const copy = { title: 'Logging', description: '' }
+    const images = await Promise.all([
+      render({ kind: 'landing', artwork: art('rack.webp'), ...copy }),
+      render({ kind: 'docs', artwork: art('record.webp'), ...copy }),
+      render({ kind: 'docs', artwork: art('traces.webp'), ...copy }),
+      render({ kind: 'blog', artwork: art('checkout.webp'), ...copy }),
+    ])
+    const crops = await Promise.all(images.map(image => sharp(image)
+      .extract({ left: 820, top: 100, width: 380, height: 430 }).raw().toBuffer()))
+    expect(new Set(crops.map(pixels => pixels.toString('base64'))).size).toBe(4)
+  })
+})
