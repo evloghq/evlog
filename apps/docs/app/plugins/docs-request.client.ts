@@ -10,19 +10,25 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   router.beforeEach((to, from) => {
     if (from === START_LOCATION || to.path === from.path) return
+    // On Back and Forward the browser has already moved. The full document must
+    // exist when the router restores its saved scroll position.
+    to.meta.restoringScroll = router.options.history.location === to.fullPath
     clock.start(to.path, performance.now())
     navigated.value = true
+  })
+
+  router.afterEach((to, from, failure) => {
+    if (!failure && to.path !== from.path) clock.resolve(to.path, performance.now())
   })
 
   nuxtApp.hook('page:finish', () => {
     const { path } = router.currentRoute.value
     const timed = clock.finish(path, performance.now())
     if (timed) {
-      request.value = { ...timed, status: 200 }
+      request.value = timed
     } else if (documentPage && !clock.navigating) {
       const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
-      // Safari does not report the status. This page rendered, so the document was served.
-      if (entry) request.value = { path, status: entry.responseStatus || 200, ms: entry.responseEnd }
+      if (entry) request.value = { path, status: entry.responseStatus, ms: entry.responseEnd, phases: documentPhases(entry) }
     }
     documentPage = false
   })

@@ -19,12 +19,6 @@ const { data: navigation } = await useAsyncData('navigation', () => content.valu
 })
 const prefixed = computed<NavigationItem[]>(() => prefixNavigation(navigation.value ?? [], content.value.routeBase))
 provide('navigation', prefixed)
-const { data: sha } = useAsyncData(
-  () => `content-head:${content.value.apiBase}`,
-  () => $fetch<{ sha: string | null }>(`${content.value.apiBase}/head`).then(({ sha }) => sha),
-  { server: false, watch: [() => content.value.apiBase] }
-)
-provide('sha', sha)
 
 const pages = computed(() => {
   const flat = (items: NavigationItem[]): NavigationItem[] => items.flatMap(item => [item, ...flat(item.children ?? [])])
@@ -46,7 +40,7 @@ const version = computed(() => [current.value?.label, current.value?.badge].filt
 </script>
 
 <template>
-  <UApp :scroll-body="false">
+  <UApp :scroll-body="false" :toaster="null">
     <DocsShell>
       <div class="mx-auto max-w-[44rem] px-6 pt-20 pb-24 lg:pt-28">
         <p class="font-mono text-[13px] text-dimmed">
@@ -101,7 +95,7 @@ const version = computed(() => [current.value?.label, current.value?.badge].filt
     </DocsShell>
 
     <ClientOnly>
-      <AppSearch :navigation="prefixed" />
+      <LazyAppSearch :navigation="prefixed" />
     </ClientOnly>
   </UApp>
 </template>
