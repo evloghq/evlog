@@ -1,5 +1,5 @@
 import { create } from 'fontkitten'
-import sharp from 'sharp'
+import sharp, { type Sharp } from 'sharp'
 import { views } from '../server/og/panel.ts'
 import { text } from '../server/og/render.ts'
 
@@ -17,6 +17,23 @@ function smooth(value: number) {
 
 function bell(distance: number, radius: number) {
   return Math.exp(-((distance / radius) ** 2))
+}
+
+// The landing uses a flat export of the hero, so light the active row in the crop.
+export async function gradeRack(rack: Sharp) {
+  const { data: pixels, info: raw } = await rack.ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const data = new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength)
+  for (let i = 0; i < data.length; i += 4) {
+    const x = i / 4 % raw.width
+    const row = Math.floor(i / 4 / raw.width) - 343 + 0.16 * (x - 128)
+    const grey = (data[i]! + data[i + 1]! + data[i + 2]!) / 3
+    const steel = bell(x - 146, 255) * bell(row, 159) * (0.24 + 0.76 * smooth((grey - 12) / 72)) * smooth((255 - grey) / 65)
+    const screen = bell(x - 199, 164) * bell(row, 40)
+    data[i] = data[i]! - 20 * steel
+    data[i + 1] = data[i + 1]! - 3 * steel + 4 * screen
+    data[i + 2] = data[i + 2]! + 36 * steel + 14 * screen
+  }
+  return sharp(pixels, { raw })
 }
 
 async function grade(file: string, shot: typeof shots[keyof typeof shots]) {
@@ -41,8 +58,11 @@ async function grade(file: string, shot: typeof shots[keyof typeof shots]) {
     const exposure = focus * (0.91 + 0.14 * bell(x - 172, 177) * bell(y - 302, 300))
     const channel = (c: number) => data[i + c]! * (1 - blur) + soft[i + c]! * blur
     const grey = (channel(0) + channel(1) + channel(2)) / 3
+    // Keep the blue fill in the midtones and let bright reflections go silver.
+    const saturation = 0.65 * smooth((225 - grey * exposure) / 92) * (0.25 + 0.75 * smooth(grey / 59))
+    const fill = 0.07 * Math.max(0, channel(2) - channel(0))
     for (let c = 0; c < 3; c++) {
-      const metal = (0.56 * channel(c) + 0.44 * grey) * tint[c]!
+      const metal = (grey + fill + (channel(c) - grey) * saturation) * tint[c]!
       const value = 252 * (Math.max(metal - 2, 0) / 250) ** 1.1 * exposure
       const highlight = Math.min(value, 183) + 65 * (1 - Math.exp(-Math.max(0, value - 183) / 65))
       data[i + c] = Math.min(255, highlight * (1 + ear * (strip - 1)) * (1 - light) + light * pilot[c]!)
@@ -58,30 +78,31 @@ function readouts(font: Buffer) {
   const mono = create(font)
   if (mono.isCollection) throw new Error('Expected a single Commit Mono font')
   const ice = '#e6edf4'
-  const blue = '#9ac1e6'
+  const blue = '#92c2f8'
+  const active = '#569ff0'
   const grey = '#8b99a7'
   const bars = (count: number, bar: (i: number) => string) => Array.from({ length: count }, (_, i) => bar(i)).join('')
   return {
     scan: {
       score: `${text(mono, 'Observability score', [79, 122], { size: 53, fill: grey })}
-        ${text(mono, '74', [67, 307], { size: 174, fill: ice })}
+        ${text(mono, '74', [67, 307], { size: 174, fill: blue })}
         ${text(mono, '/ 100', [291, 296], { size: 74, fill: grey })}
         <path d="M78 382H794" stroke="#30373f" stroke-width="14"/>
-        <path d="M78 382H608" stroke="${blue}" stroke-width="14"/>
+        <path d="M78 382H608" stroke="${active}" stroke-width="14"/>
         <path d="M629 355V409" stroke="${ice}" stroke-width="5"/>`,
     },
     display: {
-      sampling: `${text(mono, '3 sent', [74, 154], { size: 78, fill: ice })}
+      sampling: `${text(mono, '3 sent', [74, 154], { size: 78, fill: blue })}
         ${text(mono, '21 out', [605, 151], { size: 52, fill: grey })}
         ${bars(24, (i) => {
         const sent = [6, 15, 23].includes(i)
-        return `<path d="M${87 + i * 30} 363V${sent ? 204 : 315}" stroke="${sent ? blue : grey}" stroke-width="${sent ? 14 : 9}"/>`
+        return `<path d="M${87 + i * 30} 363V${sent ? 204 : 315}" stroke="${sent ? active : grey}" stroke-width="${sent ? 14 : 9}"/>`
       })}
         <path d="M69 397H800" stroke="${grey}" stroke-width="3"/>`,
-      refund: `${text(mono, 'refundOrder', [70, 118], { size: 57, fill: blue })}
+      refund: `${text(mono, 'refundOrder', [70, 118], { size: 57, fill: '#63b7f8' })}
         ${text(mono, '4.81 s', [58, 285], { size: 128, fill: ice })}
-        ${text(mono, 'failed', [633, 265], { size: 45, fill: grey })}
-        ${bars(38, i => `<rect x="${72 + i * 19}" y="355" width="12" height="53" fill="${i < 20 ? ice : '#2c3c4f'}"/>`)}`,
+        ${text(mono, 'failed', [633, 265], { size: 45, fill: '#9a746f' })}
+        ${bars(38, i => `<rect x="${72 + i * 19}" y="355" width="12" height="53" fill="${i < 20 ? '#f6b39a' : '#2c3c4f'}"/>`)}`,
     },
   }
 }
@@ -96,7 +117,7 @@ export async function studio(file: string, name: string, font: Buffer, output: (
   const view = views.find(view => view.scene === name)!
   for (const [scene, content] of Object.entries({ [name]: '', ...readouts(font)[name] })) {
     const input = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="630">
-      <linearGradient id="glass"><stop stop-color="#06090e"/><stop offset=".32" stop-color="#10151b"/><stop offset="1" stop-color="#040609"/></linearGradient>
+      <radialGradient id="glass" cx="38%" cy="48%" r="70%"><stop stop-color="#111a30"/><stop offset="1" stop-color="#040710"/></radialGradient>
       <g transform="matrix(${view.matrix}) translate(-436 -248)">
         <rect width="872" height="496" rx="16" fill="url(#glass)" opacity=".86"/>
         ${content}

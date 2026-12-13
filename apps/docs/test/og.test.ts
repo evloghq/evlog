@@ -64,8 +64,8 @@ describe('social images', () => {
     const origin = await render({ ...page, display: await panelDisplay(view, 'i-custom-origin', { custom }) })
     const offset = await render({ ...page, display: await panelDisplay(view, 'i-custom-offset', { custom }) })
     expect(offset.equals(origin)).toBe(true)
-    const mark = await sharp(origin).extract({ left, top, width: 1, height: 1 }).greyscale().raw().toBuffer()
-    expect(mark[0]).toBeGreaterThan(220)
+    const mark = await sharp(origin).extract({ left, top, width: 1, height: 1 }).removeAlpha().raw().toBuffer()
+    expect([...mark]).toEqual([150, 203, 248])
   })
 
   it('keeps a long API name clear of the angled panel', async () => {

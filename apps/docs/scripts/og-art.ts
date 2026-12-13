@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import sharp from 'sharp'
 import { rackDisplay } from '../server/og/render.ts'
-import { studio } from './og-studio.ts'
+import { gradeRack, studio } from './og-studio.ts'
 
 // Fade the alpha, not the background, so the same cutouts work over a grid.
 const fade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="630">
@@ -31,6 +31,7 @@ if (files.length) {
   }
 } else {
   const display = rackDisplay({ mono, medium: asset('fonts/geist-500.woff') })
-  await sharp(asset('hero/rack-satin.webp')).resize(700).extract({ left: 114, top: 0, width: 500, height: 630 })
-    .composite([{ input: display }, mask]).webp({ quality: 96 }).toFile(output('rack'))
+  const crop = sharp(asset('hero/rack-satin.webp')).resize(700).extract({ left: 114, top: 0, width: 500, height: 630 })
+  const rack = await gradeRack(crop)
+  await rack.composite([{ input: display }, mask]).webp({ quality: 96 }).toFile(output('rack'))
 }

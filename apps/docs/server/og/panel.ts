@@ -35,6 +35,6 @@ export async function panelDisplay(view: typeof views[number], name: string | un
 
   const scale = 382 / Math.max(icon.width, icon.height)
   return `<g transform="translate(700 0) matrix(${view.matrix})">
-    <g color="#e6edf4" transform="scale(${scale}) translate(${-icon.left - icon.width / 2} ${-icon.top - icon.height / 2})">${icon.body}</g>
+    <g color="#96cbf8" transform="scale(${scale}) translate(${-icon.left - icon.width / 2} ${-icon.top - icon.height / 2})">${icon.body}</g>
   </g>`
 }
