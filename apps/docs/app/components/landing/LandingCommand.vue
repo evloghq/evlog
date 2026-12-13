@@ -8,9 +8,15 @@ const done = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 async function copy() {
-  await navigator.clipboard.writeText(prompt)
-  done.value = true
   clearTimeout(timer)
+  done.value = false
+  try {
+    await navigator.clipboard.writeText(prompt)
+  } catch {
+    window.prompt('Clipboard unavailable. Copy the setup prompt manually:', prompt)
+    return
+  }
+  done.value = true
   timer = setTimeout(() => {
     done.value = false
   }, 1600)

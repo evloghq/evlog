@@ -58,12 +58,7 @@ const locale = extendLocale(en, { messages: { commandPalette: { placeholder: 'Se
 
 // Nuxt's useRoute updates after the new page mounts. The page needs DocsShell's providers during setup.
 const isLanding = computed(() => router.currentRoute.value.name === 'index')
-
-// Catch the first shortcut while the lazy search component downloads.
-const { open } = useContentSearch()
-const stopShortcut = defineShortcuts({
-  meta_k: { usingInput: true, handler: () => open.value = !open.value },
-})
+const stopShortcut = useSearchShortcut()
 
 useHead({
   htmlAttrs: { lang: 'en' },
