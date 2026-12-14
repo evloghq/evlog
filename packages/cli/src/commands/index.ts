@@ -36,6 +36,11 @@ export const subCommands = {
     { name: 'map', description: 'Static observability map — Lighthouse for wide events' },
     () => import('./map'),
   ),
+  rex: lazyCommand(
+    { name: 'rex', description: 'Rex terminal: command palette actions, resume, one log pane per app' },
+    () => import('./rex'),
+    { group: true },
+  ),
   telemetry: lazyCommand(
     { name: 'telemetry', description: 'View or change anonymous usage telemetry settings' },
     () => import('./telemetry'),
