@@ -109,8 +109,8 @@ importers:
         specifier: ^4.12.0
         version: 4.12.0(d659c779c7bfd89e6021107331897827)
       '@nuxtjs/mcp-toolkit':
-        specifier: ^1.0.0-beta.8
-        version: 1.0.0-beta.8(e69c914f2bb0e2fd36fe115f19b41c85)
+        specifier: ^1.0.0-beta.10
+        version: 1.0.0-beta.10(e69c914f2bb0e2fd36fe115f19b41c85)
       '@nuxtjs/robots':
         specifier: ^7.0.2
         version: 7.1.0(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(3de39a88750c9856b5556e29b1eaaa91))(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(valibot@1.4.2(typescript@6.0.3))(vue@3.5.45(typescript@6.0.3))(zod@4.6.7)
@@ -158,7 +158,7 @@ importers:
         version: 4.7.1(3de39a88750c9856b5556e29b1eaaa91)
       nuxt-agent-discovery:
         specifier: https://pkg.pr.new/nuxt-agent-discovery@cb0504a
-        version: https://pkg.pr.new/nuxt-agent-discovery@cb0504a(patch_hash=6ffb4497393a1b09b1bdfe35a5496f7622cd861423b302d234e09829c13c1e91)(2b393b04b698b8d4953c4281e58376c4)
+        version: https://pkg.pr.new/nuxt-agent-discovery@cb0504a(patch_hash=6ffb4497393a1b09b1bdfe35a5496f7622cd861423b302d234e09829c13c1e91)(0ad3e4b51a1da20464192f8ed2a6af2d)
       nuxt-llms:
         specifier: ^0.3.2
         version: 0.3.2(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))
@@ -3557,8 +3557,8 @@ packages:
       vue:
         optional: true
 
-  '@nuxtjs/mcp-toolkit@1.0.0-beta.8':
-    resolution: {integrity: sha512-X4/Ai79+rc9W3n9oazvT44Fst+L3kRR+w1BZdMH3TMT+Wg+u5u32TpnT8Efu3+yYSbHur2FtBDrkT9NPRAbHgw==}
+  '@nuxtjs/mcp-toolkit@1.0.0-beta.10':
+    resolution: {integrity: sha512-Otmzdo0bDAyKlXYGj8p1y5hvO1ctDb7T3KyJD7sZf/SqH4g0vt/2sNYDkKuxSYeAEjN51DAFYui6Ihfzdqzc5A==}
     peerDependencies:
       '@modelcontextprotocol/client': ^2.0.0
       '@modelcontextprotocol/server': ^2.4.0
@@ -12888,8 +12888,8 @@ packages:
   nf3@0.3.24:
     resolution: {integrity: sha512-HxLK4bo+5jNsEETZp4w3tJblHOA9MCBY14IN9nZJJV8JDxt9yNIYxuBuLMjTAR5GFa3HL61+8VQDUrXv3/C8fw==}
 
-  nitro-mcp-toolkit@1.0.0-beta.8:
-    resolution: {integrity: sha512-7i112K02Rp5hCyjPK9G94bqU+a4G8Rc9IlFmap7d5zWlaqWs12tYmL06c0JsanWM4kEvG9Lu/DlCMpXV01kgLg==}
+  nitro-mcp-toolkit@1.0.0-beta.10:
+    resolution: {integrity: sha512-GQ9hei8psyYVN9H3E5+ZMIZJBneAS4kFV8lLfWOzzWPfZ/yubw1Ypw2Y7ye8pEX+vjOtIw9ZWuQ6xYIKMEVMFw==}
     engines: {node: '>=20.19'}
     peerDependencies:
       '@modelcontextprotocol/client': ^2.0.0
@@ -22582,11 +22582,11 @@ snapshots:
       - supports-color
       - unplugin
 
-  '@nuxtjs/mcp-toolkit@1.0.0-beta.8(e69c914f2bb0e2fd36fe115f19b41c85)':
+  '@nuxtjs/mcp-toolkit@1.0.0-beta.10(e69c914f2bb0e2fd36fe115f19b41c85)':
     dependencies:
       '@nuxt/devtools-kit': 3.4.4(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))
-      nitro-mcp-toolkit: 1.0.0-beta.8(@opentelemetry/api@1.10.0)(crossws@0.4.17(srvx@1.0.8))(evlog@packages+evlog)(nitro@3.0.261029-rc)(nitropack@2.14.0(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@parcel/watcher@2.5.6)(@vercel/blob@2.9.0)(acorn@8.19.0)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260503.1)(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(bun-types@1.4.5)(kysely@0.28.17)(postgres@3.4.9))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.157.0)(rolldown@1.4.0)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(ocache@0.3.1)
+      nitro-mcp-toolkit: 1.0.0-beta.10(@opentelemetry/api@1.10.0)(crossws@0.4.17(srvx@1.0.8))(evlog@packages+evlog)(nitro@3.0.261029-rc)(nitropack@2.14.0(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@parcel/watcher@2.5.6)(@vercel/blob@2.9.0)(acorn@8.19.0)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260503.1)(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(bun-types@1.4.5)(kysely@0.28.17)(postgres@3.4.9))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.157.0)(rolldown@1.4.0)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(ocache@0.3.1)
       pathe: 2.0.3
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
@@ -33419,7 +33419,7 @@ snapshots:
 
   nf3@0.3.24: {}
 
-  nitro-mcp-toolkit@1.0.0-beta.8(@opentelemetry/api@1.10.0)(crossws@0.4.17(srvx@1.0.8))(evlog@packages+evlog)(nitro@3.0.261029-rc)(nitropack@2.14.0(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@parcel/watcher@2.5.6)(@vercel/blob@2.9.0)(acorn@8.19.0)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260503.1)(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(bun-types@1.4.5)(kysely@0.28.17)(postgres@3.4.9))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.157.0)(rolldown@1.4.0)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(ocache@0.3.1):
+  nitro-mcp-toolkit@1.0.0-beta.10(@opentelemetry/api@1.10.0)(crossws@0.4.17(srvx@1.0.8))(evlog@packages+evlog)(nitro@3.0.261029-rc)(nitropack@2.14.0(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@parcel/watcher@2.5.6)(@vercel/blob@2.9.0)(acorn@8.19.0)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260503.1)(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(bun-types@1.4.5)(kysely@0.28.17)(postgres@3.4.9))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.157.0)(rolldown@1.4.0)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(ocache@0.3.1):
     dependencies:
       h3: 2.0.8(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1)
       h3-mcp: 0.2.0(h3@2.0.8(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1))
@@ -34412,7 +34412,7 @@ snapshots:
     dependencies:
       esm-env: 1.2.2
 
-  nuxt-agent-discovery@https://pkg.pr.new/nuxt-agent-discovery@cb0504a(patch_hash=6ffb4497393a1b09b1bdfe35a5496f7622cd861423b302d234e09829c13c1e91)(2b393b04b698b8d4953c4281e58376c4):
+  nuxt-agent-discovery@https://pkg.pr.new/nuxt-agent-discovery@cb0504a(patch_hash=6ffb4497393a1b09b1bdfe35a5496f7622cd861423b302d234e09829c13c1e91)(0ad3e4b51a1da20464192f8ed2a6af2d):
     dependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))
       defu: 6.1.7
@@ -34421,7 +34421,7 @@ snapshots:
       yaml: 2.9.1
     optionalDependencies:
       '@nuxt/content': 3.16.2(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@nuxt/schema@4.7.1)(@oxc-project/types@0.158.0)(@valibot/to-json-schema@1.7.1(valibot@1.4.2(typescript@6.0.3)))(better-sqlite3@12.11.1)(confbox@0.2.4)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.0)(magic-string@1.4.5)(magicast@0.5.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(rollup@4.70.2)(supports-color@10.2.2)(valibot@1.4.2(typescript@6.0.3))(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
-      '@nuxtjs/mcp-toolkit': 1.0.0-beta.8(e69c914f2bb0e2fd36fe115f19b41c85)
+      '@nuxtjs/mcp-toolkit': 1.0.0-beta.10(e69c914f2bb0e2fd36fe115f19b41c85)
       '@nuxtjs/robots': 7.1.0(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(3de39a88750c9856b5556e29b1eaaa91))(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(valibot@1.4.2(typescript@6.0.3))(vue@3.5.45(typescript@6.0.3))(zod@4.6.7)
       '@nuxtjs/sitemap': 9.3.0(@nuxt/schema@4.7.1)(@oxc-project/types@0.158.0)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(3de39a88750c9856b5556e29b1eaaa91))(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(valibot@1.4.2(typescript@6.0.3))(vue@3.5.45(typescript@6.0.3))(zod@4.6.7)
       comark: 0.9.2(katex@0.19.1)(rangi@2.2.0)(shiki@4.6.0)
