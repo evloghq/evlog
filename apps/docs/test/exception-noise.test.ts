@@ -36,6 +36,19 @@ describe('isUnactionableException', () => {
     expect(isUnactionableException(exception(value, type, 'https://www.evlog.dev/_nuxt/app.js'))).toBe(false)
   })
 
+  it('keeps a notice followed by diagnostic text', () => {
+    expect(isUnactionableException(exception('ResizeObserver loop limit exceeded while rendering chart'))).toBe(false)
+  })
+
+  it('keeps an actionable error whose cause is a browser notice', () => {
+    expect(isUnactionableException({
+      $exception_list: [
+        { type: 'Error', value: 'Render failed' },
+        { type: 'Error', value: 'Script error.' },
+      ],
+    })).toBe(false)
+  })
+
   it('keeps events without an exception list', () => {
     expect(isUnactionableException({})).toBe(false)
     expect(isUnactionableException(undefined)).toBe(false)
