@@ -1,4 +1,5 @@
 import { sep } from 'node:path'
+import type { ProgramStatusReport } from 'evlog/toolkit'
 import { EXIT_FAIL } from '../core/output'
 import { defineEvlogCommand, failWith } from '../lib/command'
 import { cliErrors } from '../lib/errors'
@@ -62,7 +63,8 @@ export default defineEvlogCommand('init', {
     install: { type: 'boolean', default: true, description: 'Install evlog when missing (--no-install to skip)' },
     agents: { type: 'boolean', default: true, description: 'Write the AGENTS.md block and install the skills (--no-agents to skip)' },
   },
-  async run({ args, cli, log, ui }) {
+  async run({ args, cli, log, ui, status }) {
+    status.report({ state: 'working', msg: 'Setting up evlog' })
     let options: InitOptions
     try {
       options = {
@@ -80,9 +82,10 @@ export default defineEvlogCommand('init', {
         /* JSON output and a prompt cannot share a terminal: the payload is the
            contract, and half a TUI on stderr in front of it helps nobody. */
         nonInteractive: args.json === true,
+        status,
       }
     } catch (error) {
-      return failWith(error, { args, log, ui })
+      return failWith(error, { args, log, ui, status })
     }
 
     /* A monorepo root has no entry points of its own, so `init` there means
@@ -106,7 +109,7 @@ export default defineEvlogCommand('init', {
         if (unknown.length > 0) {
           return failWith(
             cliErrors.INIT_NO_APPS({ value: unknown.join(', '), known: targets.map(app => app.label).join(', ') }),
-            { args, log, ui },
+            { args, log, ui, status },
           )
         }
       }
@@ -120,7 +123,7 @@ export default defineEvlogCommand('init', {
          helpfulness that produces a revert. */
       if (!requested && args.json !== true && args.yes !== true && canPrompt(cli)) {
         try {
-          const chosen = await askWorkspaceTargets(targets)
+          const chosen = await askWorkspaceTargets(targets, status)
           selected = targets.filter(app => chosen.includes(app.dir))
         } catch (error) {
           if (error instanceof InitCancelled) {
@@ -134,7 +137,7 @@ export default defineEvlogCommand('init', {
       if (selected.length === 0) {
         return failWith(
           cliErrors.INIT_NO_APPS({ value: 'nothing', known: targets.map(app => app.label).join(', ') }),
-          { args, log, ui },
+          { args, log, ui, status },
         )
       }
 
@@ -153,7 +156,7 @@ export default defineEvlogCommand('init', {
             closeCancelled()
             break
           }
-          return failWith(error, { args, log, ui })
+          return failWith(error, { args, log, ui, status })
         }
       }
 
@@ -161,6 +164,7 @@ export default defineEvlogCommand('init', {
         jsonMode: args.json,
         json: { workspace: true, apps: results.map((result, index) => ({ app: selected[index]!.label, ...toJson(result) })) },
       })
+      status.report(initStatus(results))
       if (results.some(stepFailed)) ui.exit(EXIT_FAIL)
       return
     }
@@ -169,7 +173,7 @@ export default defineEvlogCommand('init', {
     try {
       result = await runInit(cli, log, options)
     } catch (error) {
-      return failWith(error, { args, log, ui })
+      return failWith(error, { args, log, ui, status })
     }
 
     ui.done({
@@ -179,12 +183,27 @@ export default defineEvlogCommand('init', {
          it would repeat the whole run under the outro. */
       human: result.interactive ? undefined : formatInitReport(cli, result),
     })
+    status.report(initStatus([result]))
 
     if (stepFailed(result)) {
       ui.exit(EXIT_FAIL)
     }
   },
 })
+
+/** The record `init` leaves on the tab once it is over. */
+export function initStatus(results: InitResult[]): ProgramStatusReport {
+  if (results.length === 0 || results.every(result => result.cancelled)) return { state: 'idle' }
+  const failed = results.find(stepFailed)
+  if (failed) {
+    const step = failed.install.status === 'failed' ? `\`${failed.install.command}\`` : 'Installing the agent skills'
+    return { state: 'error', msg: `${step} failed, the files were written` }
+  }
+  const written = results.reduce((sum, result) => sum + result.written.length, 0)
+  const verb = results.some(result => result.dryRun) ? 'would write' : 'wrote'
+  const where = results.length > 1 ? `${results.length} apps` : results[0]!.answers.framework
+  return { state: 'done', msg: `evlog is set up for ${where}, ${verb} ${written === 1 ? '1 file' : `${written} files`}` }
+}
 
 /** The files are written either way: what failed is a command the run shelled out to. */
 function stepFailed(result: InitResult): boolean {

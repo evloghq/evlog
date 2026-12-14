@@ -1,3 +1,4 @@
+import type { ProgramStatusReport } from 'evlog/toolkit'
 import type { CliContext } from '../core/context'
 import { createStyle, EXIT_FAIL, EXIT_USAGE } from '../core/output'
 import { defineEvlogCommand, failWith } from '../lib/command'
@@ -294,6 +295,18 @@ function parseBaselineArg(value: unknown): string | true | undefined {
   return value.length > 0 ? value : true
 }
 
+/** The record `evlog map` leaves on the tab: the score, or what failed the gate. */
+export function mapStatus(result: Pick<MapResult, 'scan' | 'baseline'>, threshold: number | undefined): ProgramStatusReport {
+  const { map, grade, summary } = result.scan
+  const points = summary.instrumented + summary.partial + summary.dark
+  const score = grade === 'unscored' ? 'No entry points scored' : `Score ${map.score}/100 (${grade}) across ${points} entry points`
+  if (threshold !== undefined && !passesMinScore(grade, map.score, threshold)) {
+    return { state: 'error', msg: `${score}, below the minimum of ${threshold}` }
+  }
+  if (result.baseline && hasRegressed(result.baseline)) return { state: 'error', msg: `${score}, regressed against the baseline` }
+  return { state: 'done', msg: score }
+}
+
 /**
  * `evlog map` — static observability map: Lighthouse for wide events.
  * Logic lives in {@link runMap}; this file owns the citty surface.
@@ -319,8 +332,9 @@ export default defineEvlogCommand('map', {
     format: { type: 'string', description: 'Output: human (default), json, github (workflow annotations)' },
     limit: { type: 'string', description: `Most annotations --format github emits (default ${DEFAULT_LIMIT}, GitHub's cap)` },
   },
-  async run({ args, cli, log, ui }) {
+  async run({ args, cli, log, ui, status }) {
     const entry = typeof args.entry === 'string' && args.entry.length > 0 ? args.entry : undefined
+    status.report({ state: 'working', msg: 'Scanning entry points' })
 
     let result: MapResult
     let threshold: number | undefined
@@ -349,9 +363,11 @@ export default defineEvlogCommand('map', {
     } catch (error) {
       /* Usage error or failed check, the exit code is `failWith`'s to pick: the
          app did not get worse when a flag or a baseline could not be read. */
-      failWith(error, { args: { json: args.json || args.format === 'json' }, log, ui })
+      failWith(error, { args: { json: args.json || args.format === 'json' }, log, ui, status })
       return
     }
+
+    status.report(mapStatus(result, threshold))
 
     const view: MapView = format === 'github' ? format : entry ? 'inspect' : args.all ? 'all' : 'summary'
     recordMapRun({
