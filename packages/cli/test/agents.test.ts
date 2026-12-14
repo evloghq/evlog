@@ -93,6 +93,28 @@ describe('renderBlock', () => {
     expect(block).not.toContain('.agents/skills')
     expect(block).not.toContain('.claude/skills')
   })
+
+  it('covers log.fork(), silent tests, audit target.id hygiene, and avoids em dashes', () => {
+    const block = renderBlock({ framework: 'next', hasSkills: true })
+
+    expect(block).toContain('log.fork(')
+    expect(block).toContain('silent: true')
+    expect(block).toContain('target.id')
+    expect(block).not.toContain('—')
+  })
+
+  it('routes Workers deferred work through the global drain and names the package manager in commands', () => {
+    const block = renderBlock({ framework: null, hasSkills: false })
+
+    expect(block).toContain('createRequestLogger({ operation, waitUntil: ctx.waitUntil.bind(ctx) })')
+    expect(block).toContain('_parentRequestId')
+    expect(block).toContain('log.error(error)')
+    expect(block).toContain('log.emit()')
+    expect(block).toContain('ctx.waitUntil()')
+    expect(block).toContain('initWorkersLogger({ drain })')
+    expect(block).toContain('`pnpm evlog map --no-write` (or `npx evlog map --no-write`)')
+    expect(block).toContain('`pnpm evlog doctor` (or `npx evlog doctor`)')
+  })
 })
 
 describe('upsertBlock', () => {

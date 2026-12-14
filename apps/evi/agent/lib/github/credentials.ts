@@ -9,6 +9,7 @@ export const GITHUB_CONNECTOR = 'github/evi-github-production'
 // A GitHub App token is minted per installation and reaches that account only.
 // Connect resolves the installation from the account named here, so no
 // installation id is held anywhere in Evi.
+// @upstream npm:@vercel/connect package/dist/authorization-details.d.ts#ConnectGitHubAppInstallationAuthorizationDetail
 export function installationParams(repository: Repository, repositories?: readonly string[]): ConnectGitHubCredentialsParams {
   return {
     authorizationDetails: [

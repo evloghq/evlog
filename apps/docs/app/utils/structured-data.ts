@@ -50,11 +50,11 @@ function* elements(node: unknown, tag: string): Generator<[string, Record<string
 /**
  * The landing's FAQ as a `FAQPage`, read from the accordion it renders.
  *
- * @param body The parsed body of `/landing`.
+ * @param nodes The parsed nodes of the landing page.
  * @returns The JSON-LD object, or null when the page carries no accordion.
  */
-export function faqSchema(body: unknown): object | null {
-  const questions = [...elements((body as { value?: unknown })?.value, 'accordion-item')]
+export function faqSchema(nodes: unknown): object | null {
+  const questions = [...elements(nodes, 'accordion-item')]
     .map(item => ({ label: String(item[1].label ?? ''), answer: item.slice(2).map(child => textOf(child as MinimarkNode)).join(' ').replace(/\s+/g, ' ').trim() }))
     .filter(entry => entry.label && entry.answer)
 

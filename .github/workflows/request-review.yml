@@ -1,11 +1,13 @@
 name: Request review
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - ready_for_review
       - reopened
+      # pull_request skips a PR while it has a merge conflict, and the push that resolves it requests the review.
+      - synchronize
     branches:
       - main
 
@@ -22,9 +24,10 @@ jobs:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            await github.rest.pulls.requestReviewers({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: ${{ github.event.pull_request.number }},
-              reviewers: ['hugorcd']
-            })
+            const pull_number = ${{ github.event.pull_request.number }}
+            const { data: requested } = await github.rest.pulls.listRequestedReviewers({ ...context.repo, pull_number })
+            const reviews = await github.paginate(github.rest.pulls.listReviews, { ...context.repo, pull_number, per_page: 100 })
+            const isHugo = login => login?.toLowerCase() === 'hugorcd'
+            // synchronize fires on every push: request once, never again after a review.
+            if (requested.users.some(u => isHugo(u.login)) || reviews.some(r => isHugo(r.user?.login))) return
+            await github.rest.pulls.requestReviewers({ ...context.repo, pull_number, reviewers: ['hugorcd'] })

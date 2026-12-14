@@ -120,7 +120,6 @@ describe('sentry adapter', () => {
         duration: 234,
         ratio: 0.75,
         success: true,
-        nested: { key: 'value' },
       })
       const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
 
@@ -128,7 +127,34 @@ describe('sentry adapter', () => {
       expect(result.attributes?.duration).toEqual({ value: 234, type: 'integer' })
       expect(result.attributes?.ratio).toEqual({ value: 0.75, type: 'double' })
       expect(result.attributes?.success).toEqual({ value: true, type: 'boolean' })
-      expect(result.attributes?.nested).toEqual({ value: '{"key":"value"}', type: 'string' })
+    })
+
+    it('flattens nested fields into dotted attributes', () => {
+      const event = createTestEvent({
+        cart: { items: 3, totalCents: 4999, coupon: { code: 'WINTER' } },
+        tags: ['a', 'b'],
+        meta: {},
+      })
+      const result = toSentryLog(event, { dsn: 'https://public@o0.ingest.sentry.io/123' })
+
+      expect(result.attributes?.['cart.items']).toEqual({ value: 3, type: 'integer' })
+      expect(result.attributes?.['cart.totalCents']).toEqual({ value: 4999, type: 'integer' })
+      expect(result.attributes?.['cart.coupon.code']).toEqual({ value: 'WINTER', type: 'string' })
+      expect(result.attributes?.cart).toBeUndefined()
+      expect(result.attributes?.tags).toEqual({ value: '["a","b"]', type: 'string' })
+      expect(result.attributes?.meta).toEqual({ value: '{}', type: 'string' })
+    })
+
+    it('keeps the configured environment and release over flattened event fields', () => {
+      const event = createTestEvent({ sentry: { environment: 'staging', release: '0.0.1' } })
+      const result = toSentryLog(event, {
+        dsn: 'https://public@o0.ingest.sentry.io/123',
+        environment: 'production',
+        release: '1.2.3',
+      })
+
+      expect(result.attributes?.['sentry.environment']).toEqual({ value: 'production', type: 'string' })
+      expect(result.attributes?.['sentry.release']).toEqual({ value: '1.2.3', type: 'string' })
     })
 
     it('includes custom tags from config as attributes', () => {

@@ -361,13 +361,40 @@ describe('datadog adapter', () => {
     })
 
     it('splits a batch above 5 MB uncompressed into several requests', async () => {
-      const events = Array.from({ length: 3 }, (_, index) => createTestEvent({ requestId: String(index), payload: 'x'.repeat(2_000_000) }))
+      const events = Array.from({ length: 6 }, (_, index) => createTestEvent({ requestId: String(index), payload: 'x'.repeat(900_000) }))
 
       await sendBatchToDatadog(events, { apiKey: 'test-key' })
 
       const bodies = await Promise.all(Array.from({ length: fetchSpy.mock.calls.length }, async (_, index) => gunzipSync(new Uint8Array(await new Response(getFetchCall(fetchSpy, index).init.body).arrayBuffer()))))
-      expect(bodies.map(body => JSON.parse(body.toString('utf8')).length)).toEqual([2, 1])
+      expect(bodies.map(body => JSON.parse(body.toString('utf8')).length)).toEqual([5, 1])
       for (const body of bodies) expect(body.byteLength).toBeLessThanOrEqual(5_000_000)
+    })
+
+    it('drops the largest wide-event fields of a log above Datadog\'s 1 MB per-log limit, and names them', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const event = createTestEvent({ requestId: 'r1', small: 'keep', body: 'b'.repeat(500_000), response: 'r'.repeat(600_000), error: { message: 'boom' } })
+
+      await sendBatchToDatadog([event], { apiKey: 'test-key' })
+
+      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
+      const raw = gunzipSync(options.body as Uint8Array)
+      const [log] = JSON.parse(raw.toString('utf8'))
+      expect(raw.byteLength).toBeLessThanOrEqual(1_000_000)
+      expect(log.evlogDroppedFields).toEqual(['response'])
+      expect(log.evlog).toMatchObject({ requestId: 'r1', small: 'keep', error: { message: 'boom' } })
+      expect(log.evlog.body).toHaveLength(500_000)
+      expect(log.evlog).not.toHaveProperty('response')
+      expect(log).toMatchObject({ service: 'test-service', status: 'info', ddsource: 'evlog' })
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('response'))
+    })
+
+    it('sends a log under 1 MB unchanged', async () => {
+      const event = createTestEvent({ payload: 'x'.repeat(900_000) })
+
+      await sendBatchToDatadog([event], { apiKey: 'test-key' })
+
+      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
+      expect(readBody(options)).toEqual([toDatadogLog(event)])
     })
 
     it('sends multiple events in one request', async () => {

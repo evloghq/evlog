@@ -1,11 +1,13 @@
 name: Label PR
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
       - edited
+      # pull_request skips a PR while it has a merge conflict, and the push that resolves it labels it.
+      - synchronize
     branches:
       - main
 
@@ -18,7 +20,8 @@ jobs:
   add-pr-labels:
     name: Add PR labels
     # The type label sorts the PR in the release notes, so it follows the title, not the first draft of it.
-    if: github.event.action != 'edited' || github.event.changes.title.from != null
+    # Fork PRs get a read-only token under pull_request, so their labels are left to a maintainer.
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.action != 'edited' || github.event.changes.title.from != null)
     # A few GitHub API calls, no checkout and no build: a 1 vCPU runner is plenty.
     runs-on: ubuntu-slim
     timeout-minutes: 5

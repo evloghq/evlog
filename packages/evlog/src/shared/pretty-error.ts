@@ -105,6 +105,7 @@ export function normalizeErrorContext(error: unknown): NormalizedErrorContext | 
   const message = pickString(error, 'message')
     ?? pickString(error, 'statusText')
     ?? pickString(error, 'statusMessage')
+    ?? pickString(error, 'name')
     ?? 'Unknown error'
 
   const result: NormalizedErrorContext = {
@@ -176,7 +177,7 @@ function formatDisplayPath(file: string, cwd: string): string {
  * Returns the stack unchanged when no app frame survives the filter.
  */
 export function compactStackForStorage(stack: string | undefined, maxFrames = 5): string | undefined {
-  if (!stack) return undefined
+  if (typeof stack !== 'string' || !stack) return undefined
 
   const head = stack.split('\n')[0] ?? ''
   const frames = parseStackFrames(stack)
@@ -194,7 +195,7 @@ const FRAME_LOCATION = /^(.+):(\d+):(\d+)$/
  * Parse a V8 stack trace string into frames.
  */
 export function parseStackFrames(stack: string | undefined): StackFrame[] {
-  if (!stack) return []
+  if (typeof stack !== 'string' || !stack) return []
 
   const lines = stack.split('\n')
   const frames: StackFrame[] = []

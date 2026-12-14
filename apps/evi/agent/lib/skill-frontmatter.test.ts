@@ -2,6 +2,7 @@ import { globSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
+import { MAINTENANCE_PASSES } from './maintenance'
 
 describe('authored skill frontmatter', () => {
   it('parses as YAML in every skill', () => {
@@ -26,7 +27,8 @@ describe('authored skill frontmatter', () => {
 
     for (const name of skillNames) {
       const skill = readFileSync(join(agentDir, 'skills', name, 'SKILL.md'), 'utf8')
-      const schedule = readFileSync(join(agentDir, 'schedules', `${name}.ts`), 'utf8')
+      const rotated = MAINTENANCE_PASSES.find(pass => pass.task.includes(`the ${name} skill`))
+      const schedule = rotated?.task ?? readFileSync(join(agentDir, 'schedules', `${name}.ts`), 'utf8')
       expect(skill, name).not.toMatch(/draft PR/i)
       expect(schedule, name).not.toMatch(/draft PR/i)
       expect(`${skill}\n${schedule}`, name).toMatch(/ready PR/i)
@@ -47,7 +49,7 @@ describe('authored skill frontmatter', () => {
     const compactPath = 'apps/evi/agent/ledgers/repo-health-sweep.md'
     const rejectedPath = 'apps/evi/agent/ledgers/repo-health-sweep-rejected.jsonl'
     const skill = readFileSync(join(agentDir, 'skills', 'repo-health-sweep', 'SKILL.md'), 'utf8')
-    const schedule = readFileSync(join(agentDir, 'schedules', 'repo-health-sweep.ts'), 'utf8')
+    const schedule = MAINTENANCE_PASSES.find(pass => pass.label === 'Repo health sweep')!.task
     const compact = readFileSync(join(ledgers, 'repo-health-sweep.md'), 'utf8')
     const rejected = readFileSync(join(ledgers, 'repo-health-sweep-rejected.jsonl'), 'utf8')
     const archives = readdirSync(join(ledgers, 'archive')).filter(name => /^\d{4}-\d{2}\.md$/.test(name))

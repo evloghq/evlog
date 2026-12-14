@@ -444,6 +444,7 @@ Then map each finding to the relevant step in the buildout above (e.g. P0 → St
 
 - **Logging only successes.** Auditors care most about denials. Pair `log.audit()` with `log.audit.deny()` on every negative branch of every check.
 - **Leaking PII through `changes`.** `auditDiff()` runs through `RedactConfig`, but only if the field paths are listed. Add `password`, `token`, `apiKey` once globally so it's never a per-call-site decision.
+- **Putting bearer or invite tokens in `target.id`.** Built-in secret key-name redaction does not match `id`, and random tokens match no value pattern, so a token in `target.id` lands in the never-sampled audit trail. Always pass the database row ID (`invite.id`) as `target.id`, and scrub token segments from request paths when routes carry them (such as `/api/invites/<token>`).
 - **Treating audits as observability.** Don't sample, downsample, or summarise audit events. Force-keep is on by default, don't disable it.
 - **Conflating `actor.id` with the session id.** `actor.id` is the stable user id (or system identity); correlate sessions via `context.requestId` / `context.traceId`.
 - **Forgetting standalone jobs.** Cron, queue workers, CLIs trigger audit-worthy actions too, use `audit()` or `withAudit()`.

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/evloghq/evlog/main/assets/evlog-banner.gif" width="100%" alt="evlog — Digging through logs is not observability. It's hope" />
+  <img src="https://raw.githubusercontent.com/evloghq/evlog/main/assets/evlog-banner.gif" width="100%" alt="evlog. Digging through logs is not observability. It's hope" />
 </p>
 
 # evlog
@@ -550,7 +550,7 @@ FIX FIRST
 | `evlog map` | Score every entry point and list the three worth fixing first |
 | `evlog map <route-or-file>` | Explain one entry point in full, with the shape it could take |
 | `evlog map --all` | Every entry point as a check matrix |
-| `evlog map --min-score <n>` | Exit 1 below the threshold — a CI gate |
+| `evlog map --min-score <n>` | Exit 1 below the threshold, for a CI gate |
 | `evlog doctor` | Diagnose the install: Node, workspace, evlog version, local logs |
 
 Same code in, same verdict out, with the file and line for every finding, which also makes it something you can hand to an agent: run it, fix the list, run it again.

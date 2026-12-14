@@ -5,6 +5,7 @@ import { createAxiomDrain, sendBatchToAxiom } from '../../src/adapters/axiom'
 import { createBetterStackDrain, sendBatchToBetterStack } from '../../src/adapters/better-stack'
 import { createDatadogDrain, sendBatchToDatadog } from '../../src/adapters/datadog'
 import { createOTLPDrain, sendBatchToOTLP } from '../../src/adapters/otlp'
+import { createPolylaneDrain, sendBatchToPolylane } from '../../src/adapters/polylane'
 import { createSazabiDrain, sendBatchToSazabi } from '../../src/adapters/sazabi'
 import { createSentryDrain, sendBatchToSentry } from '../../src/adapters/sentry'
 
@@ -59,6 +60,12 @@ const ADAPTERS: ParityCase[] = [
     label: 'OTLP',
     drain: () => createOTLPDrain({ endpoint: 'http://localhost:4318' }),
     send: () => sendBatchToOTLP([event], { endpoint: 'http://localhost:4318' }),
+  },
+  {
+    name: 'polylane',
+    label: 'Polylane',
+    drain: () => createPolylaneDrain({ apiKey: 'key', dataset: 'ds' }),
+    send: () => sendBatchToPolylane([event], { apiKey: 'key', dataset: 'ds' }),
   },
   {
     name: 'sazabi',

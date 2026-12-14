@@ -53,6 +53,7 @@ scope.
 - orpc (oRPC integration)
 - otlp (OTLP drain adapter)
 - playground (the playground app)
+- polylane (Polylane drain adapter)
 - posthog (PostHog drain adapter)
 - react-router (React Router integration)
 - release (release workflow / publishing)
