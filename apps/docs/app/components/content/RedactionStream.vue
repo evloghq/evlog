@@ -1,247 +1,131 @@
 <script setup lang="ts">
-import type { TimedEvent } from '~/composables/useTimedSequence'
+import { redactionPreview } from '../../utils/redaction'
+import DocsFigure from '../docs/DocsFigure.vue'
+import DocsLiveOption from '../docs/DocsLiveOption.vue'
 
-interface Field {
-  key: string
-  raw: string
-  masked: string
-  kind: 'smart' | 'path' | 'safe'
-  pattern?: string
+const original = ref(false)
+const paths = ref<string[]>([])
+const preview = computed(() => redactionPreview(paths.value))
+
+function toggle(key: string) {
+  original.value = false
+  const index = paths.value.indexOf(key)
+  if (index === -1) paths.value.push(key)
+  else paths.value.splice(index, 1)
 }
 
-const fields: Field[] = [
-  { key: 'user.email', raw: '"alice@example.com"', masked: '"a***@***.com"', kind: 'smart', pattern: 'email' },
-  { key: 'payment.card', raw: '"4111111111111111"', masked: '"****1111"', kind: 'smart', pattern: 'creditCard' },
-  { key: 'user.ip', raw: '"192.168.1.42"', masked: '"***.***.***.42"', kind: 'smart', pattern: 'ipv4' },
-  { key: 'auth', raw: '"Bearer sk_live_abc123def"', masked: '"Bearer ***"', kind: 'smart', pattern: 'bearer' },
-  { key: 'metadata.password', raw: '"hunter2-correct-horse"', masked: '"[REDACTED]"', kind: 'path', pattern: 'paths' },
-  { key: 'user.phone', raw: '"+33 6 12 34 56 78"', masked: '"+33 ****5678"', kind: 'smart', pattern: 'phone' },
-  { key: 'user.id', raw: '42', masked: '42', kind: 'safe' },
-  { key: 'cart.total', raw: '9999', masked: '9999', kind: 'safe' },
-]
-
-const ROW_HEIGHT_PX = 28
-const SCAN_DELAY_MS = 520
-const SCAN_PRELUDE = 350
-const TAIL_HOLD = 3500
-
-const visited = ref<boolean[]>(fields.map(() => false))
-const scanY = ref(0)
-const scanning = ref(false)
-const done = ref(false)
-const prefersReducedMotion = ref(false)
-const wrapperRef = ref<HTMLElement>()
-
-function resetState() {
-  visited.value = fields.map(() => false)
-  scanY.value = 0
-  done.value = false
-  scanning.value = false
-}
-
-const events: TimedEvent[] = [
-  {
-    at: SCAN_PRELUDE,
-    run: () => {
-      scanning.value = true
-    },
-  },
-  ...fields.map((_, i) => ({
-    at: SCAN_PRELUDE + (i + 1) * SCAN_DELAY_MS,
-    run: () => {
-      scanY.value = (i + 1) * ROW_HEIGHT_PX
-      visited.value = visited.value.map((v, idx) => idx <= i ? true : v)
-    },
-  })),
-  {
-    at: SCAN_PRELUDE + fields.length * SCAN_DELAY_MS + 200,
-    run: () => {
-      scanning.value = false
-      done.value = true
-    },
-  },
-]
-
-const totalDuration = SCAN_PRELUDE + fields.length * SCAN_DELAY_MS + 200 + TAIL_HOLD
-
-const { start, toggle, restart, paused, started } = useTimedSequence({
-  events,
-  totalDuration,
-  loop: true,
-  onReset: resetState,
-})
-
-let observer: IntersectionObserver | undefined
-
-onMounted(() => {
-  prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (prefersReducedMotion.value) {
-    visited.value = fields.map(() => true)
-    done.value = true
-    return
-  }
-  if (!wrapperRef.value) {
-    start()
-    return
-  }
-  observer = new IntersectionObserver(
-    ([entry]) => {
-      if (entry?.isIntersecting) {
-        start()
-        observer?.disconnect()
-      }
-    },
-    { threshold: 0.3 },
-  )
-  observer.observe(wrapperRef.value)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-})
-
-function valueClass(field: Field, idx: number) {
-  const isVisited = visited.value[idx]
-  if (field.kind === 'safe') {
-    return 'text-emerald-400'
-  }
-  return isVisited
-    ? 'text-amber-400'
-    : 'text-emerald-400'
-}
-
-function display(field: Field, idx: number) {
-  return visited.value[idx] ? field.masked : field.raw
+function reset() {
+  paths.value = []
+  original.value = false
 }
 </script>
 
 <template>
-  <div class="not-prose my-8" data-section="redaction-stream">
-    <div ref="wrapperRef" class="overflow-hidden border border-muted bg-default">
-      <div class="flex items-center gap-2 border-b border-muted px-4 py-3">
-        <div class="flex gap-1.5">
-          <div class="size-3 rounded-full bg-accented" />
-          <div class="size-3 rounded-full bg-accented" />
-          <div class="size-3 rounded-full bg-accented" />
-        </div>
-        <span class="ml-3 font-mono text-xs text-dimmed">wide event</span>
-        <span class="text-dimmed">·</span>
-        <span
-          class="font-mono text-[10px] tracking-widest uppercase transition-colors duration-500"
-          :class="done ? 'text-emerald-500' : 'text-amber-500'"
-        >
-          {{ done ? 'redacted' : 'raw' }}
-        </span>
-        <div class="ml-auto hidden sm:flex items-center gap-2 font-mono text-[9px] tracking-widest">
-          <span class="size-1.5 rounded-full bg-amber-500/70" />
-          <span class="text-dimmed">NODE_ENV=production</span>
-        </div>
-        <div class="flex items-center gap-0.5 ml-1.5 sm:ml-2">
-          <button
-            type="button"
-            class="size-6 inline-flex items-center justify-center text-dimmed hover:text-default focus:text-default focus:outline-none transition-colors"
-            :aria-label="paused ? 'Play animation' : 'Pause animation'"
-            :disabled="!started"
-            @click="toggle"
-          >
-            <UIcon :name="paused ? 'i-lucide-play' : 'i-lucide-pause'" class="size-3" />
-          </button>
-          <button
-            type="button"
-            class="size-6 inline-flex items-center justify-center text-dimmed hover:text-default focus:text-default focus:outline-none transition-colors"
-            aria-label="Restart animation"
-            :disabled="!started"
-            @click="restart"
-          >
-            <UIcon name="i-lucide-rotate-ccw" class="size-3" />
-          </button>
-        </div>
-      </div>
-
-      <div class="relative px-4 sm:px-6 py-4 font-mono text-[11px] sm:text-xs">
-        <div
-          v-show="scanning"
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-x-0 h-px transition-[top] ease-out"
-          :style="{
-            top: `${scanY + 12}px`,
-            transitionDuration: `${SCAN_DELAY_MS}ms`,
-            background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-amber-500) 80%, transparent) 50%, transparent 100%)',
-            boxShadow: '0 0 8px color-mix(in srgb, var(--color-amber-500) 60%, transparent)',
-          }"
-        />
-
-        <div class="space-y-1">
-          <div
-            v-for="(field, i) in fields"
-            :key="field.key"
-            class="grid grid-cols-[140px_minmax(0,1fr)_auto] sm:grid-cols-[180px_minmax(0,1fr)_auto] items-center gap-3 py-1"
-            :style="{ height: `${ROW_HEIGHT_PX - 4}px` }"
-          >
-            <span
-              class="text-sky-400 truncate transition-colors duration-300"
-              :class="visited[i] && field.kind !== 'safe' ? 'text-sky-300' : ''"
-            >
-              {{ field.key }}
-            </span>
-            <span
-              class="truncate transition-colors duration-500"
-              :class="valueClass(field, i)"
-            >
-              {{ display(field, i) }}
-            </span>
-            <span class="flex items-center gap-1.5 justify-end">
-              <span
-                v-if="!visited[i]"
-                class="font-mono text-[9px] text-dimmed/60 tracking-widest"
-              >
-                ...
-              </span>
-              <template v-else>
-                <span
-                  v-if="field.kind === 'safe'"
-                  class="inline-flex items-center gap-1 text-[9px] tracking-widest text-emerald-500"
-                >
-                  <UIcon name="i-lucide-check" class="size-3" />
-                  <span class="hidden sm:inline">SAFE</span>
-                </span>
-                <span
-                  v-else-if="field.kind === 'path'"
-                  class="inline-flex items-center gap-1 text-[9px] tracking-widest text-rose-400"
-                >
-                  <UIcon name="i-lucide-shield-x" class="size-3" />
-                  <span class="hidden sm:inline">PATH</span>
-                </span>
-                <span
-                  v-else
-                  class="inline-flex items-center gap-1 text-[9px] tracking-widest text-amber-500"
-                >
-                  <UIcon name="i-lucide-eye-off" class="size-3" />
-                  <span class="hidden sm:inline">{{ field.pattern }}</span>
-                </span>
-              </template>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div class="border-t border-muted/50 px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10px] text-dimmed">
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-1.5 rounded-full bg-amber-500" />
-          smart mask
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-1.5 rounded-full bg-rose-400" />
-          path redact
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-1.5 rounded-full bg-emerald-500" />
-          untouched
-        </span>
-        <span class="ml-auto transition-opacity duration-500" :class="done ? 'opacity-100 text-emerald-500' : 'opacity-0'">
-          ready for drain · 0 PII leaked
-        </span>
-      </div>
+  <DocsFigure
+    class="@container"
+    data-section="redaction-stream"
+    caption="Select a field to replace its whole value. A path runs before the built-ins, so even the last four digits of the card disappear."
+    still
+  >
+    <div class="flex h-11 items-center justify-between border-b border-(--d-line) pr-2 pl-4 text-[12.5px]">
+      <span class="font-medium text-default" aria-live="polite">{{ original ? 'Before redaction' : 'At the drain' }}</span>
+      <button
+        type="button"
+        class="inline-flex h-7 items-center gap-2 rounded-(--d-r-md) px-2 text-muted transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
+        @click="original = !original"
+      >
+        <UIcon :name="original ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-3.5" />
+        {{ original ? 'Show output' : 'Show originals' }}
+      </button>
     </div>
-  </div>
+    <div class="p-2" role="group" aria-label="Replace fields by path">
+      <button
+        v-for="field in preview.fields"
+        :key="field.key"
+        type="button"
+        class="field w-full rounded-(--d-r-md) px-2 text-left font-mono text-[12.5px] text-muted transition-colors enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted"
+        :aria-pressed="field.selected"
+        :disabled="field.rule === 'secrets'"
+        @click="toggle(field.key)"
+      >
+        <UIcon v-if="field.rule === 'secrets'" name="i-lucide-lock-keyhole" class="size-3.5 text-dimmed" />
+        <svg v-else class="size-3.5" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <rect
+            x="1"
+            y="1"
+            width="12"
+            height="12"
+            rx="3"
+            stroke="currentColor"
+          />
+          <path
+            d="m4 7 2 2 4-4"
+            stroke="white"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            pathLength="1"
+          />
+        </svg>
+        <span>{{ field.key }}</span>
+        <span class="value d-stack min-w-0 text-default">
+          <span class="invisible" aria-hidden="true">{{ field.raw }}</span>
+          <span :key="original ? field.raw : field.value" class="ink" :class="{ 'text-(--d-signal-text)': field.selected && !original }">{{ original ? field.raw : field.value }}</span>
+        </span>
+        <span class="rule text-right font-sans text-xs" :class="field.selected ? 'text-(--d-signal-text)' : 'text-dimmed'">{{ original ? '' : field.reason }}</span>
+      </button>
+    </div>
+    <DocsLiveOption :option="preview.option" :highlight="paths.at(-1)" :changed="paths.length > 0" @reset="reset" />
+  </DocsFigure>
 </template>
+
+<style scoped>
+.field {
+  display: grid;
+  grid-template-columns: 14px 10rem minmax(0, 1fr) 5.5rem;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 36px;
+  line-height: 20px;
+}
+
+.field svg { color: var(--d-rail); }
+.field:hover svg { color: var(--ui-text-muted); }
+.field path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.field[aria-pressed='true'] svg { color: var(--d-signal); fill: currentColor; }
+.field[aria-pressed='true'] path { stroke-dashoffset: 0; fill: none; }
+.value { overflow-wrap: anywhere; }
+.ink { justify-self: start; }
+
+@container (width < 36rem) {
+  .field {
+    grid-template-columns: 14px 1fr auto;
+    column-gap: 8px;
+    font-size: 12px;
+    padding-block: 6px;
+  }
+
+  .rule { grid-area: 1 / 3; }
+  .value { grid-area: 2 / 2 / 3 / 4; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .field svg { transition: color 180ms, fill 180ms; }
+  .field path { transition: stroke-dashoffset 220ms var(--d-ease); }
+  .ink { position: relative; }
+  .ink::after {
+    content: '';
+    position: absolute;
+    inset: 2px -2px;
+    border-radius: 3px;
+    background: var(--d-signal-bright);
+    transform-origin: right;
+    animation: uncover 340ms var(--d-ease) both;
+  }
+}
+
+@keyframes uncover {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+</style>

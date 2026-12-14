@@ -90,15 +90,15 @@ cap sets the prompt cadence, not the total spend.
 
 ## Schedules
 
-**A schedule sent to Slack with `initialMessage` gets its own thread and its
-own session.** `to(slack, { channelId, initialMessage }).send(...)` posts the
-card first, anchors the session to that message, and threads the turn under
-it. Without `initialMessage` (and without `threadTs`) the first agent post
-becomes the anchor instead, which puts a bare reply in the channel before any
-context. `threadTs` and `initialMessage` are mutually exclusive. Sending to an
-existing `threadTs` resumes that thread's session, which is what the old
-iMessage delivery did for every run: one long-lived session, stale context
-and pending requests included, hence the epilogue every task used to carry.
+**A scheduled run sent to Slack without `initialMessage` or `threadTs` gets
+its own thread and session, rooted at its first post.** A run that ends with
+`no_reply` therefore leaves nothing in the channel, which is why
+`scheduleTarget` posts no anchor: an `initialMessage` card would land before the
+agent runs, on empty runs too. The cost is that the root is a bare reply, so the
+`board` skill has the first line name the routine. `threadTs` and
+`initialMessage` are mutually exclusive. Sending to an existing `threadTs`
+resumes that thread's session, which is what the old iMessage delivery did for
+every run: one long-lived session, stale context and pending requests included.
 
 **The Slack principal is `slack:<team>:<member>`, and `<team>` is the
 workspace the app is installed in, not the author's.** eve mints it from the
@@ -149,7 +149,7 @@ It never rewrites the branch on GitHub.
 
 **Vercel evaluates schedule cron in UTC.** `0 5 * * *` fires 06:00 London in
 summer (BST) and drifts to 05:00 in winter (GMT). `eve dev` never fires crons;
-`POST /eve/v1/dev/schedules/digest` triggers one locally.
+`POST /eve/v1/dev/schedules/maintenance` triggers one locally.
 
 **Scheduled runs push feature branches and open PRs without an approval card
 in the home repository.** `validatePushBranch` refuses `main`/`master`.

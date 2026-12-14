@@ -122,12 +122,7 @@ describe('evlog/nestjs (real NestJS runtime)', () => {
     expect((event.user as { id: string }).id).toBe('u-1')
   })
 
-  it('drains the wide event with status 500 when a controller throws', async () => {
-    // Realism note: NestJS's exception filter intercepts the throw before
-    // evlog's middleware sees a `req.log.error()` call, so the wide event
-    // carries status=500 but level stays 'info' (evlog does not auto-promote
-    // level from status alone). Apps that want level='error' should call
-    // `req.log.error(err)` from a NestJS exception filter.
+  it('drains the wide event with status 500 and error level when a controller throws', async () => {
     const { drain } = createPipelineSpies()
     app = await bootApp({ drain })
 
@@ -135,7 +130,7 @@ describe('evlog/nestjs (real NestJS runtime)', () => {
     expect(res.status).toBe(500)
     await waitForDrainCalls(drain)
 
-    assertHttpEventEmitted(drain, { path: '/api/fail', status: 500 })
+    assertHttpEventEmitted(drain, { path: '/api/fail', status: 500, level: 'error' })
   })
 
   it('respects NestJS x-request-id pass-through', async () => {

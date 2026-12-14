@@ -161,6 +161,7 @@ function withPostHogIdentity(event: WideEvent, config: PostHogConfig): WideEvent
  * `$process_person_profile: false` — rather than merged onto a person named
  * after the service. PostHog bills those at a lower rate and keeps them out of
  * person profiles.
+ * @upstream npm:posthog-node packages/node/src/client.ts#PostHogBackendClient.capture
  */
 export function toPostHogEvent(event: WideEvent, config: PostHogConfig): PostHogEvent {
   const { timestamp, level, service, ...rest } = event
@@ -312,6 +313,7 @@ export async function sendBatchToPostHogEvents(events: WideEvent[], config: Post
 }
 
 /** `prefix` is the body up to the opening bracket of `batch`. */
+// @upstream npm:posthog-node packages/core/src/posthog-core-stateless.ts#PostHogCoreStateless.sendBatch
 function encodePostHogEventsRequest(prefix: string, entries: string[], config: PostHogConfig): HttpDrainRequest {
   return {
     url: `${resolveHost(config)}/batch/`,

@@ -6,7 +6,7 @@ import { createLoggerStorage } from '../shared/storage'
 import { resolveEvlogError, extractErrorStatus, serializeEvlogErrorResponse } from '../nitro'
 import { EvlogError } from '../error'
 
-const { storage, useLogger } = createLoggerStorage(
+const { storage, useLogger, getLogger } = createLoggerStorage(
   'handle context. Make sure evlog() handle is added to your hooks.server.ts.',
   'evlog:sveltekit',
 )
@@ -15,7 +15,7 @@ void registerDiskPrettyErrorSnippetReader()
 
 export type EvlogSvelteKitOptions = BaseEvlogOptions
 
-export { useLogger }
+export { getLogger, useLogger }
 
 /**
  * SvelteKit `Handle` function signature — avoids a hard dependency on `@sveltejs/kit`.

@@ -31,8 +31,8 @@ async function boot() {
       },
     },
   })
-  async function request(path: string, handle: (log: RequestLogger) => void, error?: Error) {
-    const event = { method: 'POST', path, context: {} as Record<string, unknown>, response: { status: error ? 500 : 200 } }
+  async function request(path: string, handle: (log: RequestLogger) => void, error?: Error, status?: number) {
+    const event = { method: 'POST', path, context: {} as Record<string, unknown>, response: { status: status ?? (error ? 500 : 200) } }
     for (const fn of handlers.request ?? []) await fn(event)
     handle(event.context.log as RequestLogger)
     if (error) {
@@ -68,5 +68,15 @@ describe('nitro plugin route filters', () => {
     await request('/internal/health', () => {}, new Error('boom'))
 
     expect(drained).toHaveLength(0)
+  })
+
+  it('elevates returned 5xx responses to level error and leaves 4xx at info', async () => {
+    const { request, drained } = await boot()
+    await request('/api/fail', () => {}, undefined, 503)
+    await request('/api/missing', () => {}, undefined, 404)
+
+    expect(drained).toHaveLength(2)
+    expect(drained[0]).toMatchObject({ path: '/api/fail', status: 503, level: 'error' })
+    expect(drained[1]).toMatchObject({ path: '/api/missing', status: 404, level: 'info' })
   })
 })

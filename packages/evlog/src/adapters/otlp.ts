@@ -8,6 +8,7 @@ import type { OtlpAttributeValue } from '../shared/event'
 import { formatEventSummary, isPlainObject, toOtlpAttributeValue } from '../shared/event'
 import { DrainDeliveryError, EVLOG_VERSION } from '../shared/http'
 import { OTEL_SEVERITY_NUMBER, OTEL_SEVERITY_TEXT } from '../shared/severity'
+import { SPAN_ID_PATTERN, TRACE_ID_PATTERN, toTraceContextId } from '../shared/trace-context'
 import type { OTLPPartialSuccess } from './otlp-response'
 
 /**
@@ -128,15 +129,6 @@ async function withProtobufEncoder(config: ResolvedOTLPConfig): Promise<Resolved
   return { ...config, encodeProtobuf: encodeOTLPLogsRequest }
 }
 
-const TRACE_ID_PATTERN = /^[\da-f]{32}$/i
-const SPAN_ID_PATTERN = /^[\da-f]{16}$/i
-
-/** A W3C trace context id in OTLP's lowercase hex form, or `undefined` when malformed or all zeros. */
-function toTraceContextId(value: unknown, pattern: RegExp): string | undefined {
-  if (typeof value !== 'string' || !pattern.test(value) || /^0+$/.test(value)) return undefined
-  return value.toLowerCase()
-}
-
 const toAttributeValue = toOtlpAttributeValue
 
 /**
@@ -232,6 +224,7 @@ export interface OTLPLogRecordOptions {
 
 /**
  * @param shape See {@link OTLPRecordShape}. Defaults to `'json'`.
+ * @upstream npm:@opentelemetry/exporter-logs-otlp-http experimental/packages/otlp-transformer/src/logs/internal.ts#toLogRecord
  */
 export function toOTLPLogRecord(event: WideEvent, shape: OTLPRecordShape = 'json', options: OTLPLogRecordOptions = {}): OTLPLogRecord {
   const timestamp = new Date(event.timestamp).getTime() * 1_000_000 // Convert to nanoseconds
@@ -335,6 +328,7 @@ function decodePercentEncoded(value: string): string {
 }
 
 /** Headers from the environment. `OTEL_EXPORTER_OTLP_LOGS_HEADERS` replaces the generic headers by key. */
+// @upstream npm:@opentelemetry/exporter-logs-otlp-http experimental/packages/otlp-exporter-base/src/platform/node/configuration/otlp-node-http-env-configuration.ts#getNodeHttpConfigurationFromEnvironment
 function getHeadersFromEnv(): Record<string, string> | undefined {
   const headers = {
     ...parseOtelKeyValueList(process.env.OTEL_EXPORTER_OTLP_HEADERS || process.env.OTLP_HEADERS || process.env.NUXT_OTLP_HEADERS),
@@ -409,6 +403,7 @@ export function createOTLPDrain(overrides?: Partial<OTLPConfig>) {
   })
 }
 
+// @upstream npm:@opentelemetry/exporter-logs-otlp-http experimental/packages/otlp-transformer/src/logs/protobuf/response-deserializer.ts#deserializeExportLogsServiceResponse
 async function decodePartialSuccess(response: Response): Promise<OTLPPartialSuccess | undefined> {
   const contentType = response.headers.get('content-type') ?? ''
   if (contentType.includes('protobuf')) {

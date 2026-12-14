@@ -22,9 +22,10 @@ export default function evlog(options?: NitroModuleOptions) {
   return {
     name: 'evlog',
     setup(nitro: Nitro) {
-      // Push the plugin (no extension — Nitro's bundler resolves it)
+      // Nitro installs modules after scanning `plugins/`: prepend so evlog's `request` hook runs before the app's.
+      // No extension: Nitro's bundler resolves it.
       nitro.options.plugins = nitro.options.plugins || []
-      nitro.options.plugins.push(resolveModulePath('plugin'))
+      nitro.options.plugins.unshift(resolveModulePath('plugin'))
       registerEvlogConfigPlugin(nitro)
 
       // explicitly tell nitro to bundle evlog's files to correctly resolve nitro dependencies

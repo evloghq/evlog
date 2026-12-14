@@ -336,7 +336,7 @@ function computeEstimatedCost(state: TurnAccumulator): number | undefined {
   const inputCost = (state.inputTokens / 1_000_000) * pricing.input
   const outputCost = (state.outputTokens / 1_000_000) * pricing.output
   const total = inputCost + outputCost
-  return total > 0 ? Math.round(total * 1_000_000) / 1_000_000 : undefined
+  return total > 0 ? roundCost(total) : undefined
 }
 
 /**
@@ -389,6 +389,10 @@ function buildAiField(state: TurnAccumulator): AIEventData {
   return data
 }
 
+// @upstream npm:eve packages/eve/src/shared/runtime-action-types.ts#RuntimeToolResultActionResult
+// @upstream npm:eve packages/eve/src/shared/runtime-action-types.ts#RuntimeSubagentChildResult
+// @upstream npm:eve packages/eve/src/shared/runtime-action-types.ts#RuntimeSubagentDispatchFailure
+// @upstream npm:eve packages/eve/src/shared/runtime-action-types.ts#RuntimeLoadSkillActionResult
 function extractToolName(result: unknown): string {
   if (result && typeof result === 'object') {
     const record = result as Record<string, unknown>
@@ -409,7 +413,7 @@ function extractCallId(result: unknown): string | undefined {
 
 const DEFAULT_MESSAGE_PREVIEW_LENGTH = 500
 
-function truncateMessage(message: string, maxLength = DEFAULT_MESSAGE_PREVIEW_LENGTH): string {
+function truncateMessage(message: string, maxLength: number): string {
   if (message.length <= maxLength) return message
   return `${message.slice(0, maxLength)}…`
 }

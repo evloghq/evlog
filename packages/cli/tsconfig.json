@@ -13,6 +13,6 @@
     "lib": ["ESNext"],
     "types": ["node"]
   },
-  "include": ["src/**/*", "test/**/*"],
+  "include": ["src/**/*", "test/**/*", "tsdown.config.ts"],
   "exclude": ["dist", "node_modules", "test/map/fixtures"]
 }

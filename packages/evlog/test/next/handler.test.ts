@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createWithEvlog } from '../../src/next/handler'
-import { evlogStorage } from '../../src/next/storage'
+import { evlogStorage, useLogger } from '../../src/next/storage'
 import { initLogger } from '../../src/logger'
 import { createError } from '../../src/error'
 import { defined } from '../helpers/defined'
@@ -387,8 +387,9 @@ describe('withEvlog', () => {
     expect(parsed.requestId).toBe('custom-id-123')
   })
 
-  it('works with non-Request first argument (server actions)', async () => {
-    const withEvlog = createWithEvlog({ pretty: false })
+  it('works with non-Request first argument (server actions) without phantom HTTP fields', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
 
     const handler = withEvlog((formData: FormData) => {
       const logger = evlogStorage.getStore()!
@@ -401,15 +402,133 @@ describe('withEvlog', () => {
     const result = await handler(formData)
 
     expect(result).toEqual({ success: true })
-    expect(consoleSpy).toHaveBeenCalled()
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.source).toBe('server-action')
+    expect(event.action).toBe('checkout')
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
+    expect(event.status).toBeUndefined()
   })
 
-  it('passes through when logging is disabled', async () => {
+  it('sets operation and source on server actions via withEvlog(handler, { operation })', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const createOrder = withEvlog(
+      (orderId: string) => {
+        useLogger().set({ order: { id: orderId } })
+        return { ok: true }
+      },
+      { operation: 'order.create' },
+    )
+
+    const result = await createOrder('ord_42')
+    expect(result).toEqual({ ok: true })
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.operation).toBe('order.create')
+    expect(event.source).toBe('server-action')
+    expect(event.order).toEqual({ id: 'ord_42' })
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
+    expect(event.status).toBeUndefined()
+  })
+
+  it('uses named handler function name as operation on server actions when no option is given', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const submitCheckout = withEvlog(function submitCheckout(total: number) {
+      useLogger().set({ total })
+      return { ok: true }
+    })
+
+    await submitCheckout(4900)
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.operation).toBe('submitCheckout')
+    expect(event.source).toBe('server-action')
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
+    expect(event.status).toBeUndefined()
+  })
+
+  it('does not treat a Request argument as HTTP when handler is marked as a server action via operation', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const runAction = withEvlog(
+      (_payload: unknown) => {
+        useLogger().set({ handled: true })
+        return { ok: true }
+      },
+      { operation: 'custom.action', source: 'server-action' },
+    )
+
+    await runAction(new Request('http://localhost/should-not-parse'))
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.operation).toBe('custom.action')
+    expect(event.source).toBe('server-action')
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
+  })
+
+  it('records error without phantom HTTP method/path when a server action throws', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const failingAction = withEvlog(
+      () => {
+        throw createError({ status: 400, code: 'INVALID_INPUT', message: 'Bad form data' })
+      },
+      { operation: 'form.submit' },
+    )
+
+    await expect(failingAction()).rejects.toThrow('Bad form data')
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.level).toBe('error')
+    expect(event.operation).toBe('form.submit')
+    expect(event.source).toBe('server-action')
+    expect(event.method).toBeUndefined()
+    expect(event.path).toBeUndefined()
+  })
+
+  it('retains a throwing server action when sampling keeps status 500 without adding status to the event', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({
+      pretty: false,
+      drain: drainMock,
+      sampling: {
+        rates: { error: 0 },
+        keep: [{ status: 500 }],
+      },
+    })
+
+    const failingAction = withEvlog(
+      () => {
+        throw new Error('database unavailable')
+      },
+      { operation: 'order.save' },
+    )
+
+    await expect(failingAction()).rejects.toThrow('database unavailable')
+    expect(drainMock).toHaveBeenCalledOnce()
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.level).toBe('error')
+    expect(event.operation).toBe('order.save')
+    expect(event.source).toBe('server-action')
+    expect(event.status).toBeUndefined()
+  })
+
+  it('passes through when logging is disabled and keeps useLogger() working', async () => {
     const withEvlog = createWithEvlog({ enabled: false, pretty: false })
 
     const handler = withEvlog((_: Request) => {
-      const store = evlogStorage.getStore()
-      // Logger exists but is a noop when disabled
+      const logger = useLogger()
+      logger.set({ user: { id: 'u-1' } })
       return new Response('ok')
     })
 
@@ -417,6 +536,31 @@ describe('withEvlog', () => {
     const result = await handler(request)
 
     expect(result).toBeInstanceOf(Response)
+    expect(consoleSpy).not.toHaveBeenCalled()
+  })
+
+  it('still formats thrown EvlogErrors as JSON responses when logging is disabled', async () => {
+    const withEvlog = createWithEvlog({ enabled: false, pretty: false })
+
+    const handler = withEvlog((_: Request) => {
+      useLogger().set({ step: 'lookup' })
+      throw createError({
+        status: 404,
+        code: 'NOT_FOUND',
+        message: 'Item not found',
+        why: 'No item with that id',
+      })
+    })
+
+    const request = new Request('http://localhost/api/items/1', { method: 'GET' })
+    const result = await handler(request)
+
+    expect(result.status).toBe(404)
+    expect(await result.json()).toMatchObject({
+      message: 'Item not found',
+      status: 404,
+      data: { code: 'NOT_FOUND', why: 'No item with that id' },
+    })
     expect(consoleSpy).not.toHaveBeenCalled()
   })
 
@@ -535,6 +679,179 @@ describe('withEvlog', () => {
     expect(drainCtx.headers.cookie).toBeUndefined()
     expect(drainCtx.headers['x-custom']).toBe('safe-value')
     expect(drainCtx.headers['content-type']).toBe('application/json')
+  })
+
+  it('defers emit for streaming responses from a handler called without a Request', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    let closeStream!: () => void
+    const handler = withEvlog(() => {
+      const log = defined(evlogStorage.getStore(), 'request logger')
+      const { stream, close } = createDeferredStream()
+      closeStream = close
+      queueMicrotask(() => {
+        log.set({ ai: { calls: 1, totalTokens: 42 } })
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    })
+
+    const response = await handler()
+    expect(drainMock).not.toHaveBeenCalled()
+
+    closeStream()
+    await expect(response.text()).resolves.toBe('hello world')
+    await vi.waitFor(() => {
+      expect(drainMock).toHaveBeenCalledTimes(1)
+    })
+
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.ai).toEqual({ calls: 1, totalTokens: 42 })
+    expect(event.status).toBe(200)
+  })
+
+  it('gives stream errors precedence over response status for retention on handlers called without a Request', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({
+      pretty: false,
+      drain: drainMock,
+      sampling: {
+        rates: { error: 0 },
+        keep: [{ status: 500 }],
+      },
+    })
+
+    const handler = withEvlog(() => {
+      const stream = new ReadableStream<Uint8Array>({
+        pull() {
+          throw new Error('stream aborted mid-response')
+        },
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    })
+
+    const response = await handler()
+    await expect(response.text()).rejects.toThrow('stream aborted mid-response')
+    await vi.waitFor(() => {
+      expect(drainMock).toHaveBeenCalledTimes(1)
+    })
+
+    const [[{ event }]] = drainMock.mock.calls
+    expect(event.level).toBe('error')
+    expect((event.error as { message: string }).message).toBe('stream aborted mid-response')
+  })
+
+  it('elevates returned 5xx responses to level error and leaves 4xx at info for handlers called without a Request', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const failHandler = withEvlog(() => new Response('upstream down', { status: 503 }))
+    const missingHandler = withEvlog(() => new Response('not found', { status: 404 }))
+
+    await failHandler()
+    await missingHandler()
+
+    expect(drainMock).toHaveBeenCalledTimes(2)
+    expect(drainMock.mock.calls[0]?.[0].event).toMatchObject({ status: 503, level: 'error' })
+    expect(drainMock.mock.calls[1]?.[0].event).toMatchObject({ status: 404, level: 'info' })
+  })
+
+  it('respects exclude filtering for handlers called without a Request while keeping audit events', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({
+      pretty: false,
+      drain: drainMock,
+      exclude: ['/'],
+    })
+
+    const excludedHandler = withEvlog(() => {
+      useLogger().set({ ignored: true })
+      return new Response('ok')
+    })
+    await excludedHandler()
+    expect(drainMock).not.toHaveBeenCalled()
+
+    let drainSettled = false
+    const asyncDrain = vi.fn(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10))
+      drainSettled = true
+    })
+    const withAsyncEvlog = createWithEvlog({
+      pretty: false,
+      drain: asyncDrain,
+      exclude: ['/'],
+    })
+
+    const auditedHandler = withAsyncEvlog(() => {
+      useLogger().audit({
+        action: 'token.create',
+        actor: { type: 'api', id: 'tok_12' },
+        target: { type: 'token', id: 'tok_99' },
+      })
+      return new Response('ok')
+    })
+    await auditedHandler()
+    expect(drainSettled).toBe(true)
+    expect(asyncDrain).toHaveBeenCalledTimes(1)
+    expect(asyncDrain.mock.calls[0]?.[0].event).toMatchObject({
+      audit: { action: 'token.create', outcome: 'success' },
+    })
+  })
+
+  it('applies routes service override and plugin request lifecycle hooks for handlers called without a Request', async () => {
+    const drainMock = vi.fn()
+    const onStart = vi.fn(({ logger }) => {
+      logger.set({ lifecycle: 'started' })
+    })
+    const onFinish = vi.fn()
+    const withEvlog = createWithEvlog({
+      pretty: false,
+      service: 'app',
+      routes: { '/': { service: 'jobs' } },
+      drain: drainMock,
+      plugins: [
+        {
+          name: 'lifecycle-test',
+          onRequestStart: onStart,
+          onRequestFinish: onFinish,
+        }
+      ],
+    })
+
+    let closeStream!: () => void
+    const streamHandler = withEvlog(() => {
+      const { stream, close } = createDeferredStream()
+      closeStream = close
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    })
+
+    const response = await streamHandler()
+    expect(onStart).toHaveBeenCalledTimes(1)
+    expect(onFinish).not.toHaveBeenCalled()
+
+    closeStream()
+    await expect(response.text()).resolves.toBe('hello world')
+    await vi.waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1))
+
+    expect(drainMock).toHaveBeenCalledTimes(1)
+    expect(drainMock.mock.calls[0]?.[0].event).toMatchObject({
+      service: 'jobs',
+      lifecycle: 'started',
+      status: 200,
+    })
+    expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({
+      status: 200,
+      event: expect.objectContaining({ service: 'jobs', lifecycle: 'started' }),
+    }))
   })
 
   it('defers emit for streaming responses until the body completes (#321)', async () => {

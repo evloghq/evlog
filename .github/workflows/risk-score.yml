@@ -4,14 +4,16 @@ name: Risk score
 # The rules live in scripts/risk-score/lib.mjs; Linear displays the score, it
 # does not compute it.
 #
-# pull_request_target so fork PRs get a token that can comment. That token is
-# privileged, so the job only checks out scripts/risk-score at github.sha, the
-# default branch tip this workflow file comes from, and reads the PR through
-# the API: the PR's own code never runs here. Not pull_request.base.sha, which
-# can predate the script on a PR that was never rebased.
+# pull_request, because GitHub blocks pull_request_target on public repositories
+# by default. Fork PRs get a read-only token there, so they get no score. The job
+# checks out scripts/risk-score from the default branch tip, not the PR's merge
+# commit, so a PR's edits to the script do not change its score. A PR that
+# edits this workflow file can still change it. Not
+# pull_request.base.sha, which can predate the script on a PR that was never
+# rebased.
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
@@ -25,7 +27,7 @@ jobs:
   risk-score:
     name: Publish risk score
     # Of all edits, only a title or base branch change can change the score.
-    if: github.event.action != 'edited' || github.event.changes.title.from != null || github.event.changes.base.ref.from != null
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.action != 'edited' || github.event.changes.title.from != null || github.event.changes.base.ref.from != null)
     # A newer run supersedes the score for an older revision. Job-level, so a skipped
     # body-only edit cannot cancel a run that publishes.
     concurrency:
@@ -39,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: scripts/risk-score
           sparse-checkout-cone-mode: false
           persist-credentials: false

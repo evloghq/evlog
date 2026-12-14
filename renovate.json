@@ -26,10 +26,9 @@
       "groupName": "eve"
     },
     {
-      "description": "Evi stays on its pinned eve and extensions until eve 1.0 is stable: later 0.x releases change the agent APIs it uses",
+      "description": "Evi's own dependencies land as one weekly PR; Evi's upstream-sync run fixes it when CI fails",
       "matchFileNames": ["apps/evi/package.json"],
-      "matchPackageNames": ["eve", "@agent-browser/eve", "@github-tools/eve-extension"],
-      "enabled": false
+      "groupName": "evi"
     },
     {
       "description": "Keep peer floors where they are: new releases must not raise the minimum evlog accepts",
