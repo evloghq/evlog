@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -53,6 +53,14 @@ describe('Rex config', () => {
     expect(withInitLine(once, '/c/evlog.lua')).toBe(once)
   })
 
+  it('points an existing load line at the current evlog.lua, keeping what follows it', () => {
+    const moved = '-- mine\n-- evlog: written by `evlog rex setup`\ndofile("/old/evlog.lua")\nrex.bind("cmd+d", "pane.split")\n'
+    expect(withInitLine(moved, '/new/evlog.lua'))
+      .toBe('-- mine\n-- evlog: written by `evlog rex setup`\ndofile("/new/evlog.lua")\nrex.bind("cmd+d", "pane.split")\n')
+    expect(withInitLine('-- evlog: written by `evlog rex setup`\ndofile("/old/evlog.lua")', '/new/evlog.lua'))
+      .toBe('-- evlog: written by `evlog rex setup`\ndofile("/new/evlog.lua")\n')
+  })
+
   it('names this node and this CLI by absolute path, in the actions and the resume rule', () => {
     const lua = evlogLua({ node: '/usr/bin/node', entry: '/opt/evlog/bin/evlog.mjs' })
     expect(lua).toContain('local EVLOG = { "/usr/bin/node", "/opt/evlog/bin/evlog.mjs" }')
@@ -64,7 +72,9 @@ describe('Rex config', () => {
 
   it('leaves out of the error picker a request id that evlog logs would read as a flag', () => {
     const lua = evlogLua({ node: '/usr/bin/node', entry: '/opt/evlog/bin/evlog.mjs' })
-    expect(lua).toContain('type(event.requestId) == "string" and event.requestId:sub(1, 1) ~= "-"')
+    expect(lua).toContain('local VIEWS = { errors = true, slow = true, stats = true }')
+    expect(lua).toContain('return trimmed ~= "" and trimmed:sub(1, 1) ~= "-" and not VIEWS[trimmed]')
+    expect(lua).toContain('if is_request_id(event.requestId) and not seen[event.requestId] then')
   })
 
   it('keeps one-shot output on screen and lets the follow pane close with Ctrl-C', () => {
@@ -99,6 +109,21 @@ describe('evlog rex setup', () => {
     expect(setupStatus({ ...result, reload: { ok: true, stdout: '' } })).toMatchObject({ state: 'done' })
     expect(setupStatus({ ...result, reload: { ok: false, stdout: '', error: 'rex is not on PATH' } }))
       .toEqual({ state: 'error', msg: 'Wrote evlog.lua, but Rex did not reload it: run rex config reload' })
+  })
+
+  it('rewrites a symlinked init.lua through the link and leaves no temporary file', async () => {
+    const cwd = await temp()
+    const config = join(cwd, 'config')
+    await mkdir(join(config, 'rex'), { recursive: true })
+    await mkdir(join(cwd, 'dotfiles'))
+    await writeFile(join(cwd, 'dotfiles', 'init.lua'), '-- mine\n')
+    await symlink(join(cwd, 'dotfiles', 'init.lua'), join(config, 'rex', 'init.lua'))
+
+    await runRexSetup(fakeContext(cwd, { env: { XDG_CONFIG_HOME: config } }), {}, fakeRex().rex)
+
+    expect((await lstat(join(config, 'rex', 'init.lua'))).isSymbolicLink()).toBe(true)
+    expect(await readFile(join(cwd, 'dotfiles', 'init.lua'), 'utf8')).toContain('dofile(')
+    expect([...await readdir(join(config, 'rex')), ...await readdir(join(cwd, 'dotfiles'))].filter(name => name.endsWith('.tmp'))).toEqual([])
   })
 
   it('refuses to overwrite an evlog.lua it did not write', async () => {

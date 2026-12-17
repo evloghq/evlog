@@ -1,4 +1,5 @@
 import { dirname, join } from 'node:path'
+import { NAMED_VIEWS } from '../logs/query'
 import { RESUMED_FLAGS } from '../logs/resume'
 
 /** Where Rex reads `init.lua`: `REX_CONFIG`, else `$XDG_CONFIG_HOME/rex`, else `~/.config/rex`. */
@@ -31,9 +32,14 @@ export function initLine(luaPath: string): string {
   return `${MARK}\ndofile(${luaString(luaPath)})\n`
 }
 
-/** `init.lua` with the evlog line added, or as it is when the line is already there. */
+/** `init.lua` loading `luaPath`: the evlog line added, or pointed at `luaPath` when it is already there. */
 export function withInitLine(current: string, luaPath: string): string {
-  if (current.includes(MARK)) return current
+  const at = current.indexOf(MARK)
+  if (at !== -1) {
+    const markEnd = current.indexOf('\n', at)
+    const lineEnd = markEnd === -1 ? -1 : current.indexOf('\n', markEnd + 1)
+    return `${current.slice(0, at)}${initLine(luaPath)}${lineEnd === -1 ? '' : current.slice(lineEnd + 1)}`
+  }
   const separator = current.length === 0 || current.endsWith('\n\n') ? '' : current.endsWith('\n') ? '\n' : '\n\n'
   return `${current}${separator}${initLine(luaPath)}`
 }
@@ -87,6 +93,15 @@ local function split(dir, args, ratio, keep)
   }
 end
 
+-- evlog logs reads a positional that names a view, or starts with "-", as
+-- something other than a request id, and trims it first.
+local VIEWS = { ${NAMED_VIEWS.map(view => `${view} = true`).join(', ')} }
+local function is_request_id(id)
+  if type(id) ~= "string" then return false end
+  local trimmed = id:match("^%s*(.-)%s*$")
+  return trimmed ~= "" and trimmed:sub(1, 1) ~= "-" and not VIEWS[trimmed]
+end
+
 local function clock(timestamp)
   return type(timestamp) == "string" and timestamp:sub(12, 19) or nil
 end
@@ -121,8 +136,7 @@ rex.action{
     end
     local items, seen = {}, {}
     for _, event in ipairs(payload.events) do
-      -- An id starting with "-" would reach evlog logs as a flag.
-      if type(event.requestId) == "string" and event.requestId:sub(1, 1) ~= "-" and not seen[event.requestId] then
+      if is_request_id(event.requestId) and not seen[event.requestId] then
         seen[event.requestId] = true
         items[#items + 1] = item(event)
       end
@@ -130,7 +144,7 @@ rex.action{
     local id = rex.ui.pick{
       title = #items == 0 and "evlog: no errors in the local logs" or ("evlog: " .. #items .. " recent errors"),
       placeholder = "Filter by route, code or message",
-      confirm = "Open the wide event",
+      confirm = "Open the request",
       items = items,
     }
     if id == nil then return end

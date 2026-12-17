@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { defineCommand } from 'citty'
 import type { ProgramStatusReport } from 'evlog/toolkit'
@@ -53,11 +53,21 @@ export async function runRexSetup(ctx: CliContext, options: { print?: boolean } 
     throw cliErrors.REX_CONFIG_NOT_OURS({ path: prettyPath(ctx.cwd, luaPath) })
   }
   await mkdir(dirname(luaPath), { recursive: true })
-  await writeFile(luaPath, lua)
+  await replaceFile(luaPath, lua)
   const current = existsSync(initPath) ? await readFile(initPath, 'utf8') : ''
   const next = withInitLine(current, luaPath)
-  if (next !== current) await writeFile(initPath, next)
+  if (next !== current) await replaceFile(initPath, next)
   return { lua, luaPath, initPath, initChanged: next !== current, reload: await rex(['config', 'reload']) }
+}
+
+/* Rex loads both files on start, so an interrupted write must leave the old
+   file whole: the new text lands beside it and a rename swaps it in. The
+   rename targets the link's target, so a dotfiles symlink stays a symlink. */
+async function replaceFile(path: string, text: string): Promise<void> {
+  const target = existsSync(path) ? await realpath(path) : path
+  const temp = `${target}.${process.pid}.tmp`
+  await writeFile(temp, text)
+  await rename(temp, target)
 }
 
 export function setupStatus(result: RexSetupResult): ProgramStatusReport {
