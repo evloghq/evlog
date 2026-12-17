@@ -17,7 +17,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
@@ -354,17 +354,20 @@ check('init splits dev and production destinations', (dir) => {
   expect(/import\.meta\.dev|NODE_ENV/.test(wired), 'the two were not branched on the environment')
 })
 
-check('init writes an evlog.config.ts that type-checks before nuxi prepare', (dir) => {
+check('init writes an evlog.config.ts that type-checks in a fresh project', (dir) => {
   const payload = json(cli(dir, initArgs('--json', '--yes', '--no-install', '--prod-drain', 'axiom')))
   expect(payload.written.some(file => file.file === 'evlog.config.ts'), 'init did not write evlog.config.ts')
 
   const config = readFileSync(join(dir, 'evlog.config.ts'), 'utf8')
   expect(!config.includes('import.meta.dev'), 'the config reads import.meta.dev, typed only once nuxi prepare has run')
 
-  /* Only @types/node is in scope: the ImportMeta augmentation comes from
-     nuxi prepare, which a fresh project has not run yet. */
+  /* The types a fresh project has in scope. Elsewhere only @types/node: the
+     ImportMeta augmentation comes from nuxi prepare, which has not run yet.
+     SvelteKit ships no @types/node, and Kit brings Vite's client types instead. */
+  const sveltekit = basename(dir) === 'sveltekit'
+  if (sveltekit) expect(!config.includes('process.env'), 'the config reads process.env, which a SvelteKit project does not type')
   writeFileSync(join(dir, 'tsconfig.evlog-check.json'), JSON.stringify({
-    compilerOptions: { strict: true, noEmit: true, module: 'esnext', moduleResolution: 'bundler', target: 'es2022', skipLibCheck: true, types: ['node'] },
+    compilerOptions: { strict: true, noEmit: true, module: 'esnext', moduleResolution: 'bundler', target: 'es2022', skipLibCheck: true, types: [sveltekit ? 'vite/client' : 'node'] },
     files: ['evlog.config.ts'],
   }))
   const tsc = spawnSync(process.execPath, [join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.evlog-check.json'], { cwd: dir, encoding: 'utf8' })
