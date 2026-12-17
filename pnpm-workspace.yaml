@@ -21,6 +21,9 @@ allowBuilds:
   sharp: true
   maplibre-gl: false
   core-js: false
+  # vgpu's Node adapter; the docs landing only renders WebGPU in the browser.
+  '@vgpu/adapter-node': false
+  webgpu: false
 
 overrides:
   # A second @types/react copy makes React.Key incompatible with itself in
@@ -32,7 +35,6 @@ overrides:
   '@types/react': 19.3.0
   tsdown@0.22.8>rolldown: 1.3.2
   minimark: 0.2.0
-  '@nuxtjs/mcp-toolkit': ^0.24.3
   # One `ai` copy for the whole tree. eve 0.12 needs 7 from the example
   # package, and docus 5.13 compiles against `isStepCount` which 6 does not
   # export.
@@ -40,7 +42,10 @@ overrides:
   # Nuxt 4.x requires @unhead/vue ^3.1.8 internally; some deps (e.g. @nuxt/ui)
   # declare a permissive `^2.0.5 || ^3.0.0` peer range that lets pnpm resolve
   # a stale v2, breaking Nuxt's `legacyPlugins` import at build time.
-  '@unhead/vue': ^3.4.3
+  '@unhead/vue': ^3.5.5
+  # One unhead copy: with two versions, Nitro's trace copied files of both into one package in the
+  # docs server output, and the server failed to start on a missing `unhead/dist/server.mjs`.
+  unhead: ^3.5.5
   # Security fixes for transitive deps whose parents pin a vulnerable version
   # exactly. Each one stays within the pinned major; drop it once the parent
   # ships the fix.
@@ -50,6 +55,7 @@ overrides:
   '@agent-browser/eve>zod': ^4.6.7
   satori>fflate: ^0.8.3
   typed-rest-client>qs: ^6.17.1
+  'vgpu@0.6.0>@modelcontextprotocol/server': ^2.5.0
   # Same purpose, but these cross the major (or 0.x minor) their dependents
   # declare: re-check them when those dependents are bumped.
   fontless>esbuild: ^0.28.2
@@ -81,6 +87,8 @@ minimumReleaseAgeExclude:
   - nuxt-schema-org
   - nuxt-site-config
   - nuxt-site-config-kit
+  # The engine behind @nuxtjs/mcp-toolkit, released with it
+  - nitro-mcp-toolkit
   # Vercel
   - '@vercel/*'
   - '@ai-sdk/*'
@@ -101,3 +109,6 @@ minimumReleaseAgeExclude:
   - "@sveltejs/kit@3.0.0"
   # Renovate security update: esbuild@0.28.2
   - esbuild@0.28.2
+
+patchedDependencies:
+  nuxt-agent-discovery@0.9.0: patches/nuxt-agent-discovery@0.9.0.patch

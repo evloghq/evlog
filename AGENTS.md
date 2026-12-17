@@ -23,6 +23,8 @@ pnpm risk-score:test               # tests for scripts/risk-score, the rules beh
 pnpm risk-score:record <pr>...     # record a real PR as a calibration fixture; add its expected score to calibration.test.mjs
 pnpm health [path] [--kind tests]  # list cleanup candidates: assertion-less, weak and duplicate tests, internal JSDoc (see scripts/health/README.md)
 pnpm health:test                   # tests for scripts/health
+pnpm upstream [--head]             # code that follows a third-party library or API, and what changed upstream since its pin (see scripts/upstream/README.md)
+pnpm upstream:test                 # tests for scripts/upstream
 ```
 
 Publishing is automated: changesets + `.github/workflows/release.yml`. Never run `pnpm release` or `changeset publish` manually. CI publishes with npm Trusted Publishing, so a new package needs GitHub Actions (`evloghq/evlog`, `release.yml`) added as its Trusted Publisher on npmjs.com before the first release that includes it; without it npm answers `E404` on the publish.
@@ -40,7 +42,7 @@ packages/evlog/            Main package
   src/vite/                Vite plugin (evlog/vite)
   src/shared/              Toolkit — exposed as evlog/toolkit (NOT evlog/shared)
   src/ai/                  AI SDK integration (evlog/ai)
-  src/adapters/            Drain adapters (Axiom, OTLP, HyperDX, Sazabi, PostHog, Sentry, Better Stack, Datadog, Loki, ClickHouse, fs, memory)
+  src/adapters/            Drain adapters (Axiom, OTLP, HyperDX, Sazabi, Polylane, PostHog, Sentry, Better Stack, Datadog, Loki, ClickHouse, fs, memory)
   src/enrichers/           Built-in enrichers (UserAgent, Geo, RequestSize, TraceContext)
   src/runtime/             Runtime code (client/, server/, utils/)
   src/<framework>/         One dir per framework integration (hono/, next/, sveltekit/, nestjs/, express/, fastify/, elysia/, orpc/, react-router/, workers/, eve/, better-auth/)
@@ -50,7 +52,7 @@ packages/nuxthub/          @evlog/nuxthub
 packages/signals/          @evlog/signals — model judgments on wide events (`defineSignal`, `createSignals`); `scripts/` holds the demo catalog and `pnpm --filter @evlog/signals demo`
 packages/telemetry/        @evlog/telemetry
 apps/playground/           Main dev environment (`pnpm dev`)
-apps/docs/                 Docus documentation site — has its own AGENTS.md
+apps/docs/                 evlog.dev, one Nuxt UI + Comark app for every version; has its own AGENTS.md
 apps/*                     Framework playgrounds (next, nitro, nitro-v2, nuxthub, lab, telemetry, ...) — `pnpm playground` to pick one
 examples/                  ~20 runnable examples, one per framework, plus the community-*-skeleton dirs used by the create-adapter/enricher/framework skills
 scripts/                   Repo tooling (run-app, cli-sandbox, release-notes, risk-score, content-lint)

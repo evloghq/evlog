@@ -1,13 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { telemetry } from '@evlog/telemetry'
-import { EvlogError } from 'evlog'
 import type { WideEvent } from 'evlog'
+import { errorStatus, isErrorWideEvent } from 'evlog/toolkit'
 import { readFsLogs, tailFsLogs } from 'evlog/fs'
 import type { EvaluateFn } from '@evlog/signals'
 import type { CliContext } from '../core/context'
-import { createStyle, EXIT_FAIL, EXIT_USAGE } from '../core/output'
-import { defineEvlogCommand } from '../lib/command'
+import { createStyle, writeTerminal } from '../core/output'
+import { defineEvlogCommand, failWith } from '../lib/command'
 import { loadCliConfig } from '../lib/config'
 import { cliErrors } from '../lib/errors'
 import { flagValues } from '../lib/flags'
@@ -15,6 +15,8 @@ import { askEvents, estimateAsk } from '../lib/logs/ask'
 import { buildQuery, createSelection, timeOf } from '../lib/logs/query'
 import type { LogsArgs, LogsQuery, Selected } from '../lib/logs/query'
 import { formatLine, formatLogsReport, SOURCE } from '../lib/logs/render'
+import { followResumeArgv } from '../lib/logs/resume'
+import { createProgramResume } from '../lib/terminal/resume'
 import type { LogsResult, Sourced } from '../lib/logs/render'
 import { findConfiguredFsDrain, findLogsSink, prettyPath, resolveProject } from '../lib/project'
 import type { ProjectInfo } from '../lib/project'
@@ -85,6 +87,8 @@ export interface RunLogsOptions {
   evaluate?: EvaluateFn
   /** With `--ask`: count the calls and tokens instead of making them. */
   dryRun?: boolean
+  /** With `--ask`: called before each model call and once at the end. */
+  onAskProgress?: (calls: number, total: number) => void
 }
 
 function tag(event: WideEvent, name: string | undefined): Sourced {
@@ -152,7 +156,7 @@ export async function runLogs(ctx: CliContext, args: LogsArgs, options: RunLogsO
   /* Asked after selection, so the model sees at most `--limit` events: the
      filters narrow for free, the question ranks what is left. */
   if (question && options.dryRun) result.estimated = { question, estimate: estimateAsk(result.events, question) }
-  else if (question) result.asked = { question, ...await askEvents(result.events, question, { evaluate: options.evaluate, model: args.model?.trim() || undefined }) }
+  else if (question) result.asked = { question, ...await askEvents(result.events, question, { evaluate: options.evaluate, model: args.model?.trim() || undefined, onProgress: options.onAskProgress }) }
 
   if (options.follow) {
     /* `tail -f` shows the end of the file before it waits, and the caller only
@@ -293,15 +297,35 @@ export default defineEvlogCommand('logs', {
     model: { type: 'string', description: 'The decision model --ask uses, as an AI Gateway id (default: the @evlog/signals default)' },
     dryRun: { type: 'boolean', description: 'With --ask: print how many model calls and input tokens it would take, and send nothing' },
   },
-  async run({ args, rawArgs, cli, ui }) {
+  async run({ args, rawArgs, cli, log, ui, status }) {
     const style = createStyle(cli)
     const controller = new AbortController()
-    const stop = (): void => controller.abort()
-    if (args.follow) process.once('SIGINT', stop)
+    const where = flagValues(rawArgs, 'where')
+    const question = args.ask?.trim()
+    const resume = createProgramResume({ token: cli.env.OSC7577_TOKEN, enabled: status.enabled && args.follow === true, pid: cli.pid, write: writeTerminal })
+    const followedFrom = Date.now()
+    let errors = 0
+    /* Ctrl-C is the user ending the follow: the tab goes back to rest and the
+       terminal has nothing to resume. */
+    const stop = (): void => {
+      status.report({ state: 'idle' })
+      if (errors > 0) status.report({ state: 'clear', id: 'errors' })
+      resume.clear()
+      controller.abort()
+    }
+    if (args.follow) {
+      process.once('SIGINT', stop)
+      status.report({ state: 'working', msg: 'Following wide events' })
+      const argv = followResumeArgv(cli.entry, rawArgs)
+      // `--cwd` stays relative in argv, so the command starts again where it was launched.
+      if (argv) resume.report(argv, process.cwd())
+    } else if (question && !args.dryRun) {
+      status.report({ state: 'working', msg: `Asking: ${question}` })
+    }
 
     let result: LogsResult
     try {
-      result = await runLogs(cli, { ...(args as LogsArgs), where: flagValues(rawArgs, 'where') }, {
+      result = await runLogs(cli, { ...(args as LogsArgs), where }, {
         dir: args.dir,
         url: args.url,
         follow: args.follow,
@@ -310,22 +334,21 @@ export default defineEvlogCommand('logs', {
         onEvent: (event) => {
           if (args.json) ui.stdout(JSON.stringify(event))
           else ui.human(formatLine(style, event))
+          /* The tail starts with events already on disk; only the ones that
+             arrive while following are news. */
+          if (isErrorWideEvent(event) && timeOf(event) >= followedFrom) {
+            errors += 1
+            status.report(errorStatus(event, errors))
+          }
         },
         onNotice: message => ui.human(style.paint('dim', message)),
+        onAskProgress: (calls, total) => status.report({ state: 'working', progress: total === 0 ? 100 : (calls / total) * 100, msg: `Asking: ${question}` }),
       })
     } catch (error) {
-      if (error instanceof EvlogError) {
-        telemetry.fail(error.code)
-        ui.done({
-          jsonMode: args.json,
-          json: { error: { code: error.code, message: error.message, why: error.why, fix: error.fix } },
-          human: error.fix ? `${error.message}\n→ ${error.fix}` : error.message,
-        })
-        const failed = error.code === cliErrors.LOGS_NO_SINK.code || error.code === cliErrors.LOGS_URL_UNREACHABLE.code || error.code === cliErrors.LOGS_ASK_UNAVAILABLE.code || error.code === cliErrors.LOGS_ASK_FAILED.code
-        ui.exit(failed ? EXIT_FAIL : EXIT_USAGE)
-        return
-      }
-      throw error
+      // Ctrl-C during the first read aborts it: `stop` already reported the end.
+      if (controller.signal.aborted) return
+      resume.clear()
+      return failWith(error, { args, log, ui, status })
     } finally {
       process.off('SIGINT', stop)
     }
@@ -335,6 +358,10 @@ export default defineEvlogCommand('logs', {
     /* While following, the one-shot part was already streamed line by line
        before the tail started, so the report is only for the one-shot run. */
     if (args.follow) return
+    if (result.asked) {
+      const yes = result.asked.answered.filter(answer => answer.probability >= 0.5).length
+      status.report({ state: 'done', msg: `${yes} of ${result.events.length} events answer yes: ${result.asked.question}` })
+    }
     ui.done({
       jsonMode: args.json,
       json: {

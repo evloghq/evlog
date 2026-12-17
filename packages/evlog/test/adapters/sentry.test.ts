@@ -603,6 +603,14 @@ describe('sentry adapter', () => {
       expect(result.fingerprint).toBeUndefined()
     })
 
+    it('marks the exception as handled with a generic mechanism, as the SDK does for captureException', () => {
+      const withStack = toSentryErrorEvent(makeWideEvent({ level: 'error', error: { name: 'TypeError', message: 'x', stack: 'TypeError: x\n    at f (/app/a.ts:1:1)' } }), { dsn })
+      const stackless = toSentryErrorEvent(makeWideEvent({ level: 'fatal' }), { dsn })
+
+      expect(withStack.exception.values[0]?.mechanism).toEqual({ type: 'generic', handled: true })
+      expect(stackless.exception.values[0]?.mechanism).toEqual({ type: 'generic', handled: true })
+    })
+
     it('groups a stackless error by type and transaction, not by message', () => {
       const result = toSentryErrorEvent(makeWideEvent({
         level: 'error',

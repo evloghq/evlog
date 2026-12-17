@@ -56,7 +56,7 @@ export interface SentryErrorEvent {
   environment?: string
   release?: string
   transaction?: string
-  exception: { values: Array<{ type: string, value: string, stacktrace?: { frames: SentryStackFrame[] } }> }
+  exception: { values: Array<{ type: string, value: string, stacktrace?: { frames: SentryStackFrame[] }, mechanism: SentryMechanism }> }
   /** Set only when the error has no stack, so grouping ignores ids in the message. */
   fingerprint?: string[]
   /** `evlog` holds the wide event's fields that the rest of the error event does not carry. */
@@ -64,6 +64,19 @@ export interface SentryErrorEvent {
   tags: Record<string, string>
   user?: { id: string }
 }
+
+/**
+ * How the exception was captured. evlog cannot tell an error the app caught
+ * from one that reached the framework error handler, so it sends the SDK's
+ * `captureException` default.
+ */
+export interface SentryMechanism {
+  type: 'generic'
+  handled: true
+}
+
+// @upstream npm:@sentry/core packages/core/src/utils/eventbuilder.ts#eventFromUnknownInput
+const SENTRY_MECHANISM: SentryMechanism = { type: 'generic', handled: true }
 
 /** Sentry stack frame, ordered oldest call first */
 export interface SentryStackFrame {
@@ -119,6 +132,7 @@ function parseSentryDsn(dsn: string): SentryDsnParts {
   }
 }
 
+// @upstream npm:@sentry/core packages/core/src/api.ts#getEnvelopeEndpointWithUrlEncodedAuth
 function getSentryEnvelopeUrl(dsn: string): { url: string, authHeader: string } {
   const { publicKey, secretKey, projectId, origin, basePath } = parseSentryDsn(dsn)
   const url = `${origin}${basePath}/api/${projectId}/envelope/`
@@ -342,6 +356,7 @@ export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): Sent
           type,
           value: nonEmptyString(error.message) ?? eventMessage(event),
           ...(frames.length > 0 ? { stacktrace: { frames } } : {}),
+          mechanism: { ...SENTRY_MECHANISM },
         }
       ],
     },
@@ -359,6 +374,8 @@ export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): Sent
   }
 }
 
+// @upstream npm:@sentry/core packages/core/src/logs/envelope.ts#createLogEnvelope
+// @upstream npm:@sentry/core packages/core/src/logs/envelope.ts#createLogContainerEnvelopeItem
 const SENTRY_LOG_ITEM_PREFIX = '{"version":2,"items":['
 const SENTRY_LOG_ITEM_SUFFIX = ']}'
 
@@ -447,6 +464,7 @@ function encodeSentryRequest(logs: string[], config: SentryConfig): HttpDrainReq
 /**
  * Sentry caps a log envelope at 100 logs, and Relay rejects a log item whose
  * payload exceeds 1 MiB: larger batches are split into several envelopes.
+ * @upstream npm:@sentry/core packages/core/src/logs/internal.ts#MAX_LOG_BUFFER_SIZE
  */
 const SENTRY_MAX_LOGS_PER_ENVELOPE = 100
 const SENTRY_MAX_LOG_ITEM_BYTES = 1024 * 1024
@@ -457,6 +475,8 @@ const SENTRY_MAX_LOG_ITEM_BYTES = 1024 * 1024
  * `@sentry/core` (`packages/core/src/utils/ratelimit.ts`): an envelope for a
  * limited category is not sent, because Sentry would drop it.
  * @see https://develop.sentry.dev/sdk/expected-features/rate-limiting/
+ * @upstream npm:@sentry/core packages/core/src/utils/ratelimit.ts#updateRateLimits
+ * @upstream https://develop.sentry.dev/sdk/expected-features/rate-limiting/ "may appear in any response, regardless of status code"
  */
 const rateLimits = new Map<string, Record<string, number>>()
 const warnedIssueLimitUntil = new Map<string, number>()

@@ -389,6 +389,10 @@ function buildAiField(state: TurnAccumulator): AIEventData {
   return data
 }
 
+// @upstream npm:eve packages/eve/src/shared/runtime-action-types.ts#RuntimeToolResultActionResult
+// @upstream npm:eve packages/eve/src/shared/runtime-action-types.ts#RuntimeSubagentChildResult
+// @upstream npm:eve packages/eve/src/shared/runtime-action-types.ts#RuntimeSubagentDispatchFailure
+// @upstream npm:eve packages/eve/src/shared/runtime-action-types.ts#RuntimeLoadSkillActionResult
 function extractToolName(result: unknown): string {
   if (result && typeof result === 'object') {
     const record = result as Record<string, unknown>

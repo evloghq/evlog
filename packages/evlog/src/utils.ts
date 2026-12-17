@@ -96,6 +96,16 @@ export function getConsoleMethod(level: LogLevel): 'log' | 'info' | 'warn' | 'er
   return level as 'log' | 'info' | 'warn' | 'error'
 }
 
+export function shouldUseAnsiColors(): boolean {
+  if (!isServer()) return false
+  if (typeof process === 'undefined') return false
+  const { env } = process
+  if (env?.NO_COLOR !== undefined && env.NO_COLOR !== '') return false
+  const force = env?.FORCE_COLOR
+  if (force !== undefined && force !== '') return force !== '0'
+  return process.stderr?.isTTY === true
+}
+
 export const colors = {
   reset: '\x1B[0m',
   bold: '\x1B[1m',

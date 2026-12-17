@@ -1,274 +1,161 @@
 <script setup lang="ts">
-import type { TimedEvent } from '~/composables/useTimedSequence'
+import NumberFlow from '@number-flow/vue'
+import { sampleBatch, sampleRates, samplingOption } from '../../utils/sampling'
+import DocsFigure from '../docs/DocsFigure.vue'
+import DocsLiveOption from '../docs/DocsLiveOption.vue'
 
-interface LevelRow {
-  id: 'info' | 'warn' | 'debug' | 'error'
-  label: string
-  rate: number
-  accent: string
-  dotColor: string
-  keptColor: string
-  droppedColor: string
+const rates = reactive({ ...sampleRates })
+const level = ref<keyof typeof rates>('info')
+const option = computed(() => samplingOption(rates))
+
+// Keep the same draws through hydration and while the reader compares rates.
+const roll = () => Array.from({ length: 40 }, () => Math.random())
+const draws = useState('sampling-draws', roll)
+const batch = computed(() => sampleBatch(draws.value, rates[level.value]))
+const kept = computed(() => batch.value.filter(event => event.kept).length)
+const probe = ref<number>()
+const inspected = computed(() => probe.value === undefined ? undefined : batch.value[probe.value])
+
+function inspect(event: PointerEvent) {
+  const slider = event.currentTarget as HTMLInputElement
+  probe.value = Math.floor(event.offsetX / slider.clientWidth * batch.value.length)
 }
-
-const TOTAL_DOTS = 100
-
-const levels: LevelRow[] = [
-  {
-    id: 'info',
-    label: 'info',
-    rate: 10,
-    accent: 'text-emerald-400',
-    dotColor: 'bg-emerald-400',
-    keptColor: 'bg-emerald-500',
-    droppedColor: 'bg-rose-400/40',
-  },
-  {
-    id: 'warn',
-    label: 'warn',
-    rate: 50,
-    accent: 'text-amber-400',
-    dotColor: 'bg-amber-400',
-    keptColor: 'bg-amber-500',
-    droppedColor: 'bg-rose-400/40',
-  },
-  {
-    id: 'debug',
-    label: 'debug',
-    rate: 0,
-    accent: 'text-sky-400',
-    dotColor: 'bg-sky-400',
-    keptColor: 'bg-sky-500',
-    droppedColor: 'bg-rose-400/40',
-  },
-  {
-    id: 'error',
-    label: 'error',
-    rate: 100,
-    accent: 'text-rose-400',
-    dotColor: 'bg-rose-400',
-    keptColor: 'bg-rose-500',
-    droppedColor: 'bg-rose-400/40',
-  },
-]
-
-function deterministicMask(seed: number, count: number, rate: number) {
-  const mask: boolean[] = []
-  let kept = 0
-  const target = Math.round((rate / 100) * count)
-  for (let i = 0; i < count; i++) {
-    const x = Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453
-    const r = x - Math.floor(x)
-    if (kept < target && (r < rate / 100 || (count - i) <= (target - kept))) {
-      mask.push(true)
-      kept++
-    } else {
-      mask.push(false)
-    }
-  }
-  return mask
-}
-
-const masks = levels.map((l, i) => deterministicMask(i + 1, TOTAL_DOTS, l.rate))
-
-const revealed = ref<number[]>(levels.map(() => 0))
-const phase = ref<'idle' | 'flowing' | 'done'>('idle')
-const prefersReducedMotion = ref(false)
-const wrapperRef = ref<HTMLElement>()
-
-function resetState() {
-  revealed.value = levels.map(() => 0)
-  phase.value = 'idle'
-}
-
-const START_AT = 200
-const DOT_INTERVAL = 14
-const ROW_STAGGER = 60
-const SETTLE_HOLD = 4500
-
-function buildEvents(): TimedEvent[] {
-  const events: TimedEvent[] = []
-
-  events.push({ at: START_AT - 50, run: () => {
-    phase.value = 'flowing' 
-  } })
-
-  let maxAt = 0
-  levels.forEach((_, rowIdx) => {
-    for (let i = 1; i <= TOTAL_DOTS; i++) {
-      const at = START_AT + rowIdx * ROW_STAGGER + i * DOT_INTERVAL
-      maxAt = Math.max(maxAt, at)
-      events.push({
-        at,
-        run: () => {
-          const next = [...revealed.value]
-          next[rowIdx] = i
-          revealed.value = next
-        },
-      })
-    }
-  })
-
-  events.push({ at: maxAt + 200, run: () => {
-    phase.value = 'done' 
-  } })
-  return events
-}
-
-const events = buildEvents()
-const totalDuration = START_AT + (levels.length - 1) * ROW_STAGGER + TOTAL_DOTS * DOT_INTERVAL + SETTLE_HOLD
-
-const { start, toggle, restart, paused, started } = useTimedSequence({
-  events,
-  totalDuration,
-  loop: true,
-  onReset: resetState,
-})
-
-let observer: IntersectionObserver | undefined
-
-onMounted(() => {
-  prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (prefersReducedMotion.value) {
-    revealed.value = levels.map(() => TOTAL_DOTS)
-    phase.value = 'done'
-    return
-  }
-  if (!wrapperRef.value) {
-    start()
-    return
-  }
-  observer = new IntersectionObserver(
-    ([entry]) => {
-      if (entry?.isIntersecting) {
-        start()
-        observer?.disconnect()
-      }
-    },
-    { threshold: 0.25 },
-  )
-  observer.observe(wrapperRef.value)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-})
-
-const totals = computed(() => {
-  return levels.map((l, i) => {
-    const r = revealed.value[i] ?? 0
-    let kept = 0
-    let dropped = 0
-    for (let j = 0; j < r; j++) {
-      if (masks[i]?.[j]) kept++
-      else dropped++
-    }
-    return { kept, dropped, total: r, rate: l.rate }
-  })
-})
-
-const allDone = computed(() => phase.value === 'done')
 </script>
 
 <template>
-  <div class="not-prose my-8" data-section="head-sampling-plinko">
-    <div ref="wrapperRef" class="overflow-hidden border border-muted bg-default">
-      <div class="flex items-center gap-2 border-b border-muted px-4 py-2">
-        <div class="flex gap-1.5">
-          <div class="size-3 rounded-full bg-accented" />
-          <div class="size-3 rounded-full bg-accented" />
-          <div class="size-3 rounded-full bg-accented" />
-        </div>
-        <span class="ml-3 font-mono text-xs text-dimmed">head sampling · 100 events / level</span>
-        <span class="text-dimmed">·</span>
-        <span
-          class="font-mono text-[10px] tracking-widest uppercase transition-colors duration-300"
-          :class="allDone ? 'text-primary' : 'text-amber-400'"
+  <DocsFigure
+    data-section="head-sampling-plinko"
+    caption="Each dot is a random draw. Drag the line to keep the dots below it. Point to a dot to see the minimum rate that keeps it."
+    still
+  >
+    <div class="flex h-12 items-center justify-between border-b border-(--d-line) px-2 text-[12.5px] text-muted">
+      <div role="group" aria-label="Log level" class="flex font-mono">
+        <button
+          v-for="(_, name) in rates"
+          :key="name"
+          type="button"
+          :aria-pressed="level === name"
+          class="h-7 rounded-(--d-r-md) px-2 transition-colors hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted sm:px-3"
+          @click="level = name"
         >
-          {{ allDone ? 'sampled' : 'flowing' }}
-        </span>
-        <div class="ml-auto hidden sm:flex items-center gap-1.5 font-mono text-[9px] tracking-widest text-dimmed">
-          <UIcon name="i-lucide-filter" class="size-3 text-primary" />
-          <span>random per call</span>
-        </div>
-        <div class="flex items-center gap-0.5 ml-1.5 sm:ml-2">
-          <button
-            type="button"
-            class="size-6 inline-flex items-center justify-center text-dimmed hover:text-default focus:text-default focus:outline-none transition-colors"
-            :aria-label="paused ? 'Play animation' : 'Pause animation'"
-            :disabled="!started"
-            @click="toggle"
-          >
-            <UIcon :name="paused ? 'i-lucide-play' : 'i-lucide-pause'" class="size-3" />
-          </button>
-          <button
-            type="button"
-            class="size-6 inline-flex items-center justify-center text-dimmed hover:text-default focus:text-default focus:outline-none transition-colors"
-            aria-label="Restart animation"
-            :disabled="!started"
-            @click="restart"
-          >
-            <UIcon name="i-lucide-rotate-ccw" class="size-3" />
-          </button>
-        </div>
+          {{ name }}
+        </button>
       </div>
-
-      <div class="px-4 sm:px-6 py-5 space-y-3">
-        <div
-          v-for="(level, idx) in levels"
-          :key="level.id"
-          class="grid grid-cols-[80px_minmax(0,1fr)_120px] sm:grid-cols-[100px_minmax(0,1fr)_160px] items-center gap-3"
-        >
-          <div class="flex flex-col gap-0.5 font-mono text-[10px]">
-            <span class="text-[11px] sm:text-xs" :class="level.accent">{{ level.label }}</span>
-            <span class="text-dimmed text-[9px] tracking-widest uppercase">rate {{ level.rate }}%</span>
-          </div>
-
-          <div class="grid grid-cols-[repeat(25,minmax(0,1fr))] sm:grid-cols-[repeat(50,minmax(0,1fr))] gap-[3px] py-1">
-            <span
-              v-for="i in TOTAL_DOTS"
-              :key="i"
-              class="block size-1.5 rounded-full transition-all duration-200"
-              :class="(revealed[idx] ?? 0) < i
-                ? 'bg-muted/40'
-                : (masks[idx]?.[i - 1] ? `${level.keptColor} shadow-[0_0_4px_color-mix(in_srgb,currentColor_60%,transparent)]` : level.droppedColor)"
-            />
-          </div>
-
-          <div class="flex items-center justify-end gap-2 font-mono text-[10px]">
-            <span class="inline-flex items-center gap-1" :class="level.accent">
-              <UIcon name="i-lucide-check" class="size-3" />
-              {{ totals[idx]?.kept ?? 0 }}
-            </span>
-            <span class="text-dimmed/70">·</span>
-            <span class="inline-flex items-center gap-1 text-rose-400/80">
-              <UIcon name="i-lucide-x" class="size-3" />
-              {{ totals[idx]?.dropped ?? 0 }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div class="border-t border-muted/50 px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10px] text-dimmed">
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-1.5 rounded-full bg-emerald-500" />
-          kept
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-1.5 rounded-full bg-rose-400/50" />
-          dropped
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-1.5 rounded-full bg-muted/60" />
-          unevaluated
-        </span>
-        <span
-          class="ml-auto transition-opacity duration-500"
-          :class="allDone ? 'opacity-100 text-primary' : 'opacity-60'"
-        >
-          error defaults to 100% — set <span class="text-rose-300">error: 0</span> to override
-        </span>
-      </div>
+      <button
+        type="button"
+        class="group inline-flex h-8 items-center gap-1.5 rounded-(--d-r-md) px-2 transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
+        aria-label="New batch"
+        @click="draws = roll()"
+      >
+        <UIcon name="i-lucide-dices" class="size-4 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:rotate-12 motion-safe:group-active:-rotate-45" />
+        <span class="hidden sm:inline">New batch</span>
+      </button>
     </div>
-  </div>
+
+    <div class="flex items-baseline justify-between px-4 pt-3 text-[13px] text-muted tabular-nums">
+      <span><span class="font-mono text-highlighted">{{ rates[level] }}%</span> rate</span>
+      <span aria-hidden="true" class="text-xs" :class="inspected ? 'motion-safe:transition-opacity' : 'opacity-0'">
+        Min. <span class="font-mono" :class="inspected?.kept ? 'text-(--d-signal-text)' : 'text-default'">{{ inspected?.minimum }}%</span>
+      </span>
+      <span><NumberFlow :value="kept" class="font-mono text-highlighted" /> of {{ batch.length }} kept</span>
+    </div>
+    <div class="plot relative mx-4 my-5 h-32" :style="{ '--rate': `${rates[level]}%` }">
+      <div class="absolute inset-0 flex" aria-hidden="true">
+        <div
+          v-for="(event, i) in batch"
+          :key="i"
+          class="draw relative flex-1"
+          :data-kept="event.kept"
+          :data-probe="probe === i || undefined"
+          :style="{ '--point': `${event.draw * 100}%` }"
+        >
+          <span />
+        </div>
+      </div>
+      <div class="limit absolute inset-x-0 h-px bg-(--d-signal-text)" aria-hidden="true">
+        <span class="absolute top-1/2 left-1/2 grid h-4 w-7 -translate-1/2 place-items-center rounded-full bg-(--d-signal) text-white">
+          <UIcon name="i-lucide-chevrons-up-down" class="size-3.5" />
+        </span>
+      </div>
+      <input
+        v-model.number="rates[level]"
+        type="range"
+        min="0"
+        max="100"
+        class="absolute -top-2 left-0 h-[calc(100%+16px)] w-full cursor-ns-resize touch-pan-x opacity-0 [direction:rtl] [writing-mode:vertical-lr]"
+        :aria-label="`${level} sampling rate`"
+        :aria-valuetext="`${rates[level]}%, ${kept} of ${batch.length} kept`"
+        @pointerdown="inspect"
+        @pointermove="inspect"
+        @pointerleave="probe = undefined"
+      >
+    </div>
+
+    <DocsLiveOption :option :highlight="level" :changed="option !== samplingOption(sampleRates)" @reset="Object.assign(rates, sampleRates)" />
+  </DocsFigure>
 </template>
+
+<style scoped>
+.plot {
+  background: repeating-linear-gradient(to top, var(--d-line) 0 1px, transparent 1px 25%);
+  border-top: 1px solid var(--d-line);
+}
+
+.plot::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--rate);
+  background: color-mix(in srgb, var(--d-signal) 10%, transparent);
+}
+
+.draw span {
+  position: absolute;
+  left: 50%;
+  bottom: var(--point);
+  translate: -50% 50%;
+  width: min(6px, 74%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ui-text-dimmed);
+}
+
+.draw[data-kept='true'] span {
+  background: var(--d-signal-text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--d-signal) 24%, transparent);
+}
+
+.draw[data-probe]::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: min(var(--rate), var(--point));
+  top: calc(100% - max(var(--rate), var(--point)));
+  border-left: 1px dashed var(--ui-text-muted);
+}
+
+.draw[data-probe] span {
+  scale: 1.35;
+  outline: 1px solid var(--ui-text-highlighted);
+  outline-offset: 2px;
+}
+
+.limit { bottom: var(--rate); }
+
+.plot:has(:focus-visible) .limit > span {
+  outline: 2px solid var(--ui-text-highlighted);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .draw span {
+    transition: bottom 460ms var(--d-ease), scale 140ms, background-color 140ms, box-shadow 180ms;
+  }
+
+  .plot:not(:active)::before { transition: height 260ms var(--d-ease); }
+  .plot:not(:active) .limit { transition: bottom 260ms var(--d-ease); }
+  .limit > span { transition: transform 200ms var(--d-ease); }
+  .plot:hover .limit > span { transform: scale(1.16); }
+  .plot:active .limit > span { transform: scale(0.94); }
+}
+</style>

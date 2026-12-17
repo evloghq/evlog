@@ -163,7 +163,7 @@ const headline = computed(() => {
         <div
           v-for="(row, i) in requests"
           :key="row.id"
-          class="grid grid-cols-[minmax(0,1fr)_72px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_84px] items-center gap-x-3 h-6 transition-all duration-500"
+          class="grid grid-cols-[minmax(0,1fr)_72px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_84px] items-center gap-x-3 h-6 transition-[opacity,translate] duration-500"
           :class="rowPhase[i] === 'hidden' ? 'opacity-0 -translate-x-2' : 'opacity-100 translate-x-0'"
         >
           <div class="flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] min-w-0 whitespace-nowrap">
@@ -176,7 +176,7 @@ const headline = computed(() => {
             <span
               v-for="slot in DUE_SLOTS"
               :key="`${row.id}-${slot}`"
-              class="px-1 py-px border whitespace-nowrap transition-all duration-300"
+              class="px-1 py-px border whitespace-nowrap transition-[opacity,scale] duration-300"
               :class="[
                 rowPhase[i] === 'due' || rowPhase[i] === 'resolved' ? 'opacity-100 scale-100' : 'opacity-0 scale-95',
                 row.due[slot - 1] ? 'border-muted text-muted' : 'invisible border-transparent',

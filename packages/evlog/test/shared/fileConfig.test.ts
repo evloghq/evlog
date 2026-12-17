@@ -58,6 +58,14 @@ describe('withEvlogFileConfig', () => {
     })
   })
 
+  it('adds the module routes to the include and exclude lists of the file', () => {
+    loadFile({ include: ['/api/**'], exclude: ['/metrics'] })
+    expect(withEvlogFileConfig({ include: ['/webhooks/**'], exclude: ['/health'] })).toEqual({
+      include: ['/api/**', '/webhooks/**'],
+      exclude: ['/metrics', '/health'],
+    })
+  })
+
   it('leaves out the CLI sections and the functions', () => {
     loadFile({
       service: 'checkout',

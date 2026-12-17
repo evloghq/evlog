@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WideEvent } from '../../src/types'
 import {
   formatDatadogMessageLine,
+  resolveDatadogError,
   resolveDatadogIntakeUrl,
   resolveDatadogLogStatus,
   resolveDatadogTraceContext,
@@ -232,6 +233,48 @@ describe('datadog adapter', () => {
       expect(row).not.toHaveProperty('dd')
     })
 
+    it('sets root error.kind, error.message and error.stack on an error event for Error Tracking', () => {
+      const event = createTestEvent({
+        level: 'error',
+        error: { name: 'PaymentError', message: 'Card declined', stack: 'PaymentError: Card declined\n    at charge (pay.ts:12:5)', status: 402 },
+      })
+      const row = toDatadogLog(event)
+
+      expect(row.status).toBe('error')
+      expect(row.error).toEqual({
+        kind: 'PaymentError',
+        message: 'Card declined',
+        stack: 'PaymentError: Card declined\n    at charge (pay.ts:12:5)',
+      })
+      const nested = (row.evlog as Record<string, unknown>).error as Record<string, unknown>
+      expect(nested).toMatchObject({ name: 'PaymentError', message: 'Card declined', httpStatusCode: 402 })
+    })
+
+    it('sets root error attributes on a fatal event from a real Error', () => {
+      const err = new TypeError('boom')
+      const row = toDatadogLog(createTestEvent({ level: 'fatal', error: { name: err.name, message: err.message, stack: err.stack } }))
+      expect(row.error).toEqual({ kind: 'TypeError', message: 'boom', stack: err.stack })
+    })
+
+    it('omits root error on an info event, even when it carries an error field', () => {
+      expect(toDatadogLog(createTestEvent({ path: '/api/hello' }))).not.toHaveProperty('error')
+      expect(toDatadogLog(createTestEvent({ level: 'info', error: { name: 'E', message: 'm' } }))).not.toHaveProperty('error')
+      expect(toDatadogLog(createTestEvent({ level: 'warn', error: { name: 'E', message: 'm' } }))).not.toHaveProperty('error')
+    })
+
+    it('omits root error when the error has no name, message or stack', () => {
+      expect(toDatadogLog(createTestEvent({ level: 'error' }))).not.toHaveProperty('error')
+      expect(toDatadogLog(createTestEvent({ level: 'error', error: { code: 'INVALID_INPUT' } }))).not.toHaveProperty('error')
+      expect(resolveDatadogError(createTestEvent({ level: 'error', error: { name: '', message: '' } }))).toBeUndefined()
+    })
+
+    it('keeps only the non-empty error fields and accepts a string error', () => {
+      expect(resolveDatadogError(createTestEvent({ level: 'error', error: { message: 'only a message' } })))
+        .toEqual({ message: 'only a message' })
+      expect(resolveDatadogError(createTestEvent({ level: 'error', error: 'plain failure' })))
+        .toEqual({ message: 'plain failure' })
+    })
+
     it('adds version to tags when present', () => {
       const event = createTestEvent({ version: '1.2.3' })
       const row = toDatadogLog(event)
@@ -344,6 +387,25 @@ describe('datadog adapter', () => {
       await sendToDatadog(createTestEvent(), { apiKey: 'test-key', retries: 1 })
 
       expect(fetchSpy).toHaveBeenCalledTimes(2)
+    })
+
+    it('retries a 503 by default, without retries in the config', async () => {
+      fetchSpy
+        .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+        .mockResolvedValueOnce(new Response(null, { status: 202 }))
+
+      await sendToDatadog(createTestEvent(), { apiKey: 'test-key' })
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+    })
+
+    it('sends once and throws on a 503 when retries is 0', async () => {
+      fetchSpy.mockResolvedValueOnce(new Response('unavailable', { status: 503, statusText: 'Service Unavailable' }))
+
+      await expect(
+        sendToDatadog(createTestEvent(), { apiKey: 'test-key', retries: 0 }),
+      ).rejects.toThrow('Datadog API error: 503 Service Unavailable')
+      expect(fetchSpy).toHaveBeenCalledOnce()
     })
   })
 
@@ -485,6 +547,19 @@ describe('datadog adapter', () => {
       const drain = createDatadogDrain({ apiKey: 'dd-key' })
       await drain(createDrainContext())
       expect(fetchSpy).toHaveBeenCalledOnce()
+    })
+
+    it('delivers through a 503 then 202 with the default retries', async () => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      fetchSpy
+        .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+        .mockResolvedValueOnce(new Response(null, { status: 202 }))
+
+      const drain = createDatadogDrain({ apiKey: 'dd-key' })
+      await drain(createDrainContext())
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+      expect(consoleSpy).not.toHaveBeenCalled()
     })
 
     it('logs error and skips fetch when apiKey is missing', async () => {

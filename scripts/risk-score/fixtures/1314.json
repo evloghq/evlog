@@ -1,0 +1,38 @@
+{
+ "number": 1314,
+ "title": "fix(polylane): omit optional dataset from init env check and honor e2e fallback",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": ".changeset/polylane-init-env.md",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,5 @@\n+---\n+\"@evlog/cli\": patch\n+---\n+\n+Stop warning about a missing `POLYLANE_DATASET` during `evlog init --prod-drain polylane` when `POLYLANE_TELEMETRY_TOKEN` is already set. `createPolylaneDrain()` defaults the dataset to `evlog`, so setting `POLYLANE_TELEMETRY_TOKEN` (or `POLYLANE_API_KEY`) is sufficient."
+  },
+  {
+   "filename": "packages/cli/src/lib/init/catalog.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 4,
+   "patch": "@@ -148,10 +148,7 @@ export const DESTINATIONS: readonly Destination[] = [\n     hint: 'Wide events into Polylane Telemetry and AI investigations',\n     specifier: 'evlog/polylane',\n     factory: 'createPolylaneDrain()',\n-    env: [\n-      { name: 'POLYLANE_TELEMETRY_TOKEN', hint: 'telemetry token from Settings -> Telemetry Tokens' },\n-      { name: 'POLYLANE_DATASET', hint: 'optional dataset name, defaults to evlog' },\n-    ],\n+    env: [{ name: 'POLYLANE_TELEMETRY_TOKEN', hint: 'telemetry token from Settings -> Telemetry Tokens' }],\n     docs: '/integrate/adapters/cloud/polylane',\n     productionSafe: true,\n   },"
+  },
+  {
+   "filename": "packages/cli/test/init.test.ts",
+   "status": "modified",
+   "additions": 18,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/evlog/test/e2e/polylane.e2e.ts",
+   "status": "modified",
+   "additions": 11,
+   "deletions": 5
+  }
+ ],
+ "manifests": {}
+}

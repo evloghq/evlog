@@ -143,6 +143,13 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  // The staged docs components use the docs app's `Docs*` components, registered
+  // under the same prefix there. Without this entry `<DocsFigure>` does not resolve.
+  components: [
+    { path: '~/components' },
+    { path: `${docs}/app/components/docs`, prefix: 'Docs' },
+  ],
+
   /**
    * What can be put on the stage.
    *
