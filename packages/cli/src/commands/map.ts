@@ -295,8 +295,9 @@ function parseBaselineArg(value: unknown): string | true | undefined {
   return value.length > 0 ? value : true
 }
 
-/** The record `evlog map` leaves on the tab: the score, or what failed the gate. */
-export function mapStatus(result: Pick<MapResult, 'scan' | 'baseline'>, threshold: number | undefined): ProgramStatusReport {
+/** The record `evlog map` leaves on the tab: the score, or what failed the gate or the lookup of `entry`. */
+export function mapStatus(result: Pick<MapResult, 'scan' | 'baseline'>, threshold: number | undefined, entry?: string): ProgramStatusReport {
+  if (entry && !findEntryPoint(result.scan, entry)) return { state: 'error', msg: `No entry point matches ${entry}` }
   const { map, grade, summary } = result.scan
   const points = summary.instrumented + summary.partial + summary.dark
   const score = grade === 'unscored' ? 'No entry points scored' : `Score ${map.score}/100 (${grade}) across ${points} entry points`
@@ -367,7 +368,7 @@ export default defineEvlogCommand('map', {
       return
     }
 
-    status.report(mapStatus(result, threshold))
+    status.report(mapStatus(result, threshold, entry))
 
     const view: MapView = format === 'github' ? format : entry ? 'inspect' : args.all ? 'all' : 'summary'
     recordMapRun({

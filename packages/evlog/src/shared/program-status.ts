@@ -70,7 +70,8 @@ export function programStatusEnabled(
 /** Whether a wide event failed: an `error` or `fatal` level, or a 5xx status. */
 export function isErrorWideEvent(event: Record<string, unknown>): boolean {
   if (event.level === 'error' || event.level === 'fatal') return true
-  return Number(event.status) >= 500
+  const status = Number(event.status)
+  return status >= 500 && status < 600
 }
 
 function describe(event: Record<string, unknown>): string {

@@ -7,9 +7,10 @@ import type { ProgramStatusReport } from 'evlog/toolkit'
 import type { CliContext } from '../core/context'
 import { createStyle } from '../core/output'
 import { defineEvlogCommand, failWith } from '../lib/command'
+import { loadCliConfig } from '../lib/config'
 import { cliErrors } from '../lib/errors'
-import { prettyPath } from '../lib/project'
-import { evlogLua, evlogLuaPath, rexConfigPath, withInitLine } from '../lib/rex/config'
+import { prettyPath, resolveProject } from '../lib/project'
+import { evlogLua, evlogLuaPath, rexConfigPath, withInitLine, writtenBySetup } from '../lib/rex/config'
 import { followLayout, panesRequest } from '../lib/rex/panes'
 import { resolveLogsSources } from './logs'
 
@@ -48,6 +49,9 @@ export async function runRexSetup(ctx: CliContext, options: { print?: boolean } 
   const lua = evlogLua({ node: ctx.execPath, entry: ctx.entry })
   if (options.print) return { lua, luaPath, initPath, initChanged: false }
 
+  if (existsSync(luaPath) && !writtenBySetup(await readFile(luaPath, 'utf8'))) {
+    throw cliErrors.REX_CONFIG_NOT_OURS({ path: prettyPath(ctx.cwd, luaPath) })
+  }
   await mkdir(dirname(luaPath), { recursive: true })
   await writeFile(luaPath, lua)
   const current = existsSync(initPath) ? await readFile(initPath, 'utf8') : ''
@@ -90,8 +94,14 @@ const setup = defineEvlogCommand('rex setup', {
   args: {
     print: { type: 'boolean', description: 'Print the Lua to stdout and change nothing' },
   },
-  async run({ args, cli, ui, status }) {
-    const result = await runRexSetup(cli, { print: args.print })
+  async run({ args, cli, log, ui, status }) {
+    let result: RexSetupResult
+    try {
+      result = await runRexSetup(cli, { print: args.print })
+    } catch (error) {
+      failWith(error, { args, log, ui, status })
+      return
+    }
     if (args.print) {
       ui.stdout(result.lua)
       return
@@ -116,7 +126,8 @@ export interface RexPanesResult {
 export async function runRexPanes(ctx: CliContext, options: { dir?: string, print?: boolean } = {}, rex: typeof execRex = execRex): Promise<RexPanesResult> {
   const anchor = ctx.env.REX_BLOCK
   if (!anchor) throw cliErrors.REX_NOT_IN_REX()
-  const sources = await resolveLogsSources(ctx, options.dir)
+  const config = loadCliConfig(await resolveProject(ctx.cwd))
+  const sources = await resolveLogsSources(ctx, options.dir ?? config?.logs.dir)
   const layout = followLayout(sources, { node: ctx.execPath, entry: ctx.entry, cwd: ctx.cwd })
   const command = ['api', 'call', '-s', anchor, 'session.new_split', JSON.stringify(panesRequest(anchor, layout))]
   const panes = sources.map(source => ({ name: source.name, dir: source.dir }))

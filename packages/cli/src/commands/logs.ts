@@ -345,6 +345,8 @@ export default defineEvlogCommand('logs', {
         onAskProgress: (calls, total) => status.report({ state: 'working', progress: total === 0 ? 100 : (calls / total) * 100, msg: `Asking: ${question}` }),
       })
     } catch (error) {
+      // Ctrl-C during the first read aborts it: `stop` already reported the end.
+      if (controller.signal.aborted) return
       resume.clear()
       return failWith(error, { args, log, ui, status })
     } finally {

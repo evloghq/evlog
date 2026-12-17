@@ -193,15 +193,16 @@ export default defineEvlogCommand('init', {
 
 /** The record `init` leaves on the tab once it is over. */
 export function initStatus(results: InitResult[]): ProgramStatusReport {
-  if (results.length === 0 || results.every(result => result.cancelled)) return { state: 'idle' }
-  const failed = results.find(stepFailed)
+  const completed = results.filter(result => !result.cancelled)
+  if (completed.length === 0) return { state: 'idle' }
+  const failed = completed.find(stepFailed)
   if (failed) {
     const step = failed.install.status === 'failed' ? `\`${failed.install.command}\`` : 'Installing the agent skills'
     return { state: 'error', msg: `${step} failed, the files were written` }
   }
-  const written = results.reduce((sum, result) => sum + result.written.length, 0)
-  const verb = results.some(result => result.dryRun) ? 'would write' : 'wrote'
-  const where = results.length > 1 ? `${results.length} apps` : results[0]!.answers.framework
+  const written = completed.reduce((sum, result) => sum + result.written.length, 0)
+  const verb = completed.some(result => result.dryRun) ? 'would write' : 'wrote'
+  const where = completed.length > 1 ? `${completed.length} apps` : completed[0]!.answers.framework
   return { state: 'done', msg: `evlog is set up for ${where}, ${verb} ${written === 1 ? '1 file' : `${written} files`}` }
 }
 

@@ -58,6 +58,13 @@ describe('errorStatus', () => {
     expect(isErrorWideEvent({ level: 'warn', status: 404 })).toBe(false)
   })
 
+  it('stops at 599, so a status outside HTTP is not an error', () => {
+    expect(isErrorWideEvent({ level: 'info', status: 599 })).toBe(true)
+    expect(isErrorWideEvent({ level: 'info', status: '599' })).toBe(true)
+    expect(isErrorWideEvent({ level: 'info', status: 600 })).toBe(false)
+    expect(isErrorWideEvent({ level: 'info', status: '600' })).toBe(false)
+  })
+
   it('counts the errors and describes the last one, under its own id', () => {
     const event = { level: 'error', method: 'POST', path: '/api/checkout', status: 500, error: { code: 'PAYMENT_DECLINED', message: 'Card declined' } }
     expect(errorStatus(event, 3)).toEqual({ state: 'error', id: 'errors', title: 'Errors', msg: '3 errors, last: POST /api/checkout 500 PAYMENT_DECLINED: Card declined' })

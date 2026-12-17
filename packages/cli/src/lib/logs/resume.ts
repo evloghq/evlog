@@ -26,9 +26,9 @@ export const RESUMED_FLAGS: Record<string, 0 | 1> = {
 export function followResumeArgv(entry: string, rawArgs: string[]): string[] | undefined {
   for (let index = 0; index < rawArgs.length; index++) {
     const arg = rawArgs[index]!
-    const values = RESUMED_FLAGS[arg.split('=', 1)[0]!]
-    if (values === undefined) return undefined
-    if (values === 1 && !arg.includes('=')) index++
+    const flag = arg.split('=', 1)[0]!
+    if (!Object.hasOwn(RESUMED_FLAGS, flag)) return undefined
+    if (RESUMED_FLAGS[flag] === 1 && !arg.includes('=')) index++
   }
   return [entry, 'logs', ...rawArgs]
 }

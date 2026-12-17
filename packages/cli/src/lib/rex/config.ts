@@ -14,12 +14,17 @@ export function evlogLuaPath(initPath: string): string {
 
 const LUA_ESCAPE = /[\\"\u0000-\u001F\u007F]/g
 
-/** A Lua 5.1 string literal. JSON's `\uXXXX` is not Lua, so control characters become decimal escapes. */
+/** A Lua 5.1 string literal. JSON's `\uXXXX` is not Lua, so control characters become three-digit decimal escapes that a following digit cannot extend. */
 export function luaString(text: string): string {
-  return `"${text.replace(LUA_ESCAPE, char => char === '\\' || char === '"' ? `\\${char}` : `\\${char.charCodeAt(0)}`)}"`
+  return `"${text.replace(LUA_ESCAPE, char => char === '\\' || char === '"' ? `\\${char}` : `\\${String(char.charCodeAt(0)).padStart(3, '0')}`)}"`
 }
 
 const MARK = '-- evlog: written by `evlog rex setup`'
+
+/** Whether `text` is a file `evlog rex setup` wrote, and so one it may overwrite. */
+export function writtenBySetup(text: string): boolean {
+  return text.startsWith(MARK)
+}
 
 /** The line `init.lua` needs to load `evlog.lua`, marked so setup finds it again. */
 export function initLine(luaPath: string): string {
@@ -116,7 +121,8 @@ rex.action{
     end
     local items, seen = {}, {}
     for _, event in ipairs(payload.events) do
-      if type(event.requestId) == "string" and not seen[event.requestId] then
+      -- An id starting with "-" would reach evlog logs as a flag.
+      if type(event.requestId) == "string" and event.requestId:sub(1, 1) ~= "-" and not seen[event.requestId] then
         seen[event.requestId] = true
         items[#items + 1] = item(event)
       end

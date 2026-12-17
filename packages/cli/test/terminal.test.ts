@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCommand } from 'citty'
@@ -136,6 +138,8 @@ describe('the resumed follow', () => {
     expect(followResumeArgv('/bin/evlog', ['-f', '--since', '15m'])).toBeUndefined()
     expect(followResumeArgv('/bin/evlog', ['-f', '--until=1h'])).toBeUndefined()
     expect(followResumeArgv('/bin/evlog', ['-f', '--debug'])).toBeUndefined()
+    expect(followResumeArgv('/bin/evlog', ['-f', 'constructor'])).toBeUndefined()
+    expect(followResumeArgv('/bin/evlog', ['-f', '__proto__'])).toBeUndefined()
   })
 })
 
@@ -146,9 +150,12 @@ describe('evlog logs --follow in a terminal', () => {
     const terminal = inTerminal()
     const run = runCommand(logs, { rawArgs: ['--cwd', cwd, '--no-header', '--follow'] })
 
-    await vi.waitFor(() => expect(terminal.resume()).toHaveLength(1))
-    await appendFile(file, `${JSON.stringify({ timestamp: new Date().toISOString(), level: 'info', method: 'POST', path: '/api/checkout', status: 502 })}\n`)
-    await vi.waitFor(() => expect(terminal.status().some(report => report.id === 'errors')).toBe(true), { timeout: 3000 })
+    /* The tail starts at the end of the file once it has opened it, so an event
+       appended before that is not news: append until one is reported. */
+    await vi.waitFor(async () => {
+      await appendFile(file, `${JSON.stringify({ timestamp: new Date().toISOString(), level: 'info', method: 'POST', path: '/api/checkout', status: 502 })}\n`)
+      expect(terminal.status().some(report => report.id === 'errors')).toBe(true)
+    }, { timeout: 3000, interval: 100 })
     process.emit('SIGINT')
     await run
 
@@ -156,12 +163,38 @@ describe('evlog logs --follow in a terminal', () => {
     expect(reported!.argv!.split(',').map(decode).slice(1)).toEqual(['logs', '--cwd', cwd, '--no-header', '--follow'])
     expect(decode(reported!.cwd!)).toBe(process.cwd())
     expect(cleared).toMatchObject({ clear: '1' })
-    expect(terminal.status().map(({ state, id, msg }) => ({ state, id, msg: msg && decode(msg) }))).toEqual([
-      { state: 'working', id: undefined, msg: 'Following wide events' },
-      { state: 'error', id: 'errors', msg: '1 error, last: POST /api/checkout 502' },
+    const statuses = terminal.status().map(({ state, id, msg }) => ({ state, id, msg: msg && decode(msg) }))
+    expect(statuses[0]).toEqual({ state: 'working', id: undefined, msg: 'Following wide events' })
+    expect(statuses[1]).toEqual({ state: 'error', id: 'errors', msg: '1 error, last: POST /api/checkout 502' })
+    for (const report of statuses.slice(1, -2)) expect(report).toMatchObject({ state: 'error', id: 'errors', msg: expect.stringMatching(/^\d+ errors?, last: POST \/api\/checkout 502$/) })
+    expect(statuses.slice(-2)).toEqual([
       { state: 'idle', id: undefined, msg: undefined },
       { state: 'clear', id: 'errors', msg: undefined },
     ])
+  })
+
+  it('rests the tab without an error on Ctrl-C while the first read of --url is pending', async () => {
+    const { cwd } = await logDir()
+    let requested = false
+    const server = createServer(() => {
+      requested = true
+    })
+    await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
+    const terminal = inTerminal()
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+      const run = runCommand(logs, { rawArgs: ['--cwd', cwd, '--no-header', '--follow', '--url', url] })
+      await vi.waitFor(() => expect(requested).toBe(true))
+      process.emit('SIGINT')
+      await run
+    } finally {
+      server.closeAllConnections()
+      await new Promise(done => server.close(done))
+    }
+
+    expect(terminal.status().map(report => report.state)).toEqual(['working', 'idle'])
+    expect(terminal.resume().map(report => report.clear)).toEqual([undefined, '1'])
+    expect(process.exitCode).toBeUndefined()
   })
 
   it('clears its resume report when the follow fails', async () => {
@@ -202,6 +235,14 @@ describe('every command in a terminal', () => {
     Object.defineProperty(process.stderr, 'isTTY', { value: false, configurable: true })
     await runCommand(map, { rawArgs: ['--cwd', NUXT_FIXTURE, '--no-header', '--no-write'] })
     expect(terminal.status()).toHaveLength(2)
+  })
+
+  it('reports an error when the map entry point matches nothing', async () => {
+    const terminal = inTerminal()
+    await runCommand(map, { rawArgs: ['--cwd', NUXT_FIXTURE, '--no-header', '--no-write', '/no/such/route'] })
+    expect(terminal.status().map(report => [report.state, report.msg && decode(report.msg)]))
+      .toEqual([['working', 'Scanning entry points'], ['error', 'No entry point matches /no/such/route']])
+    expect(process.exitCode).toBe(2)
   })
 
   it('leaves an error record before exiting, as the spec asks of a program that stops', () => {
@@ -267,6 +308,11 @@ describe('evlog init status', () => {
     expect(initStatus([result({ install: { status: 'failed', command: 'pnpm add evlog' } })])).toEqual({ state: 'error', msg: '`pnpm add evlog` failed, the files were written' })
     expect(initStatus([result({ agentGuide: { status: 'failed' } })])).toEqual({ state: 'error', msg: 'Installing the agent skills failed, the files were written' })
     expect(initStatus([result({ cancelled: true })])).toEqual({ state: 'idle' })
+  })
+
+  it('counts only the apps that were set up when others were cancelled', () => {
+    expect(initStatus([result({}), result({ cancelled: true, written: [], answers: { framework: 'next' } })]))
+      .toEqual({ state: 'done', msg: 'evlog is set up for nuxt, wrote 2 files' })
   })
 
   it('marks the tab blocked while a question waits, then working once answered, or idle once cancelled', async () => {

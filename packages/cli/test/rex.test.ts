@@ -43,7 +43,8 @@ describe('Rex config', () => {
 
   it('writes Lua string literals, escaping quotes, backslashes and control characters', () => {
     expect(luaString('C:\\Program Files\\"node"')).toBe('"C:\\\\Program Files\\\\\\"node\\""')
-    expect(luaString('a\nb')).toBe('"a\\10b"')
+    expect(luaString('a\nb')).toBe('"a\\010b"')
+    expect(luaString('\u00011')).toBe('"\\0011"')
   })
 
   it('adds the load line to init.lua once, after what is there', () => {
@@ -59,6 +60,11 @@ describe('Rex config', () => {
     expect(lua).toContain('["--follow"] = "keep",')
     for (const action of ['evlog_errors', 'evlog_follow', 'evlog_ask', 'evlog_map']) expect(lua).toContain(`name = "${action}"`)
     expect(lua).toContain('["--where"] = { "keep", values = 1 }')
+  })
+
+  it('leaves out of the error picker a request id that evlog logs would read as a flag', () => {
+    const lua = evlogLua({ node: '/usr/bin/node', entry: '/opt/evlog/bin/evlog.mjs' })
+    expect(lua).toContain('type(event.requestId) == "string" and event.requestId:sub(1, 1) ~= "-"')
   })
 
   it('keeps one-shot output on screen and lets the follow pane close with Ctrl-C', () => {
@@ -93,6 +99,26 @@ describe('evlog rex setup', () => {
     expect(setupStatus({ ...result, reload: { ok: true, stdout: '' } })).toMatchObject({ state: 'done' })
     expect(setupStatus({ ...result, reload: { ok: false, stdout: '', error: 'rex is not on PATH' } }))
       .toEqual({ state: 'error', msg: 'Wrote evlog.lua, but Rex did not reload it: run rex config reload' })
+  })
+
+  it('refuses to overwrite an evlog.lua it did not write', async () => {
+    const cwd = await temp()
+    const config = join(cwd, 'config')
+    await mkdir(join(config, 'rex'), { recursive: true })
+    await writeFile(join(config, 'rex', 'evlog.lua'), '-- my own evlog helpers\n')
+    const { rex, calls } = fakeRex()
+
+    await expect(runRexSetup(fakeContext(cwd, { env: { XDG_CONFIG_HOME: config } }), {}, rex)).rejects.toMatchObject({ code: 'cli.REX_CONFIG_NOT_OURS' })
+    expect(await readFile(join(config, 'rex', 'evlog.lua'), 'utf8')).toBe('-- my own evlog helpers\n')
+    expect(calls).toEqual([])
+  })
+
+  it('refuses when REX_CONFIG itself is named evlog.lua', async () => {
+    const cwd = await temp()
+    const initPath = join(cwd, 'evlog.lua')
+    await writeFile(initPath, 'rex.bind("cmd+d", "pane.split")\n')
+    await expect(runRexSetup(fakeContext(cwd, { env: { REX_CONFIG: initPath } }), {}, fakeRex().rex)).rejects.toMatchObject({ code: 'cli.REX_CONFIG_NOT_OURS' })
+    expect(await readFile(initPath, 'utf8')).toBe('rex.bind("cmd+d", "pane.split")\n')
   })
 
   it('changes nothing with --print', async () => {
@@ -136,6 +162,14 @@ describe('evlog rex panes', () => {
     expect(result.panes).toEqual([{ name: undefined, dir: join(cwd, '.evlog/logs') }])
     expect(calls[0]!.slice(0, 5)).toEqual(['api', 'call', '-s', 'block:01', 'session.new_split'])
     expect(JSON.parse(calls[0]![5]!)).toMatchObject({ anchor_id: 'block:01', direction: 'vertical', side: 'after', focus: false })
+  })
+
+  it('follows the logs.dir the project config sets', async () => {
+    const cwd = await temp()
+    await writeFile(join(cwd, 'package.json'), JSON.stringify({ name: 'shop' }))
+    await writeFile(join(cwd, 'evlog.config.ts'), 'export default { logs: { dir: \'var/events\' } }\n')
+    const result = await runRexPanes(fakeContext(cwd, { env: { REX_BLOCK: 'block:01' } }), { print: true }, fakeRex().rex)
+    expect(result.panes).toEqual([{ name: undefined, dir: join(cwd, 'var/events') }])
   })
 
   it('surfaces a failed rex call', async () => {

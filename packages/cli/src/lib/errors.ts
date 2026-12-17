@@ -369,6 +369,14 @@ export const cliErrors = defineErrorCatalog('cli', {
     link: 'https://www.superlogical.com/rex/docs/automate/cli',
     tags: ['rex'],
   },
+  REX_CONFIG_NOT_OURS: {
+    status: 409,
+    message: ({ path }: { path: string }) => `${path} was not written by evlog rex setup`,
+    why: 'evlog rex setup owns evlog.lua beside Rex\'s init.lua and overwrites it, so it leaves a file it did not write alone',
+    fix: 'Move or rename that file, or set REX_CONFIG to another init.lua, then run evlog rex setup again',
+    link: 'https://evlog.dev/cli/terminal',
+    tags: ['rex'],
+  },
   REX_CALL_FAILED: {
     status: 502,
     message: ({ reason }: { reason: string }) => `The rex CLI failed: ${reason}`,
