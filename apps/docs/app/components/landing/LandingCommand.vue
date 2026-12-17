@@ -52,7 +52,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 .lp .actions .prompt {
   background: linear-gradient(#ffffff08, transparent) #14161b;
   color: #d9dfe9;
-  box-shadow: inset 0 0 0 1px #d5e3ff20, inset 0 1px #ffffff0a, 0 2px 4px #0003;
+  box-shadow: inset 0 0 0 1px #d5e3ff20, 0 2px 4px #0003;
   .cp { display: grid; color: #a6afbe; transition: color .2s; }
   .cp svg { grid-area: 1 / 1; transition: opacity .16s, scale .24s var(--ease); }
   .i-ok, &.done .i-copy { opacity: 0; scale: .6; }

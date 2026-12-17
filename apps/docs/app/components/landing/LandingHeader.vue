@@ -198,7 +198,7 @@ function toTop() {
     padding: 8px;
     border-radius: 18px;
     background: linear-gradient(150deg, #181a20, #101115 68%);
-    box-shadow: inset 0 1px #ffffff0f, 0 0 0 1px #35373f, 0 12px 28px #0008, 0 36px 88px -16px #000b;
+    box-shadow: var(--shadow-pop);
   }
   .cases a { min-height: 38px; padding: 8px 12px; border-radius: 10px; outline-offset: -1px; transition: none; }
   .cases [aria-current] { color: #a7caff; }
@@ -211,7 +211,7 @@ function toTop() {
     overflow: hidden;
     border-radius: 12px;
     background: radial-gradient(ellipse at 62% 55%, #1c42795c, transparent 65%), linear-gradient(155deg, #191f2b, #0b0f17 48%, #101521);
-    box-shadow: inset 0 1px #d8e6ff24, inset 0 0 0 1px #a6c9ff14, 0 2px 5px #0003;
+    box-shadow: inset 0 0 0 1px #a6c9ff14, 0 2px 5px #0003;
   }
   .answer::before {
     content: '';
