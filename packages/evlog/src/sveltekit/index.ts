@@ -13,7 +13,15 @@ const { storage, useLogger, getLogger } = createLoggerStorage(
 
 void registerDiskPrettyErrorSnippetReader()
 
-export type EvlogSvelteKitOptions = BaseEvlogOptions
+export interface EvlogSvelteKitOptions extends BaseEvlogOptions {
+  /**
+   * Answer an `EvlogError` with evlog's structured JSON and the error's status.
+   * Set to `false` when your own `handleError` shapes the error the user sees: evlog still
+   * records the error and its status on the wide event, and Kit builds the response.
+   * @default true
+   */
+  respond?: boolean
+}
 
 export { getLogger, useLogger }
 
@@ -169,8 +177,9 @@ function readEvlogResponseData(response: Record<string, unknown>): { why?: strin
  * ```
  */
 export function evlog(options: EvlogSvelteKitOptions = {}): SvelteKitHandle {
+  const { respond = true, ...middlewareOptions } = options
   return async ({ event, resolve }) => {
-    const { logger, finish, finishResponse, skipped, runWith } = integration.start(event, options)
+    const { logger, finish, finishResponse, skipped, runWith } = integration.start(event, middlewareOptions)
 
     if (skipped) {
       event.locals.log = logger
@@ -188,6 +197,7 @@ export function evlog(options: EvlogSvelteKitOptions = {}): SvelteKitHandle {
         const errorData = ctx.error
         if (response.status >= 500 && isContextEvlogError(errorData)) {
           const { status } = errorData
+          if (!respond) return finishResponse(response, { status })
           await finish({ status })
           const body = serializeEvlogErrorResponse(evlogErrorFromContext(errorData), event.url.pathname)
           return new Response(JSON.stringify(body), {
@@ -206,7 +216,7 @@ export function evlog(options: EvlogSvelteKitOptions = {}): SvelteKitHandle {
         await finish({ error: error instanceof Error ? error : new Error(String(error)) })
 
         // Return structured JSON for EvlogError (like NextJS withEvlog / Nuxt errorHandler)
-        if (EvlogError.isEvlogError(error)) {
+        if (respond && EvlogError.isEvlogError(error)) {
           const status = error.status ?? 500
           const body = serializeEvlogErrorResponse(error, event.url.pathname)
           return new Response(JSON.stringify(body), {
