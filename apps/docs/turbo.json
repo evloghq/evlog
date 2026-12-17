@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turborepo.dev/schema.v2.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": ["$TURBO_EXTENDS$", "HOG_PERSONAL_API_KEY"],
+      "passThroughEnv": ["VERCEL_GIT_COMMIT_SHA"]
+    }
+  }
+}
