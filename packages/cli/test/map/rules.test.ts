@@ -93,10 +93,10 @@ function check(rule: MapRule, testCase: Case): CheckResult | undefined {
     requestLoggerMembers: definition.requestLoggerMembers,
   }
   const evlogBarrels = new Map(
-    Object.entries(testCase.barrels ?? {}).map(([key, names]) => [key, new Set(names)]),
+    Object.entries(testCase.barrels ?? {}).map(([key, names]) => [key, new Map(names.map(name => [name, name]))]),
   )
   const evlogPackages = new Map(
-    Object.entries(testCase.packages ?? {}).map(([specifier, names]) => [specifier, new Set(names)]),
+    Object.entries(testCase.packages ?? {}).map(([specifier, names]) => [specifier, new Map(names.map(name => [name, name]))]),
   )
   const reach = testCase.scope ? handlerReach(parsed, testCase.scope) : undefined
   const facts = buildFileFacts(parsed, {
