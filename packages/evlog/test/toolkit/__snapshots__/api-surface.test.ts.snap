@@ -100,6 +100,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "createDatadogDrain",
     "formatDatadogMessageLine",
     "resolveDatadogError",
+    "resolveDatadogGitTags",
     "resolveDatadogIntakeUrl",
     "resolveDatadogLogStatus",
     "resolveDatadogTraceContext",
@@ -295,6 +296,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
     "sendToSentry",
     "toSentryErrorEvent",
     "toSentryLog",
+    "toSentryMetrics",
   ],
   "./stream": [
     "createStreamDrain",

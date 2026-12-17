@@ -5,7 +5,7 @@ import { getFetchCall } from '../helpers/fetch'
 import { makeWideEvent } from '../helpers/events'
 import { DrainDeliveryError, EVLOG_VERSION } from '../../src/shared/http'
 import { createDrainPipeline } from '../../src/pipeline'
-import { sendBatchToSentry, sendToSentry, toSentryErrorEvent, toSentryLog, createSentryDrain } from '../../src/adapters/sentry'
+import { sendBatchToSentry, sendToSentry, toSentryErrorEvent, toSentryLog, toSentryMetrics, createSentryDrain } from '../../src/adapters/sentry'
 
 describe('sentry adapter', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>
@@ -706,6 +706,118 @@ describe('sentry adapter', () => {
       await drain({ event: makeWideEvent({ level: 'error', traceId }) })
 
       expect(envelopes().map(e => e.item.type)).toEqual(['log', 'event'])
+    })
+  })
+
+  describe('metrics', () => {
+    const dsn = 'https://public@o123.ingest.sentry.io/456'
+
+    function envelopes(): Array<{ header: Record<string, unknown>, item: Record<string, unknown>, payload: { version: number, items: Array<Record<string, unknown>> } }> {
+      return fetchSpy.mock.calls.map(([, init]) => {
+        const [header, item, payload] = String((init as RequestInit).body).split('\n')
+        return { header: JSON.parse(header ?? ''), item: JSON.parse(item ?? ''), payload: JSON.parse(payload ?? '') }
+      })
+    }
+
+    it('sends no metrics by default', async () => {
+      await sendBatchToSentry([makeWideEvent({ durationMs: 42 })], { dsn })
+
+      expect(envelopes().map(e => e.item.type)).toEqual(['log'])
+      expect(toSentryMetrics(makeWideEvent({ durationMs: 42 }), { dsn })).toEqual([])
+    })
+
+    it('sends durationMs as a trace_metric envelope after the logs with metrics: true', async () => {
+      const events = [
+        makeWideEvent({ durationMs: 42, method: 'POST', path: '/api/checkout', status: 200, traceId: 'a'.repeat(32), spanId: 'b'.repeat(16) }),
+        makeWideEvent({ durationMs: 12.5 }),
+        makeWideEvent({ message: 'no duration' }),
+      ]
+
+      await sendBatchToSentry(events, { dsn, metrics: true, tags: { team: 'backend' } })
+
+      const [log, metric] = envelopes()
+      expect(log?.item.type).toBe('log')
+      expect(metric?.header).toMatchObject({ dsn, sdk: { name: 'evlog', version: EVLOG_VERSION } })
+      expect(metric?.item).toEqual({ type: 'trace_metric', item_count: 2, content_type: 'application/vnd.sentry.items.trace-metric+json' })
+      expect(metric?.payload.version).toBe(2)
+      expect(metric?.payload.items).toHaveLength(2)
+      expect(metric?.payload.items[0]).toEqual({
+        timestamp: new Date('2024-01-01T12:00:00.000Z').getTime() / 1000,
+        trace_id: 'a'.repeat(32),
+        span_id: 'b'.repeat(16),
+        name: 'durationMs',
+        type: 'distribution',
+        unit: 'millisecond',
+        value: 42,
+        attributes: {
+          level: { value: 'info', type: 'string' },
+          service: { value: 'test-service', type: 'string' },
+          team: { value: 'backend', type: 'string' },
+          method: { value: 'POST', type: 'string' },
+          path: { value: '/api/checkout', type: 'string' },
+          status: { value: 200, type: 'integer' },
+          'sentry.environment': { value: 'test', type: 'string' },
+          'sentry.sdk.name': { value: 'evlog', type: 'string' },
+          'sentry.sdk.version': { value: EVLOG_VERSION, type: 'string' },
+        },
+      })
+      expect(metric?.payload.items[1]).toMatchObject({ name: 'durationMs', value: 12.5 })
+    })
+
+    it('shares the trace id with the log when the event has none', async () => {
+      await sendBatchToSentry([makeWideEvent({ durationMs: 5 })], { dsn, metrics: true })
+
+      const [log, metric] = envelopes()
+      expect(metric?.payload.items[0]?.trace_id).toBe(log?.payload.items[0]?.trace_id)
+    })
+
+    it('sends the listed fields as dotted paths and skips non-numeric values', () => {
+      const event = makeWideEvent({ cart: { items: 3, totalCents: 1999, label: 'big' }, ai: { msToFirstChunk: 120 } as never, retries: Number.NaN })
+
+      const metrics = toSentryMetrics(event, { dsn, metrics: ['cart.items', 'cart.label', 'ai.msToFirstChunk', 'retries', 'missing'] })
+
+      expect(metrics.map(m => [m.name, m.value, m.unit])).toEqual([
+        ['cart.items', 3, undefined],
+        ['ai.msToFirstChunk', 120, undefined],
+      ])
+    })
+
+    it('gives the millisecond unit to fields ending in Ms', () => {
+      const metrics = toSentryMetrics(makeWideEvent({ db: { queryMs: 8 } } as never), { dsn, metrics: ['db.queryMs'] })
+
+      expect(metrics[0]).toMatchObject({ name: 'db.queryMs', unit: 'millisecond', value: 8 })
+    })
+
+    it('splits more than 1000 metrics into several envelopes', async () => {
+      const events = Array.from({ length: 1500 }, () => makeWideEvent({ durationMs: 1 }))
+
+      await sendBatchToSentry(events, { dsn, metrics: true })
+
+      expect(envelopes().filter(e => e.item.type === 'trace_metric').map(e => e.item.item_count)).toEqual([1000, 500])
+    })
+
+    it('does not fail the batch when the metric envelope fails', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      fetchSpy
+        .mockResolvedValueOnce(new Response(null, { status: 200 }))
+        .mockResolvedValueOnce(new Response('bad', { status: 400 }))
+
+      await expect(sendBatchToSentry([makeWideEvent({ durationMs: 1 })], { dsn, metrics: true, retries: 0 })).resolves.toBeUndefined()
+      expect(errorSpy).toHaveBeenCalledOnce()
+      expect(String(errorSpy.mock.calls[0]?.[0])).toContain('Failed to send metrics')
+    })
+
+    it('skips metrics while Sentry limits the trace_metric category and keeps sending logs', async () => {
+      const limitedDsn = 'https://public@o0.ingest.sentry.io/2001'
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      fetchSpy.mockResolvedValueOnce(new Response(null, { status: 200, headers: { 'X-Sentry-Rate-Limits': '60:trace_metric:organization:quota' } }))
+
+      await sendBatchToSentry([makeWideEvent({ durationMs: 1 })], { dsn: limitedDsn, metrics: true })
+      await sendBatchToSentry([makeWideEvent({ durationMs: 1 })], { dsn: limitedDsn, metrics: true })
+
+      expect(fetchSpy.mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body).split('\n')[1] ?? '').type)).toEqual(['log', 'log'])
+      expect(warnSpy).toHaveBeenCalledOnce()
+      expect(warnSpy.mock.calls[0]?.[0]).toContain('rate-limits metrics')
     })
   })
 
