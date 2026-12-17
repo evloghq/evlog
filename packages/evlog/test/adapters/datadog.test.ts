@@ -356,6 +356,10 @@ describe('datadog adapter', () => {
         .toBe('github.com/acme/shop')
       expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://ghe.acme.dev/', GITHUB_REPOSITORY: 'acme/shop' }))
         .toBe('ghe.acme.dev/acme/shop')
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://github.com///', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBe('github.com/acme/shop')
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https:///', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBeUndefined()
     })
 
     it('builds the URL from Vercel variables for each provider', () => {

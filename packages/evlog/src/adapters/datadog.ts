@@ -214,7 +214,9 @@ export function detectDatadogRepositoryUrl(
 ): string | undefined {
   const { GITHUB_SERVER_URL, GITHUB_REPOSITORY } = env
   if (isNonEmptyString(GITHUB_SERVER_URL) && isNonEmptyString(GITHUB_REPOSITORY)) {
-    const host = GITHUB_SERVER_URL.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').replace(/\/+$/, '')
+    let host = GITHUB_SERVER_URL.replace(/^[a-z][a-z\d+.-]*:\/\//i, '')
+    // A loop, not /\/+$/, which backtracks polynomially on long runs of slashes.
+    while (host.endsWith('/')) host = host.slice(0, -1)
     if (host) return `${host}/${GITHUB_REPOSITORY}`
   }
 
