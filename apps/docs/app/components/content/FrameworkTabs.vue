@@ -135,6 +135,7 @@ const options = computed(() => items.value.map((tab, index) => ({
 const selected = computed({
   get: () => {
     if (local.value !== undefined) return String(local.value)
+    if (prerendered && !choice.value) return '0'
     const index = items.value.findIndex(t => t.framework?.id === choice.value)
     if (index !== -1) return String(index)
     const standalone = choice.value ? items.value.findIndex(t => t.framework?.id === STANDALONE) : -1

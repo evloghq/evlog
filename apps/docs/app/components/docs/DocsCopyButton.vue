@@ -16,8 +16,9 @@ const button = useTemplateRef<HTMLButtonElement>('button')
 let pulsedBlock: HTMLElement | undefined
 
 async function run() {
-  await copy(await props.source())
-  if (copied.value) emit('copied')
+  const value = await props.source()
+  if (!await copy(value)) return
+  emit('copied')
   const block = button.value?.closest<HTMLElement>('.d-block')
   if (block) {
     pulsedBlock = block

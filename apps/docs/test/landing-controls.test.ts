@@ -4,7 +4,9 @@ import { useKbd } from '@nuxt/ui/composables/useKbd'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import LandingCommand from '../app/components/landing/LandingCommand.vue'
+import LandingCore from '../app/components/landing/LandingCore.vue'
 import LandingHeader from '../app/components/landing/LandingHeader.vue'
+import LandingHero from '../app/components/landing/LandingHero.vue'
 import LandingReader from '../app/components/landing/LandingReader.vue'
 import LandingStrands from '../app/components/landing/LandingStrands.vue'
 import { createStrands } from '../app/utils/landing/gpu'
@@ -12,6 +14,40 @@ import { rootVersion } from '../app/utils/versions'
 import { mount, unmount } from './mount'
 
 vi.mock('../app/utils/landing/gpu', () => ({ createStrands: vi.fn() }))
+
+it('tracks deliberate example and view changes without counting the default example', async () => {
+  const track = vi.fn()
+  vi.stubGlobal('trackEvent', track)
+  const root = mount(LandingHero, {}, { LandingActions: () => null })
+  await nextTick()
+  expect(track).not.toHaveBeenCalled()
+  root.querySelector<HTMLButtonElement>('.modes button:last-child')!.click()
+  await nextTick()
+  root.querySelector<HTMLButtonElement>('[aria-label="Next example"]')!.click()
+  await nextTick()
+  expect(track.mock.calls).toEqual([
+    ['landing_example_changed', { action: 'switch_view', example: '#core', view: 'code' }],
+    ['landing_example_changed', { action: 'select', example: '#errors', view: 'code' }],
+  ])
+})
+
+it('counts each change between HTTP status and the wide event', async ({ onTestFinished }) => {
+  Object.assign(document, { fonts: { ready: Promise.resolve() } })
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'fonts')
+  })
+  const track = vi.fn()
+  vi.stubGlobal('trackEvent', track)
+  const root = mount(LandingCore, {}, { LandingTopic: () => null })
+  for (const button of root.querySelectorAll<HTMLButtonElement>('.lookup button')) {
+    button.click()
+    await nextTick()
+  }
+  expect(track.mock.calls).toEqual([
+    ['landing_comparison_changed', { view: 'http_status' }],
+    ['landing_comparison_changed', { view: 'wide_event' }],
+  ])
+})
 
 describe('setup prompt', () => {
   it.each([
