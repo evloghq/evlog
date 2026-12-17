@@ -378,7 +378,8 @@ function withEvlogErrors(typed: boolean, semi: string, indent: string): string {
  * @returns {(input: Input & Parameters<typeof evlogHooks.handleError>[0]) => Promise<Output>}
  */
 function withEvlogErrors(appHandleError) {`
-  return `// SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
+  return `// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees,
+// except for an evlog error (createError), which evlog's handle answers with its own JSON response.
 ${signature}
 ${indent}return async (input${typed ? ': Input & Parameters<typeof evlogHooks.handleError>[0]): Promise<Output> =>' : ') =>'} {
 ${indent}${indent}await evlogHooks.handleError(input)${semi}
@@ -513,7 +514,7 @@ function handleErrorStep(hooksRelative: string): ManualStep {
 const appHandleError = yourHandleError // renamed, no longer exported
 
 export const handleError = withEvlogErrors(appHandleError)`,
-    reason: 'SvelteKit takes a single handleError, so it cannot be sequenced like handle. evlog\'s records the error on the request\'s wide event. Yours still decides the error the user sees',
+    reason: 'SvelteKit takes a single handleError, so it cannot be sequenced like handle. evlog\'s records the error on the request\'s wide event. Yours decides the error the user sees, except for an evlog error (createError), which evlog\'s handle answers with its own JSON response and status',
   }
 }
 
