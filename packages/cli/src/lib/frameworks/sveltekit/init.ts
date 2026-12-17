@@ -526,7 +526,9 @@ export default function planSvelteKit(input: WiringInput): WiringPlan {
   const plan: WiringPlan = { actions: [], manual: [], already: [] }
 
   const hooks = firstExisting(input.root, ['src/hooks.server.ts', 'src/hooks.server.js', 'src/hooks.server/index.ts', 'src/hooks.server/index.js'])
-  const hooksRelative = hooks ? relative(input.root, hooks) : join('src', 'hooks.server.ts')
+  // `sv create --types jsdoc` writes a jsconfig.json and no tsconfig.json, and every file in it is JavaScript.
+  const javascript = !firstExisting(input.root, ['tsconfig.json']) && !!firstExisting(input.root, ['jsconfig.json'])
+  const hooksRelative = hooks ? relative(input.root, hooks) : join('src', javascript ? 'hooks.server.js' : 'hooks.server.ts')
   const configImport = evlogConfigImport(input, hooksRelative)
 
   if (!hooks) {

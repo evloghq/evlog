@@ -339,6 +339,43 @@ describe('planWiring — sveltekit', () => {
     expect(plan.manual).toEqual([])
   })
 
+  it('branches the config on import.meta.env.DEV, which svelte-check types and Vite inlines', async () => {
+    /* SvelteKit ships no @types/node, so `process` fails svelte-check, and its
+       server build leaves NODE_ENV as a runtime lookup. */
+    const cases: { prodDrains: DrainId[], expected: string }[] = [
+      { prodDrains: [], expected: '  drain: import.meta.env?.DEV ? createFsDrain() : undefined,' },
+      { prodDrains: ['axiom'], expected: '  drain: import.meta.env?.DEV ? createFsDrain() : createAxiomDrain(),' },
+      { prodDrains: ['axiom', 'sentry'], expected: 'const drains = import.meta.env?.DEV\n  ? [createFsDrain()]\n  : [createAxiomDrain(), createSentryDrain()]' },
+    ]
+    for (const { prodDrains, expected } of cases) {
+      const root = await project({ 'package.json': '{"name":"web"}' })
+      const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({ devDrain: 'fs', prodDrains }), nitroMajor: 3 })
+      const { contents } = action(plan, 'evlog.config.ts')
+
+      expect(contents).toContain(expected)
+      expect(contents).not.toContain('process.env')
+      expect(parseSource('evlog.config.ts', contents)?.errors).toEqual([])
+    }
+  })
+
+  it('writes hooks.server.js in a JavaScript project', async () => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'jsconfig.json': '{}', 'src/routes/+page.svelte': '' })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({}), nitroMajor: 3 })
+
+    const jsHooks = join('src', 'hooks.server.js')
+    expect(plan.actions.map(a => a.relative)).toEqual(['evlog.config.ts', jsHooks, appTypes])
+    expect(parseSource('hooks.server.js', action(plan, jsHooks).contents)?.errors).toEqual([])
+  })
+
+  it('keeps hooks.server.ts when a project has both a tsconfig.json and a jsconfig.json', async () => {
+    const root = await project({ 'package.json': '{"name":"web"}', 'tsconfig.json': '{}', 'jsconfig.json': '{}' })
+
+    const plan = await planWiring({ root, framework: 'sveltekit', service: 'web', ...wiring({}), nitroMajor: 3 })
+
+    expect(plan.actions.map(a => a.relative)).toContain(hooks)
+  })
+
   it('wraps an existing handle in sequence() with evlog first and adds handleError', async () => {
     const root = await project({
       'package.json': '{"name":"web"}',
