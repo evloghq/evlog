@@ -1,16 +1,11 @@
 import { defineMcpClientConnection } from 'eve/connections'
 import { adminOnlyAppConnection } from '../lib/connect'
 
-const { VERCEL_TEAM_ID, EVI_VERCEL_DOCS_PROJECT_ID, EVI_VERCEL_MCP_ROUTE } = process.env
+const { VERCEL_TEAM_ID, EVI_VERCEL_DOCS_PROJECT_ID } = process.env
 
-// Follows the Nuxi pattern (nuxt.com layers/nuxi): a team/project-scoped MCP
-// route, an explicit read-only allow list, and one instruction block that
-// carries the query recipes. Set EVI_VERCEL_MCP_ROUTE to
-// `<team-slug>/<project-slug>` once the docs site project is known; absent
-// that, the connection falls back to the unscoped server.
-const VERCEL_MCP_URL = EVI_VERCEL_MCP_ROUTE
-  ? `https://mcp.vercel.com/${ EVI_VERCEL_MCP_ROUTE }`
-  : 'https://mcp.vercel.com'
+// Vercel refuses project-scoped routes (`mcp.vercel.com/<team>/<project>`):
+// the team and project travel as tool arguments instead.
+const VERCEL_MCP_URL = 'https://mcp.vercel.com'
 
 const ALLOWED_TOOLS: string[] = [
   'search_vercel_documentation',
@@ -41,14 +36,11 @@ const ALLOWED_TOOLS: string[] = [
 const TEAM_ID = VERCEL_TEAM_ID ?? 'the teamId from VERCEL_TEAM_ID'
 const DOCS_PROJECT_ID = EVI_VERCEL_DOCS_PROJECT_ID
   ?? `the projectId from EVI_VERCEL_DOCS_PROJECT_ID`
-const ROUTE = EVI_VERCEL_MCP_ROUTE
-  ? `route-bound to the \`${ EVI_VERCEL_MCP_ROUTE }\` project`
-  : 'not route-bound (set EVI_VERCEL_MCP_ROUTE to `<team-slug>/<project-slug>`)'
 
 const VERCEL_MCP_INSTRUCTIONS = [
   '**Vercel MCP connection (vercel__*, admin only): read-only, use judiciously.**',
   '',
-  `- Scoped to the evlog team (${ TEAM_ID }), ${ ROUTE }. The connection covers several evlog projects, so pass the project id when the tool takes one; find ids with \`list_teams\` and \`list_projects\`.`,
+  `- Scoped to the evlog team (${ TEAM_ID }). The connection covers several evlog projects, so pass \`teamId\` and the project id whenever the tool takes them; find ids with \`list_teams\` and \`list_projects\`.`,
   '- Discover exact schemas with `eve__search` for `vercel__`, then call each tool with `eve__tool({ name: \'vercel__<tool>\', input })`.',
   '',
   '**Self-diagnosis (deployments and builds):**',
