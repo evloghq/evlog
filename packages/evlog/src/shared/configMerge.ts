@@ -1,8 +1,8 @@
 import { isPlainObject } from './event'
 import type { EvlogPlugin } from './plugin'
 
-/** Lists that grow across layers instead of being replaced: dropping a base entry would loosen redaction or lose kept events. */
-const APPENDED_LISTS = new Set(['redact.paths', 'redact.patterns', 'sampling.keep'])
+/** Lists that grow across layers instead of being replaced: dropping a base entry would loosen redaction, lose kept events, or drop the routes a layer filters. */
+const APPENDED_LISTS = new Set(['include', 'exclude', 'redact.paths', 'redact.patterns', 'sampling.keep'])
 
 function mergePlugins(base: EvlogPlugin[], override: EvlogPlugin[]): EvlogPlugin[] {
   const byName = new Map(base.map(plugin => [plugin.name, plugin]))
@@ -32,9 +32,9 @@ function mergeRecords(base: Record<string, unknown>, override: Record<string, un
 
 /**
  * Lay `override` over `base` with the `extends` rules: scalars and functions
- * are replaced, plain objects merge key by key, `redact.paths`,
- * `redact.patterns` and `sampling.keep` are concatenated, `plugins` merge by
- * `name`.
+ * are replaced, plain objects merge key by key, `include`, `exclude`,
+ * `redact.paths`, `redact.patterns` and `sampling.keep` are concatenated,
+ * `plugins` merge by `name`.
  */
 export function layerEvlogConfig<T extends object>(base: T, override: object): T {
   return mergeRecords(base as Record<string, unknown>, override as Record<string, unknown>, '') as T
