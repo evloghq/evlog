@@ -209,23 +209,34 @@ onMounted(() => {
 
           <!-- The tree evlog prints its events with: the way to the current page is lit. -->
           <ul v-if="children.length" class="d-rail d-rail-cascade" :data-fw-list="children.every(frameworkItem) || undefined">
-            <li
-              v-for="(child, i) in children"
-              :key="child.path"
-              :data-fw-item="frameworkItem(child)"
-              :data-lit="isCurrent(child) || undefined"
-              :data-path="i < currentIndex || undefined"
-              :style="{ '--child-i': i }"
-            >
-              <a
-                :href="child.to"
-                :aria-current="isCurrent(child) ? 'page' : undefined"
-                class="relative z-[1] -mr-2.5 -ml-2 block rounded-(--d-r-md) py-[3px] pr-2.5 pl-2 text-[13px]/5 motion-safe:transition-colors motion-safe:duration-150"
-                :class="[isCurrent(child) ? 'text-highlighted' : 'text-muted hover:text-highlighted', !selection.visible && isCurrent(child) ? 'bg-(--d-raised-strong)' : '']"
+            <template v-for="(child, i) in children" :key="child.path">
+              <!-- Grouped pages (the drains) sit under a quiet label: Cloud, OpenTelemetry, Self-hosted... -->
+              <li v-if="child.group && child.group !== children[i - 1]?.group" class="d-rail-label" :style="{ '--child-i': i }">
+                {{ child.group }}
+              </li>
+              <li
+                :data-fw-item="frameworkItem(child)"
+                :data-lit="isCurrent(child) || undefined"
+                :data-path="i < currentIndex || undefined"
+                :style="{ '--child-i': i }"
               >
-                {{ child.title }}
-              </a>
-            </li>
+                <a
+                  :href="child.to"
+                  :aria-current="isCurrent(child) ? 'page' : undefined"
+                  class="group/child relative z-[1] -mr-2.5 -ml-2 flex items-center gap-2 rounded-(--d-r-md) py-[3px] pr-2.5 pl-2 text-[13px]/5 motion-safe:transition-colors motion-safe:duration-150"
+                  :class="[isCurrent(child) ? 'text-highlighted' : 'text-muted hover:text-highlighted', !selection.visible && isCurrent(child) ? 'bg-(--d-raised-strong)' : '']"
+                >
+                  <UIcon
+                    v-if="child.icon"
+                    :name="child.icon"
+                    aria-hidden="true"
+                    class="size-3.5 shrink-0 motion-safe:transition-opacity motion-safe:duration-150"
+                    :class="isCurrent(child) ? 'opacity-100' : 'opacity-45 group-hover/child:opacity-100'"
+                  />
+                  {{ child.title }}
+                </a>
+              </li>
+            </template>
           </ul>
         </li>
       </ul>

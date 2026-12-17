@@ -537,6 +537,26 @@ a:is(:hover, :focus-visible) .d-stepmark {
   border-bottom-left-radius: var(--rail-bend, 6px);
 }
 
+/* A group's label (Cloud, OpenTelemetry...) is not a page: the trunk runs past it without a branch. */
+.d-rail > li.d-rail-label {
+  padding-top: 8px;
+  padding-bottom: 2px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ui-text-dimmed);
+  user-select: none;
+}
+
+.d-rail > li.d-rail-label:first-child {
+  padding-top: 2px;
+}
+
+.d-rail > li.d-rail-label::before {
+  content: none;
+}
+
 .d-rail > li[data-path]::after {
   --rail-top: var(--rail-path);
   --rail-low: var(--rail-path);
