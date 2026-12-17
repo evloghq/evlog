@@ -169,6 +169,8 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function isClientErrorStatus(value: unknown): boolean {
+  // Only numbers and strings: converting an arbitrary object can throw and stop the whole batch.
+  if (typeof value !== 'number' && typeof value !== 'string') return false
   const status = Number(value)
   return status >= 400 && status < 500
 }

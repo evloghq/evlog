@@ -280,6 +280,17 @@ describe('datadog adapter', () => {
       expect(resolveDatadogError(createTestEvent({ level: 'error', status: 400, error }))).toBeUndefined()
     })
 
+    it('reads a string status and ignores a status that is not a number or string', async () => {
+      const error = { name: 'Error', message: 'boom', stack: 'Error: boom\n    at x (a.ts:1:1)' }
+      expect(resolveDatadogError(createTestEvent({ level: 'error', error: { ...error, status: '404' } }))).toBeUndefined()
+      const odd = createTestEvent({ level: 'error', error: { ...error, status: { toString: 'unexpected' } } })
+      expect(resolveDatadogError(odd)).toMatchObject({ kind: 'Error' })
+
+      await sendBatchToDatadog([odd, createTestEvent()], { apiKey: 'k' })
+      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
+      expect(readBody(options)).toHaveLength(2)
+    })
+
     it('tracks server errors and fatal client errors', () => {
       const error = { name: 'Error', message: 'boom', stack: 'Error: boom\n    at x (a.ts:1:1)' }
       expect(resolveDatadogError(createTestEvent({ level: 'error', status: 500, error }))).toMatchObject({ kind: 'Error' })
