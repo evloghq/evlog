@@ -444,7 +444,8 @@ initLogger(toLoggerConfig(config));
 
 const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
 
-// SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
+// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees,
+// except for an evlog error (createError), which evlog's handle answers with its own JSON response.
 function withEvlogErrors<Input, Output>(appHandleError: (input: Input) => Output | Promise<Output>) {
 \treturn async (input: Input & Parameters<typeof evlogHooks.handleError>[0]): Promise<Output> => {
 \t\tawait evlogHooks.handleError(input);
@@ -494,7 +495,8 @@ initLogger(toLoggerConfig(config))
 
 const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
 
-// SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
+// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees,
+// except for an evlog error (createError), which evlog's handle answers with its own JSON response.
 /**
  * @template Input, Output
  * @param {(input: Input) => Output | Promise<Output>} appHandleError
@@ -588,7 +590,8 @@ initLogger(toLoggerConfig(config))
 
 const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
 
-// SvelteKit takes a single handleError: evlog's records the error, yours still decides what the user sees.
+// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees,
+// except for an evlog error (createError), which evlog's handle answers with its own JSON response.
 function withEvlogErrors<Input, Output>(appHandleError: (input: Input) => Output | Promise<Output>) {
   return async (input: Input & Parameters<typeof evlogHooks.handleError>[0]): Promise<Output> => {
     await evlogHooks.handleError(input)
