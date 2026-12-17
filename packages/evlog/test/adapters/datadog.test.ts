@@ -345,6 +345,25 @@ describe('datadog adapter', () => {
 
       expect(fetchSpy).toHaveBeenCalledTimes(2)
     })
+
+    it('retries a 503 by default, without retries in the config', async () => {
+      fetchSpy
+        .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+        .mockResolvedValueOnce(new Response(null, { status: 202 }))
+
+      await sendToDatadog(createTestEvent(), { apiKey: 'test-key' })
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+    })
+
+    it('sends once and throws on a 503 when retries is 0', async () => {
+      fetchSpy.mockResolvedValueOnce(new Response('unavailable', { status: 503, statusText: 'Service Unavailable' }))
+
+      await expect(
+        sendToDatadog(createTestEvent(), { apiKey: 'test-key', retries: 0 }),
+      ).rejects.toThrow('Datadog API error: 503 Service Unavailable')
+      expect(fetchSpy).toHaveBeenCalledOnce()
+    })
   })
 
   describe('sendBatchToDatadog', () => {
@@ -485,6 +504,19 @@ describe('datadog adapter', () => {
       const drain = createDatadogDrain({ apiKey: 'dd-key' })
       await drain(createDrainContext())
       expect(fetchSpy).toHaveBeenCalledOnce()
+    })
+
+    it('delivers through a 503 then 202 with the default retries', async () => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      fetchSpy
+        .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+        .mockResolvedValueOnce(new Response(null, { status: 202 }))
+
+      const drain = createDatadogDrain({ apiKey: 'dd-key' })
+      await drain(createDrainContext())
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+      expect(consoleSpy).not.toHaveBeenCalled()
     })
 
     it('logs error and skips fetch when apiKey is missing', async () => {
