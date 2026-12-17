@@ -145,6 +145,11 @@ export function writeStdout(text: string): void {
   process.stdout.write(`${text}\n`)
 }
 
+/** Write a terminal control sequence to stderr as is, with no newline. */
+export function writeTerminal(sequence: string): void {
+  process.stderr.write(sequence)
+}
+
 /** Write human-readable output to stderr (stdout is reserved for `--json`). */
 export function writeHuman(text: string): void {
   process.stderr.write(`${text}\n`)

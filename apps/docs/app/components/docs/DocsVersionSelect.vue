@@ -1,7 +1,11 @@
 <script setup lang="ts">
 const { align = 'end' } = defineProps<{ align?: 'start' | 'end' }>()
 
-const { versions, current, items } = useDocsVersions()
+const { versions, current, items: links } = useDocsVersions()
+const items = computed(() => links.value.map((link, index) => ({
+  ...link,
+  onSelect: () => trackEvent('docs_version_selected', { version: versions[index]!.id, current: link.current }),
+})))
 
 type VersionItem = (typeof items.value)[number]
 const versionOf = (item: unknown) => item as VersionItem
@@ -18,6 +22,7 @@ const versionOf = (item: unknown) => item as VersionItem
       group: 'p-1',
       item: 'h-8 items-center rounded-(--d-r-md) px-2 font-mono text-[12.5px] text-muted before:rounded-(--d-r-md) data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
     }"
+    @update:open="$event && trackEvent('docs_version_picker_opened')"
   >
     <button
       type="button"
