@@ -9,13 +9,16 @@ const props = withDefaults(defineProps<{
   compact?: boolean
 }>(), { label: 'Copy' })
 
+const emit = defineEmits<{ copied: [] }>()
 const { copy, copied } = useDocsClipboard()
 const button = useTemplateRef<HTMLButtonElement>('button')
 
 let pulsedBlock: HTMLElement | undefined
 
 async function run() {
-  await copy(await props.source())
+  const value = await props.source()
+  if (!await copy(value)) return
+  emit('copied')
   const block = button.value?.closest<HTMLElement>('.d-block')
   if (block) {
     pulsedBlock = block

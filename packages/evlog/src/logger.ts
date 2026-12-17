@@ -6,6 +6,7 @@ import type { PluginRunner } from './shared/plugin'
 import { createPluginRunner, getEmptyPluginRunner } from './shared/plugin'
 import { buildErrorEntries, compactStackForStorage, PRETTY_ERROR_TREE_SPACER } from './shared/pretty-error'
 import { resolveDevTerminal } from './shared/dev-terminal'
+import { encodeProgramStatus, errorStatus, isErrorWideEvent, programStatusEnabled } from './shared/program-status'
 import { globalConfig } from './shared/globalRegistry'
 import { publishWideEvent } from './shared/wideEventChannel'
 import { deliverPendingDrains } from './shared/shutdown'
@@ -713,6 +714,8 @@ function flushPrettyLines(lines: string[]): void {
   writeOwnOutput(() => console.log(lines.join('\n')))
 }
 
+let prettyErrorCount = 0
+
 function prettyPrintWideEvent(event: Record<string, unknown>): void {
   const { timestamp, level, service, environment, version, ...rest } = event
   const ts = typeof timestamp === 'string' ? timestamp.slice(11, 23) : ''
@@ -843,6 +846,11 @@ function prettyPrintWideEvent(event: Record<string, unknown>): void {
 
   if (!browser && lines.length > 0) {
     flushPrettyLines(lines)
+    if (nativeStdoutWrite && process.env.VITEST !== 'true' && isErrorWideEvent(event) && programStatusEnabled(process.env, process.stdout)) {
+      prettyErrorCount += 1
+      const status = encodeProgramStatus(errorStatus(event, prettyErrorCount))
+      writeOwnOutput(() => nativeStdoutWrite(status))
+    }
   }
 }
 

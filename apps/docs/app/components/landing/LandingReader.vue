@@ -69,6 +69,7 @@ async function changeView(event: Event) {
   const bottom = atEnd()
   const y = previous?.top ?? anchor.getBoundingClientRect().top
   technical.value = selected.value
+  trackEvent('landing_mode_changed', { mode: selected.value ? 'technical' : 'guided', section: section.getAttribute('data-section') })
   await nextTick()
   const bounds = anchor.getBoundingClientRect()
   // Keep the last 80px in view if collapsing a long code sample would hide it entirely.

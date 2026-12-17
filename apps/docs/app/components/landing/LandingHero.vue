@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useIntersectionObserver, usePreferredReducedMotion } from '@vueuse/core'
 import { createRackWheel } from '~/utils/landing/rack-wheel'
+import { versionLink } from '~/utils/versions'
 
+const beta = configuredVersions().find(entry => entry.prerelease && entry.url && entry.badge)
 const demos = [
   {
     to: '/learn/simple-logging', name: 'Simple logging',
@@ -73,6 +75,14 @@ const direction = ref(1)
 const motion = usePreferredReducedMotion()
 const active = computed(() => demos[selected.value]!)
 
+watch([selected, showCode], ([index, code], [previous]) => {
+  trackEvent('landing_example_changed', {
+    example: active.value.to,
+    action: index === previous ? 'switch_view' : 'select',
+    view: code ? 'code' : 'output',
+  })
+})
+
 function select(index: number) {
   if (!demos[index] || index === selected.value) return
   direction.value = Math.sign(index - selected.value)
@@ -107,6 +117,11 @@ function reflect(event: PointerEvent) {
 <template>
   <section class="hero" data-section="landing-hero">
     <div class="copy wrap">
+      <a v-if="beta" class="announcement" :href="versionLink(beta)">
+        <span>{{ beta.label }} {{ beta.badge }}</span>
+        Read the docs
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M9 3l5 5-5 5" /></svg>
+      </a>
       <h1>
         <span><span>Observability</span><br>for you<br class="wide"> and <br class="narrow">your agents</span>
       </h1>
@@ -226,6 +241,30 @@ function reflect(event: PointerEvent) {
 }
 .lp .hero .copy { position: relative; z-index: 1; align-self: center; padding-bottom: var(--sp80); pointer-events: none; }
 .lp .hero .copy > :not(.actions) { width: fit-content; pointer-events: auto; }
+.lp .hero .announcement {
+  display: flex;
+  align-items: center;
+  min-height: var(--sp32);
+  padding-inline: var(--sp12);
+  margin-bottom: var(--sp20);
+  border: 1px solid #c5d9ff20;
+  border-radius: var(--sp20);
+  font: var(--t-ui);
+  letter-spacing: -.015em;
+  color: var(--fg-2);
+  background: linear-gradient(105deg, #618eff1c, transparent 74%) #ffffff05;
+  transition: border-color .2s, color .2s;
+  span {
+    padding-right: 10px;
+    margin-right: 10px;
+    border-right: 1px solid #b8cbff30;
+    font: 12px/14px var(--mono);
+    letter-spacing: 0;
+    color: #b2ceff;
+  }
+  svg { margin-left: 6px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  &:is(:hover, :focus-visible) { border-color: var(--line); color: var(--fg); }
+}
 .lp .hero h1 { font-size: min(6.15vw, 86px); font-weight: 400; line-height: 1.025; letter-spacing: -.065em; }
 .lp .hero h1 .narrow { display: none; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

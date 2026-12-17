@@ -9,6 +9,7 @@ const requests = [
 ] as const
 const statuses = { 200: 'OK', 201: 'Created', 403: 'Forbidden' }
 const wide = ref(true)
+watch(wide, value => trackEvent('landing_comparison_changed', { view: value ? 'wide_event' : 'http_status' }))
 const fields = [
   { key: 'team', value: 'acme', detail: 'EU', line: 6 },
   { key: 'order', value: 'ord_8812', detail: 'Held at depot', line: 9 },

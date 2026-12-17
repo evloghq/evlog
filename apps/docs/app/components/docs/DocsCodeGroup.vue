@@ -24,13 +24,14 @@ const tabs = computed(() => {
 })
 
 const active = ref(0)
+const list = useTemplateRef<HTMLElement>('list')
+const panel = useTemplateRef<HTMLElement>('panel')
 // Panels only animate once the reader has switched tabs; the first paint stays still.
 const switched = ref(false)
 watch(active, () => {
   switched.value = true
+  trackEvent('example_tab_changed', { source: 'code_group', section: articleSection(panel.value), tab: active.value + 1 })
 })
-const list = useTemplateRef<HTMLElement>('list')
-const panel = useTemplateRef<HTMLElement>('panel')
 const indicator = reactive({ x: 0, w: 0, travels: false })
 const height = ref<number>()
 
@@ -99,7 +100,7 @@ const source = () => {
           <DocsFilename :name="tab.label" />
         </button>
       </div>
-      <DocsCodeActions :key="active" :target="panel" :source />
+      <DocsCodeActions :key="active" :target="panel" :source :language="tabs[active]?.node.props?.language" />
     </div>
 
     <div class="d-resize" :style="{ height: height ? `${height}px` : undefined }">

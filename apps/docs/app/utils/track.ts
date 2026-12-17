@@ -1,13 +1,18 @@
 import type { PostHog } from 'posthog-js'
+import { shallowRef } from 'vue'
 
-let client: PostHog | undefined
+const client = shallowRef<PostHog>()
+
+export function trackingReady() {
+  return client.value?.__loaded === true
+}
 
 /**
  * Hand the initialized PostHog instance to `trackEvent`. Called by the
  * PostHog plugin once the SDK has loaded after hydration.
  */
 export function setPostHogClient(instance: PostHog): void {
-  client = instance
+  client.value = instance
 }
 
 /**
@@ -16,6 +21,6 @@ export function setPostHogClient(instance: PostHog): void {
  * has loaded.
  */
 export function trackEvent(event: string, properties?: Record<string, unknown>): void {
-  if (!import.meta.client || !client?.__loaded) return
-  client.capture(event, properties)
+  if (!import.meta.client || !client.value?.__loaded) return
+  client.value.capture(event, properties)
 }

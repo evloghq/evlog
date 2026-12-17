@@ -7,15 +7,18 @@ const prompt = `Set up evlog in this app. Run \`${command} --json\` in the app d
 const done = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
-async function copy() {
+async function copy(event: MouseEvent) {
+  const section = (event.currentTarget as HTMLElement).closest<HTMLElement>('[data-section]')?.dataset.section
   clearTimeout(timer)
   done.value = false
   try {
     await navigator.clipboard.writeText(prompt)
   } catch {
+    trackEvent('setup_prompt_fallback', { section })
     window.prompt('Clipboard unavailable. Copy the setup prompt manually:', prompt)
     return
   }
+  trackEvent('prompt_used', { action: 'copy', section })
   done.value = true
   timer = setTimeout(() => {
     done.value = false
@@ -52,7 +55,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 .lp .actions .prompt {
   background: linear-gradient(#ffffff08, transparent) #14161b;
   color: #d9dfe9;
-  box-shadow: inset 0 0 0 1px #d5e3ff20, inset 0 1px #ffffff0a, 0 2px 4px #0003;
+  box-shadow: inset 0 0 0 1px #d5e3ff20, 0 2px 4px #0003;
   .cp { display: grid; color: #a6afbe; transition: color .2s; }
   .cp svg { grid-area: 1 / 1; transition: opacity .16s, scale .24s var(--ease); }
   .i-ok, &.done .i-copy { opacity: 0; scale: .6; }

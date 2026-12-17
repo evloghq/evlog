@@ -59,6 +59,8 @@ if (import.meta.client) landingFlags(document, navigator)
 // Hydrate with the prerendered day before switching the examples to the visitor's UTC day.
 const now = useState('landing-now', () => Date.now())
 const technical = useState('landing-technical', () => true)
+const landing = useTemplateRef<HTMLElement>('landing')
+const followLink = usePageEngagement('landing', () => landing.value)
 const today = computed(() => new Date(now.value).toISOString().slice(0, 10))
 const yesterday = computed(() => new Date(now.value - 86_400_000).toISOString().slice(0, 10))
 onMounted(() => {
@@ -68,7 +70,7 @@ onBeforeUnmount(clearLandingFlags)
 </script>
 
 <template>
-  <div class="lp">
+  <div ref="landing" class="lp" @click.capture="followLink">
     <LandingHeader />
     <LandingHero />
     <LandingLogos />

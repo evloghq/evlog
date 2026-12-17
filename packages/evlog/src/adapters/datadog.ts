@@ -121,12 +121,41 @@ function toDatadogSpanId(spanId: string): string {
 }
 
 /**
+ * Lift the wide event's error into Datadog's reserved root **`error`** attributes.
+ *
+ * [Error Tracking for Logs](https://docs.datadoghq.com/logs/error_tracking/backend/) only reads
+ * `error.kind`, `error.message` and `error.stack` at the **root** of the log, and needs `error.kind`
+ * or `error.stack` plus an error status. The copy under `evlog.error` is never picked up.
+ *
+ * Returns `undefined` unless the event's `level` is `error` or `fatal` and its `error` carries a
+ * non-empty `name`, `message` or `stack`, so other logs keep no root `error` key.
+ */
+export function resolveDatadogError(event: WideEvent): Record<string, string> | undefined {
+  if (event.level !== 'error' && event.level !== 'fatal') return undefined
+  const source = event.error
+  const record: Record<string, unknown> = typeof source === 'string'
+    ? { message: source }
+    : typeof source === 'object' && source !== null ? source as Record<string, unknown> : {}
+
+  const error: Record<string, string> = {}
+  if (isNonEmptyString(record.name)) error.kind = record.name
+  if (isNonEmptyString(record.message)) error.message = record.message
+  if (isNonEmptyString(record.stack)) error.stack = record.stack
+  return Object.keys(error).length > 0 ? error : undefined
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+/**
  * Map an evlog wide event to a [Datadog Logs API v2](https://docs.datadoghq.com/api/latest/logs/) log object.
  *
  * Shape:
  * - **`message`** — short line for the list view (`formatDatadogMessageLine`)
  * - **`evlog`** — full sanitized wide event (HTTP codes as `httpStatusCode`); use facets like `@evlog.path`
  * - **`dd`** — `{ trace_id, span_id }` when the event carries trace context, for log-to-trace correlation
+ * - **`error`** — `{ kind, message, stack }` on error and fatal events, for Error Tracking
  * - **`status`**, **`service`**, **`ddsource`**, **`ddtags`**, **`timestamp`** — Datadog standard fields
  */
 export function toDatadogLog(event: WideEvent): Record<string, unknown> {
@@ -138,6 +167,7 @@ export function toDatadogLog(event: WideEvent): Record<string, unknown> {
   }
 
   const dd = resolveDatadogTraceContext(event)
+  const error = resolveDatadogError(event)
 
   return {
     message: formatDatadogMessageLine(event),
@@ -147,6 +177,7 @@ export function toDatadogLog(event: WideEvent): Record<string, unknown> {
     ddsource: 'evlog',
     ddtags: tags.join(','),
     ...(dd ? { dd } : {}),
+    ...(error ? { error } : {}),
     ...(Number.isFinite(ms) ? { timestamp: ms } : {}),
   }
 }

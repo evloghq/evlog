@@ -4,6 +4,8 @@ import { useResizeObserver } from '@vueuse/core'
 const props = defineProps<{
   target: HTMLElement | null
   source:() => string
+  language?: string
+  framework?: string
 }>()
 
 const long = ref(false)
@@ -47,6 +49,6 @@ watch(wrap, measure, { flush: 'post' })
         <path d="m10 10.5-2 2 2 2" class="transition-transform duration-200 ease-(--d-ease) motion-safe:group-hover/wrap:-translate-x-px" />
       </svg>
     </button>
-    <DocsCopyButton :source compact />
+    <DocsCopyButton :source compact @copied="trackEvent('code_copied', { language, framework, section: articleSection(target) })" />
   </div>
 </template>
