@@ -20,6 +20,7 @@ import type { ProgramStatus } from '../command'
 import { DOCS_URL, createStyle } from '../../core/output'
 import type { Framework } from '../map/types'
 import { INIT_FRAMEWORK_IDS, getFramework } from '../frameworks'
+import type { InitFramework } from '../frameworks'
 import {
   availableExtras,
   DEFAULT_ENRICHERS,
@@ -34,7 +35,7 @@ import type { FileAction, ManualStep } from './wiring'
 
 /** Every answer `init` needs, however it was obtained. */
 export interface InitAnswers {
-  framework: Framework
+  framework: InitFramework
   service: string
   /** Local sink: `fs` or `none`. */
   devDrain: DrainId
@@ -71,7 +72,7 @@ async function answer<T>(status: ProgramStatus | undefined, pending: Promise<T |
 
 export interface PromptContext {
   ctx: CliContext
-  detected: Framework
+  detected: InitFramework
   /** Detection was a guess rather than a match — ask instead of announcing. */
   uncertain: boolean
   defaultService: string
@@ -96,7 +97,7 @@ export function openInteractive(ctx: CliContext, command: string, projectLabel: 
  */
 export async function askAnswers(input: PromptContext): Promise<InitAnswers> {
   const framework = input.uncertain
-    ? await answer(input.status, select<Framework>({
+    ? await answer(input.status, select<InitFramework>({
       message: 'Which framework is this?',
       /* Only the frameworks init can wire — map-only ones would crash the planner. */
       options: INIT_FRAMEWORK_IDS.map(id => ({

@@ -66,14 +66,14 @@ Files are named by date: `2026-03-14.jsonl`. Start with the most recent file.
 
 Before wiring a new drain, you can try `npx evlog doctor --json`, which checks whether `evlog` is installed and whether a local `.evlog/logs` drain already exists (read-only). Optional; skip if the CLI is unavailable.
 
-The file system drain may not be enabled. On Nuxt, Nitro, Next.js, TanStack Start, Hono, Express, or Fastify, the fastest path is the CLI, which detects the framework and wires the fs drain (its default dev drain) in one pass:
+The file system drain may not be enabled. On Nuxt, Nitro, Next.js, SvelteKit, TanStack Start, Hono, Express, or Fastify, the fastest path is the CLI, which detects the framework and wires the fs drain (its default dev drain) in one pass:
 
 ```bash
 npx evlog init --dry-run --yes   # preview first
 npx evlog init --yes --drain fs  # apply
 ```
 
-Ask before running it. On other frameworks (or if the user declines), guide the manual setup:
+Ask before running it. For a hooks or config file it cannot rewrite safely, `init` prints the code to paste instead, so setup can need a manual edit. On other frameworks (or if the user declines), guide the manual setup:
 
 ```typescript
 import { defineEvlog } from 'evlog'
