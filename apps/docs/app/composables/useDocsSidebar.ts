@@ -7,8 +7,8 @@ export interface SidebarGroup {
   /** Top-level content sections. One section lists its pages; several list one entry per section. */
   sections: string[]
   /**
-   * Sections whose pages are a catalogue the reader picks one of (the drains). The section's own page
-   * lists them all, so the sidebar shows only the one being read.
+   * Sections whose pages are a catalogue the reader picks one of (the frameworks). The section's own page
+   * lists them all, so the sidebar shows only the one being read and the reader's framework.
    */
   catalogs?: string[]
   /**

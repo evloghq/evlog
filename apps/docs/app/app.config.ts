@@ -5,13 +5,14 @@ export default defineAppConfig({
   // Docs sidebar: how to start, the path one event takes in the order evlog runs it, what is built on
   // events, then what you look up. A group with one section lists that section's pages; a group with
   // several lists one entry per section, with its pages nested under it while they are read. A catalogue
-  // section nests only the page being read: its own page links the rest.
+  // section (Integrations) nests only the page being read and the reader's framework: its own page links
+  // the rest. Drains lists every drain, so one like Better Stack is a click away.
   sidebar: [
     { sections: ['start'] },
     {
       sections: ['integrations', 'events', 'errors', 'drains'],
       steps: ['integrations', 'events', 'errors', 'events/sampling', 'events/redaction', 'events/enrichers', 'drains'],
-      catalogs: ['integrations', 'drains'],
+      catalogs: ['integrations'],
     },
     { sections: ['audit', 'map', 'signals', 'skills', 'telemetry', 'extend'] },
     { sections: ['cli', 'reference', 'compare'], links: { cli: [{ section: 'map', title: 'evlog map' }] } },

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { NavigationItem } from 'comark-content'
 import { groupItems, listedChildren, revealDistance, surroundOf, trail, upcomingPages, type SidebarItem } from '../app/composables/useDocsSidebar'
 import { guidedContent } from './content-version'
@@ -127,6 +127,22 @@ describe('the sidebar', () => {
 
   it('scrolls back up to an entry cut by the top edge', () => {
     expect(revealDistance({ top: 100, bottom: 700 }, { top: 90, bottom: 118 })).toBe(-210)
+  })
+
+  // Drains are listed under their step, so a reader on Better Stack can see and reach every other drain.
+  it.runIf(guidedContent)('lists every drain under Drains while a drain is read', async () => {
+    vi.stubGlobal('defineAppConfig', (config: object) => config)
+    const { default: { sidebar } } = await import('../app/app.config')
+    const pages = readdirSync(resolve(contentDir, '4.drains'))
+      .filter(file => file.endsWith('.md') && !file.includes('.index.'))
+      .map(file => `/drains/${file.replace(/^\d+\./, '').replace(/\.md$/, '')}`)
+    const nodes = new Map([['drains', section('/drains', pages)]])
+    const group = sidebar.find(group => group.sections.includes('drains'))!
+    const [drains] = groupItems({ ...group, steps: ['drains'] }, nodes)
+
+    expect(drains!.catalog).toBe(false)
+    expect(listedChildren(drains!, '/drains/better-stack').map(child => child.path)).toEqual(pages)
+    expect(listedChildren(drains!, '/drains').map(child => child.path)).toEqual(pages)
   })
 
   // The sidebar does not list a catalogue's pages, so its overview page is the way to each of them. The
