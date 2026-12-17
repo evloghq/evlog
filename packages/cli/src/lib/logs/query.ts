@@ -5,6 +5,9 @@ import { cliErrors } from '../errors'
 const VIEWS = ['recent', 'errors', 'slow', 'trace', 'stats'] as const
 export type LogsView = typeof VIEWS[number]
 
+/** The positionals `evlog logs` reads as a view; any other one is a request id. */
+export const NAMED_VIEWS = ['errors', 'slow', 'stats'] as const satisfies readonly LogsView[]
+
 /**
  * String fields of the `evlog logs` telemetry, with the exact set of values each may take.
  * Registered on the root command without loading the reader.
@@ -264,7 +267,7 @@ export function buildQuery(args: LogsArgs, now = new Date(), defaultLimit?: numb
   const where = parseWheres(args.where)
 
   const what = args.what?.trim()
-  const view: LogsView = what === 'errors' ? 'errors' : what === 'slow' ? 'slow' : what === 'stats' ? 'stats' : what ? 'trace' : 'recent'
+  const view: LogsView = NAMED_VIEWS.find(name => name === what) ?? (what ? 'trace' : 'recent')
   const id = view === 'trace' ? what : undefined
 
   const filter = (event: WideEvent): boolean => {

@@ -3,6 +3,7 @@ import type { CliContext } from '../../core/context'
 import { planAgents } from '../agents/plan'
 import { addSkillsPointer } from '../agents/run'
 import { findInstalledSkills, runSkills, skillsCommand } from '../agents/skills'
+import type { ProgramStatus } from '../command'
 import type { CliDebug } from '../debug'
 import { createNoopCliDebug } from '../debug'
 import { cliErrors } from '../errors'
@@ -121,6 +122,8 @@ export interface InitOptions {
   agentGuide?: boolean
   /** Force non-interactive regardless of the terminal (set by `--json`). */
   nonInteractive?: boolean
+  /** Where the questions say the run waits on an answer. */
+  status?: ProgramStatus
 }
 
 /** The package name without its scope: `@acme/checkout` → `checkout`. */
@@ -265,6 +268,7 @@ export async function runInit(
         installRequested: base.install,
         agentGuideRequested: base.agentGuide,
         offers,
+        status: options.status,
       })
     } catch (error) {
       if (error instanceof InitCancelled) {
@@ -354,7 +358,7 @@ export async function runInit(
   if (interactive && !dryRun) {
     let confirmed: boolean
     try {
-      confirmed = await confirmPlan(plan.actions, plan.already, runs)
+      confirmed = await confirmPlan(plan.actions, plan.already, runs, options.status)
     } catch (error) {
       if (error instanceof InitCancelled) {
         closeCancelled()
