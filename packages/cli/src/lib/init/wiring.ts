@@ -166,11 +166,18 @@ export function factoryParts(input: WiringInput, settings: readonly ConfigSettin
      exists once `nuxi prepare` has run, so a fresh Nuxt project flags it, while
      `process.env` is typed by @types/node. Nitro inlines `NODE_ENV` as a literal
      in its production build, so a bare `node .output/server/index.mjs` still
-     picks the production drain. */
+     picks the production drain.
+     SvelteKit is the exception: it ships no @types/node, so `process` fails
+     `svelte-check`, and its server build keeps `NODE_ENV` as a runtime lookup.
+     Vite types and inlines `import.meta.env.DEV`, which drops the local sink from
+     the production bundle; `?.` keeps the file loadable outside Vite. */
+  const byMode = (devValue: string, prodValue: string, separator = ' '): string => input.framework === 'sveltekit'
+    ? `import.meta.env?.DEV${separator}? ${devValue}${separator}: ${prodValue}`
+    : `process.env.NODE_ENV === 'production'${separator}? ${prodValue}${separator}: ${devValue}`
   if (dev && prod.length === 1) {
-    options.push(`  drain: process.env.NODE_ENV === 'production' ? ${prodList} : ${dev.factory},`)
+    options.push(`  drain: ${byMode(dev.factory!, prodList)},`)
   } else if (dev && prod.length > 1) {
-    blocks.push(`const drains = process.env.NODE_ENV === 'production'\n  ? [${prodList}]\n  : [${dev.factory}]`)
+    blocks.push(`const drains = ${byMode(`[${dev.factory}]`, `[${prodList}]`, '\n  ')}`)
     options.push('  drain: async ctx => void await Promise.all(drains.map(drain => drain(ctx))),')
   } else if (prod.length === 1) {
     options.push(`  drain: ${prodList},`)
@@ -179,7 +186,7 @@ export function factoryParts(input: WiringInput, settings: readonly ConfigSettin
     options.push('  drain: async ctx => void await Promise.all(drains.map(drain => drain(ctx))),')
   } else if (dev) {
     options.push('  // Local NDJSON under .evlog/logs, in development only.')
-    options.push(`  drain: process.env.NODE_ENV === 'production' ? undefined : ${dev.factory},`)
+    options.push(`  drain: ${byMode(dev.factory!, 'undefined')},`)
   }
 
   if (enrichers.length > 0) {
