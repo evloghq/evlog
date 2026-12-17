@@ -36,7 +36,7 @@ describe('figure composables in the lab', () => {
     }
   })
 
-  for (const file of [...filesIn(join(docsComponents, 'content'), '.vue'), ...filesIn(join(docsComponents, 'features'), '.vue')]) {
+  for (const file of [...filesIn(join(docsComponents, 'content'), '.vue'), ...filesIn(join(docsComponents, 'landing'), '.vue')]) {
     const src = read(file)
     const bare = FIGURE_COMPOSABLES.filter(name =>
       new RegExp(`\\b${name}\\(`).test(src) && !new RegExp(`import[^\\n]*\\b${name}\\b`).test(src),

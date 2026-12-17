@@ -21,6 +21,9 @@ allowBuilds:
   sharp: true
   maplibre-gl: false
   core-js: false
+  # vgpu's Node adapter; the docs landing only renders WebGPU in the browser.
+  '@vgpu/adapter-node': false
+  webgpu: false
 
 overrides:
   # A second @types/react copy makes React.Key incompatible with itself in
@@ -52,6 +55,7 @@ overrides:
   '@agent-browser/eve>zod': ^4.6.7
   satori>fflate: ^0.8.3
   typed-rest-client>qs: ^6.17.1
+  'vgpu@0.6.0>@modelcontextprotocol/server': ^2.5.0
   # Same purpose, but these cross the major (or 0.x minor) their dependents
   # declare: re-check them when those dependents are bumped.
   fontless>esbuild: ^0.28.2
