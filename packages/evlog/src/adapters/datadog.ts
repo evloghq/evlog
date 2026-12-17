@@ -219,7 +219,8 @@ export function detectDatadogRepositoryUrl(
   }
 
   const { VERCEL_GIT_PROVIDER, VERCEL_GIT_REPO_OWNER, VERCEL_GIT_REPO_SLUG } = env
-  const vercelHost = VERCEL_GIT_PROVIDER ? VERCEL_GIT_HOSTS[VERCEL_GIT_PROVIDER.toLowerCase()] : undefined
+  const provider = VERCEL_GIT_PROVIDER?.toLowerCase()
+  const vercelHost = provider && Object.hasOwn(VERCEL_GIT_HOSTS, provider) ? VERCEL_GIT_HOSTS[provider] : undefined
   if (vercelHost && isNonEmptyString(VERCEL_GIT_REPO_OWNER) && isNonEmptyString(VERCEL_GIT_REPO_SLUG)) {
     return `${vercelHost}/${VERCEL_GIT_REPO_OWNER}/${VERCEL_GIT_REPO_SLUG}`
   }

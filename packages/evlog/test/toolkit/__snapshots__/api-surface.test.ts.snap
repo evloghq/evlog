@@ -98,6 +98,7 @@ exports[`public API surface > matches snapshot for all subpath exports 1`] = `
   ],
   "./datadog": [
     "createDatadogDrain",
+    "detectDatadogRepositoryUrl",
     "formatDatadogMessageLine",
     "resolveDatadogError",
     "resolveDatadogGitTags",

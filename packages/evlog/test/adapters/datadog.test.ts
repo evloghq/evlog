@@ -368,6 +368,8 @@ describe('datadog adapter', () => {
       expect(vercel('gitlab')).toBe('gitlab.com/acme/shop')
       expect(vercel('bitbucket')).toBe('bitbucket.org/acme/shop')
       expect(vercel('unknown')).toBeUndefined()
+      expect(vercel('constructor')).toBeUndefined()
+      expect(vercel('__proto__')).toBeUndefined()
     })
 
     it('returns undefined when a variable is missing or empty', () => {
