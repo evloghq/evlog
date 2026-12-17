@@ -151,7 +151,13 @@ export default defineNuxtConfig({
       // The published skills live at the repo root so a bare `npx skills add evloghq/evlog` finds them.
       dir: '../../skills',
     },
-    excludePrefixes: { extend: mounted.map(base => `${base}/`) },
+    // Let version redirects run before the destination negotiates its own Markdown.
+    excludePrefixes: {
+      extend: [
+        ...mounted.map(base => `${base}/`),
+        ...elsewhere.flatMap(({ id }) => [`/${id}/`, `/${id}.md/`]),
+      ],
+    },
   },
 
   runtimeConfig: {
@@ -171,10 +177,17 @@ export default defineNuxtConfig({
     ...redirects,
     ...rawRedirects,
     // A version served by another deployment keeps its old path here. 302, so the path can serve again.
-    ...Object.fromEntries(elsewhere.flatMap(version => [
-      [`/${version.id}`, { redirect: { to: version.url + (version.home ?? '/'), statusCode: 302 } }],
-      [`/${version.id}/**`, { redirect: { to: `${version.url}/**`, statusCode: 302 } }],
-    ])),
+    ...Object.fromEntries(elsewhere.flatMap(({ id, url, home = '/' }) => {
+      const redirect = (path: string) => ({ redirect: { to: `${url}${path}`, statusCode: 302 } })
+      const markdown = redirect(`/raw${home === '/' ? '/index' : home}.md`)
+      return [
+        [`/${id}`, redirect(home)],
+        [`/${id}/**`, redirect('/**')],
+        [`/${id}.md`, markdown],
+        [`/raw/${id}.md`, markdown],
+        [`/raw/${id}/**`, redirect('/raw/**')],
+      ]
+    })),
     ...Object.fromEntries(prerelease.flatMap(base => [
       [base, { robots: 'noindex, follow' }],
       [`${base}/**`, { robots: 'noindex, follow' }],
