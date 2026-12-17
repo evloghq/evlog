@@ -4,6 +4,7 @@ import type { WideEvent } from '../../src/types'
 import {
   formatDatadogMessageLine,
   resolveDatadogError,
+  resolveDatadogGitTags,
   resolveDatadogIntakeUrl,
   resolveDatadogLogStatus,
   resolveDatadogTraceContext,
@@ -236,7 +237,7 @@ describe('datadog adapter', () => {
     it('sets root error.kind, error.message and error.stack on an error event for Error Tracking', () => {
       const event = createTestEvent({
         level: 'error',
-        error: { name: 'PaymentError', message: 'Card declined', stack: 'PaymentError: Card declined\n    at charge (pay.ts:12:5)', status: 402 },
+        error: { name: 'PaymentError', message: 'Card declined', stack: 'PaymentError: Card declined\n    at charge (pay.ts:12:5)', status: 502 },
       })
       const row = toDatadogLog(event)
 
@@ -247,7 +248,7 @@ describe('datadog adapter', () => {
         stack: 'PaymentError: Card declined\n    at charge (pay.ts:12:5)',
       })
       const nested = (row.evlog as Record<string, unknown>).error as Record<string, unknown>
-      expect(nested).toMatchObject({ name: 'PaymentError', message: 'Card declined', httpStatusCode: 402 })
+      expect(nested).toMatchObject({ name: 'PaymentError', message: 'Card declined', httpStatusCode: 502 })
     })
 
     it('sets root error attributes on a fatal event from a real Error', () => {
@@ -268,11 +269,59 @@ describe('datadog adapter', () => {
       expect(resolveDatadogError(createTestEvent({ level: 'error', error: { name: '', message: '' } }))).toBeUndefined()
     })
 
+    it('omits root error for client errors at error level, so thrown 4xx do not open issues', () => {
+      const error = { name: 'EvlogError', message: 'Not found', stack: 'EvlogError: Not found\n    at handler (api.ts:3:9)' }
+      const notFound = toDatadogLog(createTestEvent({ level: 'error', status: 404, error: { ...error, status: 404 } }))
+      expect(notFound).not.toHaveProperty('error')
+      expect(notFound.status).toBe('error')
+      expect((notFound.evlog as Record<string, unknown>).error).toMatchObject({ name: 'EvlogError', httpStatusCode: 404 })
+
+      expect(resolveDatadogError(createTestEvent({ level: 'error', error: { ...error, statusCode: 401 } }))).toBeUndefined()
+      expect(resolveDatadogError(createTestEvent({ level: 'error', status: 400, error }))).toBeUndefined()
+    })
+
+    it('reads a string status and ignores a status that is not a number or string', async () => {
+      const error = { name: 'Error', message: 'boom', stack: 'Error: boom\n    at x (a.ts:1:1)' }
+      expect(resolveDatadogError(createTestEvent({ level: 'error', error: { ...error, status: '404' } }))).toBeUndefined()
+      const odd = createTestEvent({ level: 'error', error: { ...error, status: { toString: 'unexpected' } } })
+      expect(resolveDatadogError(odd)).toMatchObject({ kind: 'Error' })
+
+      await sendBatchToDatadog([odd, createTestEvent()], { apiKey: 'k' })
+      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
+      expect(readBody(options)).toHaveLength(2)
+    })
+
+    it('tracks server errors and fatal client errors', () => {
+      const error = { name: 'Error', message: 'boom', stack: 'Error: boom\n    at x (a.ts:1:1)' }
+      expect(resolveDatadogError(createTestEvent({ level: 'error', status: 500, error }))).toMatchObject({ kind: 'Error' })
+      expect(resolveDatadogError(createTestEvent({ level: 'error', status: 404, error: { ...error, status: 503 } }))).toMatchObject({ kind: 'Error' })
+      expect(resolveDatadogError(createTestEvent({ level: 'fatal', status: 400, error }))).toMatchObject({ kind: 'Error' })
+    })
+
     it('keeps only the non-empty error fields and accepts a string error', () => {
       expect(resolveDatadogError(createTestEvent({ level: 'error', error: { message: 'only a message' } })))
         .toEqual({ message: 'only a message' })
       expect(resolveDatadogError(createTestEvent({ level: 'error', error: 'plain failure' })))
         .toEqual({ message: 'plain failure' })
+    })
+
+    it('adds git.commit.sha from the event commitHash and git.repository_url from options', () => {
+      const event = createTestEvent({ commitHash: 'a1b2c3d' })
+      expect(toDatadogLog(event).ddtags).toBe('env:test,git.commit.sha:a1b2c3d')
+      expect(toDatadogLog(event, { repositoryUrl: 'github.com/acme/shop', commitSha: 'ignored' }).ddtags)
+        .toBe('env:test,git.commit.sha:a1b2c3d,git.repository_url:github.com/acme/shop')
+    })
+
+    it('falls back to options.commitSha and skips values that would break ddtags', () => {
+      expect(resolveDatadogGitTags(createTestEvent(), { commitSha: 'f00d' })).toEqual(['git.commit.sha:f00d'])
+      expect(resolveDatadogGitTags(createTestEvent({ commitHash: 'a,b' }), { repositoryUrl: 'github.com/a b' })).toEqual([])
+      expect(toDatadogLog(createTestEvent()).ddtags).toBe('env:test')
+    })
+
+    it('sends git tags from the drain config', async () => {
+      await sendToDatadog(createTestEvent({ commitHash: 'a1b2c3d' }), { apiKey: 'k', repositoryUrl: 'github.com/acme/shop' })
+      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
+      expect(readBody(options)[0].ddtags).toBe('env:test,git.commit.sha:a1b2c3d,git.repository_url:github.com/acme/shop')
     })
 
     it('adds version to tags when present', () => {
