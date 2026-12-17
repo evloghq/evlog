@@ -31,15 +31,25 @@ for (const path of ['/', '/start/introduction']) {
   })
 }
 
-for (const version of versions.filter(version => version.url)) {
-  test(`Markdown follows the same ${version.id} redirects as HTML`, () => {
-    for (const path of [`/${version.id}`, `/${version.id}/start/quick-start`]) {
+for (const { id, url } of versions.filter(version => version.url)) {
+  test(`Markdown follows the same ${id} redirects as HTML`, () => {
+    for (const path of [`/${id}`, `/${id}/start/quick-start`]) {
       const html = firstRoute(path, 'text/html')
-      assert.ok(html?.headers?.Location?.startsWith(`${version.url}/`))
+      assert.ok(html?.headers?.Location?.startsWith(`${url}/`))
       assert.equal(firstRoute(path, 'text/markdown'), html)
-      for (const alias of [`${path}.md`, `/raw${path}.md`]) {
-        assert.ok(firstRoute(alias, '*/*')?.headers?.Location?.startsWith(`${version.url}/`), alias)
-      }
+    }
+  })
+
+  test(`${id} Markdown aliases preserve the destination page and raw prefix`, () => {
+    for (const [alias, destination] of [
+      [`/${id}.md`, '/raw/start/introduction.md'],
+      [`/raw/${id}.md`, '/raw/start/introduction.md'],
+      [`/${id}/start/quick-start.md`, '/start/quick-start.md'],
+      [`/raw/${id}/start/quick-start.md`, '/raw/start/quick-start.md'],
+    ] as const) {
+      const route = firstRoute(alias, '*/*')
+      assert.ok(route?.headers?.Location, alias)
+      assert.equal(alias.replace(new RegExp(route.src), route.headers.Location), url + destination, alias)
     }
   })
 }
