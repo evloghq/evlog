@@ -7,7 +7,8 @@ import { parseFile } from './parse'
 const SOURCE_FILE = /\.[mc]?[jt]sx?$/
 
 /**
- * The names a module forwards from evlog, following its relative re-exports.
+ * The names a module forwards from evlog, each mapped to the evlog export it
+ * stands for, following its relative re-exports.
  *
  * A package entry is usually an `index.ts` that re-exports the file calling
  * `createEvlog`, so reading the entry alone would find nothing. `cache` also
@@ -15,16 +16,16 @@ const SOURCE_FILE = /\.[mc]?[jt]sx?$/
  * forwarding nothing until it is done. That leaves the other modules in the
  * loop incomplete, so each entry is read with a cache of its own.
  */
-function forwardedNames(file: string, cache: Map<string, Set<string>>): ReadonlySet<string> {
+function forwardedNames(file: string, cache: Map<string, Map<string, string>>): ReadonlyMap<string, string> {
   const cached = cache.get(file)
   if (cached) return cached
-  const names = new Set<string>()
+  const names = new Map<string, string>()
   cache.set(file, names)
 
   const parsed = parseFile(file)
   if (!parsed) return names
   const facts = buildFileFacts(parsed)
-  for (const name of facts.reexportsEvlog) names.add(name)
+  for (const [name, evlog] of facts.reexportsEvlog) names.set(name, evlog)
 
   for (const { source, names: specifiers } of facts.reexports) {
     if (!isRelativeSpecifier(source)) continue
@@ -33,10 +34,11 @@ function forwardedNames(file: string, cache: Map<string, Set<string>>): Readonly
     const inner = forwardedNames(target, cache)
     for (const [exported, imported] of specifiers) {
       if (imported === '*') {
-        for (const name of inner) names.add(name)
-      } else if (inner.has(imported) || inner.has('*')) {
-        names.add(exported)
+        for (const [name, evlog] of inner) names.set(name, evlog)
+        continue
       }
+      const evlog = inner.get(imported) ?? (inner.has('*') ? imported : undefined)
+      if (evlog !== undefined) names.set(exported, evlog)
     }
   }
   return names
@@ -55,8 +57,8 @@ function forwardedNames(file: string, cache: Map<string, Set<string>>): Readonly
 export function collectEvlogPackages(
   projectRoot: string,
   dependencies: ReadonlySet<string>,
-): Map<string, ReadonlySet<string>> {
-  const packages = new Map<string, ReadonlySet<string>>()
+): Map<string, ReadonlyMap<string, string>> {
+  const packages = new Map<string, ReadonlyMap<string, string>>()
 
   for (const name of dependencies) {
     if (name === 'evlog') continue
