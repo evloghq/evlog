@@ -21,3 +21,10 @@ export interface DocsVersion {
   /** Its pages follow the sidebar in `app.config.ts` and filter code by the chosen framework. */
   guided?: boolean
 }
+
+/** The mounted version a path under the catch-all route belongs to, and the path inside that version. */
+export function splitVersionPath(path: string, versions: DocsVersion[]) {
+  const [, first, ...rest] = path.split('/')
+  const version = versions.find(version => version.branch && version.id === first)
+  return version && { version, path: `/${rest.join('/')}` }
+}

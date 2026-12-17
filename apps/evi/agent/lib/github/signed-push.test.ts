@@ -231,7 +231,9 @@ function messages(dir: string, range: string): string[] {
   return git(dir, 'log', '--format=%B%x00', range).split('\0').map(message => message.trim()).filter(Boolean)
 }
 
-describe('pushSignedBranch', () => {
+// Each test runs real git subprocesses. Under turbo's parallel run on CI the
+// default 5s budget is too tight, so the whole block gets a wider one.
+describe('pushSignedBranch', { timeout: 20_000 }, () => {
   it('publishes each new commit on the base it forked from and moves the local branch onto them', async () => {
     const { seed, work, github, push } = await setup()
     const base = git(work, 'rev-parse', 'HEAD')

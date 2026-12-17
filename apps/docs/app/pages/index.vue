@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { joinURL } from 'ufo'
-// The landing belongs to the site, not to a version: it is read from the version served at the root,
-// so its links always lead to the current docs.
-const { data: page } = await useAsyncData('landing', () => prodContent.get('/'))
+import { clearLandingFlags, landingFlags } from '~/utils/landing/dom'
+import '~/assets/css/landing.css'
+
+// The landing belongs to the site, not to a version: its title and description are read from the version served at
+// the root.
+const { data: page } = await useAsyncData('landing', () => prodContent.get('/'), { pick: ['data'] })
 if (!page.value) {
   throw createError({ statusCode: 404, statusMessage: 'Landing page not found', fatal: true })
 }
@@ -10,7 +12,7 @@ if (!page.value) {
 const fm = computed<Record<string, any>>(() => page.value?.data ?? {})
 
 // What the page text does not say: the license, the price, the category and the accounts that are the same
-// product. The FAQ is read back from the accordion the page renders, so the two never disagree.
+// product.
 const siteUrl = useSiteConfig().url
 const identity = {
   '@context': 'https://schema.org',
@@ -25,12 +27,20 @@ const identity = {
   author: { '@type': 'Person', name: 'HugoRCD', url: 'https://hugorcd.com/' },
   sameAs: ['https://github.com/evloghq/evlog', 'https://www.npmjs.com/package/evlog', 'https://x.com/hugorcd'],
 }
-const faq = faqSchema(page.value?.nodes)
 
 useHead({
   titleTemplate: '',
-  script: [identity, ...(faq ? [faq] : [])].map(schema => ({ type: 'application/ld+json', innerHTML: JSON.stringify(schema) })),
-  link: [{ rel: 'preload', href: '/fonts/GeistPixel-Line.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },],
+  script: [
+    { type: 'application/ld+json', innerHTML: JSON.stringify(identity) },
+    { innerHTML: `(${landingFlags})(document, navigator)`, tagPosition: 'head' },
+  ],
+  link: ['geist-300', 'geist-400', 'geist-500', 'commit-mono-400'].map(file => ({
+    rel: 'preload',
+    href: `/landing/fonts/${file}.woff`,
+    as: 'font',
+    type: 'font/woff',
+    crossorigin: '',
+  })),
 })
 
 useSeoMeta({
@@ -38,19 +48,42 @@ useSeoMeta({
   description: () => fm.value.seo?.description || fm.value.description,
   ogTitle: () => fm.value.seo?.title || fm.value.title,
   ogDescription: () => fm.value.seo?.description || fm.value.description,
-  ogImage: joinURL(siteUrl, '/og.png'),
-  ogImageWidth: 1200,
-  ogImageHeight: 630,
   twitterSite: '@hugorcd',
   twitterCreator: '@hugorcd',
 })
+useShareImage(() => '/', () => fm.value.title)
+
+// a visit that arrives by client-side navigation never ran the head script before its first paint
+if (import.meta.client) landingFlags(document, navigator)
+
+// Hydrate with the prerendered day before switching the examples to the visitor's UTC day.
+const now = useState('landing-now', () => Date.now())
+const technical = useState('landing-technical', () => true)
+const today = computed(() => new Date(now.value).toISOString().slice(0, 10))
+const yesterday = computed(() => new Date(now.value - 86_400_000).toISOString().slice(0, 10))
+onMounted(() => {
+  now.value = Date.now()
+})
+onBeforeUnmount(clearLandingFlags)
 </script>
 
 <template>
-  <main>
-    <MarkdownDocument
-      v-if="page"
-      :value="page"
-    />
-  </main>
+  <div class="lp">
+    <LandingHeader />
+    <LandingHero />
+    <LandingLogos />
+    <main :data-view="technical ? 'technical' : 'story'">
+      <LandingReader :key="`reader-${today}`" v-model="technical" />
+      <LandingCore />
+      <LandingAi />
+      <LandingAudit />
+      <LandingDrains :key="today" :date="today" />
+      <LandingAgent />
+      <LandingSignals />
+      <LandingSampling />
+      <LandingPr />
+      <LandingOnboard :expired-on="yesterday" />
+      <LandingClose />
+    </main>
+  </div>
 </template>

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMcpHandler, type McpHandler, type McpSkill } from 'nitro-mcp-toolkit'
+import { posthog } from 'nitro-mcp-toolkit/posthog'
 import { auditMcpHandler, structuredOf, textOf } from 'nitro-mcp-toolkit/testing'
 import {
   extractMarkdownSections,
@@ -327,6 +328,31 @@ describe('evlog.dev MCP tool contracts', () => {
     const data = structuredOf<{ saved: number, savedPercent: number }>(priced)
     expect(data.saved).toBeGreaterThan(0)
     expect(data.savedPercent).toBeGreaterThan(50)
+  })
+
+  it('reports an agent input error to PostHog as a failed call, not an error-tracking exception', async () => {
+    const calls: Record<string, unknown>[] = []
+    const exceptions: unknown[] = []
+    const handler = createMcpHandler({
+      name: 'evlog MCP',
+      version: '1.0.0',
+      tools: [lookupEvlogDocs],
+      observers: [
+        posthog({
+          capture: ({ event, properties }) => {
+            if (event === '$mcp_tool_call') calls.push(properties)
+          },
+          captureException: error => exceptions.push(error),
+        }),
+      ],
+    })
+
+    const empty = await callTool(handler, 'lookup-evlog-docs', {})
+    expect(empty.isError).toBe(true)
+
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toMatchObject({ $mcp_is_error: true, $mcp_error_status: 400 })
+    expect(exceptions).toEqual([])
   })
 })
 

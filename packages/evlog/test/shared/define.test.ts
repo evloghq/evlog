@@ -43,9 +43,10 @@ describe('defineEvlog extends', () => {
     expect(config.map).toEqual({ rules: { 'audit': 'on', 'error-catalog': 'off' }, minScore: 70 })
   })
 
-  it('replaces arrays, except the redact and keep lists, which grow', () => {
+  it('replaces arrays, except the route, redact and keep lists, which grow', () => {
     const preset = defineEvlog({
       include: ['/api/**'],
+      exclude: ['/metrics'],
       map: { ignore: ['scripts/**'] },
       redact: { paths: ['user.ssn'], patterns: [/acct-\d+/g] },
       sampling: { keep: [{ status: 500 }] },
@@ -53,11 +54,13 @@ describe('defineEvlog extends', () => {
     const config = defineEvlog({
       extends: preset,
       include: ['/rpc/**'],
+      exclude: ['/health'],
       map: { ignore: ['fixtures/**'] },
       redact: { paths: ['card.number'] },
       sampling: { keep: [{ duration: 1000 }] },
     })
-    expect(config.include).toEqual(['/rpc/**'])
+    expect(config.include).toEqual(['/api/**', '/rpc/**'])
+    expect(config.exclude).toEqual(['/metrics', '/health'])
     expect(config.map?.ignore).toEqual(['fixtures/**'])
     expect(config.redact).toEqual({ paths: ['user.ssn', 'card.number'], patterns: [/acct-\d+/g] })
     expect(config.sampling?.keep).toEqual([{ status: 500 }, { duration: 1000 }])

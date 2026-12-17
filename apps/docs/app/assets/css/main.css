@@ -160,10 +160,11 @@
 /*
  * Docs tokens. Lines and surfaces are opaque, so a joint or a crossing never draws brighter.
  * Blue only means current or added. Radius steps by size: 4px inline, 6px controls and rows, 10px blocks.
- * Set on the root too, so menus portalled out of the shell read the same tokens.
+ * The landing page opens the floating search palette without mounting the docs shell.
  */
 :root:has(.docs-shell),
-.docs-shell {
+.docs-shell,
+.d-float {
   --ui-bg: #09090b;
   --ui-text-dimmed: #7c7c86;
   --ui-text-muted: #a3a3ad;
