@@ -8,6 +8,7 @@ import { flattenRecord } from '../shared/event'
 import { parseStackFrames } from '../shared/pretty-error'
 import { OTEL_SEVERITY_NUMBER } from '../shared/severity'
 import { DrainDeliveryError, EVLOG_VERSION, parseRetryAfter } from '../shared/http'
+import { warnDeprecated } from '../shared/deprecate'
 
 export interface SentryConfig {
   dsn: string
@@ -25,7 +26,7 @@ export interface SentryConfig {
    * Also send `error` and `fatal` wide events as Sentry error events, so they open
    * issues and trigger issue alerts. The issue carries the wide event's `trace_id`.
    * Events with a 4xx status are not sent as issues.
-   * Default: false
+   * Default: false (`true` in v3)
    */
   issues?: boolean
   /**
@@ -33,9 +34,9 @@ export interface SentryConfig {
    * next to the logs. `true` sends `durationMs`; a list names the fields to send,
    * as dotted paths (`'cart.items'`). A field whose last segment ends in `Ms` gets
    * the `millisecond` unit. Sentry bills metrics separately from logs.
-   * Default: off
+   * Default: off (`true` in v3)
    */
-  metrics?: true | string[]
+  metrics?: boolean | string[]
 }
 
 export interface SentryAttributeValue {
@@ -515,12 +516,30 @@ export function createSentryDrain(overrides?: Partial<SentryConfig>) {
         console.error(`[evlog/sentry] Missing DSN. Set ${formatPublicEnvKeys(['NUXT_SENTRY_DSN', 'SENTRY_DSN'])} env var or pass to createSentryDrain()`)
         return null
       }
+      warnUnsetV3Defaults(config)
       return config as SentryConfig
     },
     send: sendBatchToSentry,
     // Raw callers (the pipeline) own retries: single attempt unless the config sets retries explicitly.
     rawSend: (events, config) => sendBatchToSentry(events, { ...config, retries: config.retries ?? 0 }),
   })
+}
+
+const V3_DEFAULT_CHANGES = {
+  issues: { current: 'false', v3: 'true' },
+  metrics: { current: 'false', v3: 'true (durationMs)' },
+} as const
+
+function warnUnsetV3Defaults(config: Partial<SentryConfig>): void {
+  const unset = (['issues', 'metrics'] as const).filter(key => config[key] === undefined)
+  if (unset.length === 0) return
+  const changes = unset.map(key => `${key} to ${V3_DEFAULT_CHANGES[key].v3}`).join(' and ')
+  const keep = unset.map(key => `${key}: ${V3_DEFAULT_CHANGES[key].current}`).join(', ')
+  warnDeprecated(
+    `sentry:v3-defaults:${unset.join(',')}`,
+    `[evlog/sentry] v3 changes the default of ${changes}. Set ${keep} to keep this output.`,
+    'sentry-issues-and-metrics-on-by-default',
+  )
 }
 
 function getSentryEnvelopeRequest(config: SentryConfig, body: string): HttpDrainRequest {
