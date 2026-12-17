@@ -39,10 +39,8 @@
         "ANALYTICS_PASSWORD",
         "NUXT_APP_SECRET",
         "ANALYTICS_ALLOWED_TOOLS",
-        "ANALYTICS_ALLOWED_CUSTOM_KEYS",
-        "HOG_PERSONAL_API_KEY"
-      ],
-      "passThroughEnv": ["VERCEL_GIT_COMMIT_SHA"]
+        "ANALYTICS_ALLOWED_CUSTOM_KEYS"
+      ]
     },
     "render-labs#build": {
       "dependsOn": ["dev:prepare"],
