@@ -5,6 +5,7 @@ import { getFetchCall } from '../helpers/fetch'
 import { DrainDeliveryError, EVLOG_VERSION } from '../../src/shared/http'
 import { createDrainPipeline } from '../../src/pipeline'
 import { sendBatchToSentry, sendToSentry, toSentryErrorEvent, toSentryLog, createSentryDrain } from '../../src/adapters/sentry'
+import { resetGlobalRegistry } from '../../src/shared/globalRegistry'
 
 describe('sentry adapter', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>
@@ -428,10 +429,54 @@ describe('sentry adapter', () => {
       expect(result.event_id).toMatch(/^[a-f0-9]{32}$/)
     })
 
-    it('sends only the log envelope when issues are off', async () => {
+    it('opens issues by default', async () => {
       await sendBatchToSentry([createTestEvent({ level: 'error', traceId })], { dsn })
 
+      expect(envelopes().map(e => e.item.type)).toEqual(['log', 'event'])
+    })
+
+    it('sends only the log envelope when issues are off', async () => {
+      await sendBatchToSentry([createTestEvent({ level: 'error', traceId })], { dsn, issues: false })
+
       expect(envelopes().map(e => e.item.type)).toEqual(['log'])
+    })
+
+    describe('with another Sentry SDK loaded', () => {
+      beforeEach(() => {
+        resetGlobalRegistry()
+        ;(globalThis as { __SENTRY__?: unknown }).__SENTRY__ = {}
+      })
+
+      afterEach(() => {
+        delete (globalThis as { __SENTRY__?: unknown }).__SENTRY__
+        resetGlobalRegistry()
+      })
+
+      it('sends no issues when issues is unset, and logs one line per process', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        await sendBatchToSentry([createTestEvent({ level: 'error', traceId })], { dsn })
+        await sendBatchToSentry([createTestEvent({ level: 'error', traceId })], { dsn })
+
+        expect(envelopes().map(e => e.item.type)).toEqual(['log', 'log'])
+        expect(warnSpy).toHaveBeenCalledOnce()
+        expect(warnSpy).toHaveBeenCalledWith('[evlog/sentry] Another Sentry SDK is loaded (globalThis.__SENTRY__), so the drain sends no issues and each error is reported once. Set issues: true to send them anyway, or issues: false to hide this line.')
+      })
+
+      it('sends issues when issues is true', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        await sendBatchToSentry([createTestEvent({ level: 'error', traceId })], { dsn, issues: true })
+
+        expect(envelopes().map(e => e.item.type)).toEqual(['log', 'event'])
+        expect(warnSpy).not.toHaveBeenCalled()
+      })
+
+      it('logs nothing when issues is false', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        await sendBatchToSentry([createTestEvent({ level: 'error', traceId })], { dsn, issues: false })
+
+        expect(envelopes().map(e => e.item.type)).toEqual(['log'])
+        expect(warnSpy).not.toHaveBeenCalled()
+      })
     })
 
     it('opens an issue for error and fatal events, sharing the log trace id', async () => {
