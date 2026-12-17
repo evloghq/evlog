@@ -26,7 +26,9 @@ export interface DatadogConfig {
   retries?: number
   /**
    * Repository URL sent as the `git.repository_url` tag (e.g. `github.com/acme/shop`). With the
-   * commit, it lets Datadog show source code next to stack frames in Error Tracking.
+   * commit, it lets Datadog show source code next to stack frames in Error Tracking. When neither
+   * this option nor `DD_GIT_REPOSITORY_URL` is set, `createDatadogDrain` detects it from the
+   * GitHub Actions or Vercel environment ({@link detectDatadogRepositoryUrl}).
    */
   repositoryUrl?: string
   /**
@@ -190,6 +192,41 @@ export function resolveDatadogGitTags(event: WideEvent, options: DatadogLogOptio
   return tags
 }
 
+/** Hosts for the `VERCEL_GIT_PROVIDER` values Vercel documents. */
+const VERCEL_GIT_HOSTS: Record<string, string> = {
+  github: 'github.com',
+  gitlab: 'gitlab.com',
+  bitbucket: 'bitbucket.org',
+}
+
+/**
+ * Detect the repository for the `git.repository_url` tag from the host's environment, in
+ * Datadog's format (no scheme, e.g. `github.com/acme/shop`):
+ * - GitHub Actions: `GITHUB_SERVER_URL` + `GITHUB_REPOSITORY`
+ * - Vercel: `VERCEL_GIT_PROVIDER` + `VERCEL_GIT_REPO_OWNER` + `VERCEL_GIT_REPO_SLUG`
+ *
+ * Returns `undefined` when no complete set of variables is present.
+ * @see https://docs.github.com/en/actions/reference/workflows-and-actions/variables
+ * @see https://vercel.com/docs/environment-variables/system-environment-variables
+ */
+export function detectDatadogRepositoryUrl(
+  env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {},
+): string | undefined {
+  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY } = env
+  if (isNonEmptyString(GITHUB_SERVER_URL) && isNonEmptyString(GITHUB_REPOSITORY)) {
+    const host = GITHUB_SERVER_URL.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').replace(/\/+$/, '')
+    if (host) return `${host}/${GITHUB_REPOSITORY}`
+  }
+
+  const { VERCEL_GIT_PROVIDER, VERCEL_GIT_REPO_OWNER, VERCEL_GIT_REPO_SLUG } = env
+  const vercelHost = VERCEL_GIT_PROVIDER ? VERCEL_GIT_HOSTS[VERCEL_GIT_PROVIDER.toLowerCase()] : undefined
+  if (vercelHost && isNonEmptyString(VERCEL_GIT_REPO_OWNER) && isNonEmptyString(VERCEL_GIT_REPO_SLUG)) {
+    return `${vercelHost}/${VERCEL_GIT_REPO_OWNER}/${VERCEL_GIT_REPO_SLUG}`
+  }
+
+  return undefined
+}
+
 function isTagValue(value: unknown): value is string {
   return isNonEmptyString(value) && !/[\s,]/.test(value)
 }
@@ -266,6 +303,10 @@ export function createDatadogDrain(overrides?: Partial<DatadogConfig>) {
       if (!config.apiKey) {
         console.error(`[evlog/datadog] Missing API key. Set ${formatPublicEnvKeys(['NUXT_DATADOG_API_KEY', 'DATADOG_API_KEY', 'DD_API_KEY'])}, or pass apiKey to createDatadogDrain()`)
         return null
+      }
+      if (!isNonEmptyString(config.repositoryUrl)) {
+        const detected = detectDatadogRepositoryUrl()
+        if (detected) config.repositoryUrl = detected
       }
       return config as DatadogConfig
     },
