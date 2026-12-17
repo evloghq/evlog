@@ -169,7 +169,7 @@ export function factoryParts(input: WiringInput, settings: readonly ConfigSettin
      picks the production drain.
      SvelteKit is the exception: it ships no @types/node, so `process` fails
      `svelte-check`, and its server build keeps `NODE_ENV` as a runtime lookup.
-     Vite types and inlines `import.meta.env.DEV`, which drops the local sink from
+     Vite types and inlines `import.meta.env.DEV`, which drops the local drain from
      the production bundle; `?.` keeps the file loadable outside Vite. */
   const byMode = (devValue: string, prodValue: string, separator = ' '): string => input.framework === 'sveltekit'
     ? `import.meta.env?.DEV${separator}? ${devValue}${separator}: ${prodValue}`
