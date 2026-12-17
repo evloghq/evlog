@@ -224,10 +224,8 @@ useSeoMeta({
   ogTitle: () => fm.value.seo?.title || fm.value.title,
   ogDescription: () => fm.value.seo?.description || fm.value.description,
   ogUrl: canonicalUrl,
-  ogImage: joinURL(site.url, '/og.png'),
-  ogImageWidth: 1200,
-  ogImageHeight: 630,
 })
+useShareImage(() => selfPath.value, () => `evlog Docs: ${fm.value.title}`)
 useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
 
 // Author and publisher come from the site identity. The FAQ is read back from the accordions the page renders.

@@ -25,6 +25,11 @@ JSON-LD carries the facts that are **not** already in the page text: the license
 
 `app/pages/index.vue` emits the `SoftwareApplication` node.
 
+## Open Graph images
+
+- Let new docs pages inherit the panel from `navigation.icon`. Reserve a custom scene for a page where the object explains the subject, such as the two leads joining logs to traces. Register the exact page path, never a whole section.
+- Follow the [render and review steps](./README.md#open-graph-images) before changing the template or adding artwork. Keep the editable scene and transparent WebP together in the change. Leave review galleries and sample posts out of Git.
+
 ## Versions
 
 `content/`, `versions.ts` and `config/redirects.ts` belong to the branch, everything else is the same app on `main` and `v3`. A change to the app goes to `main` and reaches `v3` with the next sync; a change to the v3 pages goes to `v3`. Read `README.md` before touching either.

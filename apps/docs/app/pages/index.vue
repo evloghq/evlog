@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { joinURL } from 'ufo'
 import { clearLandingFlags, landingFlags } from '~/utils/landing/dom'
 import '~/assets/css/landing.css'
 
@@ -49,12 +48,10 @@ useSeoMeta({
   description: () => fm.value.seo?.description || fm.value.description,
   ogTitle: () => fm.value.seo?.title || fm.value.title,
   ogDescription: () => fm.value.seo?.description || fm.value.description,
-  ogImage: joinURL(siteUrl, '/og.png'),
-  ogImageWidth: 1200,
-  ogImageHeight: 630,
   twitterSite: '@hugorcd',
   twitterCreator: '@hugorcd',
 })
+useShareImage(() => '/', () => fm.value.title)
 
 // a visit that arrives by client-side navigation never ran the head script before its first paint
 if (import.meta.client) landingFlags(document, navigator)
