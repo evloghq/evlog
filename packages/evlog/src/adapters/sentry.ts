@@ -7,6 +7,7 @@ import { defineDrain, sendEncodedDrainRequest } from '../shared/drain'
 import { parseStackFrames } from '../shared/stack-frames'
 import { OTEL_SEVERITY_NUMBER } from '../shared/severity'
 import { DrainDeliveryError, EVLOG_VERSION, parseRetryAfter } from '../shared/http'
+import { claimDeprecationWarning } from '../shared/globalRegistry'
 
 export interface SentryConfig {
   dsn: string
@@ -23,8 +24,10 @@ export interface SentryConfig {
   /**
    * Also send `error` and `fatal` wide events as Sentry error events, so they open
    * issues and trigger issue alerts. The issue carries the wide event's `trace_id`.
-   * Events with a 4xx status are not sent as issues.
-   * Default: false
+   * Events with a 4xx status are not sent as issues. When unset and another Sentry
+   * SDK is loaded (`globalThis.__SENTRY__`), no issues are sent, so an error is
+   * not reported twice.
+   * Default: true
    */
   issues?: boolean
 }
@@ -45,7 +48,7 @@ export interface SentryLog {
   attributes?: Record<string, SentryAttributeValue>
 }
 
-/** Sentry error event payload, sent for `error` and `fatal` wide events when `issues` is set */
+/** Sentry error event payload, sent for `error` and `fatal` wide events unless `issues` is off */
 export interface SentryErrorEvent {
   event_id: string
   timestamp: number
@@ -489,6 +492,19 @@ function warnIssuesRateLimited(dsn: string, skipped: number): void {
   console.warn(`[evlog/sentry] Sentry rate-limits error events for ${seconds}s: skipped ${skipped} issue(s) without sending them, and skips new ones until then. Their wide events were still sent as logs.`)
 }
 
+function hasSentrySdk(): boolean {
+  return (globalThis as { __SENTRY__?: unknown }).__SENTRY__ !== undefined
+}
+
+function issuesEnabled(config: SentryConfig): boolean {
+  if (config.issues !== undefined) return config.issues
+  if (!hasSentrySdk()) return true
+  if (claimDeprecationWarning('sentry:sdk-detected')) {
+    console.warn('[evlog/sentry] Another Sentry SDK is loaded (globalThis.__SENTRY__), so the drain sends no issues and each error is reported once. Set issues: true to send them anyway, or issues: false to hide this line.')
+  }
+  return false
+}
+
 /** An envelope holds at most one error event, so each issue gets its own request. */
 function encodeSentryErrorEventRequest(event: SentryErrorEvent, config: SentryConfig): HttpDrainRequest {
   const envelopeHeader = JSON.stringify({ event_id: event.event_id, dsn: config.dsn, sdk: SENTRY_SDK, sent_at: new Date().toISOString() })
@@ -512,7 +528,7 @@ export async function sendToSentry(event: WideEvent, config: SentryConfig): Prom
 
 /**
  * Send a batch of events to Sentry as structured logs via the Envelope endpoint.
- * With `issues`, `error` and `fatal` events without a 4xx status are also sent
+ * Unless `issues` is off, `error` and `fatal` events without a 4xx status are also sent
  * as error events, one request at a time after the logs. Only a failed log
  * request rejects: issues are best-effort. An issue Sentry rejects (such as a
  * `400`) is skipped; a transient failure stops the remaining issues of the batch.
@@ -544,7 +560,7 @@ export async function sendBatchToSentry(events: WideEvent[], config: SentryConfi
       await sendEnvelope(encodeSentryRequest(chunk, config), config, 'log_item')
     }
   }
-  if (!config.issues) return
+  if (!issuesEnabled(config)) return
 
   const issues = traced.filter(event => (event.level === 'error' || event.level === 'fatal') && !isClientError(event))
   for (const [index, event] of issues.entries()) {
