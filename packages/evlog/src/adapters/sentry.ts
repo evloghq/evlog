@@ -56,13 +56,26 @@ export interface SentryErrorEvent {
   environment?: string
   release?: string
   transaction?: string
-  exception: { values: Array<{ type: string, value: string, stacktrace?: { frames: SentryStackFrame[] } }> }
+  exception: { values: Array<{ type: string, value: string, stacktrace?: { frames: SentryStackFrame[] }, mechanism: SentryMechanism }> }
   /** Set only when the error has no stack, so grouping ignores ids in the message. */
   fingerprint?: string[]
   contexts: { trace: { trace_id: string, span_id: string, parent_span_id?: string } }
   tags: Record<string, string>
   user?: { id: string }
 }
+
+/**
+ * How the exception was captured. evlog cannot tell an error the app caught
+ * from one that reached the framework error handler, so it sends the SDK's
+ * `captureException` default.
+ */
+export interface SentryMechanism {
+  type: 'generic'
+  handled: true
+}
+
+// @upstream npm:@sentry/core packages/core/src/utils/eventbuilder.ts#eventFromUnknownInput
+const SENTRY_MECHANISM: SentryMechanism = { type: 'generic', handled: true }
 
 /** Sentry stack frame, ordered oldest call first */
 export interface SentryStackFrame {
@@ -307,6 +320,7 @@ export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): Sent
           type,
           value: nonEmptyString(error.message) ?? eventMessage(event),
           ...(frames.length > 0 ? { stacktrace: { frames } } : {}),
+          mechanism: { ...SENTRY_MECHANISM },
         }
       ],
     },
