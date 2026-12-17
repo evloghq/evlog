@@ -129,6 +129,50 @@ describe('the sidebar', () => {
     expect(revealDistance({ top: 100, bottom: 700 }, { top: 90, bottom: 118 })).toBe(-210)
   })
 
+  // A drain's logo and group come from its frontmatter; pages of one group are listed together even when
+  // their files are not next to each other (NuxtHub is numbered after Memory).
+  it('lists the pages of an icons section with their logo, grouped by their label', () => {
+    const page = (path: string, group?: string, icon?: string) => ({ title: path, path, group, icon })
+    const nodes = new Map([
+      [
+        'drains', { title: 'Drains', path: '/drains', children: [
+          page('/drains', undefined, 'i-lucide-send'),
+          page('/drains/axiom', 'Cloud', 'i-custom-axiom'),
+          page('/drains/loki', 'Self-hosted', 'i-simple-icons-grafana'),
+          page('/drains/fs', 'Local', 'i-lucide-folder'),
+          page('/drains/nuxthub', 'Self-hosted', 'i-simple-icons-nuxt'),
+          page('/drains/stream'),
+        ] } as NavigationItem
+      ]
+    ])
+    const withIcons = groupItems({ sections: ['drains'], steps: ['drains'], icons: ['drains'] }, nodes)[0]!
+    const without = groupItems({ sections: ['drains'], steps: ['drains'] }, nodes)[0]!
+
+    expect(withIcons.children.map(child => [child.path, child.group, child.icon])).toEqual([
+      ['/drains/axiom', 'Cloud', 'i-custom-axiom'],
+      ['/drains/loki', 'Self-hosted', 'i-simple-icons-grafana'],
+      ['/drains/nuxthub', 'Self-hosted', 'i-simple-icons-nuxt'],
+      ['/drains/fs', 'Local', 'i-lucide-folder'],
+      ['/drains/stream', undefined, undefined],
+    ])
+    expect(without.children.map(child => [child.path, child.icon])).toEqual([
+      ['/drains/axiom', undefined],
+      ['/drains/loki', undefined],
+      ['/drains/fs', undefined],
+      ['/drains/nuxthub', undefined],
+      ['/drains/stream', undefined],
+    ])
+  })
+
+  it.runIf(guidedContent)('gives every drain a logo and a group', () => {
+    const files = readdirSync(resolve(contentDir, '4.drains')).filter(file => file.endsWith('.md') && !file.includes('.index.'))
+    const missing = files.filter((file) => {
+      const front = readFileSync(resolve(contentDir, '4.drains', file), 'utf8').split('\n---')[0]!
+      return !/\n {2}icon: \S/.test(front) || !/\n {2}group: \S/.test(front)
+    })
+    expect(missing).toEqual([])
+  })
+
   // Drains are listed under their step, so a reader on Better Stack can see and reach every other drain.
   it.runIf(guidedContent)('lists every drain under Drains while a drain is read', async () => {
     vi.stubGlobal('defineAppConfig', (config: object) => config)

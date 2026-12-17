@@ -21,6 +21,11 @@ export interface SidebarGroup {
    * title: 'evlog map' }] }` lists the Map section with the CLI commands.
    */
   links?: Record<string, { section: string, title: string }[]>
+  /**
+   * Sections whose pages show their `navigation.icon` and sit under their `navigation.group` label
+   * (Cloud, OpenTelemetry...): `['drains']` gives every drain its logo, grouped by where it sends.
+   */
+  icons?: string[]
 }
 
 export interface SidebarItem {
@@ -34,6 +39,10 @@ export interface SidebarItem {
   catalog: boolean
   /** The section a page lifted out of it still belongs to, for the breadcrumb. */
   parent?: { title: string, path: string }
+  /** The page's logo, for a section listed in `icons`. */
+  icon?: string
+  /** The label the page is listed under, for a section listed in `icons`. */
+  group?: string
 }
 
 export interface SidebarBlock {
@@ -45,15 +54,27 @@ export interface SidebarBlock {
   items: SidebarItem[]
 }
 
-function toItem(node: NavigationItem, catalog = false): SidebarItem {
+function toItem(node: NavigationItem, catalog = false, icons = false): SidebarItem {
+  // A directory's index page is the directory's own link, not one of its children.
+  const pages = (node.children ?? []).filter(child => child.path !== node.path)
+  const children = pages.map(child => icons ? { ...toItem(child), icon: text(child.icon), group: text(child.group) } : toItem(child))
   return {
     title: node.title,
     path: node.path,
     to: node.page === false ? firstPage(node.children ?? []) ?? node.path : node.path,
-    // A directory's index page is the directory's own link, not one of its children.
-    children: (node.children ?? []).filter(child => child.path !== node.path).map(child => toItem(child)),
+    children: icons ? grouped(children) : children,
     catalog,
   }
+}
+
+function text(value: unknown) {
+  return typeof value === 'string' ? value : undefined
+}
+
+/** Pages with a group are listed together under it, groups in the order their first page comes. */
+export function grouped(items: SidebarItem[]): SidebarItem[] {
+  const order = [...new Set(items.map(item => item.group))]
+  return order.flatMap(group => items.filter(item => item.group === group))
 }
 
 /** The entries of one group, from the navigation node of each of its sections that exists. */
@@ -67,7 +88,7 @@ export function groupItems(group: SidebarGroup, nodes: Map<string, NavigationIte
       return other ? [{ ...toItem(other), title, children: [] }] : []
     })
     if (present.length === 1 && node.children?.length) return [...node.children.map(child => toItem(child)), ...linked]
-    const item = toItem(node, group.catalogs?.includes(section))
+    const item = toItem(node, group.catalogs?.includes(section), group.icons?.includes(section))
     return [{ ...item, children: [...item.children, ...linked] }]
   })
 }
@@ -79,7 +100,7 @@ function stepItems(group: SidebarGroup, nodes: Map<string, NavigationItem>): Sid
     const node = nodes.get(section)
     if (!node) return []
     if (!page) {
-      const item = toItem(node, group.catalogs?.includes(section))
+      const item = toItem(node, group.catalogs?.includes(section), group.icons?.includes(section))
       return [{ ...item, children: item.children.filter(child => !lifted({ path: child.path } as NavigationItem)) }]
     }
     const child = node.children?.find(child => child.path.endsWith(`/${page}`))
