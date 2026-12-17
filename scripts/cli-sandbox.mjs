@@ -346,12 +346,14 @@ check('init splits dev and production destinations', (dir) => {
   const payload = json(cli(dir, initArgs('--json', '--yes', '--no-install', '--prod-drain', 'axiom,sentry')))
   expect(payload.prodDrains.join() === 'axiom,sentry', `prodDrains were ${payload.prodDrains}`)
 
+  /* AGENTS.md is left out: its conventions mention NODE_ENV, which would pass the branch check below on its own. */
   const wired = payload.written.map(file => join(dir, file.file))
-    .filter(path => !path.endsWith('.env.example'))
+    .filter(path => !path.endsWith('.env.example') && !path.endsWith('AGENTS.md'))
     .map(path => readFileSync(path, 'utf8')).join('\n')
   expect(wired.includes('createFsDrain'), 'the development sink was not wired')
   expect(wired.includes('createAxiomDrain') && wired.includes('createSentryDrain'), 'both production drains were not wired')
-  expect(/import\.meta\.dev|NODE_ENV/.test(wired), 'the two were not branched on the environment')
+  /* SvelteKit reads Vite's import.meta.env.DEV, the others NODE_ENV or Nuxt's import.meta.dev. */
+  expect(/import\.meta\.dev|import\.meta\.env\??\.DEV|NODE_ENV/.test(wired), 'the two were not branched on the environment')
 })
 
 check('init writes an evlog.config.ts that type-checks in a fresh project', (dir) => {
