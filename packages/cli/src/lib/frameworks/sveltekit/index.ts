@@ -1,6 +1,6 @@
 import { indent } from '../../map/utils'
 import { defineFramework } from '../types'
-import type { InitPlanner, MapAdapter } from '../types'
+import type { InitPlanner } from '../types'
 
 export const sveltekit = defineFramework({
   id: 'sveltekit',
@@ -25,7 +25,5 @@ export const sveltekit = defineFramework({
       return [`export const ${route.method ?? 'POST'}: RequestHandler = async (event) => {`, ...inner, '}']
     },
   },
-  // errors.ts reads the framework registry while loading, so it can only be imported lazily here.
-  map: (): Promise<MapAdapter> => import('../../errors').then(({ cliErrors }) => Promise.reject(cliErrors.MAP_FRAMEWORK_UNSUPPORTED({ framework: 'SvelteKit' }))),
   init: (): Promise<InitPlanner> => import('./init').then(module => module.default),
 })

@@ -86,7 +86,7 @@ describe('detect', () => {
 describe('code-first extraction', () => {
   it.each(['express', 'fastify'] as const)('extracts all routes from the %s-basic fixture', async (framework) => {
     const root = join(FIXTURES, `${framework}-basic`)
-    const adapter = await getFramework(framework).map()
+    const adapter = await getFramework(framework).map!()
     const routes = await adapter.extractRoutes(await ctx(root, framework))
 
     const paths = routes.map(r => `${r.method ?? '*'} ${r.path} (${r.kind})`).sort()
@@ -109,7 +109,7 @@ describe('code-first extraction', () => {
 describe('nuxt extraction', () => {
   it('extracts all routes from nuxt-basic fixture', async () => {
     const root = join(FIXTURES, 'nuxt-basic')
-    const adapter = await getFramework('nuxt').map()
+    const adapter = await getFramework('nuxt').map!()
     const routes = await adapter.extractRoutes(await ctx(root, 'nuxt'))
 
     const paths = routes.map(r => `${r.method ?? '*'} ${r.path} (${r.kind})`).sort()
@@ -135,7 +135,7 @@ describe('nuxt extraction', () => {
 describe('next extraction', () => {
   it('extracts all routes from next-app-router fixture', async () => {
     const root = join(FIXTURES, 'next-app-router')
-    const adapter = await getFramework('next').map()
+    const adapter = await getFramework('next').map!()
     const routes = await adapter.extractRoutes(await ctx(root, 'next'))
 
     const paths = routes.map(r => `${r.method ?? '*'} ${r.path} (${r.kind})`).sort()
@@ -152,7 +152,7 @@ describe('next extraction', () => {
 describe('tanstack extraction', () => {
   it('extracts routes from tanstack-basic fixture', async () => {
     const root = join(FIXTURES, 'tanstack-basic')
-    const adapter = await getFramework('tanstack-start').map()
+    const adapter = await getFramework('tanstack-start').map!()
     const routes = await adapter.extractRoutes(await ctx(root, 'tanstack-start'))
 
     const paths = routes.map(r => `${r.method ?? '*'} ${r.path} (${r.kind})`).sort()
@@ -166,7 +166,7 @@ describe('tanstack extraction', () => {
 describe('hono extraction', () => {
   it('extracts all routes from hono-basic fixture', async () => {
     const root = join(FIXTURES, 'hono-basic')
-    const adapter = await getFramework('hono').map()
+    const adapter = await getFramework('hono').map!()
     const routes = await adapter.extractRoutes(await ctx(root, 'hono'))
 
     const paths = routes.map(r => `${r.method ?? '*'} ${r.path} (${r.kind})`).sort()

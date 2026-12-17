@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { version as CLI_VERSION } from '../../../package.json'
+import { cliErrors } from '../errors'
 import { getFramework } from '../frameworks'
 import { glob } from '../glob'
 import { countSuppressed } from './directives'
@@ -111,6 +112,7 @@ export async function scan(input: ScanContext): Promise<ScanResult> {
     },
   }
   const definition = getFramework(ctx.framework)
+  if (!definition.map) throw cliErrors.MAP_FRAMEWORK_UNSUPPORTED({ framework: definition.label })
   const adapter = await definition.map()
   const capabilities: FrameworkCapabilities = {
     requestLogger: adapter.resolveRequestLogger?.(ctx) ?? definition.requestLogger,

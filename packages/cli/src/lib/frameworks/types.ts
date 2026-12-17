@@ -82,7 +82,8 @@ export interface FrameworkDefinition<TId extends string = string> {
    */
   requestLoggerMembers?: readonly string[]
   shape: FrameworkShape
-  map: () => Promise<MapAdapter>
+  /** Absent while `evlog map` has no route scanner for the framework. */
+  map?: () => Promise<MapAdapter>
   init?: () => Promise<InitPlanner>
 }
 

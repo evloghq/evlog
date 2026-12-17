@@ -2313,6 +2313,18 @@ describe('init command', () => {
     return { stdout, stderr: chunks.stderr.join(''), json: () => JSON.parse(stdout) }
   }
 
+  it.each([
+    { framework: 'nuxt', files: NUXT, hint: true },
+    { framework: 'sveltekit', files: { 'package.json': JSON.stringify({ name: 'web', devDependencies: { '@sveltejs/kit': '^2.0.0' }, dependencies: { evlog: '^2.35.1' } }) }, hint: false },
+  ])('points at evlog map after wiring $framework only when map can scan it', async ({ files, hint }) => {
+    const cwd = await project(files)
+
+    const { stderr } = await run(cwd, ['--yes', '--no-install', '--no-agents', '--drain', 'none'])
+
+    expect(stderr).toContain('setup guide')
+    expect(stderr.includes('evlog map')).toBe(hint)
+  })
+
   it('carries every choice flag into the plan', async () => {
     const cwd = await project(NUXT)
 

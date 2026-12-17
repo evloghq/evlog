@@ -119,7 +119,7 @@ export function formatInitReport(ctx: CliContext, result: InitResult): string {
   lines.push(gradientRule(ctx, HEADER_GRADIENT_WIDTH))
   if (result.dryRun) {
     lines.push(paint('dim', 'dry run — nothing was written. Drop --dry-run to apply.'))
-  } else {
+  } else if (getFramework(answers.framework).map) {
     lines.push(`${paint('dim', 'next:')} ${paint('bold', 'evlog map')} ${paint('dim', 'to score what is still dark')}`)
   }
   lines.push(`${paint('dim', 'setup guide →')} ${docLink(ctx, getFramework(answers.framework).docs)}`)

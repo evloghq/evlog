@@ -351,7 +351,7 @@ export function closeInteractive(
     outro(`${paint('yellow', 'Dry run')} — nothing was written. Drop --dry-run to apply.`)
     return
   }
-  clackLog.message(`${paint('dim', 'score')}  evlog map`)
+  if (getFramework(framework).map) clackLog.message(`${paint('dim', 'score')}  evlog map`)
   outro(`${getFramework(framework).label} wired · ${DOCS_URL}${docsPath}`)
 }
 

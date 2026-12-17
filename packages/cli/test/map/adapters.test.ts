@@ -20,13 +20,13 @@ async function project(files: Record<string, string>): Promise<string> {
 }
 
 async function routesOf(framework: Framework, root: string): Promise<RawRouteEntry[]> {
-  const adapter = await getFramework(framework).map()
+  const adapter = await getFramework(framework).map!()
   return adapter.extractRoutes(scanContext(framework, root))
 }
 
 /** The capability `scan` would use: the per-project override, else the static one. */
 async function requestLoggerOf(framework: Framework, root: string): Promise<'ambient' | 'explicit'> {
-  const adapter = await getFramework(framework).map()
+  const adapter = await getFramework(framework).map!()
   return adapter.resolveRequestLogger?.(scanContext(framework, root)) ?? getFramework(framework).requestLogger
 }
 
