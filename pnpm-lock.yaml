@@ -110,8 +110,8 @@ importers:
         specifier: ^4.12.0
         version: 4.12.0(d659c779c7bfd89e6021107331897827)
       '@nuxtjs/mcp-toolkit':
-        specifier: ^1.0.0-beta.8
-        version: 1.0.0-beta.8(69f2ba5f3dad1de94c1ba6e12f90af7c)
+        specifier: ^1.0.0-beta.10
+        version: 1.0.0-beta.10(69f2ba5f3dad1de94c1ba6e12f90af7c)
       '@nuxtjs/robots':
         specifier: ^7.0.2
         version: 7.1.0(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(3de39a88750c9856b5556e29b1eaaa91))(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(valibot@1.4.2(typescript@6.0.3))(vue@3.5.45(typescript@6.0.3))(zod@4.6.7)
@@ -162,7 +162,7 @@ importers:
         version: 4.7.1(3de39a88750c9856b5556e29b1eaaa91)
       nuxt-agent-discovery:
         specifier: https://pkg.pr.new/nuxt-agent-discovery@cb0504a
-        version: https://pkg.pr.new/nuxt-agent-discovery@cb0504a(patch_hash=6ffb4497393a1b09b1bdfe35a5496f7622cd861423b302d234e09829c13c1e91)(9c7de1b32d8764b201fcba32f6b515ae)
+        version: https://pkg.pr.new/nuxt-agent-discovery@cb0504a(patch_hash=6ffb4497393a1b09b1bdfe35a5496f7622cd861423b302d234e09829c13c1e91)(e0a710b048d3227e87cf351abc91d594)
       nuxt-llms:
         specifier: ^0.3.2
         version: 0.3.2(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))
@@ -203,6 +203,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@posthog/rollup-plugin':
+        specifier: ^1.8.1
+        version: 1.8.1(rollup@4.70.2)
       eslint:
         specifier: ^9.39.5
         version: 9.39.5(jiti@2.7.0)(supports-color@10.2.2)
@@ -368,6 +371,9 @@ importers:
       sharp:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@25.9.9)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@25.9.9)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/next-playground:
     dependencies:
@@ -3569,8 +3575,8 @@ packages:
       vue:
         optional: true
 
-  '@nuxtjs/mcp-toolkit@1.0.0-beta.8':
-    resolution: {integrity: sha512-X4/Ai79+rc9W3n9oazvT44Fst+L3kRR+w1BZdMH3TMT+Wg+u5u32TpnT8Efu3+yYSbHur2FtBDrkT9NPRAbHgw==}
+  '@nuxtjs/mcp-toolkit@1.0.0-beta.10':
+    resolution: {integrity: sha512-Otmzdo0bDAyKlXYGj8p1y5hvO1ctDb7T3KyJD7sZf/SqH4g0vt/2sNYDkKuxSYeAEjN51DAFYui6Ihfzdqzc5A==}
     peerDependencies:
       '@modelcontextprotocol/client': ^2.0.0
       '@modelcontextprotocol/server': ^2.4.0
@@ -4654,6 +4660,60 @@ packages:
 
   '@posthog/core@1.67.3':
     resolution: {integrity: sha512-BAVJB+ADAjFNBVZKCRbMi5+WMJaSFHHIEId0/ebvAwhOVIMmK4mVrktGGjx9zJBHLe82JdQVVRhpaOwLgoBMgA==}
+
+  '@posthog/hog-darwin-arm64@1.2.2':
+    resolution: {integrity: sha512-Lw5VIC/a4Q0ghZDNSUKDjs4u7TRr27svbK+1s7B25h1y6nfX2gTKZSaygoeyMZXkLzx9Zj/tn50PE6HAv+8l9g==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@posthog/hog-darwin-x64@1.2.2':
+    resolution: {integrity: sha512-EUR+2wkGLWDyL/96JTG+hVkEw7PWcMvRVNmLm7DO63nvWdv+/NZUu/LOarhagVtH9tqvvDitL+oPROCJwsbyyg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@posthog/hog-linux-arm64-musl@1.2.2':
+    resolution: {integrity: sha512-87RaEUraEkw344gvG56dyy8RopO3MqjA9zpky9TTsI+BHSWFPc2cyOutOiT3sEkNg7OhOLa0ktTQttoxkvuVdQ==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@posthog/hog-linux-arm64@1.2.2':
+    resolution: {integrity: sha512-BPlcKQ/Dupf3qnDFgZ36rYHKiytgr8V4kAtSsUQTIfDUf5kIf9kbJYZAN5zc3GBoUk1mlfcOvJhy0fHnpbRTJw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@posthog/hog-linux-x64-musl@1.2.2':
+    resolution: {integrity: sha512-scyl/n2ZNIp3KcmY/bsQVVU2FfQ4U7qhoTa3/KCuDvwuLmpdF8glTEqHyzRZj2p6tOv3t1pIKnWX9B//X6j/KA==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@posthog/hog-linux-x64@1.2.2':
+    resolution: {integrity: sha512-8Q+dhv5mE02BVH4Eyx1KhzpQIWFvgREI11pzh8zsl58Iv8X1rJDQPH8+63+/xheGlqYCv0nkwcgesOrZEc9xSA==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@posthog/hog-windows-arm64@1.2.2':
+    resolution: {integrity: sha512-SdLmgqpwUhKvFw4AKZopUb6XkIt+GCvukqGSruKrpRdP4+QEtW18YTqSa7mMBtP8F8tpHu3hvkhRMps+g+icJQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@posthog/hog-windows-x64@1.2.2':
+    resolution: {integrity: sha512-i6JzSzkNVZeChyomBbgDv0DM6n3iHFD0JHj3RfFeHJ/gEGJXnOl6tcabqK5HIsGHThLJHeN+UyFW7uS61xlSaQ==}
+    cpu: [x64]
+    os: [win32]
+
+  '@posthog/plugin-utils@2.2.1':
+    resolution: {integrity: sha512-bWLDfZr+epfl9xYOmYehCqP+r7enD/IcMmL2vpnGRfpX3Q9mBi9Zsp9SzTrhRAKWOHHV6gh3CfrtCvTMQOV7jA==}
+    engines: {node: '>=22.22.0'}
+
+  '@posthog/rollup-plugin@1.8.1':
+    resolution: {integrity: sha512-l3y4b8vAtSRTnDsFwmbbomk2k+8Tp8J8weMZ1/f7JxE51PNb+yTz7CTU4MZJvd49+2/bspwL6qIGUDjussNmDg==}
+    engines: {node: '>=22.22.0'}
+    peerDependencies:
+      rollup: '>= 4.0.0'
 
   '@posthog/types@1.425.1':
     resolution: {integrity: sha512-mh7jyQ5lN+XCeOnMdYkBEFtO/G0TxeLOKTWNH6E6OZjxS4nVM0Tb2xQt+FG5DCFM9qzL2HmuX6A793TwlJVDvw==}
@@ -11552,6 +11612,11 @@ packages:
   hey-listen@1.0.8:
     resolution: {integrity: sha512-COpmrF2NOg4TBWUJ5UVyaCU2A88wEMkUPK4hNqyCkqHbxT92BbvfjoSozkAIIm6XhicGlJHhFdullInrdhwU8Q==}
 
+  hog@1.2.2:
+    resolution: {integrity: sha512-Z5RB3wmKg7aSPfQWBoKD4cz8dqRADeM36Os1DjGiLorFS/3NrkzjjU7zUN55PpGKA30xaRY2oCTwsFL8aCMYmQ==}
+    engines: {node: '>=18'}
+    hasBin: true
+
   hono@4.13.18:
     resolution: {integrity: sha512-H9q/E1XizaWstJxUW881dmLxEj+t/TrGGnyxINkm4+sK0qUwsMtFdo2BWI9Vs3cIS19MU6b6iCijoUoEf4f3DA==}
     engines: {node: '>=16.9.0'}
@@ -12927,8 +12992,8 @@ packages:
   nf3@0.3.24:
     resolution: {integrity: sha512-HxLK4bo+5jNsEETZp4w3tJblHOA9MCBY14IN9nZJJV8JDxt9yNIYxuBuLMjTAR5GFa3HL61+8VQDUrXv3/C8fw==}
 
-  nitro-mcp-toolkit@1.0.0-beta.8:
-    resolution: {integrity: sha512-7i112K02Rp5hCyjPK9G94bqU+a4G8Rc9IlFmap7d5zWlaqWs12tYmL06c0JsanWM4kEvG9Lu/DlCMpXV01kgLg==}
+  nitro-mcp-toolkit@1.0.0-beta.10:
+    resolution: {integrity: sha512-GQ9hei8psyYVN9H3E5+ZMIZJBneAS4kFV8lLfWOzzWPfZ/yubw1Ypw2Y7ye8pEX+vjOtIw9ZWuQ6xYIKMEVMFw==}
     engines: {node: '>=20.19'}
     peerDependencies:
       '@modelcontextprotocol/client': ^2.0.0
@@ -22630,11 +22695,11 @@ snapshots:
       - supports-color
       - unplugin
 
-  '@nuxtjs/mcp-toolkit@1.0.0-beta.8(69f2ba5f3dad1de94c1ba6e12f90af7c)':
+  '@nuxtjs/mcp-toolkit@1.0.0-beta.10(69f2ba5f3dad1de94c1ba6e12f90af7c)':
     dependencies:
       '@nuxt/devtools-kit': 3.4.4(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))
-      nitro-mcp-toolkit: 1.0.0-beta.8(@modelcontextprotocol/server@2.5.0)(@opentelemetry/api@1.10.0)(crossws@0.4.17(srvx@1.0.8))(evlog@packages+evlog)(nitro@3.0.261029-rc)(nitropack@2.14.0(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@parcel/watcher@2.5.6)(@vercel/blob@2.9.0)(acorn@8.19.0)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260503.1)(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(bun-types@1.4.5)(kysely@0.28.17)(postgres@3.4.9))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.157.0)(rolldown@1.4.0)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(ocache@0.3.1)
+      nitro-mcp-toolkit: 1.0.0-beta.10(@modelcontextprotocol/server@2.5.0)(@opentelemetry/api@1.10.0)(crossws@0.4.17(srvx@1.0.8))(evlog@packages+evlog)(nitro@3.0.261029-rc)(nitropack@2.14.0(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@parcel/watcher@2.5.6)(@vercel/blob@2.9.0)(acorn@8.19.0)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260503.1)(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(bun-types@1.4.5)(kysely@0.28.17)(postgres@3.4.9))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.157.0)(rolldown@1.4.0)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(ocache@0.3.1)
       pathe: 2.0.3
     optionalDependencies:
       '@modelcontextprotocol/server': 2.5.0
@@ -23752,6 +23817,42 @@ snapshots:
   '@posthog/core@1.67.3':
     dependencies:
       '@posthog/types': 1.425.1
+
+  '@posthog/hog-darwin-arm64@1.2.2':
+    optional: true
+
+  '@posthog/hog-darwin-x64@1.2.2':
+    optional: true
+
+  '@posthog/hog-linux-arm64-musl@1.2.2':
+    optional: true
+
+  '@posthog/hog-linux-arm64@1.2.2':
+    optional: true
+
+  '@posthog/hog-linux-x64-musl@1.2.2':
+    optional: true
+
+  '@posthog/hog-linux-x64@1.2.2':
+    optional: true
+
+  '@posthog/hog-windows-arm64@1.2.2':
+    optional: true
+
+  '@posthog/hog-windows-x64@1.2.2':
+    optional: true
+
+  '@posthog/plugin-utils@2.2.1':
+    dependencies:
+      cross-spawn: 7.0.6
+      hog: 1.2.2
+
+  '@posthog/rollup-plugin@1.8.1(rollup@4.70.2)':
+    dependencies:
+      '@posthog/plugin-utils': 2.2.1
+      hog: 1.2.2
+      magic-string: 0.30.21
+      rollup: 4.70.2
 
   '@posthog/types@1.425.1': {}
 
@@ -31860,6 +31961,17 @@ snapshots:
 
   hey-listen@1.0.8: {}
 
+  hog@1.2.2:
+    optionalDependencies:
+      '@posthog/hog-darwin-arm64': 1.2.2
+      '@posthog/hog-darwin-x64': 1.2.2
+      '@posthog/hog-linux-arm64': 1.2.2
+      '@posthog/hog-linux-arm64-musl': 1.2.2
+      '@posthog/hog-linux-x64': 1.2.2
+      '@posthog/hog-linux-x64-musl': 1.2.2
+      '@posthog/hog-windows-arm64': 1.2.2
+      '@posthog/hog-windows-x64': 1.2.2
+
   hono@4.13.18: {}
 
   hookable@5.5.3: {}
@@ -33499,7 +33611,7 @@ snapshots:
 
   nf3@0.3.24: {}
 
-  nitro-mcp-toolkit@1.0.0-beta.8(@modelcontextprotocol/server@2.5.0)(@opentelemetry/api@1.10.0)(crossws@0.4.17(srvx@1.0.8))(evlog@packages+evlog)(nitro@3.0.261029-rc)(nitropack@2.14.0(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@parcel/watcher@2.5.6)(@vercel/blob@2.9.0)(acorn@8.19.0)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260503.1)(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(bun-types@1.4.5)(kysely@0.28.17)(postgres@3.4.9))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.157.0)(rolldown@1.4.0)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(ocache@0.3.1):
+  nitro-mcp-toolkit@1.0.0-beta.10(@modelcontextprotocol/server@2.5.0)(@opentelemetry/api@1.10.0)(crossws@0.4.17(srvx@1.0.8))(evlog@packages+evlog)(nitro@3.0.261029-rc)(nitropack@2.14.0(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@parcel/watcher@2.5.6)(@vercel/blob@2.9.0)(acorn@8.19.0)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260503.1)(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(bun-types@1.4.5)(kysely@0.28.17)(postgres@3.4.9))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.157.0)(rolldown@1.4.0)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(ocache@0.3.1):
     dependencies:
       h3: 2.0.8(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1)
       h3-mcp: 0.2.0(h3@2.0.8(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1))
@@ -34493,7 +34605,7 @@ snapshots:
     dependencies:
       esm-env: 1.2.2
 
-  nuxt-agent-discovery@https://pkg.pr.new/nuxt-agent-discovery@cb0504a(patch_hash=6ffb4497393a1b09b1bdfe35a5496f7622cd861423b302d234e09829c13c1e91)(9c7de1b32d8764b201fcba32f6b515ae):
+  nuxt-agent-discovery@https://pkg.pr.new/nuxt-agent-discovery@cb0504a(patch_hash=6ffb4497393a1b09b1bdfe35a5496f7622cd861423b302d234e09829c13c1e91)(e0a710b048d3227e87cf351abc91d594):
     dependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))
       defu: 6.1.7
@@ -34502,7 +34614,7 @@ snapshots:
       yaml: 2.9.1
     optionalDependencies:
       '@nuxt/content': 3.16.2(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@nuxt/schema@4.7.1)(@oxc-project/types@0.158.0)(@valibot/to-json-schema@1.7.1(valibot@1.4.2(typescript@6.0.3)))(better-sqlite3@12.11.1)(confbox@0.2.4)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.0)(magic-string@1.4.5)(magicast@0.5.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.4.0)(rollup@4.70.2)(supports-color@10.2.2)(valibot@1.4.2(typescript@6.0.3))(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
-      '@nuxtjs/mcp-toolkit': 1.0.0-beta.8(69f2ba5f3dad1de94c1ba6e12f90af7c)
+      '@nuxtjs/mcp-toolkit': 1.0.0-beta.10(69f2ba5f3dad1de94c1ba6e12f90af7c)
       '@nuxtjs/robots': 7.1.0(@nuxt/schema@4.7.1)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(3de39a88750c9856b5556e29b1eaaa91))(oxc-parser@0.157.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(valibot@1.4.2(typescript@6.0.3))(vue@3.5.45(typescript@6.0.3))(zod@4.6.7)
       '@nuxtjs/sitemap': 9.3.0(@nuxt/schema@4.7.1)(@oxc-project/types@0.158.0)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(3de39a88750c9856b5556e29b1eaaa91))(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.2)(vite@8.4.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(valibot@1.4.2(typescript@6.0.3))(vue@3.5.45(typescript@6.0.3))(zod@4.6.7)
       comark: 0.9.2(katex@0.19.1)(rangi@2.2.0)(shiki@4.6.0)

@@ -229,6 +229,26 @@ useSeoMeta({
   ogImageHeight: 630,
 })
 useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
+
+// Author and publisher come from the site identity. The FAQ is read back from the accordions the page renders.
+const faq = computed(() => faqQuestions(page.value?.nodes))
+useSchemaOrg(computed(() => [
+  defineArticle({
+    '@type': 'TechArticle',
+    'headline': fm.value.seo?.title || fm.value.title,
+    'description': fm.value.seo?.description || fm.value.description,
+  }),
+  defineBreadcrumb({
+    itemListElement: [
+      { name: 'Home', item: '/' },
+      ...(place.value ? [{ name: place.value.label, item: place.value.to }] : []),
+      { name: fm.value.title, item: canonicalUrl.value },
+    ],
+  }),
+  // Questions only attach to the page as `mainEntity` once it is a FAQPage.
+  ...(faq.value.length ? [defineWebPage({ '@type': 'FAQPage' })] : []),
+  ...faq.value.map(({ question, answer }) => defineQuestion({ name: question, acceptedAnswer: answer })),
+]))
 </script>
 
 <template>
