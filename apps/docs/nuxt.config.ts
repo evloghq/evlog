@@ -1,3 +1,4 @@
+import posthogSourcemaps from '@posthog/rollup-plugin'
 import { readContentCommitDates } from './config/content-dates'
 import { rawRedirects, redirects } from './config/redirects'
 import { siteUrl, versions } from './versions'
@@ -261,6 +262,21 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    $client: {
+      plugins: [
+        // Uploads the browser bundle's source maps to PostHog error tracking, then deletes them
+        // so the site never serves them. Builds without the key skip it.
+        posthogSourcemaps({
+          host: 'https://eu.posthog.com',
+          projectId: '245589',
+          sourcemaps: {
+            enabled: Boolean(process.env.HOG_PERSONAL_API_KEY),
+            releaseName: 'evlog-docs',
+            releaseVersion: process.env.VERCEL_GIT_COMMIT_SHA,
+          },
+        }),
+      ],
+    },
     // The search worker is an ES module.
     worker: { format: 'es' },
     optimizeDeps: {

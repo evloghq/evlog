@@ -53,6 +53,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@posthog/rollup-plugin": "^1.8.1",
     "eslint": "^9.39.5",
     "evlog": "workspace:*",
     "hono": "^4.13.12",
