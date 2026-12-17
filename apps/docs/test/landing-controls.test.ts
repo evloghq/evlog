@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import LandingCommand from '../app/components/landing/LandingCommand.vue'
 import LandingHeader from '../app/components/landing/LandingHeader.vue'
+import LandingHero from '../app/components/landing/LandingHero.vue'
 import LandingReader from '../app/components/landing/LandingReader.vue'
 import LandingStrands from '../app/components/landing/LandingStrands.vue'
 import { createStrands } from '../app/utils/landing/gpu'
@@ -44,6 +45,24 @@ describe('setup prompt', () => {
     expect(status.textContent).toBe('Copied')
     await vi.advanceTimersByTimeAsync(1600)
     expect(status.textContent).toBe('')
+  })
+})
+
+describe('hero announcement', () => {
+  const beta = { id: 'v3', label: 'v3', badge: 'beta', home: '/start/introduction', prerelease: true }
+
+  it('links to the beta docs above the headline on the stable site', () => {
+    vi.stubGlobal('configuredVersions', () => [{ id: 'v2', label: 'v2' }, { ...beta, url: 'https://v3.evlog.dev' }])
+    const root = mount(LandingHero, {}, { LandingActions: () => null })
+    const link = root.querySelector('h1')!.previousElementSibling
+    expect(link?.getAttribute('href')).toBe('https://v3.evlog.dev/start/introduction')
+    expect(link?.textContent?.trim()).toBe('v3 beta Read the docs')
+  })
+
+  it('omits the beta link on the beta deployment', () => {
+    vi.stubGlobal('configuredVersions', () => [beta, { id: 'v2', label: 'v2', url: 'https://www.evlog.dev' }])
+    const root = mount(LandingHero, {}, { LandingActions: () => null })
+    expect(root.querySelector('h1')!.previousElementSibling).toBeNull()
   })
 })
 
