@@ -13,6 +13,7 @@ import {
   sendToDatadog,
   toDatadogLog,
   createDatadogDrain,
+  detectDatadogRepositoryUrl,
 } from '../../src/adapters/datadog'
 import { getFetchCall } from '../helpers/fetch'
 
@@ -349,6 +350,40 @@ describe('datadog adapter', () => {
     })
   })
 
+  describe('detectDatadogRepositoryUrl', () => {
+    it('builds the URL from GitHub Actions variables, without the scheme', () => {
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBe('github.com/acme/shop')
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://ghe.acme.dev/', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBe('ghe.acme.dev/acme/shop')
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://github.com///', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBe('github.com/acme/shop')
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https:///', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBeUndefined()
+    })
+
+    it('builds the URL from Vercel variables for each provider', () => {
+      const vercel = (provider: string) => detectDatadogRepositoryUrl({
+        VERCEL_GIT_PROVIDER: provider,
+        VERCEL_GIT_REPO_OWNER: 'acme',
+        VERCEL_GIT_REPO_SLUG: 'shop',
+      })
+      expect(vercel('github')).toBe('github.com/acme/shop')
+      expect(vercel('gitlab')).toBe('gitlab.com/acme/shop')
+      expect(vercel('bitbucket')).toBe('bitbucket.org/acme/shop')
+      expect(vercel('unknown')).toBeUndefined()
+      expect(vercel('constructor')).toBeUndefined()
+      expect(vercel('__proto__')).toBeUndefined()
+    })
+
+    it('returns undefined when a variable is missing or empty', () => {
+      expect(detectDatadogRepositoryUrl({})).toBeUndefined()
+      expect(detectDatadogRepositoryUrl({ GITHUB_REPOSITORY: 'acme/shop' })).toBeUndefined()
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: '' })).toBeUndefined()
+      expect(detectDatadogRepositoryUrl({ VERCEL_GIT_PROVIDER: 'github', VERCEL_GIT_REPO_OWNER: 'acme' })).toBeUndefined()
+    })
+  })
+
   describe('sendToDatadog', () => {
     it('posts to default intake URL', async () => {
       const event = createTestEvent()
@@ -619,6 +654,66 @@ describe('datadog adapter', () => {
         expect.stringContaining('[evlog/datadog] Missing API key'),
       )
       expect(fetchSpy).not.toHaveBeenCalled()
+    })
+
+    describe('git.repository_url detection', () => {
+      const DETECTION_ENV = [
+        'NUXT_DATADOG_GIT_REPOSITORY_URL',
+        'DD_GIT_REPOSITORY_URL',
+        'GITHUB_SERVER_URL',
+        'GITHUB_REPOSITORY',
+        'VERCEL_GIT_PROVIDER',
+        'VERCEL_GIT_REPO_OWNER',
+        'VERCEL_GIT_REPO_SLUG',
+      ]
+
+      beforeEach(() => {
+        for (const key of DETECTION_ENV) vi.stubEnv(key, undefined)
+      })
+
+      afterEach(() => {
+        vi.unstubAllEnvs()
+      })
+
+      const sentTags = async (overrides?: Parameters<typeof createDatadogDrain>[0]) => {
+        await createDatadogDrain({ apiKey: 'dd-key', ...overrides })(createDrainContext())
+        const { init } = getFetchCall(fetchSpy)
+        return readBody(init)[0].ddtags as string
+      }
+
+      it('detects the repository from GitHub Actions variables', async () => {
+        vi.stubEnv('GITHUB_SERVER_URL', 'https://github.com')
+        vi.stubEnv('GITHUB_REPOSITORY', 'acme/shop')
+        expect(await sentTags()).toBe('env:test,git.repository_url:github.com/acme/shop')
+      })
+
+      it('detects the repository from Vercel variables', async () => {
+        vi.stubEnv('VERCEL_GIT_PROVIDER', 'gitlab')
+        vi.stubEnv('VERCEL_GIT_REPO_OWNER', 'acme')
+        vi.stubEnv('VERCEL_GIT_REPO_SLUG', 'shop')
+        expect(await sentTags()).toBe('env:test,git.repository_url:gitlab.com/acme/shop')
+      })
+
+      it('prefers the repositoryUrl option over detection', async () => {
+        vi.stubEnv('GITHUB_SERVER_URL', 'https://github.com')
+        vi.stubEnv('GITHUB_REPOSITORY', 'acme/shop')
+        expect(await sentTags({ repositoryUrl: 'gitlab.com/acme/explicit' }))
+          .toBe('env:test,git.repository_url:gitlab.com/acme/explicit')
+      })
+
+      it('prefers DD_GIT_REPOSITORY_URL over detection', async () => {
+        vi.stubEnv('DD_GIT_REPOSITORY_URL', 'github.com/acme/from-dd')
+        vi.stubEnv('GITHUB_SERVER_URL', 'https://github.com')
+        vi.stubEnv('GITHUB_REPOSITORY', 'acme/shop')
+        expect(await sentTags()).toBe('env:test,git.repository_url:github.com/acme/from-dd')
+      })
+
+      it('sends no repository tag when the variables are incomplete', async () => {
+        vi.stubEnv('GITHUB_REPOSITORY', 'acme/shop')
+        vi.stubEnv('VERCEL_GIT_PROVIDER', 'github')
+        vi.stubEnv('VERCEL_GIT_REPO_OWNER', 'acme')
+        expect(await sentTags()).toBe('env:test')
+      })
     })
   })
 })
