@@ -13,6 +13,7 @@ type MigrationGuideSection
     | 'logger-storage-moved'
     | 'eve-moves-to-evlogeve'
     | 'compact-output-by-default'
+    | 'sentry-issues-and-metrics-on-by-default'
 
 /**
  * Show a deprecation warning for an API or option removed in the next major.

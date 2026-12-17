@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WideEvent } from '../../src/types'
 import { defined } from '../helpers/defined'
+import { enableDeprecationWarnings } from '../helpers/deprecations'
 import { getFetchCall } from '../helpers/fetch'
 import { makeWideEvent } from '../helpers/events'
 import { DrainDeliveryError, EVLOG_VERSION } from '../../src/shared/http'
@@ -724,6 +725,7 @@ describe('sentry adapter', () => {
 
       expect(envelopes().map(e => e.item.type)).toEqual(['log'])
       expect(toSentryMetrics(makeWideEvent({ durationMs: 42 }), { dsn })).toEqual([])
+      expect(toSentryMetrics(makeWideEvent({ durationMs: 42 }), { dsn, metrics: false })).toEqual([])
     })
 
     it('sends durationMs as a trace_metric envelope after the logs with metrics: true', async () => {
@@ -982,6 +984,36 @@ describe('sentry adapter', () => {
         expect.stringContaining('[evlog/sentry] Missing DSN'),
       )
       expect(fetchSpy).not.toHaveBeenCalled()
+    })
+
+    describe('v3 defaults warning', () => {
+      const dsn = 'https://public@o123.ingest.sentry.io/456'
+
+      beforeEach(enableDeprecationWarnings)
+      afterEach(() => vi.unstubAllEnvs())
+
+      it('warns once per process when issues and metrics are unset', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        await createSentryDrain({ dsn })(createDrainContext())
+        await createSentryDrain({ dsn })(createDrainContext())
+        expect(warnSpy).toHaveBeenCalledOnce()
+        expect(warnSpy).toHaveBeenCalledWith(
+          '[evlog/sentry] v3 changes the default of issues to true and metrics to true (durationMs). Set issues: false, metrics: false to keep this output. See https://www.evlog.dev/reference/migrate-v3#sentry-issues-and-metrics-on-by-default',
+        )
+      })
+
+      it('names only the option left unset', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        await createSentryDrain({ dsn, issues: true })(createDrainContext())
+        expect(warnSpy).toHaveBeenCalledOnce()
+        expect(warnSpy.mock.calls[0]![0]).toMatch(/^\[evlog\/sentry\] v3 changes the default of metrics to true \(durationMs\)\. Set metrics: false to keep/)
+      })
+
+      it('does not warn when both options are set', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        await createSentryDrain({ dsn, issues: false, metrics: ['durationMs'] })(createDrainContext())
+        expect(warnSpy).not.toHaveBeenCalled()
+      })
     })
   })
 })
