@@ -3,7 +3,7 @@ import { frameworks } from '~/utils/frameworks'
 
 const props = defineProps<{ framework: string }>()
 
-const { choose } = useFrameworkChoice()
+const { choose } = useFrameworkChoice('hint')
 const label = computed(() => frameworks.find(f => f.id === props.framework)?.label)
 </script>
 

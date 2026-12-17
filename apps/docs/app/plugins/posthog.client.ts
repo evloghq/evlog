@@ -13,6 +13,7 @@ export default defineNuxtPlugin(() => {
   const key = useRuntimeConfig().public.posthogKey
   if (!key) return
 
+  const { current } = useDocsVersions()
   onNuxtReady(async () => {
     const { default: posthog } = await import('posthog-js')
     posthog.init(key, {
@@ -23,6 +24,9 @@ export default defineNuxtPlugin(() => {
       // captures every SPA navigation. A router hook on top of it counts each
       // page twice.
       defaults: '2026-05-30',
+      autocapture: { capture_copied_text: false, element_attribute_ignorelist: ['data-copy'] },
+      mask_personal_data_properties: true,
+      custom_personal_data_properties: ['email', 'q', 'query', 'search'],
       // Off in the local dev server: a Vite module error or any other dev-only
       // failure must not ship to the same error tracking project as production.
       capture_exceptions: !import.meta.dev,
@@ -30,6 +34,7 @@ export default defineNuxtPlugin(() => {
       // nothing to debug; they only add noise to error tracking.
       before_send: (event) => {
         if (event?.event === '$exception' && isUnactionableException(event.properties)) return null
+        if (event?.properties && !event.event.startsWith('$')) event.properties.docs_version = current.value?.id
         return event
       },
     })

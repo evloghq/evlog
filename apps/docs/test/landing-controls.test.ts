@@ -26,7 +26,10 @@ describe('setup prompt', () => {
       .mockResolvedValue(undefined)
     const manual = vi.fn()
     vi.stubGlobal('prompt', manual)
+    const track = vi.fn()
+    vi.stubGlobal('trackEvent', track)
     const root = mount(LandingCommand)
+    root.dataset.section = 'landing-hero'
     const button = root.querySelector('button')!
     const status = root.querySelector('[role=status]')!
     const prompt = button.dataset.copy
@@ -41,6 +44,10 @@ describe('setup prompt', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(write).toHaveBeenNthCalledWith(2, prompt)
     expect(manual).toHaveBeenCalledOnce()
+    expect(track.mock.calls).toEqual([
+      ['setup_prompt_fallback', { section: 'landing-hero' }],
+      ['prompt_used', { action: 'copy', section: 'landing-hero' }],
+    ])
     expect(status.textContent).toBe('Copied')
     await vi.advanceTimersByTimeAsync(1600)
     expect(status.textContent).toBe('')
@@ -103,7 +110,9 @@ describe('use cases menu', () => {
 })
 
 it('ignores a cancelled fade and keeps the same figure in view on the next mode change', async () => {
-  document.body.innerHTML = '<div class="lp"><main><section class="sec" style="scroll-margin-top: 56px"><div class="fig"></div></section></main></div>'
+  const track = vi.fn()
+  vi.stubGlobal('trackEvent', track)
+  document.body.innerHTML = '<div class="lp"><main><section data-section="landing-ai" class="sec" style="scroll-margin-top: 56px"><div class="fig"></div></section></main></div>'
   const figure = document.querySelector<HTMLElement>('.fig')!
   let top = 180
   vi.stubGlobal('scrollY', 500)
@@ -133,6 +142,7 @@ it('ignores a cancelled fade and keeps the same figure in view on the next mode 
   select('0')
   await setImmediate()
   expect(update.mock.calls).toEqual([[false]])
+  expect(track.mock.calls).toEqual([['landing_mode_changed', { mode: 'guided', section: 'landing-ai' }]])
   expect(input.getAttribute('aria-valuetext')).toBe('Guided')
   expect(scroll).toHaveBeenCalledWith({ top: 430, behavior: 'instant' })
 })

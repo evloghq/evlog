@@ -59,7 +59,7 @@ const source = () => {
         <UIcon :name="props.language === 'bash' || props.language === 'sh' || props.language === 'shell' ? 'i-lucide-terminal' : 'i-lucide-code-2'" mode="svg" class="size-3.5 shrink-0" aria-hidden="true" />
         {{ props.language }}
       </span>
-      <DocsCodeActions :key="commands && pm" :target="base" :source />
+      <DocsCodeActions :key="commands && pm" :target="base" :source :language="props.language" />
     </div>
 
     <pre

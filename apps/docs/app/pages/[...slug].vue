@@ -39,6 +39,8 @@ const parts = computed(() => {
   return pageParts({ ...page.value, nodes }, fromTop)
 })
 const complete = prepared?.complete ?? ref(!parts.value?.rest)
+const article = useTemplateRef<HTMLElement>('article')
+const followLink = usePageEngagement('docs', () => complete.value ? article.value : null)
 const opening = useTemplateRef<HTMLElement>('opening')
 let frame = 0
 
@@ -194,11 +196,13 @@ if (import.meta.client) {
     }
     if (event.key === '[' && surround.value[0]) {
       event.preventDefault()
+      trackEvent('docs_link_clicked', { source: 'previous', destination: surround.value[0].path, shortcut: true })
       router.push(surround.value[0].path)
       return
     }
     if (event.key === ']' && surround.value[1]) {
       event.preventDefault()
+      trackEvent('docs_link_clicked', { source: 'next', destination: surround.value[1].path, shortcut: true })
       router.push(surround.value[1].path)
       return
     }
@@ -305,7 +309,7 @@ useSchemaOrg(computed(() => [
           </svg>
           <span>{{ focus ? 'Exit focus' : 'Focus' }}</span>
         </button>
-        <DocsCopyButton v-if="content.mode === 'prod'" label="Copy page" :source="copyPage" />
+        <DocsCopyButton v-if="content.mode === 'prod'" label="Copy page" :source="copyPage" @copied="trackEvent('docs_page_copied')" />
         <NuxtLink
           v-if="editUrl"
           :to="editUrl"
@@ -323,7 +327,7 @@ useSchemaOrg(computed(() => [
       class="mx-auto flex w-full max-w-[74rem] justify-center gap-14 px-5 sm:px-8"
       :class="focus ? 'xl:justify-center' : 'xl:justify-between'"
     >
-      <article class="w-full max-w-[44rem] min-w-0 pt-10 pb-32 text-[15px]/[1.72] text-muted lg:pt-14">
+      <article ref="article" class="w-full max-w-[44rem] min-w-0 pt-10 pb-32 text-[15px]/[1.72] text-muted lg:pt-14" @click.capture="followLink">
         <!-- Below lg the top bar is gone, so the page says where it sits itself. -->
         <p v-if="place" class="mb-3 text-[13px] text-dimmed lg:hidden">
           <NuxtLink v-if="place.to" :to="place.to">
@@ -351,9 +355,10 @@ useSchemaOrg(computed(() => [
         <DocsMarkdown v-else-if="parts" :parts :complete />
 
         <footer v-if="complete" class="mt-20 border-t border-(--d-line) pt-8">
-          <nav aria-label="Pages" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <nav aria-label="Pages" data-section="docs-next-steps" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <NuxtLink
               v-if="surroundMeta[0]"
+              data-direction="previous"
               :to="surroundMeta[0].path"
               class="group/prev flex flex-col rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
             >
@@ -374,6 +379,7 @@ useSchemaOrg(computed(() => [
             <span v-else class="hidden sm:block" />
             <NuxtLink
               v-if="surroundMeta[1]"
+              data-direction="next"
               :to="surroundMeta[1].path"
               prefetch-on="visibility"
               class="group/next flex flex-col rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 text-right transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"

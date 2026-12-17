@@ -4,7 +4,7 @@ import { frameworks } from '~/utils/frameworks'
 
 const route = useRoute()
 const content = useDocsContent()
-const { choice, choose } = useFrameworkChoice()
+const { choice, choose } = useFrameworkChoice('sidebar')
 // Until mount, the before-paint `data-fw-*` CSS picks what shows; after it, changes animate.
 const mounted = ref(false)
 onMounted(() => {
@@ -32,6 +32,9 @@ const selected = computed({
 })
 
 const open = ref(false)
+watch(open, visible => {
+  if (visible) trackEvent('framework_picker_opened', { source: 'sidebar' })
+})
 
 function clear() {
   choose(undefined)

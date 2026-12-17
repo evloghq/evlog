@@ -73,6 +73,14 @@ const direction = ref(1)
 const motion = usePreferredReducedMotion()
 const active = computed(() => demos[selected.value]!)
 
+watch([selected, showCode], ([index, code], [previous]) => {
+  trackEvent('landing_example_changed', {
+    example: active.value.to,
+    action: index === previous ? 'switch_view' : 'select',
+    view: code ? 'code' : 'output',
+  })
+})
+
 function select(index: number) {
   if (!demos[index] || index === selected.value) return
   direction.value = Math.sign(index - selected.value)

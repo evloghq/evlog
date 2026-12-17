@@ -7,15 +7,18 @@ const prompt = `Set up evlog in this app. Run \`${command} --json\` in the app d
 const done = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
-async function copy() {
+async function copy(event: MouseEvent) {
+  const section = (event.currentTarget as HTMLElement).closest<HTMLElement>('[data-section]')?.dataset.section
   clearTimeout(timer)
   done.value = false
   try {
     await navigator.clipboard.writeText(prompt)
   } catch {
+    trackEvent('setup_prompt_fallback', { section })
     window.prompt('Clipboard unavailable. Copy the setup prompt manually:', prompt)
     return
   }
+  trackEvent('prompt_used', { action: 'copy', section })
   done.value = true
   timer = setTimeout(() => {
     done.value = false
