@@ -18,6 +18,7 @@ vi.mock('../app/utils/landing/gpu', () => ({ createStrands: vi.fn() }))
 it('tracks deliberate example and view changes without counting the default example', async () => {
   const track = vi.fn()
   vi.stubGlobal('trackEvent', track)
+  vi.stubGlobal('configuredVersions', () => [{ id: 'v2', label: 'v2' }])
   const root = mount(LandingHero, {}, { LandingActions: () => null })
   await nextTick()
   expect(track).not.toHaveBeenCalled()
