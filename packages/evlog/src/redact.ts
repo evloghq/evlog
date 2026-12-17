@@ -297,6 +297,48 @@ export function isFieldRecord(value: unknown): value is Record<string, unknown> 
   )
 }
 
+/** Whether a string of decimal digits passes the Luhn checksum used by card numbers. */
+function passesLuhn(digits: string): boolean {
+  let sum = 0
+  let double = false
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let d = digits.charCodeAt(i) - 48
+    if (double) {
+      d *= 2
+      if (d > 9) d -= 9
+    }
+    sum += d
+    double = !double
+  }
+  return sum % 10 === 0
+}
+
+/**
+ * Trace-correlation keys whose values the built-in value patterns leave alone.
+ * A 16-hex OpenTelemetry span id is all decimal digits about once in 1,844 ids and
+ * would otherwise read as a card number. A Datadog id is a decimal number.
+ */
+const TRACE_ID_KEYS: ReadonlySet<string> = new Set([
+  'traceId',
+  'spanId',
+  'parentSpanId',
+  'trace_id',
+  'span_id',
+  'parent_span_id',
+  'traceparent',
+])
+
+/** A W3C trace or span id (32 or 16 hex), a decimal Datadog id, or a whole `traceparent`. */
+const TRACE_ID_VALUE = /^(?:[\da-f]{16}|[\da-f]{32}|\d{1,20}|[\da-f]{2}-[\da-f]{32}-[\da-f]{16}-[\da-f]{2})$/i
+
+/**
+ * Whether the built-in value patterns skip this field. Only a value shaped like a trace
+ * id is skipped, so free text stored under one of these keys is still scanned.
+ */
+function isTraceIdField(key: string, value: string): boolean {
+  return TRACE_ID_KEYS.has(key) && TRACE_ID_VALUE.test(value)
+}
+
 /**
  * Built-in PII detection patterns with smart masking.
  * Each builtin preserves just enough signal for debugging while scrubbing PII.
@@ -346,7 +388,13 @@ export const builtinPatterns = {
     // A card may not end inside a whole UUID (`2026-0001-<uuid>`), or it would take the
     // UUID's first groups before the UUID alternative reaches them.
     pattern: /(?<![\dA-Fa-f])[\dA-Fa-f]{8}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{12}(?![\dA-Fa-f])|\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b(?<!(?<![\dA-Fa-f])(?=[\dA-Fa-f]{8}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{12}(?![\dA-Fa-f]))[\dA-Fa-f-]{1,35})/g,
-    mask: (m: string) => m.length === 36 ? m : `****${m.replace(/[\s-]/g, '').slice(-4)}`,
+    // Every real card number passes the Luhn checksum. Most 16-digit ids, order numbers
+    // and timestamps do not, so they are kept.
+    mask: (m: string) => {
+      if (m.length === 36) return m
+      const digits = m.replace(/[\s-]/g, '')
+      return passesLuhn(digits) ? `****${digits.slice(-4)}` : m
+    },
   },
   /** Email addresses → a***@***.com */
   email: {
@@ -757,6 +805,7 @@ function applyMaskersToTree(obj: unknown, maskers: Masker[]): void {
     for (const key of redactableKeys(record)) {
       const val = record[key]
       if (typeof val === 'string') {
+        if (isTraceIdField(key, val)) continue
         const masked = applyMaskers(val, maskers)
         if (masked !== val) setRedacted(record, key, masked, key)
       } else if (typeof val === 'object') {
