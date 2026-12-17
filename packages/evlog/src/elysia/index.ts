@@ -102,6 +102,22 @@ interface RequestState {
   logger: AuditableLogger
 }
 
+/**
+ * Elysia 2 takes the hook scope as a string first argument and warns on `{ as }`.
+ * Elysia 1 only understands `{ as }`: it reads a string first argument as the hook type.
+ * `resolve()` was removed in Elysia 2, so its presence identifies Elysia 1.
+ */
+const GLOBAL = (typeof (Elysia.prototype as { resolve?: unknown }).resolve === 'function'
+  ? { as: 'global' }
+  : 'global') as { as: 'global' }
+
+/**
+ * The plugin type is spelled through `'~Singleton'` rather than `Elysia<...>` type arguments:
+ * Elysia 2 inserted a `Scope` parameter, so arguments emitted against Elysia 1 no longer line up,
+ * while `.use()` in both majors merges a plugin's `'~Singleton'['derive']` into the app context.
+ */
+type EvlogElysiaPlugin = Elysia & { '~Singleton': { derive: { readonly log: ForkableLogger } } }
+
 /** Release the request logger once its wide event has been emitted. */
 function releaseLogger(logger: AuditableLogger): void {
   activeLoggers.delete(logger)
@@ -131,11 +147,11 @@ function releaseLogger(logger: AuditableLogger): void {
  *   .listen(3000)
  * ```
  */
-export function evlog(options: EvlogElysiaOptions = {}) {
+export function evlog(options: EvlogElysiaOptions = {}): EvlogElysiaPlugin {
   const emitted = new WeakSet<Request>()
   const requestState = new WeakMap<Request, RequestState>()
 
-  return new Elysia({ name: 'evlog' })
+  const plugin = new Elysia({ name: 'evlog' })
     .onRequest(({ request }) => {
       const url = new URL(request.url)
       const headers = (request.headers).toJSON?.() ?? Object.fromEntries(request.headers.entries())
@@ -147,14 +163,14 @@ export function evlog(options: EvlogElysiaOptions = {}) {
       bindAsyncLocalStorage(storage, logger)
       requestState.set(request, { finish, skipped, logger })
     })
-    .derive({ as: 'global' }, ({ request }) => {
+    .derive(GLOBAL, ({ request }) => {
       return { log: requestState.get(request)?.logger as ForkableLogger }
     })
     // Claim streaming responses here: `onAfterResponse` fires once the response
     // is handed off, which for an SSE / chunked body is long before the stream
     // finishes. Wrapping the body defers the emit until it actually closes, so
     // context set mid-stream still lands on the wide event (#321).
-    .mapResponse({ as: 'global' }, (ctx) => {
+    .mapResponse(GLOBAL, (ctx) => {
       const { request } = ctx
       const state = requestState.get(request)
       if (!state || state.skipped || emitted.has(request)) return
@@ -168,7 +184,7 @@ export function evlog(options: EvlogElysiaOptions = {}) {
         releaseLogger(state.logger)
       })
     })
-    .onAfterResponse({ as: 'global' }, async (ctx) => {
+    .onAfterResponse(GLOBAL, async (ctx) => {
       const { request, set } = ctx
       const state = requestState.get(request)
       if (!state || emitted.has(request)) return
@@ -184,7 +200,7 @@ export function evlog(options: EvlogElysiaOptions = {}) {
       await state.finish({ status })
       releaseLogger(state.logger)
     })
-    .onError({ as: 'global' }, async ({ request, error }) => {
+    .onError(GLOBAL, async ({ request, error }) => {
       const state = requestState.get(request)
       if (!state || emitted.has(request)) return
       emitted.add(request)
@@ -192,4 +208,5 @@ export function evlog(options: EvlogElysiaOptions = {}) {
       await state.finish({ error: error instanceof Error ? error : new Error(String(error)) })
       releaseLogger(state.logger)
     })
+  return plugin as unknown as EvlogElysiaPlugin
 }
