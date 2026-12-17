@@ -347,6 +347,17 @@ describe('sveltekit adapter', () => {
     expect(lines[0]).toBe(opening)
   })
 
+  it('suggests event.locals.log where the handler has the event, and useLogger() in a remote function', () => {
+    const { shape } = getFramework('sveltekit')
+    const body = [shape.loggerCall, 'log.set({})']
+    const action = shape.handler({ framework: 'sveltekit', handler: null, kind: 'server-action', method: 'POST', path: '/orders?/cancel', file: 'src/routes/orders/+page.server.ts' }, body)
+    const hook = shape.handler({ framework: 'sveltekit', handler: null, kind: 'middleware', method: null, path: '*', file: 'src/hooks.server.ts' }, body)
+    const remote = shape.handler({ framework: 'sveltekit', handler: null, kind: 'server-action', method: 'POST', path: 'command:lib/orders#archiveOrder', file: 'src/lib/orders.remote.ts' }, body)
+    expect(action[1]).toBe('  const log = event.locals.log')
+    expect(hook[1]).toBe('  const log = event.locals.log')
+    expect(remote[1]).toBe('  const log = useLogger()')
+  })
+
   it('leaves out a hooks.server whose handle is evlog\'s hook alone, and keeps one that composes it', async () => {
     const evlogOnly = await project({ 'src/hooks.server.ts': 'import { createEvlogHooks } from \'evlog/sveltekit\'\nexport const { handle, handleError } = createEvlogHooks()' })
     const evlogMember = await project({ 'src/hooks.server.ts': 'import { createEvlogHooks } from \'evlog/sveltekit\'\nconst evlogHooks = createEvlogHooks()\nexport const handle = evlogHooks.handle\nexport const handleError = withEvlogErrors(appHandleError)' })

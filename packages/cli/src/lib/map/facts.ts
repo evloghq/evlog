@@ -494,21 +494,25 @@ function destructuredAs(id: Node, key: string): string | null {
 
 /**
  * Request-logger members destructured in a signature: `({ log })` off the
- * request itself, `({ locals: { log } })` one level down.
+ * request itself, `({ locals: { log } })` off SvelteKit's `event.locals`. Only
+ * the first parameter is the request: `(req, { locals: { log } })` in Express is
+ * `res.locals`, which evlog never writes to.
  */
 function signatureLoggers(node: Node, members: readonly string[]): string[] {
+  const [param] = (node as { params: Node[] }).params
+  if (!param) return []
+  const pattern = param.type === 'AssignmentPattern' ? (param as { left: Node }).left : param
+  if (pattern.type !== 'ObjectPattern') return []
+  const locals = (pattern as { properties: Node[] }).properties
+    .filter(property => property.type === 'Property' && !(property as { computed?: boolean }).computed)
+    .filter(property => (property as { key: Node }).key.type === 'Identifier' && ((property as { key: Node }).key as { name: string }).name === 'locals')
+    .map(property => (property as { value: Node }).value)
+    .map(value => value.type === 'AssignmentPattern' ? (value as { left: Node }).left : value)
   const bindings: string[] = []
-  for (const param of (node as { params: Node[] }).params) {
-    const pattern = param.type === 'AssignmentPattern' ? (param as { left: Node }).left : param
-    if (pattern.type !== 'ObjectPattern') continue
-    const nested = (pattern as { properties: Node[] }).properties
-      .filter(property => property.type === 'Property')
-      .map(property => (property as { value: Node }).value)
-    for (const candidate of [pattern, ...nested]) {
-      for (const member of members) {
-        const binding = destructuredAs(candidate, member)
-        if (binding) bindings.push(binding)
-      }
+  for (const candidate of [pattern, ...locals]) {
+    for (const member of members) {
+      const binding = destructuredAs(candidate, member)
+      if (binding) bindings.push(binding)
     }
   }
   return bindings

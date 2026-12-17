@@ -265,9 +265,15 @@ function coverageAreas(active: RouteEntry[]): CoverageArea[] {
         ? 'data fetching covered'
         : `${gaps} swallow${gaps === 1 ? 's' : ''} fetch errors`,
     },
+    /* Called from the client like an API handler, so a gap is a missing field, not a missing logger. */
+    {
+      label: 'Server actions',
+      routes: active.filter(route => route.kind === 'server-action'),
+      meaning: (routes, gaps) => gaps === 0 ? 'every action covered' : `${gaps} of ${routes.length} have gaps`,
+    },
     {
       label: 'Middleware & jobs',
-      routes: active.filter(route => !['api', 'page'].includes(route.kind)),
+      routes: active.filter(route => !['api', 'page', 'server-action'].includes(route.kind)),
       meaning: (_routes, gaps) => gaps === 0 ? 'fully covered' : 'run without any logging',
     },
     {

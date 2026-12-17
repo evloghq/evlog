@@ -131,6 +131,18 @@ describe('formatMapReport', () => {
     expect(out).toContain(String(result.scan.map.score))
   })
 
+  it('gives server actions a coverage row of their own, apart from middleware and jobs', async () => {
+    const cwd = join(FIXTURES, 'sveltekit-basic')
+    const ctx = fakeContext(cwd)
+    const result = await runMap(ctx, undefined, { noWrite: true })
+    const coverage = formatMapReport(ctx, result).split('\n\n').find(block => block.startsWith('COVERAGE'))!
+    const actions = result.scan.map.routes.filter(route => route.kind === 'server-action')
+
+    expect(actions.length).toBeGreaterThan(0)
+    expect(coverage).toMatch(/Server actions .*(?:every action covered|\d+ of \d+ have gaps)/)
+    expect(coverage).not.toContain('run without any logging')
+  })
+
   it('colors the report only when the context allows it', async () => {
     const { result } = await nuxt()
     const colored = formatMapReport(fakeContext(join(FIXTURES, 'nuxt-basic'), { color: true }), result)

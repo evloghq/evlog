@@ -316,6 +316,18 @@ const CASES: Record<CheckId, RuleCases> = {
     ],
     invalid: [
       {
+        name: 'a log destructured off res.locals, which evlog never writes to',
+        framework: 'express',
+        code: 'app.post(\'/x\', (req, { locals: { log } }) => { log.set({ a: 1 }) })',
+        message: /dark event/,
+      },
+      {
+        name: 'a log destructured off some other member of the event than locals',
+        framework: 'sveltekit',
+        code: 'export const POST = async ({ params: { log } }) => { log.set({ a: 1 }) }',
+        message: /dark event/,
+      },
+      {
         name: 'a getRequestEvent() the module declares itself',
         framework: 'sveltekit',
         code: 'import { command } from \'$app/server\'\nexport const save = command(async () => { getRequestEvent().locals.log.set({ a: 1 }) })\nfunction getRequestEvent() { return { locals: { log: { set() {} } } } }',

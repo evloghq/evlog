@@ -8,6 +8,8 @@ const REMOTE_CALLBACKS: Record<string, string> = {
   'query.live': 'async function* ()',
 }
 
+const LOGGER_CALL = 'const log = useLogger()'
+
 export const sveltekit = defineFramework({
   id: 'sveltekit',
   label: 'SvelteKit',
@@ -17,10 +19,11 @@ export const sveltekit = defineFramework({
   requestLogger: 'explicit',
   requestLoggerMembers: ['log'],
   shape: {
-    loggerCall: 'const log = useLogger()',
+    loggerCall: LOGGER_CALL,
     handler(route, body) {
-      const inner = body.map(line => indent(1, line))
       const remote = /^(query(?:\.batch|\.live)?|form|command|prerender):[^#]*#(.+)$/.exec(route.path)
+      // A remote function takes no event, so it keeps `useLogger()`; every other handler has the event in reach.
+      const inner = body.map(line => indent(1, !remote && line === LOGGER_CALL ? 'const log = event.locals.log' : line))
       if (remote) return [`export const ${remote[2]} = ${remote[1]}(${REMOTE_CALLBACKS[remote[1]!] ?? 'async () =>'} {`, ...inner, '})']
       if (route.kind === 'server-action') {
         // `[[lang]]` also writes `?/` into the path, so only a segment past the route's own directory is an action name.
