@@ -22,7 +22,9 @@ it.each(['landing', 'docs', 'error'])('hands the first shortcut to the lazy pale
   const open = ref(false)
   const currentRoute = ref({ name: page === 'landing' ? 'index' : 'docs' })
   const navigation = [{ title: 'Learn', path: '/learn', children: [{ title: 'Wide Events', path: '/learn/wide-events' }] }]
+  const track = vi.fn()
   const imports = {
+    trackEvent: track,
     defineShortcuts, useSearchShortcut, useSearchIntent, useFocusReading, useReadingHistory, useShortcutsModal,
     useDocsReading, useDocsSections, closestPages, pageIndex, prefixNavigation, firstPage,
     useRouter: () => ({ currentRoute }),
@@ -80,6 +82,11 @@ it.each(['landing', 'docs', 'error'])('hands the first shortcut to the lazy pale
   shortcut()
   await nextTick()
   expect(groups()).toBeUndefined()
+  const surface = page === 'landing' ? 'landing' : 'docs'
+  expect(track.mock.calls).toEqual([
+    ['docs_search_opened', { surface }],
+    ['docs_search_closed', { surface, scope: 'browse', outcome: 'dismissed' }],
+  ])
   shortcut()
   await nextTick()
   expect(paletteShortcut).toHaveBeenCalledTimes(2)
@@ -89,4 +96,81 @@ it.each(['landing', 'docs', 'error'])('hands the first shortcut to the lazy pale
     await nextTick()
     expect(groups()).toBe('Actions Learn')
   }
+})
+
+it('reports one search outcome per visit without sending terms, snippets or stale hits', async () => {
+  const open = ref(false)
+  const status = ref('ready')
+  const search = vi.fn()
+  const track = vi.fn()
+  const imports = {
+    trackEvent: track,
+    useContentSearch: () => ({ open }),
+    useSearch: () => ({ search, status }),
+    useSearchIntent: () => ref(true),
+    useDocsSections: () => ref([{ id: 'install', text: 'Install', depth: 2 }]),
+    useDocsReading, useFocusReading, useShortcutsModal, useReadingHistory,
+    useState: (_key: string, init: () => unknown) => ref(init()),
+    useAppConfig: () => ({ ui: { icons: { file: 'file' } } }),
+  }
+  for (const [name, value] of Object.entries(imports)) vi.stubGlobal(name, value)
+  let submit: (term: string) => Promise<unknown>
+  const palette = defineComponent({
+    inheritAttrs: false,
+    props: ['content', 'search'],
+    emits: ['update:searchTerm'],
+    setup(props, { emit }) {
+      submit = term => {
+        emit('update:searchTerm', term)
+        return props.search?.(term)
+      }
+      return () => h('div', props.content, [
+        h('a', {
+          role: 'option', href: '/start?private=1#hidden',
+          onClick(event: Event) {
+            event.preventDefault()
+            open.value = false
+            emit('update:searchTerm', '')
+          },
+        }, 'private snippet')
+      ])
+    },
+  })
+  const navigation = [{ title: 'Start', path: '/start' }]
+  const root = mount(AppSearch, { navigation, landing: false }, { LazyUContentSearch: palette })
+  expect(track).not.toHaveBeenCalled()
+  open.value = true
+  const pending = Promise.withResolvers<unknown[]>()
+  search.mockReturnValueOnce(pending.promise).mockResolvedValueOnce([{ id: '/removed' }])
+  const first = submit!('stale')
+  await submit!('private@example.com')
+  pending.resolve([{ id: '/start' }])
+  await first
+  expect(track).toHaveBeenCalledOnce()
+  open.value = false
+
+  open.value = true
+  search.mockResolvedValueOnce([{ id: '/start#install', content: 'private snippet' }])
+  await submit!('private')
+  root.querySelector('a')!.click()
+
+  open.value = true
+  status.value = 'loading'
+  search.mockResolvedValue([])
+  await submit!('not indexed')
+  open.value = false
+  open.value = true
+  status.value = 'error'
+  open.value = false
+  open.value = true
+  await submit!('#private')
+  open.value = false
+
+  expect(track.mock.calls.filter(([name]) => name !== 'docs_search_opened')).toEqual([
+    ['docs_search_closed', { surface: 'docs', scope: 'docs', outcome: 'no_results', result_count: 0 }],
+    ['docs_search_closed', { surface: 'docs', scope: 'docs', outcome: 'page', result_count: 1, destination: '/start' }],
+    ['docs_search_closed', { surface: 'docs', scope: 'docs', outcome: 'pending' }],
+    ['docs_search_closed', { surface: 'docs', scope: 'docs', outcome: 'error' }],
+    ['docs_search_closed', { surface: 'docs', scope: 'page', outcome: 'no_results', result_count: 0 }],
+  ])
 })

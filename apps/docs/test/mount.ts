@@ -18,10 +18,11 @@ afterEach(() => {
 })
 
 // Nuxt auto-imports these in the app. Vitest compiles the same components without starting Nuxt.
-export function mount(component: Component, props = {}, components: Record<string, Component> = {}) {
+export function mount(component: Component, props = {}, components: Record<string, Component> = {}, globals = {}) {
   const imports = { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch }
   for (const [name, value] of Object.entries(imports)) vi.stubGlobal(name, value)
   app = createApp(component, props)
+  Object.assign(app.config.globalProperties, globals)
   app.component('UIcon', () => null)
   app.component('NuxtLink', (props, { slots }) => h('a', { href: props.to }, slots.default?.()))
   for (const [name, child] of Object.entries(components)) app.component(name, child)

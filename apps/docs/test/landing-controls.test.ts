@@ -4,6 +4,7 @@ import { useKbd } from '@nuxt/ui/composables/useKbd'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import LandingCommand from '../app/components/landing/LandingCommand.vue'
+import LandingCore from '../app/components/landing/LandingCore.vue'
 import LandingHeader from '../app/components/landing/LandingHeader.vue'
 import LandingHero from '../app/components/landing/LandingHero.vue'
 import LandingReader from '../app/components/landing/LandingReader.vue'
@@ -13,6 +14,41 @@ import { rootVersion } from '../app/utils/versions'
 import { mount, unmount } from './mount'
 
 vi.mock('../app/utils/landing/gpu', () => ({ createStrands: vi.fn() }))
+
+it('tracks deliberate example and view changes without counting the default example', async () => {
+  const track = vi.fn()
+  vi.stubGlobal('trackEvent', track)
+  vi.stubGlobal('configuredVersions', () => [{ id: 'v2', label: 'v2' }])
+  const root = mount(LandingHero, {}, { LandingActions: () => null })
+  await nextTick()
+  expect(track).not.toHaveBeenCalled()
+  root.querySelector<HTMLButtonElement>('.modes button:last-child')!.click()
+  await nextTick()
+  root.querySelector<HTMLButtonElement>('[aria-label="Next example"]')!.click()
+  await nextTick()
+  expect(track.mock.calls).toEqual([
+    ['landing_example_changed', { action: 'switch_view', example: '#core', view: 'code' }],
+    ['landing_example_changed', { action: 'select', example: '#errors', view: 'code' }],
+  ])
+})
+
+it('counts each change between HTTP status and the wide event', async ({ onTestFinished }) => {
+  Object.assign(document, { fonts: { ready: Promise.resolve() } })
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'fonts')
+  })
+  const track = vi.fn()
+  vi.stubGlobal('trackEvent', track)
+  const root = mount(LandingCore, {}, { LandingTopic: () => null })
+  for (const button of root.querySelectorAll<HTMLButtonElement>('.lookup button')) {
+    button.click()
+    await nextTick()
+  }
+  expect(track.mock.calls).toEqual([
+    ['landing_comparison_changed', { view: 'http_status' }],
+    ['landing_comparison_changed', { view: 'wide_event' }],
+  ])
+})
 
 describe('setup prompt', () => {
   it.each([
@@ -27,7 +63,10 @@ describe('setup prompt', () => {
       .mockResolvedValue(undefined)
     const manual = vi.fn()
     vi.stubGlobal('prompt', manual)
+    const track = vi.fn()
+    vi.stubGlobal('trackEvent', track)
     const root = mount(LandingCommand)
+    root.dataset.section = 'landing-hero'
     const button = root.querySelector('button')!
     const status = root.querySelector('[role=status]')!
     const prompt = button.dataset.copy
@@ -42,6 +81,10 @@ describe('setup prompt', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(write).toHaveBeenNthCalledWith(2, prompt)
     expect(manual).toHaveBeenCalledOnce()
+    expect(track.mock.calls).toEqual([
+      ['setup_prompt_fallback', { section: 'landing-hero' }],
+      ['prompt_used', { action: 'copy', section: 'landing-hero' }],
+    ])
     expect(status.textContent).toBe('Copied')
     await vi.advanceTimersByTimeAsync(1600)
     expect(status.textContent).toBe('')
@@ -122,7 +165,9 @@ describe('use cases menu', () => {
 })
 
 it('ignores a cancelled fade and keeps the same figure in view on the next mode change', async () => {
-  document.body.innerHTML = '<div class="lp"><main><section class="sec" style="scroll-margin-top: 56px"><div class="fig"></div></section></main></div>'
+  const track = vi.fn()
+  vi.stubGlobal('trackEvent', track)
+  document.body.innerHTML = '<div class="lp"><main><section data-section="landing-ai" class="sec" style="scroll-margin-top: 56px"><div class="fig"></div></section></main></div>'
   const figure = document.querySelector<HTMLElement>('.fig')!
   let top = 180
   vi.stubGlobal('scrollY', 500)
@@ -152,6 +197,7 @@ it('ignores a cancelled fade and keeps the same figure in view on the next mode 
   select('0')
   await setImmediate()
   expect(update.mock.calls).toEqual([[false]])
+  expect(track.mock.calls).toEqual([['landing_mode_changed', { mode: 'guided', section: 'landing-ai' }]])
   expect(input.getAttribute('aria-valuetext')).toBe('Guided')
   expect(scroll).toHaveBeenCalledWith({ top: 430, behavior: 'instant' })
 })
