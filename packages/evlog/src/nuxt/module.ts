@@ -430,7 +430,7 @@ const evlogModule: NuxtModule<ModuleOptions, ModuleOptions, false> = defineNuxtM
       addServerHandler({
         route: transportEndpoint,
         method: 'post',
-        handler: resolver.resolve('../runtime/server/routes/_evlog/ingest.post'),
+        handler: resolver.resolve(isNitroV3 ? '../runtime/server/v3/ingest.post' : '../runtime/server/routes/_evlog/ingest.post'),
       })
     }
 
@@ -443,13 +443,13 @@ const evlogModule: NuxtModule<ModuleOptions, ModuleOptions, false> = defineNuxtM
       addServerHandler({
         route: '/api/_evlog/stream-info',
         method: 'get',
-        handler: resolver.resolve('../runtime/server/routes/_evlog/stream-info.get'),
+        handler: resolver.resolve(isNitroV3 ? '../runtime/server/v3/stream-info.get' : '../runtime/server/routes/_evlog/stream-info.get'),
       })
     }
 
     addServerPlugin(resolver.resolve(isNitroV3 ? '../nitro/v3/plugin' : '../nitro/plugin'))
     if (clientEnabled) {
-      addServerPlugin(resolver.resolve('../runtime/server/public-config'))
+      addServerPlugin(resolver.resolve(isNitroV3 ? '../runtime/server/v3/public-config' : '../runtime/server/public-config'))
     }
     // @ts-expect-error nitro:init hook exists but is not in NuxtHooks type
     nuxt.hook('nitro:init', (nitro: Nitro) => {
