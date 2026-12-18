@@ -176,6 +176,14 @@ export default defineNuxtConfig({
     '/_ph/**': { proxy: 'https://eu.i.posthog.com/**' },
     ...redirects,
     ...rawRedirects,
+    // The landing lives on the released site only, so a prerelease site opens on its docs. 302, so the landing can serve again.
+    ...(root?.prerelease && root.home
+      ? {
+        '/': { redirect: { to: root.home, statusCode: 302 } },
+        '/index.md': { redirect: { to: `/raw${root.home}.md`, statusCode: 302 } },
+        '/raw/index.md': { redirect: { to: `/raw${root.home}.md`, statusCode: 302 } },
+      }
+      : {}),
     // A version served by another deployment keeps its old path here. 302, so the path can serve again.
     ...Object.fromEntries(elsewhere.flatMap(({ id, url, home = '/' }) => {
       const redirect = (path: string) => ({ redirect: { to: `${url}${path}`, statusCode: 302 } })

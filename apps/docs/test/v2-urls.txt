@@ -11,6 +11,7 @@
 /cli/rules
 /cli/scoring
 /cli/telemetry
+/cli/terminal
 /compare/consola
 /compare/loglayer
 /compare/logtape
@@ -32,6 +33,7 @@
 /integrate/adapters/cloud/axiom
 /integrate/adapters/cloud/better-stack
 /integrate/adapters/cloud/datadog
+/integrate/adapters/cloud/polylane
 /integrate/adapters/cloud/posthog
 /integrate/adapters/cloud/sazabi
 /integrate/adapters/cloud/sentry

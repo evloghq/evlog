@@ -99,7 +99,7 @@ describe('docs redirects', () => {
     expect(Object.keys(redirects).filter(from => contentPaths.has(from))).toEqual([])
   })
 
-  // Every URL of the evlog 2 sitemap at the time the docs moved to this app, and the paths evlog's own
+  // Every URL the evlog 2 sitemap has listed, and the paths evlog's own
   // messages link to. Search engines and published packages keep sending readers to them.
   const v2Urls = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'v2-urls.txt'), 'utf8').split('\n').filter(Boolean)
   const linkedFromPackages = ['/cli/config', '/cli/ci', '/cli/logs', '/cli/init', '/cli/agents', '/nuxthub/retention', '/getting-started/installation', '/reference/migrate-v3', '/migrate/v3', '/use-cases/telemetry/overview', '/use-cases/enrichers', '/reference/agent-skills', '/learn/wide-events', '/integrate/frameworks/overview', '/integrate/adapters/overview', '/extend/custom-framework', '/use-cases/eve', '/use-cases/audit/overview']
