@@ -526,6 +526,99 @@ describe('redactEvent - secrets built-in', () => {
     expect(config._maskers).toHaveLength(0)
     expect(redactEvent({ password: 'x', email: 'a@b.com' }, config)).toEqual({ password: '[REDACTED]', email: 'a@b.com' })
   })
+
+  it('replaces secret query parameters in URL strings', () => {
+    const result = redact({
+      url: 'https://app.example.com/callback?access_token=oauth-access&password=hunter2&token=plain-token&keep=ok',
+      request: { url: '/callback?client_secret=cs_1&page=2' },
+      redirects: ['/login?next=/home&refreshToken=rt_1'],
+    })
+    expect(result).toEqual({
+      url: 'https://app.example.com/callback?access_token=[REDACTED]&password=[REDACTED]&token=[REDACTED]&keep=ok',
+      request: { url: '/callback?client_secret=[REDACTED]&page=2' },
+      redirects: ['/login?next=/home&refreshToken=[REDACTED]'],
+    })
+  })
+
+  it('replaces secret parameters in URL fragments', () => {
+    const result = redact({
+      url: 'https://app.example.com/callback#access_token=frag-token&state=xyz&token_type=bearer',
+      route: 'https://app.example.com/#/callback?token=route-token',
+      request: { url: 'https://app.example.com/cb?code=c1&password=hunter2#access_token=frag-token' },
+    })
+    expect(result).toEqual({
+      url: 'https://app.example.com/callback#access_token=[REDACTED]&state=xyz&token_type=bearer',
+      route: 'https://app.example.com/#/callback?token=[REDACTED]',
+      request: { url: 'https://app.example.com/cb?code=c1&password=[REDACTED]#access_token=[REDACTED]' },
+    })
+  })
+
+  it('keeps anchors, hash routes and empty parameters', () => {
+    const event = {
+      links: ['https://docs.example.com/guide#password-reset', 'https://app.example.com/#/settings/token', '/cb?token=&next=/home'],
+      form: 'grant_type=refresh&client_secret=cs_1',
+    }
+    expect(redact(event)).toEqual(event)
+  })
+
+  it('still masks value-shaped data in the rest of the URL', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.e30.sig'
+    expect(redact({ url: `https://app.example.com/cb?token=plain&email=alice@example.com&id=${jwt}` }).url)
+      .toBe('https://app.example.com/cb?token=[REDACTED]&email=a***@***.com&id=eyJ***.***')
+  })
+
+  it('leaves the query and fragment to secrets when urlPassword masks the userinfo', () => {
+    const url = 'https://user:pw@app.example.com/cb?code=c1#state=s1'
+    expect(redact({ url }, { builtins: ['urlPassword'] }).url).toBe('https://user:***@app.example.com/cb?code=c1#state=s1')
+    expect(redact({ url: 'https://user:pw@app.example.com/cb?token=t1' }, { builtins: ['urlPassword', 'secrets'] }).url)
+      .toBe('https://user:***@app.example.com/cb?token=[REDACTED]')
+  })
+
+  it('leaves the userinfo of a URL to urlPassword, even when the password holds a query-like part', () => {
+    const both = { builtins: ['secrets', 'urlPassword'] } as const
+    expect(redact({ dsn: 'postgres://user:pa?token=abc@host/db' }, { builtins: [...both.builtins] }).dsn).toBe('postgres://user:***@host/db')
+    expect(redact({ dsn: 'postgres://user:pa#token=abc@host/db?sslmode=require&password=pw' }, { builtins: [...both.builtins] }).dsn)
+      .toBe('postgres://user:***@host/db?sslmode=require&password=[REDACTED]')
+    expect(redact({ dsn: 'postgres://user:pa?token=abc@host/db' }, { builtins: ['secrets'] }).dsn).toBe('postgres://user:pa?token=abc@host/db')
+  })
+
+  it('keeps scanning a query whose parameters hold a URL with userinfo', () => {
+    expect(redact({ url: '/cb?next=https://u:p@host/path&token=opaque' }, { builtins: ['secrets'] }).url)
+      .toBe('/cb?next=https://u:p@host/path&token=[REDACTED]')
+    expect(redact({ url: '/cb?token=https://u:p@host/path' }, { builtins: ['secrets'] }).url).toBe('/cb?token=[REDACTED]')
+    expect(redact({ url: '/cb?next=https://u:p@host/path&token=opaque' }, { builtins: ['secrets', 'urlPassword'] }).url)
+      .toBe('/cb?next=https://u:***@host/path&token=[REDACTED]')
+    expect(redact({ note: 'see /cb?token=t1 then postgres://user:pa?token=abc@host/db?password=pw' }, { builtins: ['secrets', 'urlPassword'] }).note)
+      .toBe('see /cb?token=[REDACTED] then postgres://user:***@host/db?password=[REDACTED]')
+  })
+
+  it('reads percent-encoded parameter names and keeps them as written', () => {
+    const result = redact({
+      url: '/cb?access_tok%65n=opaque&keep=ok',
+      fragment: 'https://app.example.com/cb#%70assword=pw&state=s1',
+      malformed: '/cb?a%zz=1&token%=2&tok%65n=3',
+    })
+    expect(result).toEqual({
+      url: '/cb?access_tok%65n=[REDACTED]&keep=ok',
+      fragment: 'https://app.example.com/cb#%70assword=[REDACTED]&state=s1',
+      malformed: '/cb?a%zz=1&token%=2&tok%65n=[REDACTED]',
+    })
+  })
+
+  it('keeps replacing parsed query parameters by key', () => {
+    const result = redact({ request: { query: { access_token: 'a', password: 'p', token: 't', keep: 'ok' } } })
+    expect(result).toEqual({ request: { query: { access_token: '[REDACTED]', password: '[REDACTED]', token: '[REDACTED]', keep: 'ok' } } })
+  })
+
+  it('leaves URL parameters alone when secrets is not listed', () => {
+    expect(redact({ url: '/cb?token=abc' }, { builtins: ['email'] }).url).toBe('/cb?token=abc')
+  })
+
+  it('passes the parameter value and the field path to a function replacement', () => {
+    const replacement = vi.fn((matched: unknown) => `[len:${String(matched).length}]`)
+    expect(redact({ request: { url: '/cb?token=abcdef' } }, { replacement })).toEqual({ request: { url: '/cb?token=[len:6]' } })
+    expect(replacement).toHaveBeenCalledWith('abcdef', { path: 'request.url', key: 'url' })
+  })
 })
 
 /** The built-ins `redact: true` runs, in their run order. The credential ones run only when listed. */

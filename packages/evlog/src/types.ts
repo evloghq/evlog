@@ -156,7 +156,8 @@ export interface RedactConfig {
    *
    * `'secrets'` matches key names instead of values: any key ending in `password`,
    * `passwd`, `secret` or `token` (case-insensitive) has its value replaced with
-   * `replacement`. Booleans and `null` are kept.
+   * `replacement`. Booleans and `null` are kept. The same names are matched on
+   * query and fragment parameters inside string values (`?access_token=[REDACTED]`).
    *
    * The opt-in names match credentials by value, under any key and inside longer
    * strings, and keep the part that is safe to read: `apiKeys` masks GitHub, npm,
