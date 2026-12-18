@@ -205,7 +205,8 @@ export function redactPathsInTree(
 const ERROR_OWN_FIELDS = ['message', 'stack', 'cause'] as const
 
 /**
- * Own enumerable keys, plus an Error's own `message`, `stack` and `cause`.
+ * Own enumerable keys, plus an Error's own `message`, `stack` and `cause`. None for
+ * built-ins such as `Date`, which a copy keeps by reference.
  *
  * `for…in` walks the prototype chain, which on platform objects hands back
  * getter-only accessors — a `DOMException` cause yields `code`, `name` and 25
@@ -213,8 +214,9 @@ const ERROR_OWN_FIELDS = ['message', 'stack', 'cause'] as const
  * caller actually set, on plain records and class instances alike.
  */
 function redactableKeys(record: Record<string, unknown>): string[] {
+  if (Object.getPrototypeOf(record) === Object.prototype) return Object.keys(record)
+  if (!(record instanceof Error)) return isFieldRecord(record) ? Object.keys(record) : []
   const keys = Object.keys(record)
-  if (!(record instanceof Error)) return keys
   for (const key of ERROR_OWN_FIELDS) {
     if (Object.hasOwn(record, key) && !keys.includes(key)) keys.push(key)
   }
@@ -263,16 +265,19 @@ function redactCollection(
  * A `key=value` or `"key": value` pair in free text. Groups: the part before the value,
  * the quoted key, the bare key, the opening quote and the quoted text, or the bare value.
  * A quoted value honours backslash escapes and runs to the end of the line when it is
- * not closed. A bare value stops at `=`, so a non-secret value never swallows the next pair.
+ * not closed. A bare value stops at the next `=` after its first character, so a non-secret
+ * value never swallows the next pair and `token==abc` still matches.
  */
-const INLINE_FIELD = /(?<![\w-])((?:"([A-Za-z_][\w-]{0,63})"\s{0,4}:|([A-Za-z_][\w-]{0,63})\s{0,4}=)\s{0,4})(?:(["'])((?:(?!\4)[^\\\n]|\\(?:.|$))*)|([^\s"'=]+))/gm
+const INLINE_FIELD = /(?<![\w-])((?:"([A-Za-z_][\w-]{0,63})"\s{0,4}:|([A-Za-z_][\w-]{0,63})\s{0,4}=)\s{0,4})(?:(["'])((?:(?!\4)[^\\\n]|\\(?:.|$))*)|([^\s"'][^\s"'=]*))/gm
 
 /** The rest of a secret's bare value, up to whitespace or a quote: `password=a=b,c` is replaced whole. */
 const BARE_VALUE_TAIL = /[^\s"']*/y
 
 /** A serialized error or an Error instance: a string `name` and `message`. */
 function isErrorShaped(record: Record<string, unknown>): boolean {
-  return typeof record.name === 'string' && typeof record.message === 'string'
+  return (record instanceof Error || isFieldRecord(record))
+    && typeof record.name === 'string'
+    && typeof record.message === 'string'
 }
 
 /**
@@ -307,13 +312,14 @@ function redactInlineFields(
 ): string {
   const parts: string[] = []
   let copied = 0
-  INLINE_FIELD.lastIndex = 0
-  for (let m = INLINE_FIELD.exec(text); m !== null; m = INLINE_FIELD.exec(text)) {
+  // A replacement function can log, and so reach this scan again: keep the cursor per call.
+  const scan = new RegExp(INLINE_FIELD)
+  for (let m = scan.exec(text); m !== null; m = scan.exec(text)) {
     const [match, head, quotedKey, bareKey, quote] = m
     const key = (quotedKey ?? bareKey)!
     const valueStart = m.index + head!.length
     if (!isSecretKey(key)) {
-      INLINE_FIELD.lastIndex = quote ? valueStart + 1 : valueStart
+      scan.lastIndex = quote ? valueStart + 1 : valueStart
       continue
     }
 
@@ -325,7 +331,7 @@ function redactInlineFields(
       BARE_VALUE_TAIL.lastIndex = to
       BARE_VALUE_TAIL.exec(text)
       to = BARE_VALUE_TAIL.lastIndex
-      INLINE_FIELD.lastIndex = to
+      scan.lastIndex = to
     }
     parts.push(text.slice(copied, from), resolveReplacement(replacement, text.slice(from, to), { path, key }))
     copied = to
@@ -872,10 +878,10 @@ function cloneForRedaction(event: Record<string, unknown>): Record<string, unkno
     try {
       return JSON.parse(JSON.stringify(event)) as Record<string, unknown>
     } catch {
-      return copyContainers(event, new Set()) as Record<string, unknown>
+      return copyContainers(event) as Record<string, unknown>
     }
   }
-  breakCycles(copy, new Set())
+  breakCycles(copy)
   return copy
 }
 
@@ -883,38 +889,45 @@ function cloneForRedaction(event: Record<string, unknown>): Record<string, unkno
  * Replace every reference back to an ancestor with `'[Circular]'`, in place.
  * `structuredClone` keeps cycles, and the redaction stages would follow one forever.
  */
-function breakCycles(node: unknown, ancestors: Set<object>): unknown {
+function breakCycles(node: unknown, ancestors = new Set<object>(), done = new Set<object>()): unknown {
   if (node === null || typeof node !== 'object') return node
   if (ancestors.has(node)) return CIRCULAR
+  // A value reached again through another path was already cut, so shared values cost one visit.
+  if (done.has(node)) return node
   ancestors.add(node)
 
   if (Array.isArray(node)) {
     for (let i = 0; i < node.length; i++) {
-      const next = breakCycles(node[i], ancestors)
+      const next = breakCycles(node[i], ancestors, done)
       if (next !== node[i]) node[i] = next
     }
   } else if (node instanceof Map || node instanceof Set) {
-    redactCollection(node, '', value => breakCycles(value, ancestors))
+    redactCollection(node, '', value => breakCycles(value, ancestors, done))
   } else {
     const record = node as Record<string, unknown>
     for (const key of redactableKeys(record)) {
-      const next = breakCycles(record[key], ancestors)
+      const next = breakCycles(record[key], ancestors, done)
       if (next !== record[key]) setRedacted(record, key, next, key)
     }
   }
 
   ancestors.delete(node)
+  done.add(node)
   return node
 }
+
+const ERROR_TEXT_FIELDS = ['name', 'message', 'stack'] as const
 
 /**
  * Copy for an event neither `structuredClone` nor JSON can copy, such as one holding
  * both a function and a BigInt. Copies the records, arrays, Maps, Sets and Errors the
- * redaction stages write into, and keeps other values by reference.
+ * redaction stages write into, with every own property (a non-enumerable `toJSON`
+ * included), and keeps other values by reference. A value referenced twice is copied once.
  */
-function copyContainers(value: unknown, ancestors: Set<object>): unknown {
+function copyContainers(value: unknown, ancestors = new Set<object>(), copies = new Map<object, unknown>()): unknown {
   if (value === null || typeof value !== 'object') return value
   if (ancestors.has(value)) return CIRCULAR
+  if (copies.has(value)) return copies.get(value)
   if (!Array.isArray(value) && !(value instanceof Map) && !(value instanceof Set) && !(value instanceof Error) && !isFieldRecord(value)) {
     return value
   }
@@ -922,31 +935,33 @@ function copyContainers(value: unknown, ancestors: Set<object>): unknown {
 
   let copy: unknown
   if (Array.isArray(value)) {
-    copy = value.map(item => copyContainers(item, ancestors))
+    copy = value.map(item => copyContainers(item, ancestors, copies))
   } else if (value instanceof Map) {
-    copy = new Map([...value].map(([key, item]) => [key, copyContainers(item, ancestors)]))
+    copy = new Map([...value].map(([key, item]) => [key, copyContainers(item, ancestors, copies)]))
   } else if (value instanceof Set) {
-    copy = new Set([...value].map(item => copyContainers(item, ancestors)))
+    copy = new Set([...value].map(item => copyContainers(item, ancestors, copies)))
   } else {
-    const source = value as Record<string, unknown>
-    const record = Object.create(Object.getPrototypeOf(source)) as Record<string, unknown>
-    // An Error's name and message can be prototype getters that throw on a copy.
-    const keys = source instanceof Error ? ['name', ...redactableKeys(source)] : redactableKeys(source)
-    for (const key of keys) {
-      Object.defineProperty(record, key, {
-        value: copyContainers(source[key], ancestors),
-        enumerable: Object.prototype.propertyIsEnumerable.call(source, key),
-        writable: true,
-        configurable: true,
-      })
+    const source = value as Record<PropertyKey, unknown>
+    const record = Object.create(Object.getPrototypeOf(source)) as Record<PropertyKey, unknown>
+    const isError = source instanceof Error
+    for (const key of Reflect.ownKeys(source)) {
+      if (isError && (ERROR_TEXT_FIELDS as readonly PropertyKey[]).includes(key)) continue
+      const descriptor = Object.getOwnPropertyDescriptor(source, key)!
+      if ('value' in descriptor) descriptor.value = copyContainers(descriptor.value, ancestors, copies)
+      Object.defineProperty(record, key, descriptor)
     }
-    if (source instanceof Error && !keys.includes('message')) {
-      Object.defineProperty(record, 'message', { value: source.message, writable: true, configurable: true })
+    // V8 keeps `stack` in an accessor tied to the original, and a platform error's
+    // `name` and `message` are prototype getters that throw on a copy.
+    if (isError) {
+      for (const key of ERROR_TEXT_FIELDS) {
+        Object.defineProperty(record, key, { value: source[key], writable: true, configurable: true })
+      }
     }
     copy = record
   }
 
   ancestors.delete(value)
+  copies.set(value, copy)
   return copy
 }
 
@@ -976,6 +991,8 @@ export function redactEvent(event: Record<string, unknown>, config: RedactConfig
     } catch (err) {
       console.error('[evlog] redact transform failed:', err)
     }
+    // The hook can link the event back to itself, which the stages below would follow forever.
+    breakCycles(clone)
   }
 
   // Configs resolved via resolveRedactConfig carry precompiled matchers; compile lazily for ad-hoc configs.

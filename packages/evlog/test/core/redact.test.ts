@@ -1132,6 +1132,42 @@ describe('redactEvent - cloning', () => {
     warnSpy.mockRestore()
   })
 
+  it('cuts a cycle the transform adds', () => {
+    const redacted = redactEvent({ password: 'hunter2' }, defined(resolveRedactConfig({
+      transform: (event) => {
+        event.lookup = new Map([['self', event]])
+      },
+    }), 'redact config'))
+
+    expect(redacted.password).toBe('[REDACTED]')
+    expect([...(redacted.lookup as Map<string, unknown>)]).toEqual([['self', '[Circular]']])
+  })
+
+  it('visits a Map shared by many paths once when cutting cycles', () => {
+    let level: Map<string, unknown> = new Map([['leaf', 1]])
+    for (let i = 0; i < 40; i++) level = new Map([['a', level], ['b', level]])
+    const redacted = redactEvent({ level }, {})
+
+    expect(redacted.level).toBeInstanceOf(Map)
+  })
+
+  it('leaves built-ins the last-resort copy keeps by reference untouched', () => {
+    const when = Object.assign(new Date(0), { name: 'Error', message: 'token=abc', password: 'hunter2' })
+    redactEvent({ when, big: 1n, handler: () => {} }, defined(resolveRedactConfig(true), 'redact config'))
+
+    expect(when.message).toBe('token=abc')
+    expect(when.password).toBe('hunter2')
+  })
+
+  it('keeps a non-enumerable toJSON in the last-resort copy', () => {
+    const profile = { secret: 's1', internal: 'kept out of JSON' }
+    Object.defineProperty(profile, 'toJSON', { value: () => ({ secret: '[OMITTED]' }), enumerable: false })
+    const redacted = redactEvent({ profile, big: 1n, handler: () => {} }, defined(resolveRedactConfig(true), 'redact config'))
+
+    expect(JSON.stringify(redacted.profile)).toBe('{"secret":"[OMITTED]"}')
+    expect(profile.secret).toBe('s1')
+  })
+
   it('keeps an own __proto__ key as a field', () => {
     const source: Record<string, unknown> = JSON.parse('{"__proto__":{"email":"alice@example.com"},"email":"bob@example.com"}')
     const redacted = redactEvent(source, emails)
@@ -1284,6 +1320,25 @@ describe('redactEvent - error text', () => {
     const redacted = redact({ error }, { builtins: ['secrets'], patterns: [/cred \w+/g], replacement: '<hidden>' })
 
     expect((redacted.error as Record<string, unknown>).message).toBe('failed password=<hidden>')
+  })
+
+  it('replaces a bare value that starts with =', () => {
+    const error = { name: 'Error', message: 'failed token==abc next' }
+    expect((redact({ error }).error as Record<string, unknown>).message).toBe('failed token=[REDACTED] next')
+  })
+
+  it('finishes when a function replacement redacts another error while it runs', () => {
+    const nested = defined(resolveRedactConfig({ builtins: ['secrets'] }), 'redact config')
+    const error = { name: 'Error', message: 'failed token=1 password=2' }
+    const redacted = redact({ error }, {
+      builtins: ['secrets'],
+      replacement: () => {
+        redactEvent({ error: { name: 'Error', message: 'status=ok' } }, nested)
+        return '<hidden>'
+      },
+    })
+
+    expect((redacted.error as Record<string, unknown>).message).toBe('failed token=<hidden> password=<hidden>')
   })
 
   it('stays linear on long error text', () => {
