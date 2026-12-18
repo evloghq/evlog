@@ -1,7 +1,7 @@
 {
   "name": "evlog",
-  "version": "2.40.1",
-  "cliVersion": "0.13.1",
+  "version": "2.41.0",
+  "cliVersion": "0.14.0",
   "description": "Modern TypeScript logger — simple logs, wide events, structured errors. Built for scripts, libraries, jobs, edge, and HTTP. One drain pipeline everywhere.",
   "author": "HugoRCD <contact@evlog.dev>",
   "homepage": "https://evlog.dev",
