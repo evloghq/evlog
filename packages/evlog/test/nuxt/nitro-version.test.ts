@@ -69,6 +69,34 @@ describe('nuxt module nitro version selection', () => {
     expect(addServerPlugin).toHaveBeenCalledWith('../nitro/plugin')
   })
 
+  it('registers Nitro v3 routes and plugins that do not import nitropack or h3 v1 on Nitro 3', async () => {
+    getNitroVersion.mockReturnValue(3)
+    await setupModule({ transport: { enabled: true }, stream: true })
+
+    expect(addServerHandler.mock.calls.map(([entry]) => entry.handler)).toEqual([
+      '../runtime/server/v3/ingest.post',
+      '../runtime/server/v3/stream-info.get',
+    ])
+    expect(addServerPlugin.mock.calls.map(([path]) => path)).toEqual([
+      '../nitro/plugin',
+      '../runtime/server/v3/public-config',
+    ])
+  })
+
+  it('registers the Nitro v2 routes and plugins on Nitro 2', async () => {
+    getNitroVersion.mockReturnValue(2)
+    await setupModule({ transport: { enabled: true }, stream: true })
+
+    expect(addServerHandler.mock.calls.map(([entry]) => entry.handler)).toEqual([
+      '../runtime/server/routes/_evlog/ingest.post',
+      '../runtime/server/routes/_evlog/stream-info.get',
+    ])
+    expect(addServerPlugin.mock.calls.map(([path]) => path)).toEqual([
+      '../nitro/v2/plugin',
+      '../runtime/server/public-config',
+    ])
+  })
+
   it('registers the Nitro v2 error handler and plugin on Nitro 2', async () => {
     getNitroVersion.mockReturnValue(2)
     const hook = await nitroConfigHook()
