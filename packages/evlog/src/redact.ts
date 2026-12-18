@@ -508,8 +508,27 @@ export type BuiltinRedactName = BuiltinPatternName | 'secrets'
  */
 const SECRET_KEY = /(?:password|passwd|secret|token)$/i
 
+/** A non-empty `name=value` pair opened by the `?`, `&` or `#` of a URL query string or fragment. */
+const URL_PARAM = /([?&#])([^\s=&#?]+)=([^\s&#]+)/g
+
 /**
- * Replace every value stored under a {@link SECRET_KEY} key, at any depth.
+ * Replace the value of every query or fragment parameter whose name is a
+ * {@link SECRET_KEY} (`?access_token=…`, `#token=…`) in a string. Only the part
+ * from the first `?` or `#` is read, so a string with neither is returned as is.
+ */
+function redactSecretParams(value: string, replacement: RedactReplacement, path: string, key: string): string {
+  const start = value.search(/[?#]/)
+  if (start === -1 || !value.includes('=', start)) return value
+
+  const tail = value.slice(start)
+  const redacted = tail.replace(URL_PARAM, (pair: string, separator: string, name: string, param: string) =>
+    SECRET_KEY.test(name) ? `${separator}${name}=${resolveReplacement(replacement, param, { path, key })}` : pair)
+  return redacted === tail ? value : value.slice(0, start) + redacted
+}
+
+/**
+ * Replace every value stored under a {@link SECRET_KEY} key, at any depth, and
+ * every secret query or fragment parameter inside a string value.
  * Booleans and `null` carry no secret (`hasPassword: true`) and are kept.
  * Mutates `obj` in place (use on a clone).
  */
@@ -518,7 +537,15 @@ function redactSecretKeys(obj: unknown, replacement: RedactReplacement, prefix =
 
   if (Array.isArray(obj)) {
     for (let i = 0; i < obj.length; i++) {
-      redactSecretKeys(obj[i], replacement, prefix ? `${prefix}.${i}` : String(i))
+      const index = String(i)
+      const fullPath = prefix ? `${prefix}.${index}` : index
+      const item = obj[i]
+      if (typeof item === 'string') {
+        const redacted = redactSecretParams(item, replacement, fullPath, index)
+        if (redacted !== item) obj[i] = redacted
+      } else {
+        redactSecretKeys(item, replacement, fullPath)
+      }
     }
     return
   }
@@ -529,6 +556,9 @@ function redactSecretKeys(obj: unknown, replacement: RedactReplacement, prefix =
     const value = record[key]
     if (SECRET_KEY.test(key) && value !== null && value !== undefined && typeof value !== 'boolean') {
       setRedacted(record, key, resolveReplacement(replacement, value, { path: fullPath, key }), fullPath)
+    } else if (typeof value === 'string') {
+      const redacted = redactSecretParams(value, replacement, fullPath, key)
+      if (redacted !== value) setRedacted(record, key, redacted, fullPath)
     } else {
       redactSecretKeys(value, replacement, fullPath)
     }
@@ -681,7 +711,8 @@ function cloneForRedaction(event: Record<string, unknown>): Record<string, unkno
  * Returns a deep clone with redaction applied. Strategies run in order:
  * 0. **Transform**: user hook, sees raw values so it can derive replacements; the stages below still run after it.
  * 1. **Path-based**: dot-notation paths with optional globs (`password`, `**.password`, `*_token`, `user.*`) — full value replacement.
- *    The `secrets` built-in adds every key ending in `password`, `passwd`, `secret` or `token`.
+ *    The `secrets` built-in adds every key ending in `password`, `passwd`, `secret` or `token`,
+ *    and URL query and fragment parameters with those names.
  * 2. **Masker-based**: built-in patterns with smart partial masking (e.g. `****1111`).
  * 3. **Pattern-based**: custom RegExp patterns on string values replaced with `replacement`.
  *

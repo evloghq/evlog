@@ -29,6 +29,13 @@ describe('initLogger + redact integration', () => {
     expect(event.note).toBe('publish with npm_***')
   })
 
+  it('redacts secret URL parameters in emitted wide events', () => {
+    initLogger({ pretty: false, redact: true })
+
+    const event = defined(createLogger({ url: 'https://app.example.com/callback?access_token=oauth-access&keep=ok#token=frag' }).emit(), 'emitted event')
+    expect(event.url).toBe('https://app.example.com/callback?access_token=[REDACTED]&keep=ok#token=[REDACTED]')
+  })
+
   it('redacts paths in emitted wide events', () => {
     initLogger({
       pretty: false,
@@ -542,6 +549,9 @@ describe('built-in smart masking', () => {
       (n: number) => `${'a'.repeat(4_096 * n)}@${'a.'.repeat(2_048 * n)}`,
       (n: number) => '1.2.3-'.repeat(1_366 * n),
       (n: number) => `eyJa.${'-eyJ.'.repeat(1_638 * n)}`,
+      (n: number) => `?${'a'.repeat(8_192 * n)}`,
+      (n: number) => `?${'&a='.repeat(2_731 * n)}`,
+      (n: number) => '#token=a'.repeat(1_024 * n),
     ]
     for (const input of inputs) {
       expectLinearTime(value => redactEvent({ input: value }, config), input, input(1).slice(0, 16))
