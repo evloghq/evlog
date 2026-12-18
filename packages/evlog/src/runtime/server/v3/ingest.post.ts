@@ -13,7 +13,7 @@ export default defineHandler(async (event) => {
     readBody: () => event.req.text(),
     enrich: ctx => hooks.callHook('evlog:enrich', ctx),
     drain: ctx => hooks.callHook('evlog:drain', ctx),
-    waitUntil: promise => event.waitUntil(promise),
+    waitUntil: event.req.waitUntil ? promise => event.waitUntil(promise) : undefined,
     fail: (status, message) => new HTTPError({ status, message }),
   })
   event.res.status = 204
