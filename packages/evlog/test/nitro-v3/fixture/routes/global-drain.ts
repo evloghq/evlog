@@ -1,6 +1,6 @@
 import { defineHandler } from 'nitro/h3'
 import { createLogger } from '../../../../src/logger'
-import { globalDrainEvents } from '../plugins/test-global-drain'
+import { globalDrainEvents } from '../global-drain-plugin'
 
 export default defineHandler(async () => {
   globalDrainEvents.length = 0

@@ -5,7 +5,7 @@ import type { BaseEvlogOptions } from '../shared/middleware'
 import { createLoggerStorage } from '../shared/storage'
 import { shouldDeferEmitForResponse } from '../shared/streamResponse'
 
-const { storage, useLogger } = createLoggerStorage(
+const { storage, useLogger, getLogger } = createLoggerStorage(
   'middleware context. Make sure app.use(evlog()) is registered before your routes.',
   'evlog:hono',
 )
@@ -34,7 +34,7 @@ export type EvlogHonoOptions = BaseEvlogOptions
  * }
  * ```
  */
-export { useLogger }
+export { getLogger, useLogger }
 
 /**
  * Hono variables type for typed `c.get('log')` access.
@@ -101,7 +101,7 @@ export function evlog(options: EvlogHonoOptions = {}): MiddlewareHandler {
     const { skipped, logger, finish, finishResponse, runWith } = integration.start(c, options)
     if (skipped) {
       c.set('log', logger)
-      await next()
+      await runWith(next)
       return
     }
     try {

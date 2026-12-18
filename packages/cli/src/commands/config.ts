@@ -399,12 +399,12 @@ export function formatConfigReport(ctx: CliContext, result: ConfigResult): strin
  */
 export default defineEvlogCommand('config', {
   meta: { name: 'config' },
-  async run({ args, cli, log, ui }) {
+  async run({ args, cli, log, ui, status }) {
     let result: ConfigResult
     try {
       result = await runConfig(cli, log)
     } catch (error) {
-      failWith(error, { args, log, ui })
+      failWith(error, { args, log, ui, status })
       return
     }
     ui.done({ jsonMode: args.json, json: configJson(result), human: formatConfigReport(cli, result) })

@@ -52,8 +52,9 @@ const ADAPTERS: ParityCase[] = [
   {
     name: 'datadog',
     label: 'Datadog',
-    drain: () => createDatadogDrain({ apiKey: 'key' }),
-    send: () => sendBatchToDatadog([event], { apiKey: 'key' }),
+    // An explicit repositoryUrl keeps the factory's git.repository_url detection out of the comparison.
+    drain: () => createDatadogDrain({ apiKey: 'key', repositoryUrl: 'github.com/acme/shop' }),
+    send: () => sendBatchToDatadog([event], { apiKey: 'key', repositoryUrl: 'github.com/acme/shop' }),
   },
   {
     name: 'otlp',

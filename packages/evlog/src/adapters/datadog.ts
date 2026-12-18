@@ -1,7 +1,7 @@
 import type { WideEvent } from '../types'
 import type { ConfigField } from '../shared/config'
 import { formatPublicEnvKeys, resolveAdapterConfig } from '../shared/config'
-import { chunkSerialized } from '../shared/chunk'
+import { chunkSerialized, utf8ByteLength } from '../shared/chunk'
 import type { HttpDrainRequest } from '../shared/drain'
 import { defineDrain, sendEncodedDrainRequest } from '../shared/drain'
 import { formatEventSummary } from '../shared/event'
@@ -24,7 +24,21 @@ export interface DatadogConfig {
   timeout?: number
   /** Number of retry attempts on transient failures. Default: 2 */
   retries?: number
+  /**
+   * Repository URL sent as the `git.repository_url` tag (e.g. `github.com/acme/shop`). With the
+   * commit, it lets Datadog show source code next to stack frames in Error Tracking. When neither
+   * this option nor `DD_GIT_REPOSITORY_URL` is set, `createDatadogDrain` detects it from the
+   * GitHub Actions or Vercel environment ({@link detectDatadogRepositoryUrl}).
+   */
+  repositoryUrl?: string
+  /**
+   * Commit SHA sent as the `git.commit.sha` tag when the wide event has no `commitHash`.
+   */
+  commitSha?: string
 }
+
+/** The config fields {@link toDatadogLog} reads. */
+export type DatadogLogOptions = Pick<DatadogConfig, 'repositoryUrl' | 'commitSha'>
 
 const DATADOG_FIELDS: ConfigField<DatadogConfig>[] = [
   { key: 'apiKey', env: ['NUXT_DATADOG_API_KEY', 'DATADOG_API_KEY', 'DD_API_KEY'] },
@@ -32,6 +46,8 @@ const DATADOG_FIELDS: ConfigField<DatadogConfig>[] = [
   { key: 'intakeUrl', env: ['NUXT_DATADOG_LOGS_URL', 'DATADOG_LOGS_URL'] },
   { key: 'timeout' },
   { key: 'retries' },
+  { key: 'repositoryUrl', env: ['NUXT_DATADOG_GIT_REPOSITORY_URL', 'DD_GIT_REPOSITORY_URL'] },
+  { key: 'commitSha', env: ['NUXT_DATADOG_GIT_COMMIT_SHA', 'DD_GIT_COMMIT_SHA'] },
 ]
 
 const DEFAULT_SITE = 'datadoghq.com'
@@ -107,9 +123,115 @@ export function resolveDatadogTraceContext(event: WideEvent): Record<string, str
     dd.trace_id = event.traceId
   }
   if (typeof event.spanId === 'string' && event.spanId.length > 0) {
-    dd.span_id = event.spanId
+    dd.span_id = toDatadogSpanId(event.spanId)
   }
   return Object.keys(dd).length > 0 ? dd : undefined
+}
+
+/**
+ * A W3C span id is 16 hex digits. Datadog correlates on the decimal form of the same
+ * 64-bit value, which is what its own tracers write, so convert it. Any other shape passes through.
+ */
+function toDatadogSpanId(spanId: string): string {
+  return /^[\da-f]{16}$/i.test(spanId) ? BigInt(`0x${spanId}`).toString() : spanId
+}
+
+/**
+ * Lift the wide event's error into Datadog's reserved root **`error`** attributes.
+ *
+ * [Error Tracking for Logs](https://docs.datadoghq.com/logs/error_tracking/backend/) only reads
+ * `error.kind`, `error.message` and `error.stack` at the **root** of the log, and needs `error.kind`
+ * or `error.stack` plus an error status. The copy under `evlog.error` is never picked up.
+ *
+ * Returns `undefined` unless the event's `level` is `error` or `fatal` and its `error` carries a
+ * non-empty `name`, `message` or `stack`, so other logs keep no root `error` key.
+ *
+ * Client errors are left out at `error` level: a thrown 404, 401 or validation 400 goes through
+ * `log.error()` in most integrations, but it is expected traffic, not an issue to track. The HTTP
+ * code is read from `error.status`, then `error.statusCode`, then the event's `status`. A `fatal`
+ * event is always tracked.
+ */
+export function resolveDatadogError(event: WideEvent): Record<string, string> | undefined {
+  if (event.level !== 'error' && event.level !== 'fatal') return undefined
+  const source = event.error
+  const record: Record<string, unknown> = typeof source === 'string'
+    ? { message: source }
+    : typeof source === 'object' && source !== null ? source as Record<string, unknown> : {}
+  if (event.level === 'error' && isClientErrorStatus(record.status ?? record.statusCode ?? event.status)) return undefined
+
+  const error: Record<string, string> = {}
+  if (isNonEmptyString(record.name)) error.kind = record.name
+  if (isNonEmptyString(record.message)) error.message = record.message
+  if (isNonEmptyString(record.stack)) error.stack = record.stack
+  return Object.keys(error).length > 0 ? error : undefined
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+function isClientErrorStatus(value: unknown): boolean {
+  // Only numbers and strings: converting an arbitrary object can throw and stop the whole batch.
+  if (typeof value !== 'number' && typeof value !== 'string') return false
+  const status = Number(value)
+  return status >= 400 && status < 500
+}
+
+/**
+ * `git.commit.sha` and `git.repository_url` tags for Datadog's
+ * [source code integration](https://docs.datadoghq.com/source_code/), which shows code snippets
+ * next to stack frames in Error Tracking. The commit comes from the event's `commitHash` (detected
+ * from `COMMIT_SHA`, `GITHUB_SHA`, `VERCEL_GIT_COMMIT_SHA`…) or `options.commitSha`. A value with a
+ * comma or whitespace is skipped, since it would break the comma-separated `ddtags`.
+ */
+export function resolveDatadogGitTags(event: WideEvent, options: DatadogLogOptions = {}): string[] {
+  const tags: string[] = []
+  const commit = isTagValue(event.commitHash) ? event.commitHash : options.commitSha
+  if (isTagValue(commit)) tags.push(`git.commit.sha:${commit}`)
+  if (isTagValue(options.repositoryUrl)) tags.push(`git.repository_url:${options.repositoryUrl}`)
+  return tags
+}
+
+/** Hosts for the `VERCEL_GIT_PROVIDER` values Vercel documents. */
+const VERCEL_GIT_HOSTS: Record<string, string> = {
+  github: 'github.com',
+  gitlab: 'gitlab.com',
+  bitbucket: 'bitbucket.org',
+}
+
+/**
+ * Detect the repository for the `git.repository_url` tag from the host's environment, in
+ * Datadog's format (no scheme, e.g. `github.com/acme/shop`):
+ * - GitHub Actions: `GITHUB_SERVER_URL` + `GITHUB_REPOSITORY`
+ * - Vercel: `VERCEL_GIT_PROVIDER` + `VERCEL_GIT_REPO_OWNER` + `VERCEL_GIT_REPO_SLUG`
+ *
+ * Returns `undefined` when no complete set of variables is present.
+ * @see https://docs.github.com/en/actions/reference/workflows-and-actions/variables
+ * @see https://vercel.com/docs/environment-variables/system-environment-variables
+ */
+export function detectDatadogRepositoryUrl(
+  env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {},
+): string | undefined {
+  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY } = env
+  if (isNonEmptyString(GITHUB_SERVER_URL) && isNonEmptyString(GITHUB_REPOSITORY)) {
+    let host = GITHUB_SERVER_URL.replace(/^[a-z][a-z\d+.-]*:\/\//i, '')
+    // A loop, not /\/+$/, which backtracks polynomially on long runs of slashes.
+    while (host.endsWith('/')) host = host.slice(0, -1)
+    if (host) return `${host}/${GITHUB_REPOSITORY}`
+  }
+
+  const { VERCEL_GIT_PROVIDER, VERCEL_GIT_REPO_OWNER, VERCEL_GIT_REPO_SLUG } = env
+  const provider = VERCEL_GIT_PROVIDER?.toLowerCase()
+  const vercelHost = provider && Object.hasOwn(VERCEL_GIT_HOSTS, provider) ? VERCEL_GIT_HOSTS[provider] : undefined
+  if (vercelHost && isNonEmptyString(VERCEL_GIT_REPO_OWNER) && isNonEmptyString(VERCEL_GIT_REPO_SLUG)) {
+    return `${vercelHost}/${VERCEL_GIT_REPO_OWNER}/${VERCEL_GIT_REPO_SLUG}`
+  }
+
+  return undefined
+}
+
+function isTagValue(value: unknown): value is string {
+  return isNonEmptyString(value) && !/[\s,]/.test(value)
 }
 
 /**
@@ -119,17 +241,21 @@ export function resolveDatadogTraceContext(event: WideEvent): Record<string, str
  * - **`message`** — short line for the list view (`formatDatadogMessageLine`)
  * - **`evlog`** — full sanitized wide event (HTTP codes as `httpStatusCode`); use facets like `@evlog.path`
  * - **`dd`** — `{ trace_id, span_id }` when the event carries trace context, for log-to-trace correlation
- * - **`status`**, **`service`**, **`ddsource`**, **`ddtags`**, **`timestamp`** — Datadog standard fields
+ * - **`error`** — `{ kind, message, stack }` on error and fatal events (not client errors), for Error Tracking
+ * - **`status`**, **`service`**, **`ddsource`**, **`ddtags`**, **`timestamp`** — Datadog standard fields;
+ *   `ddtags` carries `env`, `version` and the `git.*` tags from {@link resolveDatadogGitTags}
  */
-export function toDatadogLog(event: WideEvent): Record<string, unknown> {
+export function toDatadogLog(event: WideEvent, options?: DatadogLogOptions): Record<string, unknown> {
   const ms = Date.parse(event.timestamp)
   const tags = [`env:${event.environment}`]
   const versionTag = event.version
   if (versionTag !== undefined && versionTag !== null && versionTag !== '') {
     tags.push(`version:${String(versionTag)}`)
   }
+  tags.push(...resolveDatadogGitTags(event, options))
 
   const dd = resolveDatadogTraceContext(event)
+  const error = resolveDatadogError(event)
 
   return {
     message: formatDatadogMessageLine(event),
@@ -139,10 +265,12 @@ export function toDatadogLog(event: WideEvent): Record<string, unknown> {
     ddsource: 'evlog',
     ddtags: tags.join(','),
     ...(dd ? { dd } : {}),
+    ...(error ? { error } : {}),
     ...(Number.isFinite(ms) ? { timestamp: ms } : {}),
   }
 }
 
+// @upstream npm:@datadog/datadog-api-client packages/datadog-api-client-v2/apis/LogsApi.ts#LogsApiRequestFactory.submitLog
 export function resolveDatadogIntakeUrl(config: Pick<DatadogConfig, 'site' | 'intakeUrl'>): string {
   if (config.intakeUrl) {
     return trimTrailingSlashes(config.intakeUrl)
@@ -179,6 +307,10 @@ export function createDatadogDrain(overrides?: Partial<DatadogConfig>) {
         console.error(`[evlog/datadog] Missing API key. Set ${formatPublicEnvKeys(['NUXT_DATADOG_API_KEY', 'DATADOG_API_KEY', 'DD_API_KEY'])}, or pass apiKey to createDatadogDrain()`)
         return null
       }
+      if (!isNonEmptyString(config.repositoryUrl)) {
+        const detected = detectDatadogRepositoryUrl()
+        if (detected) config.repositoryUrl = detected
+      }
       return config as DatadogConfig
     },
     send: sendBatchToDatadog,
@@ -187,14 +319,49 @@ export function createDatadogDrain(overrides?: Partial<DatadogConfig>) {
   })
 }
 
-/** Datadog's Logs intake accepts at most 1000 entries and 5 MB uncompressed per request: larger batches are split. */
+/**
+ * Datadog's Logs intake accepts at most 1000 entries and 5 MB uncompressed per request: larger batches are split.
+ * @upstream npm:@datadog/datadog-api-client .generator/schemas/v2/openapi.yaml#/paths/~1api~1v2~1logs/post "Maximum array size if sending multiple logs in an array: 1000 entries"
+ */
 const DATADOG_MAX_ENTRIES_PER_REQUEST = 1000
 const DATADOG_MAX_PAYLOAD_BYTES = 5_000_000
+/**
+ * Datadog truncates or drops a single log above 1 MB and still answers 2xx, so the request
+ * cannot tell evlog the log was lost.
+ * @see https://docs.datadoghq.com/api/latest/logs/send-logs
+ */
+const DATADOG_MAX_LOG_BYTES = 1_000_000
 /**
  * Datadog documents `500` as an intake error to retry, on top of the statuses every drain retries.
  * @see https://docs.datadoghq.com/api/latest/logs/send-logs
  */
 const DATADOG_RETRY_STATUSES = [500]
+
+/**
+ * Serialize one log, removing its largest wide-event fields until it fits Datadog's per-log
+ * limit. The removed field names go in `evlogDroppedFields`, so the log stays searchable and
+ * says what it lost.
+ */
+function serializeDatadogLog(event: WideEvent, config: DatadogConfig): string {
+  const log = toDatadogLog(event, config)
+  const serialized = JSON.stringify(log)
+  const bytes = utf8ByteLength(serialized)
+  if (bytes <= DATADOG_MAX_LOG_BYTES) return serialized
+
+  const evlog = { ...log.evlog as Record<string, unknown> }
+  const size = (key: string) => utf8ByteLength(JSON.stringify(evlog[key]) ?? '')
+  const largestFirst = Object.keys(evlog).sort((a, b) => size(b) - size(a))
+  const dropped: string[] = []
+  let result = serialized
+  for (const key of largestFirst) {
+    delete evlog[key]
+    dropped.push(key)
+    result = JSON.stringify({ ...log, evlog, evlogDroppedFields: dropped })
+    if (utf8ByteLength(result) <= DATADOG_MAX_LOG_BYTES) break
+  }
+  console.warn(`[evlog/datadog] A ${bytes}-byte log exceeds Datadog's 1 MB per-log limit, so it was sent without: ${dropped.join(', ')}.`)
+  return result
+}
 
 function encodeDatadogRequest(logs: string[], config: DatadogConfig): HttpDrainRequest {
   return {
@@ -214,13 +381,14 @@ export async function sendToDatadog(event: WideEvent, config: DatadogConfig): Pr
 
 /**
  * Send a batch of wide events to Datadog, split into requests of at most 1000
- * entries and 5 MB uncompressed.
+ * entries and 5 MB uncompressed. A log above 1 MB is sent without its largest
+ * wide-event fields, named in `evlogDroppedFields`.
  */
 export async function sendBatchToDatadog(events: WideEvent[], config: DatadogConfig): Promise<void> {
   if (events.length === 0) return
   const options = { label: 'Datadog', source: 'datadog', timeout: config.timeout, retries: config.retries, retryStatuses: DATADOG_RETRY_STATUSES }
   for (let start = 0; start < events.length; start += DATADOG_MAX_ENTRIES_PER_REQUEST) {
-    const logs = events.slice(start, start + DATADOG_MAX_ENTRIES_PER_REQUEST).map(event => JSON.stringify(toDatadogLog(event)))
+    const logs = events.slice(start, start + DATADOG_MAX_ENTRIES_PER_REQUEST).map(event => serializeDatadogLog(event, config))
     for (const chunk of chunkSerialized(logs, DATADOG_MAX_ENTRIES_PER_REQUEST, DATADOG_MAX_PAYLOAD_BYTES - 2)) {
       await sendEncodedDrainRequest(encodeDatadogRequest(chunk, config), options)
     }

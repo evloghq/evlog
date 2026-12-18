@@ -40,6 +40,11 @@ export const subCommands = {
     { name: 'map', description: 'Static observability map — Lighthouse for wide events' },
     () => import('./map'),
   ),
+  rex: lazyCommand(
+    { name: 'rex', description: 'Rex terminal: command palette actions, resume, one log pane per app' },
+    () => import('./rex'),
+    { group: true },
+  ),
   upgrade: lazyCommand(
     { name: 'upgrade', description: 'Migrate this project to the newest evlog major (experimental: its output may change in a 1.x release)' },
     () => import('./upgrade'),

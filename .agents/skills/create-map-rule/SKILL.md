@@ -118,7 +118,7 @@ Run: `pnpm --filter @evlog/cli exec vitest run test/map/rules.test.ts`
 
 ## Step 5 and 6: Docs
 
-Read `apps/docs/AGENTS.md` before touching anything under `apps/docs/`. Then in `apps/docs/content/3.cli/3.rules.md`: add the row (column title, id, weight/fires-when, expects) and a `### {title} — {question}` section following the existing ones, covering what it checks, what passes, what fails, the suggested shape. Requirements with a weight also touch the scoring narrative in `4.scoring.md`.
+Read `apps/docs/AGENTS.md` before touching anything under `apps/docs/`. Then in `apps/docs/content/3.cli/3.rules.md`: add the row (column title, id, weight/fires-when, expects) and a `### {title}: {question}` section following the existing ones, covering what it checks, what passes, what fails, the suggested shape. Requirements with a weight also touch the scoring narrative in `4.scoring.md`.
 
 ## Step 7: Published Skill
 
@@ -151,7 +151,7 @@ A framework is one directory under `packages/cli/src/lib/frameworks/<id>/`:
 |------|------|
 | `index.ts` | The definition: `defineFramework({ id, label, docs, detect, accessor, requestLogger, evlogAutoImports?, requestLoggerMembers?, shape, map, init? })`. Stays free of parser and template code; `map` and `init` are `() => import(...)` loaders so `evlog doctor` never pays for a scanner |
 | `map.ts` | Route discovery (`MapAdapter`: `extractRoutes`, optional `resolveRequestLogger`). A file that can declare several entry points sets `scope` on each route, the source range it is written in, so each one is judged on its own code; leave it out when the file is the entry point. Code-first frameworks build it from `shared/code-routes.ts` with a method table (`hono`, `express`, `fastify` are each a dozen lines) |
-| `init.ts` | Optional: the `evlog init` planner (`InitPlanner`), default export. Code-first frameworks use `middlewareModuleTemplate` from `init/wiring.ts` |
+| `init.ts` | Optional: the `evlog init` planner (`InitPlanner`), default export. Code-first frameworks call `addMiddlewareModule` from `init/wiring.ts`. A planner that edits an existing file splices it with the helpers in `init/edit.ts` and never reprints it |
 
 The `Framework` type, `--framework` parsing and help text, detection, labels, docs links, telemetry allowlists, error messages and the `AGENTS.md` accessor all derive from the registry in `frameworks/index.ts`; adding the definition to `DEFINITIONS` is the only registration step.
 

@@ -27,7 +27,12 @@ Nothing else goes inside the group. A `::callout` between two fences closes the 
 
 JSON-LD carries the facts that are **not** already in the page text: the license, the price, the application category. Never restate the page's own prose in it. Copy is crawlable where it is written, so a second copy in a `.vue` file buys nothing and drifts.
 
-`app/pages/index.vue` emits the `SoftwareApplication` node and the landing's `FAQPage`. The FAQ is read back from the accordion the page renders (`app/utils/structured-data.ts`), never written by hand.
+`app/pages/index.vue` emits the `SoftwareApplication` node.
+
+## Open Graph images
+
+- Let new docs pages inherit the panel from `navigation.icon`. Reserve a custom scene for a page where the object explains the subject, such as the two leads joining logs to traces. Register the exact page path, never a whole section.
+- Follow the [render and review steps](./README.md#open-graph-images) before changing the template or adding artwork. Keep the editable scene and transparent WebP together in the change. Leave review galleries and sample posts out of Git.
 
 ## Versions
 
@@ -54,8 +59,8 @@ MDC animation components (e.g. `EnricherChain`, `DrainFanOut`, `StreamBus`) foll
 
 ## Capture hooks (`data-section`)
 
-Every landing section and every MDC content component carries `data-section="<its MDC tag>"` on its root element: `LandingHero.vue` renders `data-section="landing-hero"`, `DrainFanOut.vue` renders `data-section="drain-fan-out"`.
+Every MDC content component carries `data-section="<its MDC tag>"` on its root element (`DrainFanOut.vue` renders `data-section="drain-fan-out"`), and every landing section in `app/components/landing/` carries `data-section="landing-<name>"` (`LandingHero.vue` renders `data-section="landing-hero"`).
 
-- **A new section component adds its hook in the same commit.** The value is the kebab-case MDC tag the markdown already uses, so the two never have to be reconciled.
-- **The hook exists because utility classes cannot identify a section.** Eleven landing sections render the identical `section.py-24.md:py-32`; a screenshot tool handed that selector frames the wrong one, or silently frames the top of the page.
+- **A new section component adds its hook in the same commit.** For a content component the value is the kebab-case MDC tag the markdown already uses, so the two never have to be reconciled.
+- **The hook exists because utility classes cannot identify a section.** Many content components share the same wrapper classes; a screenshot tool handed that selector frames the wrong one, or silently frames the top of the page.
 - **It is a tooling hook, not an anchor.** Add an `id` when a section deserves a real URL fragment. Keep the two separate: an `id` gets renamed for reader-facing reasons, `data-section` follows the component.

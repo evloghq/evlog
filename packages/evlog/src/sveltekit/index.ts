@@ -6,16 +6,24 @@ import { createLoggerStorage } from '../shared/storage'
 import { resolveEvlogError, extractErrorStatus, serializeEvlogErrorResponse } from '../nitro'
 import { EvlogError } from '../error'
 
-const { storage, useLogger } = createLoggerStorage(
+const { storage, useLogger, getLogger } = createLoggerStorage(
   'handle context. Make sure evlog() handle is added to your hooks.server.ts.',
   'evlog:sveltekit',
 )
 
 void registerDiskPrettyErrorSnippetReader()
 
-export type EvlogSvelteKitOptions = BaseEvlogOptions
+export interface EvlogSvelteKitOptions extends BaseEvlogOptions {
+  /**
+   * Answer an `EvlogError` with evlog's structured JSON and the error's status.
+   * Set to `false` when your own `handleError` shapes the error the user sees: evlog still
+   * records the error and its status on the wide event, and Kit builds the response.
+   * @default true
+   */
+  respond?: boolean
+}
 
-export { useLogger }
+export { getLogger, useLogger }
 
 /**
  * SvelteKit `Handle` function signature — avoids a hard dependency on `@sveltejs/kit`.
@@ -77,6 +85,17 @@ function isRequestLogger(value: unknown): value is RequestLogger {
   return isPlainObject(value)
     && typeof value.error === 'function'
     && typeof value.emit === 'function'
+}
+
+/**
+ * Kit's `redirect()` and 4xx `error()` are control flow Kit turns into the response, not application errors.
+ * Matched by shape: a built app bundles its own copy of Kit, so `isRedirect()` / `isHttpError()` imported here miss its instances.
+ */
+function isSvelteKitControlFlow(value: unknown): value is { status: number } {
+  return isPlainObject(value)
+    && !(value instanceof Error)
+    && typeof value.status === 'number'
+    && (typeof value.location === 'string' || (isPlainObject(value.body) && typeof value.body.message === 'string' && value.status < 500))
 }
 
 interface ContextEvlogError {
@@ -158,12 +177,13 @@ function readEvlogResponseData(response: Record<string, unknown>): { why?: strin
  * ```
  */
 export function evlog(options: EvlogSvelteKitOptions = {}): SvelteKitHandle {
+  const { respond = true, ...middlewareOptions } = options
   return async ({ event, resolve }) => {
-    const { logger, finish, finishResponse, skipped, runWith } = integration.start(event, options)
+    const { logger, finish, finishResponse, skipped, runWith } = integration.start(event, middlewareOptions)
 
     if (skipped) {
       event.locals.log = logger
-      return await resolve(event)
+      return await runWith(() => resolve(event))
     }
 
     return runWith(async () => {
@@ -177,6 +197,7 @@ export function evlog(options: EvlogSvelteKitOptions = {}): SvelteKitHandle {
         const errorData = ctx.error
         if (response.status >= 500 && isContextEvlogError(errorData)) {
           const { status } = errorData
+          if (!respond) return finishResponse(response, { status })
           await finish({ status })
           const body = serializeEvlogErrorResponse(evlogErrorFromContext(errorData), event.url.pathname)
           return new Response(JSON.stringify(body), {
@@ -187,10 +208,15 @@ export function evlog(options: EvlogSvelteKitOptions = {}): SvelteKitHandle {
 
         return finishResponse(response)
       } catch (error) {
+        if (isSvelteKitControlFlow(error)) {
+          await finish({ status: error.status })
+          throw error
+        }
+
         await finish({ error: error instanceof Error ? error : new Error(String(error)) })
 
         // Return structured JSON for EvlogError (like NextJS withEvlog / Nuxt errorHandler)
-        if (EvlogError.isEvlogError(error)) {
+        if (respond && EvlogError.isEvlogError(error)) {
           const status = extractErrorStatus(error)
           const body = serializeEvlogErrorResponse(error, event.url.pathname)
           return new Response(JSON.stringify(body), {

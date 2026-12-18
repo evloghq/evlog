@@ -19,13 +19,14 @@ const PROMPT_CHANGE = 50
 
 const isTest = path => /(^|\/)(test|tests|__tests__|__snapshots__|evals)\//.test(path) || /\.(test|spec|eval)\.[cm]?[jt]sx?$/.test(path)
 const isCode = path => /\.([cm]?[jt]sx?|vue)$/.test(path)
-const isShipped = path => /^packages\/[^/]+\/(src|bin)\//.test(path) && !isTest(path)
+const isShipped = path => /^packages\/[^/]+\/(src|bin|extension)\//.test(path) && !isTest(path)
 const isChangeset = path => /^\.changeset\/(?!README\.md$)[^/]+\.md$/.test(path)
 /** A published package's manifest, whose base and head contents `index.mjs` fetches. */
 export const isManifest = path => /^packages\/[^/]+\/package\.json$/.test(path)
 const isWorkflow = path => /^\.github\/(workflows|actions)\//.test(path)
 const isMigration = path => /^apps\/telemetry\/server\/db\/migrations\/.+\.sql$/.test(path)
 const isPrompt = path => /^apps\/evi\/agent\/(instructions\.md$|instructions\/)/.test(path)
+const isConnection = path => /^apps\/evi\/agent\/connections\//.test(path)
 // A rename counts under both paths, so moving a module out of a watched directory still matches.
 const pathsOf = file => file.previous_filename ? [file.filename, file.previous_filename] : [file.filename]
 const lineCount = files => files.reduce((sum, f) => sum + f.additions + f.deletions, 0)
@@ -46,6 +47,7 @@ const COMPONENTS = [
   { key: 'telemetry', name: '@evlog/telemetry', pkg: '@evlog/telemetry', match: /^packages\/telemetry\// },
   { key: 'signals', name: '@evlog/signals', pkg: '@evlog/signals', match: /^packages\/signals\// },
   { key: 'nuxthub', name: '@evlog/nuxthub', pkg: '@evlog/nuxthub', match: /^packages\/nuxthub\// },
+  { key: 'eve', name: '@evlog/eve', pkg: '@evlog/eve', match: /^packages\/eve\// },
   { key: 'evi', name: 'Evi agent', deploys: 'Evi', match: /^apps\/evi\// },
   { key: 'dashboard', name: 'Telemetry dashboard', deploys: 'the telemetry dashboard', match: /^apps\/telemetry\// },
   { key: 'sites', name: 'Docs and sites', deploys: 'the docs and sites', match: /^(apps\/(docs|just-use-evlog|lab)\/|skills\/)/ },
@@ -55,7 +57,7 @@ const COMPONENTS = [
 ]
 const componentOf = file => COMPONENTS.find(c => pathsOf(file).some(p => c.match.test(p)))
 /** The component a package-wide finding, such as a release or a major bump, lands on when none of the package's components is touched. */
-const PRIMARY = { 'evlog': 'core', '@evlog/cli': 'cli', '@evlog/telemetry': 'telemetry', '@evlog/signals': 'signals', '@evlog/nuxthub': 'nuxthub' }
+const PRIMARY = { 'evlog': 'core', '@evlog/cli': 'cli', '@evlog/telemetry': 'telemetry', '@evlog/signals': 'signals', '@evlog/nuxthub': 'nuxthub', '@evlog/eve': 'eve' }
 const packageOfManifest = path => ({ evlog: 'evlog' })[path.split('/')[1]] ?? `@evlog/${path.split('/')[1]}`
 
 /**
@@ -67,14 +69,16 @@ const packageOfManifest = path => ({ evlog: 'evlog' })[path.split('/')[1]] ?? `@
 const RULES = [
   { level: 3, concern: 'Compatibility', additive: true, match: /^packages\/[^/]+\/tsdown\.config\.ts$/, reason: 'changes the build entrypoints' },
   { level: 3, concern: 'Compatibility', additive: true, match: /^packages\/evlog\/test\/toolkit\/__snapshots__\/api-surface/, reason: 'changes the public API snapshot' },
-  { level: 3, concern: 'Privacy', match: /^packages\/evlog\/src\/(shared\/(headers|serialize-error)\.ts|enrichers\/|audit|better-auth\/|runtime\/server\/routes\/)/, reason: 'touches headers, error serialization, audit or ingest code' },
+  { level: 3, concern: 'Privacy', match: /^packages\/evlog\/src\/(shared\/(headers|serialize-error)\.ts|audit|better-auth\/|runtime\/server\/routes\/)/, reason: 'touches headers, error serialization, audit or ingest code' },
+  { level: 3, concern: 'Privacy', scaled: true, match: /^packages\/evlog\/src\/enrichers\//, reason: 'touches enrichers' },
   { level: 3, concern: 'Privacy', scaled: true, match: /^packages\/evlog\/src\/redact\.ts$/, reason: 'touches redaction' },
   { level: 3, concern: 'Performance', scaled: true, match: /^packages\/evlog\/src\/(logger|pipeline|redact|stream)\.ts$|^packages\/evlog\/src\/shared\/(event|middleware|fork|asyncStorageScope|wideEventChannel|enricher)\.ts$|^packages\/evlog\/src\/enrichers\//, reason: 'changes the per-event hot path' },
-  { level: 3, concern: 'Performance', match: /^packages\/evlog\/bench\/baseline\//, reason: 're-records the benchmark or bundle size baselines' },
+  { level: 3, concern: 'Performance', scaled: true, match: /^packages\/evlog\/bench\/baseline\//, reason: 're-records the benchmark or bundle size baselines' },
   { level: 3, concern: 'Delivery', scaled: true, match: /^packages\/evlog\/src\/(pipeline\.ts$|http\.ts$|shared\/(drain|deferred-drain|http|chunk)\.ts$|nitro\/(deferred-drain|enrich-drain)\.ts$)/, reason: 'changes how events are batched, retried or sent to drains' },
   { level: 3, concern: 'Delivery', scaled: true, match: /^packages\/evlog\/src\/adapters\//, reason: 'changes what an adapter sends to its provider, and how' },
 
-  { level: 3, concern: 'User files', match: /^packages\/cli\/src\/(commands\/(init|agents)\.ts$|lib\/(init|agents)\/|lib\/map\/write\.ts$)/, reason: 'changes commands that write into users\' projects' },
+  { level: 3, concern: 'User files', match: /^packages\/cli\/src\/(commands\/(init|agents)\.ts$|lib\/(init|agents)\/(?!block\.ts$|catalog\.ts$)|lib\/map\/write\.ts$)/, reason: 'changes commands that write into users\' projects' },
+  { level: 3, concern: 'User files', scaled: true, match: /^packages\/cli\/src\/lib\/(agents\/block|init\/catalog)\.ts$/, reason: 'changes generated agent guidance or init catalog' },
   { level: 3, concern: 'Privacy', match: /^packages\/cli\/src\/(commands|lib)\/telemetry\.ts$/, reason: 'changes what the CLI reports as telemetry' },
 
   { level: 4, concern: 'Privacy', match: /^packages\/telemetry\/src\/(consent|disclosure|notice|sanitize|enrich)\.ts$/, reason: 'changes consent, what users are told, or what leaves their machine' },
@@ -83,14 +87,15 @@ const RULES = [
 
   { level: 3, concern: 'Spend', match: /^packages\/signals\/src\/(budget|cache|evaluate)\.ts$/, reason: 'changes how often signals call the model' },
 
-  { level: 4, concern: 'Access', match: /^apps\/evi\/agent\/(lib\/(trust|maintainer-auth|connect|vercel-env)\.ts$|lib\/github\/credentials\.ts$|connections\/|tools\/set-vercel-env\.ts$)/, reason: 'changes who Evi trusts or which credentials it holds' },
+  { level: 4, concern: 'Access', match: /^apps\/evi\/agent\/(lib\/(trust|maintainer-auth|connect|vercel-env)\.ts$|lib\/github\/credentials\.ts$|tools\/set-vercel-env\.ts$)/, reason: 'changes who Evi trusts or which credentials it holds' },
   { level: 3, concern: 'External writes', match: /^apps\/evi\/agent\/(extensions\/(github\.ts|git\/extension\.ts)$|lib\/github\/|lib\/(slack|channel|photon)\.ts$|channels\/|tools\/git\.ts$)/, reason: 'changes how Evi writes to GitHub, Linear or Slack' },
   { level: 3, concern: 'Sandbox', match: /^apps\/evi\/agent\/(sandbox\.ts$|lib\/[^/]*sandbox[^/]*\.ts$|lib\/(capture|workspace|workspace-bootstrap)\.ts$|tools\/capture\.ts$|extensions\/browser\.ts$)/, reason: 'changes what Evi can run or reach' },
   { level: 3, concern: 'Spend', match: /^apps\/evi\/agent\/(agent\.ts$|lib\/(model|gateway)\.ts$|tools\/ai-gateway\.ts$|schedules\/)/, reason: 'changes the model, its routing or what runs unattended' },
   { level: 3, concern: 'Privacy', match: /^apps\/evi\/agent\/(instrumentation\/|hooks\/evlog\.ts$|lib\/(posthog-spans|drains)\.ts$)/, reason: 'changes what reaches PostHog or log drains' },
   { level: 2, concern: 'Behavior', match: /^apps\/evi\/agent\/(skills\/|subagents\/|extensions\/git\/skills\/)/, reason: 'changes skills or subagent prompts' },
 
-  { level: 4, concern: 'Access', match: /^apps\/telemetry\/server\/(api\/(login|logout)\.post\.ts$|api\/auth\/|utils\/(session|password|mcp-auth|vercel-oidc|allowed-tools)\.ts$)/, reason: 'changes dashboard login, sessions or MCP access' },
+  { level: 4, concern: 'Access', match: /^apps\/telemetry\/server\/(api\/(login|logout)\.post\.ts$|api\/auth\/|utils\/(session|password|mcp-auth|vercel-oidc)\.ts$)/, reason: 'changes dashboard login, sessions or MCP access' },
+  { level: 3, concern: 'Ingest', additive: true, match: /^apps\/telemetry\/server\/utils\/allowed-tools\.ts$/, reason: 'changes which telemetry tools and custom keys ingest accepts' },
   { level: 3, concern: 'Ingest', match: /^apps\/telemetry\/server\/(api\/telemetry\/ingest\.post\.ts|utils\/(rate-limit|store)\.ts)$/, reason: 'changes the public endpoint CLIs send telemetry to, or how runs are stored' },
   { level: 3, concern: 'Data', match: /^apps\/telemetry\/server\/db\/schema\.ts$/, reason: 'changes the database schema' },
 ]
@@ -104,6 +109,7 @@ function defaultFinding(component, path) {
     case 'telemetry':
     case 'signals':
     case 'nuxthub':
+    case 'eve':
       if (isShipped(path)) return [2, 'Behavior', 'changes shipped source']
       return /\.md$/.test(path) ? [1, null, 'docs or changelog'] : [1, null, 'package tooling or config']
     case 'integrations':
@@ -203,6 +209,11 @@ function addedLines(patch) {
   return (patch ?? '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1))
 }
 
+/** Lines the patch removes, without the leading `-`. */
+function removedLines(patch) {
+  return (patch ?? '').split('\n').filter(l => l.startsWith('-') && !l.startsWith('---')).map(l => l.slice(1))
+}
+
 const isComment = line => /^\s*(\/\/|\/\*|\*|<!--)/.test(line)
 /**
  * True when a code file's change cannot alter behavior: once comments, trailing
@@ -223,27 +234,56 @@ function onlyComments(file) {
 
 // A workflow line that only moves a pinned action or tool version, once its trailing comment is dropped.
 const PIN_LINE = /^(-\s+)?uses:\s*\S+@\S+$|^[A-Z0-9_]+_VERSION:\s*\S+$/
-// A workflow line that grants permissions, reads a secret, or changes what code a privileged job checks out.
-const CREDENTIAL_LINE = /secrets\.|_TOKEN\b|--token|permissions:|:\s*write\b|id-token|pull_request_target|persist-credentials|\bref:|environment:/i
+// A workflow line that grants write permissions, reads a secret, or changes what code a privileged job checks out.
+const CREDENTIAL_LINE = /secrets\.|_TOKEN\b|--token|:\s*write\b|id-token|pull_request_target|persist-credentials:\s*true\b|\bref:|environment:/i
+const PERSIST_CREDS_FALSE = /\bpersist-credentials:\s*false\b/i
+const stripYamlComment = line => line.replace(/(^|\s)#.*$/, '').trim()
 
 /**
  * Classify a workflow or composite action change from its patch: `pins` when
  * every changed line only moves a pinned version, `credentials` when a changed
- * line touches permissions, secrets or the checked-out ref, `other` otherwise.
- * A file without a patch (too large for the API) counts as `credentials`.
+ * line touches write permissions, secrets, the checked-out ref, or drops an
+ * explicit `persist-credentials: false`, `other` otherwise. A file without a
+ * patch (too large for the API) counts as `credentials`.
  */
 export function classifyWorkflow(patch) {
   if (patch === undefined) return 'credentials'
-  const lines = changedLines(patch).map(l => l.replace(/(^|\s)#.*$/, '').trim()).filter(Boolean)
+  const lines = changedLines(patch).map(stripYamlComment).filter(Boolean)
   if (lines.every(l => PIN_LINE.test(l))) return 'pins'
-  return lines.some(l => CREDENTIAL_LINE.test(l)) ? 'credentials' : 'other'
+  if (lines.some(l => CREDENTIAL_LINE.test(l))) return 'credentials'
+  const droppedFalse = removedLines(patch).map(stripYamlComment).filter(l => PERSIST_CREDS_FALSE.test(l)).length
+  const addedFalse = addedLines(patch).map(stripYamlComment).filter(l => PERSIST_CREDS_FALSE.test(l)).length
+  return droppedFalse > addedFalse ? 'credentials' : 'other'
 }
+
+// Lines in an Evi MCP connection that change its auth, target URL, env credentials or tool allowlist (not prose descriptions).
+const CONNECTION_ACCESS_LINE = /(?:^|[^a-z])(auth|url|endpoint|token|connector|tools|allow|deny|getToken|adminGatedAuth|adminOnlyAppConnection|ALLOWED_TOOLS|defineMcpClientConnection)(?:$|[^a-z])|process\.env/i
+const CONNECTION_TOOL_ENTRY = /^\s*['"][a-z0-9_-]+['"],?\s*$/i
+
+/**
+ * Classify an Evi connection file change: `access` when the file is added,
+ * removed, renamed, has no patch, or edits auth, URL, env vars or the tool
+ * allowlist; `description` when only the prompt description prose changed.
+ */
+export function classifyConnection(file) {
+  if (file.status !== 'modified' || file.patch === undefined) return 'access'
+  const lines = changedLines(file.patch).filter(l => !isComment(l)).map(l => l.trim()).filter(Boolean)
+  return lines.some(l => CONNECTION_TOOL_ENTRY.test(l) || CONNECTION_ACCESS_LINE.test(stripQuotedStrings(l))) ? 'access' : 'description'
+}
+
+// Strip single-, double-, and backtick-quoted string literals so prose mentions do not trigger code-token checks.
+const stripQuotedStrings = line => line.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '')
+// Strip quoted prose strings (those containing whitespace) while preserving quoted identifier keys like 'authorization'.
+const stripProseStrings = line => line.replace(/(['"`])((?:\\.|(?!\1).)*)\1/g, (match, _, body) => /\s/.test(body) ? '' : match)
 
 // A migration line that removes or rewrites existing data rather than adding to it.
 const DESTRUCTIVE_SQL = /\b(drop|rename|truncate|delete\s+from|alter\s+column|set\s+data\s+type)\b/i
 
 // Added lines in shipped code that mention a credential or a request field that usually carries one.
 const SENSITIVE_TOKENS = /\b(authorization|cookie|set-cookie|password|passwd|secret|api[_-]?key|apikey|access[_-]?token|bearer|private[_-]?key)\b/i
+// A standalone quoted string line (e.g. a template paragraph or deprecation message), not code accessing a credential field.
+const STRING_ONLY_LINE = /^\s*(['"`]).*\1[,;)]?\s*(\/\/.*)?$/
+const isSensitiveCodeLine = line => !isComment(line) && !STRING_ONLY_LINE.test(line) && SENSITIVE_TOKENS.test(stripProseStrings(line))
 
 /** Cut a string to Linear's 200 character limit. */
 export function clip(text) {
@@ -340,6 +380,12 @@ export function assessRisk({ title, author, files, manifests = {} }) {
     for (const e of prompt) find(e, level, 'Behavior', reason)
   }
 
+  for (const e of live.filter(e => pathsOf(e.file).some(isConnection))) {
+    const matchedPath = pathsOf(e.file).find(isConnection)
+    if (classifyConnection(e.file) === 'access') find(e, 4, 'Access', 'changes who Evi trusts or which credentials it holds', matchedPath)
+    else find(e, 2, 'Behavior', 'changes an Evi connection description', matchedPath)
+  }
+
   for (const e of live.filter(e => isMigration(e.path))) {
     const destructive = e.file.patch === undefined || e.file.status !== 'added' || addedLines(e.file.patch).some(l => DESTRUCTIVE_SQL.test(l))
     find(e, destructive ? 4 : 3, 'Data', destructive ? 'a migration drops, renames or rewrites existing data' : 'adds a database migration')
@@ -391,23 +437,28 @@ export function assessRisk({ title, author, files, manifests = {} }) {
     find(e, 3, 'Compatibility', 'removes or renames shipped modules', e.file.previous_filename ?? e.path)
 
   const bumps = new Map()
+  const changedBumps = new Map()
   for (const f of files.filter(f => isChangeset(f.filename))) {
-    for (const [pkg, bump] of changesetBumps(f.patch)) {
+    const parsed = changesetBumps(f.patch)
+    const frontmatterEdited = f.status !== 'modified' || f.patch === undefined || changedLines(f.patch).some(l => /^\s*['"]?[@\w./-]+['"]?\s*:\s*(major|minor|patch)\s*$/.test(l))
+    for (const [pkg, bump] of parsed) {
       if (BUMP_ORDER.indexOf(bump) > BUMP_ORDER.indexOf(bumps.get(pkg))) bumps.set(pkg, bump)
+      if (frontmatterEdited && BUMP_ORDER.indexOf(bump) > BUMP_ORDER.indexOf(changedBumps.get(pkg))) changedBumps.set(pkg, bump)
     }
   }
   const breakingTitle = /^(\w+)(\([^)]*\))?!:/.test(title) || /^breaking(\(|:)/.test(title)
   const shippedPackages = [...new Set(live.filter(e => isShipped(e.path)).map(e => e.component.pkg))]
   for (const [pkg, bump] of bumps) {
-    if (bump === 'major') findForPackage(pkg, 4, 'Compatibility', 'a changeset declares a major bump')
-    else if (bump === 'minor' && entries.some(e => e.component.pkg === pkg)) findForPackage(pkg, 2, 'Compatibility', 'a changeset declares a minor bump (new public behavior)')
+    const effective = bump === 'major' && changedBumps.get(pkg) !== 'major' && !shippedPackages.includes(pkg) ? changedBumps.get(pkg) : bump
+    if (effective === 'major') findForPackage(pkg, 4, 'Compatibility', 'a changeset declares a major bump')
+    else if (effective === 'minor' && entries.some(e => e.component.pkg === pkg)) findForPackage(pkg, 2, 'Compatibility', 'a changeset declares a minor bump (new public behavior)')
   }
   if (breakingTitle) {
     for (const pkg of shippedPackages.length > 0 ? shippedPackages : ['evlog'])
       findForPackage(pkg, 4, 'Compatibility', 'the title marks the change as breaking')
   }
 
-  for (const e of live.filter(e => isShipped(e.path) && addedLines(e.file.patch).some(l => !isComment(l) && SENSITIVE_TOKENS.test(l))))
+  for (const e of live.filter(e => isShipped(e.path) && addedLines(e.file.patch).some(isSensitiveCodeLine)))
     find(e, 3, 'Privacy', 'added lines mention credentials or auth headers')
 
   for (const e of entries.filter(e => !findings.some(f => f.entry === e))) {

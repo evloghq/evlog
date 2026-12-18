@@ -4,6 +4,7 @@ import { formatPublicEnvKeys, resolveAdapterConfig } from '../shared/config'
 import { chunkSerialized } from '../shared/chunk'
 import type { HttpDrainRequest } from '../shared/drain'
 import { defineDrain, sendEncodedDrainRequest } from '../shared/drain'
+import { flattenRecord } from '../shared/event'
 import { parseStackFrames } from '../shared/stack-frames'
 import { OTEL_SEVERITY_NUMBER } from '../shared/severity'
 import { DrainDeliveryError, EVLOG_VERSION, parseRetryAfter } from '../shared/http'
@@ -30,6 +31,14 @@ export interface SentryConfig {
    * Default: true
    */
   issues?: boolean
+  /**
+   * Also send numeric wide-event fields as Sentry trace metrics (`distribution`),
+   * next to the logs. `true` sends `durationMs`; a list names the fields to send,
+   * as dotted paths (`'cart.items'`). A field whose last segment ends in `Ms` gets
+   * the `millisecond` unit. Sentry bills metrics separately from logs.
+   * Default: off
+   */
+  metrics?: boolean | string[]
 }
 
 export interface SentryAttributeValue {
@@ -48,6 +57,18 @@ export interface SentryLog {
   attributes?: Record<string, SentryAttributeValue>
 }
 
+/** Sentry trace metric, sent for each numeric field listed in `metrics` */
+export interface SentryMetric {
+  timestamp: number
+  trace_id: string
+  span_id?: string
+  name: string
+  type: 'distribution'
+  unit?: string
+  value: number
+  attributes: Record<string, SentryAttributeValue>
+}
+
 /** Sentry error event payload, sent for `error` and `fatal` wide events unless `issues` is off */
 export interface SentryErrorEvent {
   event_id: string
@@ -58,13 +79,27 @@ export interface SentryErrorEvent {
   environment?: string
   release?: string
   transaction?: string
-  exception: { values: Array<{ type: string, value: string, stacktrace?: { frames: SentryStackFrame[] } }> }
+  exception: { values: Array<{ type: string, value: string, stacktrace?: { frames: SentryStackFrame[] }, mechanism: SentryMechanism }> }
   /** Set only when the error has no stack, so grouping ignores ids in the message. */
   fingerprint?: string[]
-  contexts: { trace: { trace_id: string, span_id: string, parent_span_id?: string } }
+  /** `evlog` holds the wide event's fields that the rest of the error event does not carry. */
+  contexts: { trace: { trace_id: string, span_id: string, parent_span_id?: string }, evlog: Record<string, unknown> }
   tags: Record<string, string>
   user?: { id: string }
 }
+
+/**
+ * How the exception was captured. evlog cannot tell an error the app caught
+ * from one that reached the framework error handler, so it sends the SDK's
+ * `captureException` default.
+ */
+export interface SentryMechanism {
+  type: 'generic'
+  handled: true
+}
+
+// @upstream npm:@sentry/core packages/core/src/utils/eventbuilder.ts#eventFromUnknownInput
+const SENTRY_MECHANISM: SentryMechanism = { type: 'generic', handled: true }
 
 /** Sentry stack frame, ordered oldest call first */
 export interface SentryStackFrame {
@@ -92,6 +127,7 @@ const SENTRY_FIELDS: ConfigField<SentryConfig>[] = [
   { key: 'timeout' },
   { key: 'retries' },
   { key: 'issues' },
+  { key: 'metrics' },
 ]
 
 function parseSentryDsn(dsn: string): SentryDsnParts {
@@ -120,6 +156,7 @@ function parseSentryDsn(dsn: string): SentryDsnParts {
   }
 }
 
+// @upstream npm:@sentry/core packages/core/src/api.ts#getEnvelopeEndpointWithUrlEncodedAuth
 function getSentryEnvelopeUrl(dsn: string): { url: string, authHeader: string } {
   const { publicKey, secretKey, projectId, origin, basePath } = parseSentryDsn(dsn)
   const url = `${origin}${basePath}/api/${projectId}/envelope/`
@@ -226,16 +263,6 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
 
   const attributes: Record<string, SentryAttributeValue> = {}
 
-  const env = config.environment ?? environment
-  if (env) {
-    attributes['sentry.environment'] = { value: env, type: 'string' }
-  }
-
-  const rel = config.release ?? version
-  if (typeof rel === 'string' && rel.length > 0) {
-    attributes['sentry.release'] = { value: rel, type: 'string' }
-  }
-
   attributes['service'] = { value: service, type: 'string' }
 
   if (config.tags) {
@@ -244,10 +271,20 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
     }
   }
 
-  for (const [key, value] of Object.entries(rest)) {
+  for (const [key, value] of Object.entries(flattenRecord(rest))) {
     if (key === 'traceId' || key === 'spanId') continue
     if (value === undefined || value === null) continue
     attributes[key] = toAttributeValue(value)
+  }
+
+  const env = config.environment ?? environment
+  if (env) {
+    attributes['sentry.environment'] = { value: env, type: 'string' }
+  }
+
+  const rel = config.release ?? version
+  if (typeof rel === 'string' && rel.length > 0) {
+    attributes['sentry.release'] = { value: rel, type: 'string' }
   }
 
   const userId = getUserId(event)
@@ -271,10 +308,88 @@ export function toSentryLog(event: WideEvent, config: SentryConfig): SentryLog {
   }
 }
 
+const DEFAULT_METRIC_FIELDS = ['durationMs']
+/** Request shape fields copied onto each metric, so a metric can be grouped like its log. */
+const METRIC_EVENT_ATTRIBUTES = ['method', 'path', 'status']
+
+function metricFields(config: SentryConfig): string[] {
+  if (config.metrics === true) return DEFAULT_METRIC_FIELDS
+  return Array.isArray(config.metrics) ? config.metrics : []
+}
+
+/**
+ * Convert the numeric fields listed in `config.metrics` to Sentry trace metrics.
+ * Fields that are missing or not a finite number are skipped. Each metric carries
+ * the event's trace, `service`, `level`, `method`, `path`, `status`, your `tags`
+ * and the `sentry.*` attributes, not every wide-event field.
+ */
+export function toSentryMetrics(event: WideEvent, config: SentryConfig): SentryMetric[] {
+  const fields = metricFields(config)
+  if (fields.length === 0) return []
+  const flat = flattenRecord(event)
+  const log = toSentryLog(event, config)
+  const attributes: Record<string, SentryAttributeValue> = { level: { value: log.level, type: 'string' } }
+  for (const key of ['service', ...Object.keys(config.tags ?? {}), ...METRIC_EVENT_ATTRIBUTES, 'user.id', 'sentry.environment', 'sentry.release', 'sentry.sdk.name', 'sentry.sdk.version']) {
+    const attribute = log.attributes?.[key]
+    if (attribute) attributes[key] = attribute
+  }
+  const metrics: SentryMetric[] = []
+  for (const name of fields) {
+    const value = flat[name]
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue
+    metrics.push({
+      timestamp: log.timestamp,
+      trace_id: log.trace_id,
+      ...(log.span_id ? { span_id: log.span_id } : {}),
+      name,
+      type: 'distribution',
+      ...(/Ms$/.test(name.split('.').pop() ?? '') ? { unit: 'millisecond' } : {}),
+      value,
+      attributes,
+    })
+  }
+  return metrics
+}
+
+/**
+ * The event as the issue's `evlog` context, without the fields the issue
+ * carries elsewhere. `error` goes through its own `toJSON` when it has one, as
+ * in the log, and its `stack` is left out because the issue's frames show it.
+ * `type` becomes `eventType` because Sentry reserves `type` in every context,
+ * or the first free key of `evlogType`, `_evlogType`, ... when the event
+ * already has an `eventType` field.
+ */
+function issueContext(event: WideEvent): Record<string, unknown> {
+  const { timestamp, level, service, environment, version, traceId, spanId, parentSpanId, type, error, ...fields } = event
+  return {
+    ...fields,
+    ...(type === undefined ? {} : { [typeKey(fields)]: type }),
+    ...(error === undefined ? {} : { error: withoutStack(error) }),
+  }
+}
+
+function typeKey(fields: Record<string, unknown>): string {
+  if (!('eventType' in fields)) return 'eventType'
+  let key = 'evlogType'
+  while (key in fields) key = `_${key}`
+  return key
+}
+
+function withoutStack(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return error
+  const { toJSON } = error as { toJSON?: unknown }
+  const serialized: unknown = typeof toJSON === 'function' ? toJSON.call(error) : error
+  if (typeof serialized !== 'object' || serialized === null || Array.isArray(serialized)) return serialized
+  const { stack: _stack, ...rest } = serialized as Record<string, unknown>
+  return rest
+}
+
 /**
  * Convert an `error` or `fatal` wide event to a Sentry error event. The trace
  * context comes from the event's `traceId`, `spanId` and `parentSpanId`, so the
- * issue links to the trace and its logs.
+ * issue links to the trace and its logs. The event's other fields, its `error`
+ * included, ride in the `evlog` context, so the issue shows them without
+ * opening the log.
  */
 export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): SentryErrorEvent {
   const error = getErrorRecord(event)
@@ -304,6 +419,7 @@ export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): Sent
           type,
           value: nonEmptyString(error.message) ?? eventMessage(event),
           ...(frames.length > 0 ? { stacktrace: { frames } } : {}),
+          mechanism: { ...SENTRY_MECHANISM },
         }
       ],
     },
@@ -314,12 +430,15 @@ export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): Sent
         span_id: nonEmptyString(event.spanId) ?? ids.spanId,
         ...(parentSpanId ? { parent_span_id: parentSpanId } : {}),
       },
+      evlog: issueContext(event),
     },
     tags: { service: event.service, ...config.tags },
     ...(userId ? { user: { id: userId } } : {}),
   }
 }
 
+// @upstream npm:@sentry/core packages/core/src/logs/envelope.ts#createLogEnvelope
+// @upstream npm:@sentry/core packages/core/src/logs/envelope.ts#createLogContainerEnvelopeItem
 const SENTRY_LOG_ITEM_PREFIX = '{"version":2,"items":['
 const SENTRY_LOG_ITEM_SUFFIX = ']}'
 
@@ -347,6 +466,20 @@ function buildEnvelopeBody(logs: string[], dsn: string): string {
   const itemPayload = `${SENTRY_LOG_ITEM_PREFIX}${logs.join(',')}${SENTRY_LOG_ITEM_SUFFIX}`
 
   return `${envelopeHeader}\n${itemHeader}\n${itemPayload}\n`
+}
+
+// @upstream npm:@sentry/core packages/core/src/metrics/envelope.ts#createMetricContainerEnvelopeItem
+const SENTRY_METRIC_ITEM_PREFIX = '{"version":2,"items":['
+
+/** Same layout as the log envelope, with one `trace_metric` item. */
+function buildMetricEnvelopeBody(metrics: string[], dsn: string): string {
+  const envelopeHeader = JSON.stringify({ dsn, sdk: SENTRY_SDK, sent_at: new Date().toISOString() })
+  const itemHeader = JSON.stringify({
+    type: 'trace_metric',
+    item_count: metrics.length,
+    content_type: 'application/vnd.sentry.items.trace-metric+json',
+  })
+  return `${envelopeHeader}\n${itemHeader}\n${SENTRY_METRIC_ITEM_PREFIX}${metrics.join(',')}${SENTRY_LOG_ITEM_SUFFIX}\n`
 }
 
 /**
@@ -408,9 +541,12 @@ function encodeSentryRequest(logs: string[], config: SentryConfig): HttpDrainReq
 /**
  * Sentry caps a log envelope at 100 logs, and Relay rejects a log item whose
  * payload exceeds 1 MiB: larger batches are split into several envelopes.
+ * @upstream npm:@sentry/core packages/core/src/logs/internal.ts#MAX_LOG_BUFFER_SIZE
  */
 const SENTRY_MAX_LOGS_PER_ENVELOPE = 100
 const SENTRY_MAX_LOG_ITEM_BYTES = 1024 * 1024
+/** @upstream npm:@sentry/core packages/core/src/metrics/internal.ts#MAX_METRIC_BUFFER_SIZE */
+const SENTRY_MAX_METRICS_PER_ENVELOPE = 1000
 
 /**
  * Rate limits Sentry announced, per DSN: epoch ms until which each data category
@@ -418,10 +554,15 @@ const SENTRY_MAX_LOG_ITEM_BYTES = 1024 * 1024
  * `@sentry/core` (`packages/core/src/utils/ratelimit.ts`): an envelope for a
  * limited category is not sent, because Sentry would drop it.
  * @see https://develop.sentry.dev/sdk/expected-features/rate-limiting/
+ * @upstream npm:@sentry/core packages/core/src/utils/ratelimit.ts#updateRateLimits
+ * @upstream https://develop.sentry.dev/sdk/expected-features/rate-limiting/ "may appear in any response, regardless of status code"
  */
 const rateLimits = new Map<string, Record<string, number>>()
 const warnedIssueLimitUntil = new Map<string, number>()
+const warnedMetricLimitUntil = new Map<string, number>()
 const DEFAULT_RATE_LIMIT_MS = 60_000
+type SentryCategory = 'log_item' | 'error' | 'trace_metric'
+const CATEGORY_LABEL: Record<SentryCategory, string> = { log_item: 'logs', error: 'error events', trace_metric: 'metrics' }
 
 function updateRateLimits(dsn: string, headers: Headers, status: number | undefined): void {
   const now = Date.now()
@@ -455,13 +596,13 @@ function updateRateLimits(dsn: string, headers: Headers, status: number | undefi
 }
 
 /** Milliseconds until Sentry accepts `category` again for this DSN, 0 when it is not limited. */
-function rateLimitRemaining(dsn: string, category: 'log_item' | 'error'): number {
+function rateLimitRemaining(dsn: string, category: SentryCategory): number {
   const limits = rateLimits.get(dsn)
   if (!limits) return 0
   return Math.max(0, (limits[category] ?? 0) - Date.now(), (limits.all ?? 0) - Date.now())
 }
 
-async function sendEnvelope(request: HttpDrainRequest, config: SentryConfig, category: 'log_item' | 'error'): Promise<void> {
+async function sendEnvelope(request: HttpDrainRequest, config: SentryConfig, category: SentryCategory): Promise<void> {
   await sendEncodedDrainRequest(request, {
     label: 'Sentry',
     source: 'sentry',
@@ -479,7 +620,7 @@ async function sendEnvelope(request: HttpDrainRequest, config: SentryConfig, cat
     beforeRetry: () => {
       const remaining = rateLimitRemaining(config.dsn, category)
       if (remaining === 0) return undefined
-      return new DrainDeliveryError(`Sentry rate-limits ${category === 'error' ? 'error events' : 'logs'} for another ${Math.ceil(remaining / 1000)}s`, { retryable: true, retryAfterMs: remaining })
+      return new DrainDeliveryError(`Sentry rate-limits ${CATEGORY_LABEL[category]} for another ${Math.ceil(remaining / 1000)}s`, { retryable: true, retryAfterMs: remaining })
     },
   })
 }
@@ -503,6 +644,33 @@ function issuesEnabled(config: SentryConfig): boolean {
     console.warn('[evlog/sentry] Another Sentry SDK is loaded (globalThis.__SENTRY__), so the drain sends no issues and each error is reported once. Set issues: true to send them anyway, or issues: false to hide this line.')
   }
   return false
+}
+
+/**
+ * Send the metrics of a batch, best-effort like issues: a failure is logged and
+ * never fails the batch, so a retry does not resend logs that went through.
+ */
+async function sendMetrics(events: WideEvent[], config: SentryConfig): Promise<void> {
+  const metrics = events.flatMap(event => toSentryMetrics(event, config)).map(metric => JSON.stringify(metric))
+  if (metrics.length === 0) return
+  const maxMetricBytes = SENTRY_MAX_LOG_ITEM_BYTES - SENTRY_METRIC_ITEM_PREFIX.length - SENTRY_LOG_ITEM_SUFFIX.length
+  for (const chunk of chunkSerialized(metrics, SENTRY_MAX_METRICS_PER_ENVELOPE, maxMetricBytes)) {
+    const remaining = rateLimitRemaining(config.dsn, 'trace_metric')
+    if (remaining > 0) {
+      const until = Date.now() + remaining
+      if ((warnedMetricLimitUntil.get(config.dsn) ?? 0) < until) {
+        warnedMetricLimitUntil.set(config.dsn, until)
+        console.warn(`[evlog/sentry] Sentry rate-limits metrics for ${Math.ceil(remaining / 1000)}s: skipped metrics without sending them. Their wide events were still sent as logs.`)
+      }
+      return
+    }
+    try {
+      await sendEnvelope(getSentryEnvelopeRequest(config, buildMetricEnvelopeBody(chunk, config.dsn)), config, 'trace_metric')
+    } catch (error) {
+      console.error('[evlog/sentry] Failed to send metrics:', error)
+      return
+    }
+  }
 }
 
 /** An envelope holds at most one error event, so each issue gets its own request. */
@@ -529,9 +697,11 @@ export async function sendToSentry(event: WideEvent, config: SentryConfig): Prom
 /**
  * Send a batch of events to Sentry as structured logs via the Envelope endpoint.
  * Unless `issues` is off, `error` and `fatal` events without a 4xx status are also sent
- * as error events, one request at a time after the logs. Only a failed log
- * request rejects: issues are best-effort. An issue Sentry rejects (such as a
- * `400`) is skipped; a transient failure stops the remaining issues of the batch.
+ * as error events, one request at a time after the logs. With `metrics`, the
+ * listed numeric fields are sent as trace metrics between the two, best-effort.
+ * Only a failed log request rejects: issues are best-effort. An issue that
+ * cannot be serialized, or that Sentry rejects (such as a `400`), is skipped; a
+ * transient failure stops the remaining issues of the batch.
  *
  * Honours `X-Sentry-Rate-Limits` and `Retry-After` per data category, like the
  * official SDKs. While logs are limited, it rejects with a `DrainDeliveryError`
@@ -560,6 +730,7 @@ export async function sendBatchToSentry(events: WideEvent[], config: SentryConfi
       await sendEnvelope(encodeSentryRequest(chunk, config), config, 'log_item')
     }
   }
+  await sendMetrics(traced, config)
   if (!issuesEnabled(config)) return
 
   const issues = traced.filter(event => (event.level === 'error' || event.level === 'fatal') && !isClientError(event))
@@ -568,8 +739,15 @@ export async function sendBatchToSentry(events: WideEvent[], config: SentryConfi
       warnIssuesRateLimited(config.dsn, issues.length - index)
       return
     }
+    let request: HttpDrainRequest
     try {
-      await sendEnvelope(encodeSentryErrorEventRequest(toSentryErrorEvent(event, config), config), config, 'error')
+      request = encodeSentryErrorEventRequest(toSentryErrorEvent(event, config), config)
+    } catch (error) {
+      console.error('[evlog/sentry] Could not serialize an issue, skipped it:', error)
+      continue
+    }
+    try {
+      await sendEnvelope(request, config, 'error')
     } catch (error) {
       if (rateLimitRemaining(config.dsn, 'error') > 0) continue
       if (error instanceof DrainDeliveryError && !error.retryable) {

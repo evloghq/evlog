@@ -34,7 +34,7 @@ interface AnalyseInput {
   project: ProjectFacts
   capabilities: FrameworkCapabilities
   /** {@link ProjectFacts.evlogPackages} with the framework's own `evlogModules`. */
-  evlogPackages: ReadonlyMap<string, ReadonlySet<string>>
+  evlogPackages: ReadonlyMap<string, ReadonlyMap<string, string>>
 }
 
 /**
@@ -120,7 +120,7 @@ export async function scan(input: ScanContext): Promise<ScanResult> {
     requestLoggerMembers: definition.requestLoggerMembers,
   }
 
-  const evlogModules = new Map(Object.entries(definition.evlogModules ?? {}).map(([source, names]) => [source, new Set(names)]))
+  const evlogModules = new Map(Object.entries(definition.evlogModules ?? {}).map(([source, names]) => [source, new Map(names.map(name => [name, name] as const))]))
   const project = collectProjectFacts(ctx, {
     packageJson: readPackageJson(ctx.projectRoot),
     evlogAutoImports: capabilities.evlogAutoImports,

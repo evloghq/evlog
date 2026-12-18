@@ -5,6 +5,7 @@ import type { CliContext } from '../../core/context'
 import { planAgents } from '../agents/plan'
 import { addSkillsPointer } from '../agents/run'
 import { findInstalledSkills, runSkills, skillsCommand } from '../agents/skills'
+import type { ProgramStatus } from '../command'
 import type { CliDebug } from '../debug'
 import { createNoopCliDebug } from '../debug'
 import { cliErrors } from '../errors'
@@ -159,6 +160,8 @@ export interface InitOptions {
   nonInteractive?: boolean
   /** eve only: the agent's `evlog__logs` tool. Default: true, or asked. */
   agentLogs?: boolean
+  /** Where the questions say the run waits on an answer. */
+  status?: ProgramStatus
 }
 
 /** The package name without its scope: `@acme/checkout` → `checkout`. */
@@ -235,8 +238,8 @@ export async function runInit(
     ? detection.also.find((id): id is InitFramework => isInitFramework(id) && id !== 'eve')
     : undefined
 
-  /* `map` scans more frameworks than `init` can wire: refuse the map-only ones
-     here, before any prompt, instead of crashing in the planner. */
+  /* A framework `map` scans may have no `init` planner yet: refuse it here,
+     before any prompt, instead of crashing in the planner. */
   if (!isInitFramework(detection.framework)) {
     throw cliErrors.INIT_FRAMEWORK_UNSUPPORTED({ framework: detection.framework })
   }
@@ -343,6 +346,7 @@ export async function runInit(
         agentGuideRequested: base.agentGuide,
         agentLogs: options.agentLogs,
         offers,
+        status: options.status,
       })
     } catch (error) {
       if (error instanceof InitCancelled) {
@@ -473,7 +477,7 @@ export async function runInit(
   if (interactive && !dryRun) {
     let confirmed: boolean
     try {
-      confirmed = await confirmPlan(plan.actions, plan.already, runs)
+      confirmed = await confirmPlan(plan.actions, plan.already, runs, options.status)
     } catch (error) {
       if (error instanceof InitCancelled) {
         closeCancelled()

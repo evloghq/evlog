@@ -9,5 +9,11 @@
       "gh-readonly-queue/**": false,
       "renovate/**": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/telemetry/flush",
+      "schedule": "0 * * * *"
+    }
+  ]
 }

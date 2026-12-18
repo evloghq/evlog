@@ -43,14 +43,15 @@ export interface ProjectFacts {
    * handler being scored: without this, evlog's own recommended Next.js shape
    * (`import { useLogger } from '@/lib/evlog'`) scored as uninstrumented.
    */
-  evlogBarrels: ReadonlyMap<string, ReadonlySet<string>>
+  evlogBarrels: ReadonlyMap<string, ReadonlyMap<string, string>>
   /**
    * Installed packages that wrap evlog, keyed by the exact specifier an entry
    * is imported with (`@acme/logger`, `@acme/logger/next`), with the evlog
-   * names it forwards. Only packages evlog resolves from are listed, so a
-   * non-empty map also means evlog is installed for this app.
+   * names it forwards, each mapped to the evlog export it stands for. Only
+   * packages evlog resolves from are listed, so a non-empty map also means
+   * evlog is installed for this app.
    */
-  evlogPackages: ReadonlyMap<string, ReadonlySet<string>>
+  evlogPackages: ReadonlyMap<string, ReadonlyMap<string, string>>
   /**
    * Inline errors duplicated across files, by signature.
    *
@@ -116,7 +117,7 @@ export function collectProjectFacts(
     packageJson: unknown
     evlogAutoImports?: readonly string[]
     /** The framework's `evlogModules`, so its own logger counts as adoption evidence. */
-    evlogModules?: ReadonlyMap<string, ReadonlySet<string>>
+    evlogModules?: ReadonlyMap<string, ReadonlyMap<string, string>>
   },
 ): ProjectFacts {
   const dependencies = readDependencies(options.packageJson)
@@ -124,7 +125,7 @@ export function collectProjectFacts(
   const pending = new Set(Object.keys(FEATURE_MARKERS) as EvlogFeature[])
   const catalogs = new Set<string>()
   const errors = new Map<string, { label: string, files: Set<string> }>()
-  const evlogBarrels = new Map<string, Set<string>>()
+  const evlogBarrels = new Map<string, Map<string, string>>()
 
   const files = glob(SOURCE_GLOBS, ctx.projectRoot)
 
@@ -156,8 +157,8 @@ export function collectProjectFacts(
 
     if (facts.reexportsEvlog.size > 0) {
       const key = moduleKey(relative(ctx.projectRoot, file))
-      const forwarded = evlogBarrels.get(key) ?? new Set<string>()
-      for (const name of facts.reexportsEvlog) forwarded.add(name)
+      const forwarded = evlogBarrels.get(key) ?? new Map<string, string>()
+      for (const [name, evlog] of facts.reexportsEvlog) forwarded.set(name, evlog)
       evlogBarrels.set(key, forwarded)
     }
 

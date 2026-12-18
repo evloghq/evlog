@@ -1,19 +1,23 @@
 import type { GitHubAppAuthorizeRequest, GitHubLeaseRule } from 'eve/extensions/git'
 import type { SandboxSession } from 'eve/sandbox'
 import type { VercelSandboxSession } from 'eve/sandbox/vercel'
+import { homeRepository, repositorySlug } from '../repo'
 import { canAccessAdminTools } from '../trust'
 
 /** Fetching git data writes nothing on GitHub. */
 const GIT_READS = new Set(['clone', 'fetch', 'pull', 'ls-remote'])
 
 /**
- * The `git__gh` access policy, eve's only gate on it. Maintainer and schedule
- * turns may clone and fetch. Nothing pushes through it: a `git push` from the
- * sandbox lands unsigned commits, so branches ship through `git__push`, and
- * every other GitHub write through the `github__*` tools and their approvals.
+ * The `git__gh` access policy, eve's only gate on it. Every turn may clone and
+ * fetch the home repository, which is public; maintainer and schedule turns
+ * may read any repository the App is installed on. Nothing pushes through it:
+ * a `git push` from the sandbox lands unsigned commits, so branches ship
+ * through `git__push`, and every other GitHub write through the `github__*`
+ * tools and their approvals.
  */
-export function authorizeGitHubCommand({ argv, auth }: Pick<GitHubAppAuthorizeRequest, 'argv' | 'auth'>): boolean {
-  if (!canAccessAdminTools(auth)) return false
+export function authorizeGitHubCommand({ argv, auth, repository }: Pick<GitHubAppAuthorizeRequest, 'argv' | 'auth' | 'repository'>): boolean {
+  const home = repository?.toLowerCase() === repositorySlug(homeRepository()).toLowerCase()
+  if (!home && !canAccessAdminTools(auth)) return false
   const [program, ...rest] = argv
   if (program === 'gh') return rest[0] === 'repo' && rest[1] === 'clone'
   if (program !== 'git') return false

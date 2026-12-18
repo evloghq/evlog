@@ -2,10 +2,12 @@ import type { ArgsDef, CommandDef, CommandContext, CommandMeta, ParsedArgs, Reso
 import { telemetry } from '@evlog/telemetry'
 import { defineCommand, parseArgs } from 'citty'
 import { EvlogError } from 'evlog'
+import { encodeProgramStatus, programStatusEnabled } from 'evlog/toolkit'
+import type { ProgramStatusReport } from 'evlog/toolkit'
 import { createContext } from '../core/context'
 import type { CliContext } from '../core/context'
 import { formatCommandHeader, wantsHeader } from '../core/brand'
-import { EXIT_FAIL, EXIT_USAGE, writeHuman } from '../core/output'
+import { EXIT_FAIL, EXIT_USAGE, writeHuman, writeTerminal } from '../core/output'
 import { withCliDebug } from './debug'
 import type { CliDebug, DebugArgs } from './debug'
 import { isUsageError } from './errors'
@@ -38,6 +40,23 @@ export type EvlogRunContext<T extends ArgsDef = ArgsDef> = CommandContext<T> & {
    * Prefer this over touching `process.stdout` / `exitCode` in commands.
    */
   ui: CliUi
+  status: ProgramStatus
+}
+
+/** OSC 7501 reports to the terminal's tab, written to stderr only when `enabled`. */
+export interface ProgramStatus {
+  /** Off when stderr is not a terminal, under CI or `TERM=dumb`, and for JSON output. */
+  enabled: boolean
+  report: (report: ProgramStatusReport) => void
+}
+
+function createProgramStatus(enabled: boolean): ProgramStatus {
+  return {
+    enabled,
+    report(report) {
+      if (enabled) writeTerminal(encodeProgramStatus(report))
+    },
+  }
 }
 
 export type EvlogCommandDef<T extends ArgsDef = {}> = Omit<CommandDef<T>, 'run' | 'args'> & {
@@ -70,7 +89,7 @@ function syncMeta(meta: CommandDef['meta']): CommandMeta {
 /**
  * Define a citty command with branded header, shared flags, debug filet, and `ui`.
  *
- * `run` receives `{ …citty, cli, log, ui }`.
+ * `run` receives `{ …citty, cli, log, ui, status }`.
  *
  * @example
  * ```ts
@@ -124,12 +143,16 @@ export function defineEvlogCommand<T extends ArgsDef = {}>(
         writeHuman(formatCommandHeader(cli, { command }))
       }
       const ui = createUi({ json: flags.json })
+      const json = flags.json === true || (read as { format?: unknown }).format === 'json'
+      const status = createProgramStatus(programStatusEnabled(cli.env, { isTTY: cli.stderrTty }) && !json)
       return await withCliDebug(cli, { command, ...flags }, async (log) => {
-        if (!parsed) {
-          const json = flags.json || (read as { format?: unknown }).format === 'json'
-          return failWith(usageError, { args: { json }, log, ui })
+        if (!parsed) return failWith(usageError, { args: { json }, log, ui, status })
+        try {
+          return await def.run?.({ ...ctx, args: parsed, cli, log, ui, status })
+        } catch (error) {
+          status.report({ state: 'error', msg: error instanceof Error ? error.message : String(error) })
+          throw error
         }
-        return await def.run?.({ ...ctx, args: parsed, cli, log, ui })
       })
     },
   } as CommandDef<T & typeof COMMON_ARGS>)
@@ -146,9 +169,10 @@ export function defineEvlogCommand<T extends ArgsDef = {}>(
  */
 export function failWith(
   error: unknown,
-  io: { args: { json?: boolean }, log: CliDebug, ui: CliUi },
+  io: { args: { json?: boolean }, log: CliDebug, ui: CliUi, status: ProgramStatus },
 ): void {
   if (!(error instanceof EvlogError)) throw error
+  io.status.report({ state: 'error', msg: error.message })
   io.log.finding(
     { code: error.code ?? 'cli.COMMAND_FAILED', why: error.why, fix: error.fix, link: error.link },
     { status: 'fail' },

@@ -5,7 +5,13 @@
  * @see https://evlog.dev/extend/custom-framework
  */
 
-export * from './streamResponse'
+export {
+  isStreamingResponse,
+  shouldDeferEmitForResponse,
+  bindStreamingResponseLifecycle,
+  type StreamCompleteMeta,
+} from './streamResponse'
+export * from './chunk'
 export * from './compose'
 export * from './config'
 export * from './define'
@@ -21,6 +27,10 @@ export * from './headers'
 export * from './http'
 export * from './integration'
 export * from './middleware'
+export { bindNodeResponseLifecycle } from './nodeResponse'
 export * from './plugin'
+export * from './program-status'
 export * from './routes'
 export * from './severity'
+export { flushPendingDrains } from './shutdown'
+export * from './trace-context'

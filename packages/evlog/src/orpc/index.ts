@@ -6,7 +6,7 @@ import { defineFrameworkIntegration } from '../shared/integration'
 import type { BaseEvlogOptions } from '../shared/middleware'
 import { createLoggerStorage } from '../shared/storage'
 
-const { storage, useLogger } = createLoggerStorage(
+const { storage, useLogger, getLogger } = createLoggerStorage(
   'oRPC handler. Wrap your handler with `withEvlog()` from evlog/orpc.',
   'evlog:orpc',
 )
@@ -18,7 +18,7 @@ export type EvlogOrpcOptions = BaseEvlogOptions
  * Access the current request-scoped logger outside oRPC context callbacks.
  * Requires {@link withEvlog} on the handler.
  */
-export { useLogger }
+export { getLogger, useLogger }
 
 /**
  * Inject this type into your oRPC initial context to access `context.log`
@@ -121,7 +121,7 @@ export function withEvlog<THandler extends OrpcFetchHandlerLike>(
     } as Parameters<THandler['handle']>[1]
 
     if (skipped) {
-      return handler.handle(request, finalOptions)
+      return runWith(() => handler.handle(request, finalOptions))
     }
 
     try {

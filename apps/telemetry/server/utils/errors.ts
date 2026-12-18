@@ -36,4 +36,9 @@ export const telemetryErrors = defineErrorCatalog('telemetry', {
     status: 403,
     message: 'Invalid or missing bearer token',
   },
+  FLUSH_UNAUTHORIZED: {
+    status: 401,
+    message: 'Invalid or missing flush credentials',
+    fix: 'Send Authorization: Bearer <CRON_SECRET> or sign in to the dashboard',
+  },
 })

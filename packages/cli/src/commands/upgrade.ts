@@ -16,7 +16,7 @@ export default defineEvlogCommand('upgrade', {
     write: { type: 'boolean', description: 'Apply the fixes (default: show them and change nothing)' },
     force: { type: 'boolean', description: 'With --write, run even when git has uncommitted changes' },
   },
-  async run({ args, cli, log, ui }) {
+  async run({ args, cli, log, ui, status }) {
     try {
       const { report, result } = await log.step(
         'upgrade',
@@ -27,7 +27,7 @@ export default defineEvlogCommand('upgrade', {
       const remaining = report.write ? report.summary.report : report.findings.length
       ui.exit(remaining > 0 ? EXIT_FAIL : EXIT_OK)
     } catch (error) {
-      failWith(error, { args, log, ui })
+      failWith(error, { args, log, ui, status })
     }
   },
 })

@@ -36,7 +36,7 @@ export default defineEvlogCommand('agents', {
     yes: { type: 'boolean', alias: 'y', description: 'Apply without confirming' },
     dryRun: { type: 'boolean', description: 'Show what would change without writing anything' },
   },
-  async run({ args, cli, log, ui }) {
+  async run({ args, cli, log, ui, status }) {
     const { skills, noSkills } = parseSkillsArg(args.skills)
 
     const options: AgentsOptions = {
@@ -55,7 +55,7 @@ export default defineEvlogCommand('agents', {
     try {
       result = await runAgents(cli, log, options)
     } catch (error) {
-      return failWith(error, { args, log, ui })
+      return failWith(error, { args, log, ui, status })
     }
 
     ui.done({

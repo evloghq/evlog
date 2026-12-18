@@ -4,6 +4,7 @@ import { sendBatchToDatadog } from '../../src/adapters/datadog'
 import { sendBatchToOTLP } from '../../src/adapters/otlp'
 import { DrainDeliveryError, EVLOG_USER_AGENT, EVLOG_VERSION, httpPost, parseRetryAfter, withEvlogIdentityHeaders } from '../../src/shared/http'
 import type { WideEvent } from '../../src/types'
+import { getFetchCall } from '../helpers/fetch'
 import { withFakeTimers } from '../helpers/timers'
 
 const event: WideEvent = {
@@ -91,6 +92,31 @@ describe('shared/http evlog identity', () => {
       const headers = options.headers as Record<string, string>
       expect(headers['User-Agent']).toBe(EVLOG_USER_AGENT)
       expect(headers['X-Evlog-Source']).toBe('test')
+    })
+
+    it('passes redirect: "error" by default so auth headers are not forwarded on redirects', async () => {
+      await httpPost({
+        url: 'https://example.com/ingest',
+        headers: { Authorization: 'Bearer secret' },
+        body: '[]',
+        timeout: 5000,
+        label: 'test',
+      })
+
+      expect(getFetchCall(fetchSpy).init?.redirect).toBe('error')
+    })
+
+    it('allows overriding the redirect policy', async () => {
+      await httpPost({
+        url: 'https://example.com/ingest',
+        headers: {},
+        body: '[]',
+        timeout: 5000,
+        label: 'test',
+        redirect: 'manual',
+      })
+
+      expect(getFetchCall(fetchSpy).init?.redirect).toBe('manual')
     })
   })
 

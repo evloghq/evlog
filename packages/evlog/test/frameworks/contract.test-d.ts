@@ -262,7 +262,7 @@ describe('evlog/nitro, evlog/nitro/v2, evlog/nuxt', () => {
   it('take the event optionally in `useLogger()`, which returns a logger with `log.fork()`', () => {
     expectTypeOf(nitroV3UseLogger).parameters.toEqualTypeOf<[event?: HTTPEvent, service?: string]>()
     expectTypeOf(nitroV3UseLogger).returns.toEqualTypeOf<NitroRequestLogger>()
-    expectTypeOf(nitroV2UseLogger).parameters.toEqualTypeOf<[event?: ServerEvent, service?: string]>()
+    expectTypeOf(nitroV2UseLogger).parameters.toEqualTypeOf<[event?: Pick<ServerEvent, 'context'>, service?: string]>()
     expectTypeOf(nitroV2UseLogger).returns.toEqualTypeOf<NitroRequestLogger>()
     expectTypeOf(nuxtUseLogger).toEqualTypeOf(nitroV2UseLogger)
     expectTypeOf<ReturnType<typeof nitroV3UseLogger>>().toExtend<ForkableLogger>()

@@ -13,6 +13,7 @@ const route = useRoute()
 const content = useDocsContent()
 const { current } = useDocsVersions()
 const { open: openSearch } = useContentSearch()
+const stopShortcut = useSearchShortcut()
 
 const { data: navigation } = await useAsyncData('navigation', () => content.value.client.navigation(), {
   watch: [() => content.value.routeBase],
@@ -95,7 +96,7 @@ const version = computed(() => [current.value?.label, current.value?.badge].filt
     </DocsShell>
 
     <ClientOnly>
-      <LazyAppSearch :navigation="prefixed" />
+      <LazyAppSearch :navigation="prefixed" :landing="false" @ready="stopShortcut" />
     </ClientOnly>
   </UApp>
 </template>

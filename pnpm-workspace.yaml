@@ -21,6 +21,9 @@ allowBuilds:
   sharp: true
   maplibre-gl: false
   core-js: false
+  # vgpu's Node adapter; the docs landing only renders WebGPU in the browser.
+  '@vgpu/adapter-node': false
+  webgpu: false
 
 overrides:
   # A second @types/react copy makes React.Key incompatible with itself in
@@ -32,7 +35,6 @@ overrides:
   '@types/react': 19.3.0
   tsdown@0.22.8>rolldown: 1.3.2
   minimark: 0.2.0
-  '@nuxtjs/mcp-toolkit': ^0.24.3
   # One `ai` copy for the whole tree. eve 0.12 needs 7 from the example
   # package, and docus 5.13 compiles against `isStepCount` which 6 does not
   # export.
@@ -56,6 +58,22 @@ overrides:
   '@agent-browser/eve>zod': ^4.6.7
   satori>fflate: ^0.8.3
   typed-rest-client>qs: ^6.17.1
+  'vgpu@0.6.0>@modelcontextprotocol/server': ^2.5.0
+  # Locked below the patched release even though their dependents' ranges
+  # allow it (Dependabot, EVL-775). Each selector only matches the vulnerable
+  # versions, so nothing already patched moves.
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  semver@>=6.0.0 <6.3.2: ^6.3.2
+  semver@>=7.0.0 <7.8.6: ^7.8.6
+  terser@<5.51.3: ^5.51.3
+  node-forge@<1.4.4: ^1.4.4
+  vite@>=6.0.0 <6.4.6: ^6.4.6
+  vite@>=7.0.0 <7.3.8: ^7.3.8
+  minimatch@>=11.0.6 <11.0.10: ^11.0.10
+  # @github-tools/sdk accepts evlog ^2.29.0 but stayed locked on 2.29.0, whose
+  # optional `nitro` peer (`^3.0.260311-beta`) pins a vulnerable nitro beta.
+  evlog@2.29.0: ^2.40.1
   # Same purpose, but these cross the major (or 0.x minor) their dependents
   # declare: re-check them when those dependents are bumped.
   fontless>esbuild: ^0.28.2
@@ -63,11 +81,16 @@ overrides:
   '@sveltejs/kit@2': ^3.2.0
   katex@<0.18.2: ^0.19.1
   '@vercel/nft>glob': ^14.0.6
-  '@nuxt/content>minimatch': ^11.0.8
-  '@typescript-eslint/typescript-estree>minimatch': ^11.0.8
-  readdir-glob>minimatch: ^11.0.8
-  '@stryker-mutator/core>minimatch': ^11.0.8
+  '@nuxt/content>minimatch': ^11.0.10
+  '@typescript-eslint/typescript-estree>minimatch': ^11.0.10
+  readdir-glob>minimatch: ^11.0.10
+  '@stryker-mutator/core>minimatch': ^11.0.10
   zod@3: ^4.6.7
+  # tar 8 and css-what 8 are ESM-only. @mapbox/node-pre-gyp (via @vercel/nft)
+  # and svgo / css-select 6 load them with require(), which works on the
+  # Node 24 the repo pins. No release of those parents uses the new major yet.
+  '@mapbox/node-pre-gyp>tar': ^8.0.2
+  css-what@<8.1.0: ^8.1.0
 
 minimumReleaseAge: 2880
 
@@ -87,6 +110,8 @@ minimumReleaseAgeExclude:
   - nuxt-schema-org
   - nuxt-site-config
   - nuxt-site-config-kit
+  # The engine behind @nuxtjs/mcp-toolkit, released with it
+  - nitro-mcp-toolkit
   # Vercel
   - '@vercel/*'
   - '@ai-sdk/*'
@@ -109,4 +134,4 @@ minimumReleaseAgeExclude:
   - esbuild@0.28.2
 
 patchedDependencies:
-  nuxt-agent-discovery@0.8.3: patches/nuxt-agent-discovery@0.8.3.patch
+  nuxt-agent-discovery@0.9.0: patches/nuxt-agent-discovery@0.9.0.patch

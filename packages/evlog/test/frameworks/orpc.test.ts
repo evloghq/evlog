@@ -22,7 +22,7 @@ import {
   findEventViaDrain,
   waitForDrainCalls,
 } from '../helpers/framework'
-import { describeStandardHttpMatrix } from '../helpers/frameworkMatrix'
+import { describeStandardHttpMatrix, EXCLUDED_AUDIT_PATH, recordMatrixAudit } from '../helpers/frameworkMatrix'
 
 interface ProcedureContext extends EvlogOrpcContext {
   pingTrace?: { sawLogger: boolean, fromUseLogger: boolean }
@@ -470,7 +470,13 @@ describeStandardHttpMatrix({
   mount(options) {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     const base = os.$context<EvlogOrpcContext>().use(evlog())
-    const handler = withEvlog(new RPCHandler({ users: base.route({ method: 'GET' }).handler(() => ({ users: [] })) }), options)
+    const handler = withEvlog(new RPCHandler({
+      'users': base.route({ method: 'GET' }).handler(() => ({ users: [] })),
+      [EXCLUDED_AUDIT_PATH.slice('/api/'.length)]: base.route({ method: 'GET' }).handler(({ context }) => {
+        recordMatrixAudit(context.log)
+        return { ok: true }
+      }),
+    }), options)
     return Promise.resolve({
       async fire({ method, path, headers }) {
         const { response } = await handler.handle(new Request(`http://localhost${path}`, { method, headers }), { prefix: '/api' })

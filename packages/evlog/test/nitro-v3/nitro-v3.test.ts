@@ -123,6 +123,54 @@ describe.sequential('Nitro v3 Server with evlog', () => {
     }
   })
 
+  it.sequential('keeps h3.onDispose stream deferral for content-encoded SSE responses', async () => {
+    const logs: any[] = []
+    const mockFn = vi.fn((context) => {
+      logs.push(String(context))
+    })
+
+    consola.mockTypes((typeName, type) => mockFn)
+    consola.wrapAll()
+
+    try {
+      const res = await server.fetch(new Request(new URL('/stream?encoded=1', server.url)))
+
+      expect(res.status).toBe(207)
+      const text = await res.text()
+      expect(text).toContain('data: one')
+      expect(text).toContain('data: two')
+
+      const streamDrains = () => [...logs.join('\n').matchAll(/\[TEST:DRAIN\] (.+)/g)]
+        .map(match => JSON.parse(match[1]))
+        .filter(drain => drain.requestPath === '/stream')
+      await vi.waitFor(() => expect(streamDrains()).toHaveLength(1), { timeout: 1000, interval: 5 })
+
+      expect(streamDrains()[0]).toMatchObject({ status: 207, stream: { kind: 'sse', late: true } })
+      expect(logs.join('\n')).not.toContain('called after the wide event was emitted')
+    } finally {
+      consola.restoreAll()
+    }
+  })
+
+  it.sequential('elevates returned 5xx responses to level error and leaves 4xx at info', async () => {
+    const request = async (status: number) => {
+      const id = crypto.randomUUID()
+      const res = await server.fetch(new Request(new URL(`/status?status=${status}`, server.url), {
+        headers: { 'x-test-capture': id },
+      }))
+      return { id, status: res.status }
+    }
+    const readCapture = async (id: string) => (await server.fetch(new Request(new URL(`/drain-capture?id=${id}`, server.url)))).json()
+
+    const fail = await request(502)
+    expect(fail.status).toBe(502)
+    await vi.waitFor(async () => expect((await readCapture(fail.id)).events).toEqual([expect.objectContaining({ path: '/status', status: 502, level: 'error' })]))
+
+    const missing = await request(404)
+    expect(missing.status).toBe(404)
+    await vi.waitFor(async () => expect((await readCapture(missing.id)).events).toEqual([expect.objectContaining({ path: '/status', status: 404, level: 'info' })]))
+  })
+
   it.sequential('should handle structured errors correctly', async () => {
     const logs: any[] = []
     const mockFn = vi.fn((context) => {
@@ -312,6 +360,42 @@ describe.sequential('Nitro v3 Server with evlog', () => {
     } finally {
       consola.restoreAll()
     }
+  })
+
+  it.sequential('emits one event carrying the audit when an excluded route records one and fails', async () => {
+    const request = async (path: string) => {
+      const id = crypto.randomUUID()
+      const res = await server.fetch(new Request(new URL(path, server.url), { headers: { 'x-test-capture': id } }))
+      return { id, status: res.status }
+    }
+    const readCapture = async (id: string) => (await server.fetch(new Request(new URL(`/drain-capture?id=${id}`, server.url)))).json()
+
+    // Response hooks finish before the response is returned, so this route can no longer emit.
+    const probe = await request('/internal/probe')
+    expect(probe.status).toBe(200)
+    expect(await readCapture(probe.id)).toEqual({ emits: 0, events: [], errorHooksDone: false })
+
+    const failed = await request('/internal/audit-throws')
+    expect(failed.status).toBe(500)
+    const settled = await vi.waitFor(async () => {
+      const snapshot = await readCapture(failed.id)
+      expect(snapshot.errorHooksDone).toBe(true)
+      return snapshot
+    })
+    expect(settled.emits).toBe(1)
+    await vi.waitFor(async () => expect((await readCapture(failed.id)).events).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        status: 500,
+        audit: expect.objectContaining({ action: 'token.revoke' }),
+      })
+    ]))
+  })
+
+  it('creates the request logger before an app plugin\'s request hook runs', async () => {
+    const res = await server.fetch(new Request(new URL('/request-hook-log', server.url)))
+
+    expect(await res.json()).toEqual({ logInAppRequestHook: true })
   })
 
   it('keeps a drain another plugin set with initLogger during startup', async () => {

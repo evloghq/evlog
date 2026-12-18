@@ -66,6 +66,7 @@ export function normalizeErrorContext(error: unknown): NormalizedErrorContext | 
   const message = pickString(error, 'message')
     ?? pickString(error, 'statusText')
     ?? pickString(error, 'statusMessage')
+    ?? pickString(error, 'name')
     ?? 'Unknown error'
 
   const result: NormalizedErrorContext = {

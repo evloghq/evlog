@@ -1116,6 +1116,58 @@ describe('redactEvent - built-in gates', () => {
   })
 })
 
+describe('redactEvent - creditCard false positives', () => {
+  const config = defined(resolveRedactConfig(true), 'redact config')
+
+  it.each([
+    ['spaced', 'Order 1234 5678 1234 5678 shipped'],
+    ['dashed', 'ref 1234-5678-1234-5678'],
+    ['bare', '9921055064265899'],
+  ])('keeps a %s 16-digit number that fails the Luhn checksum', (_name, value) => {
+    expect(redactEvent({ value }, config).value).toBe(value)
+  })
+
+  it('still masks Luhn-valid card numbers', () => {
+    const redacted = redactEvent({ a: '4111111111111111', b: 'Card 4242-4242-4242-4242 declined' }, config)
+    expect(redacted).toEqual({ a: '****1111', b: 'Card ****4242 declined' })
+  })
+
+  it('keeps all-digit span ids that fail the Luhn checksum (#1372)', () => {
+    expect(redactEvent({ spanId: '9921055064265899' }, config).spanId).toBe('9921055064265899')
+  })
+
+  it('keeps trace-correlation fields that pass the Luhn checksum, at any depth', () => {
+    const source = {
+      spanId: '4111111111111111',
+      parentSpanId: '4242424242424242',
+      traceId: '41111111111111114111111111111111',
+      traceContext: {
+        traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-4111111111111111-01',
+        spanId: '4111111111111111',
+      },
+      dd: { trace_id: '4111111111111111', span_id: '4242424242424242', parent_span_id: '4111111111111111' },
+    }
+    expect(redactEvent(source, config)).toEqual(source)
+  })
+
+  it('still scans free text stored under a trace-correlation key', () => {
+    const redacted = redactEvent({ spanId: 'card 4111111111111111 from alice@example.com' }, config)
+    expect(redacted.spanId).toBe('card ****1111 from a***@***.com')
+  })
+
+  it('does not exempt other keys holding a Luhn-valid 16-digit number', () => {
+    expect(redactEvent({ requestId: '4111111111111111' }, config).requestId).toBe('****1111')
+  })
+
+  it('applies explicit paths and custom patterns to trace-correlation keys', () => {
+    const redacted = redactEvent(
+      { spanId: '4111111111111111', traceId: 'abc' },
+      { paths: ['traceId'], patterns: [/\d{16}/g] },
+    )
+    expect(redacted).toEqual({ spanId: '[REDACTED]', traceId: '[REDACTED]' })
+  })
+})
+
 describe('redactEvent - cloning', () => {
   const emails = defined(resolveRedactConfig({ builtins: ['email'] }), 'redact config')
 

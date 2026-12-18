@@ -72,24 +72,69 @@ describe('createMiddlewareLogger', () => {
     expect(skipped).toBe(true)
   })
 
-  it.each(['disabled', 'excluded', 'not-included'])(
-    'accepts audit calls without emitting when logging is %s', async (mode) => {
-      const { drain } = createPipelineSpies()
-      initLogger({ enabled: mode !== 'disabled', drain, silent: true })
+  it('accepts audit calls without emitting when logging is disabled', async () => {
+    const { drain } = createPipelineSpies()
+    initLogger({ enabled: false, drain, silent: true })
+    const { logger, finish, skipped } = createMiddlewareLogger({ method: 'GET', path: '/health' })
+
+    expect(skipped).toBe(true)
+    expect(() => logger.audit({ action: 'health.read', actor: { type: 'user', id: 'u1' } })).not.toThrow()
+    expect(() => logger.audit.deny('denied', { action: 'health.read', actor: { type: 'user', id: 'u1' } })).not.toThrow()
+    expect(await finish({ status: 200 })).toBeNull()
+    expect(drain).not.toHaveBeenCalled()
+  })
+
+  it.each(['excluded', 'not-included'])(
+    'drains each audit as its own event through the request pipeline when the route is %s', async (mode) => {
+      const { drain, enrich } = createPipelineSpies()
+      initLogger({ drain, silent: true })
       const { logger, finish, skipped } = createMiddlewareLogger({
-        method: 'GET', path: '/health',
-        exclude: mode === 'excluded' ? ['/health'] : undefined,
+        method: 'POST', path: '/internal/tokens', requestId: 'req-filtered',
+        headers: { 'user-agent': 'test-agent/1' },
+        exclude: mode === 'excluded' ? ['/internal/**'] : undefined,
         include: mode === 'not-included' ? ['/api/**'] : undefined,
+        routes: { '/internal/**': { service: 'identity' } },
+        enrich,
       })
 
       expect(skipped).toBe(true)
-      expect(() => logger.audit({ action: 'health.read', actor: { type: 'user', id: 'u1' } })).not.toThrow()
-      expect(() => logger.audit.deny('denied', { action: 'health.read', actor: { type: 'user', id: 'u1' } })).not.toThrow()
+      logger.audit({ action: 'token.create', actor: { type: 'user', id: 'u1' }, target: { type: 'token', id: 't1' } })
+      logger.audit.deny('Missing scope', { action: 'token.delete', actor: { type: 'user', id: 'u1' }, target: { type: 'token', id: 't2' } })
       expect(logger.getContext()).toEqual({})
       expect(await finish({ status: 200 })).toBeNull()
-      expect(drain).not.toHaveBeenCalled()
+
+      await waitForDrainCalls(drain, 2)
+      const events = drain.mock.calls.map(([ctx]) => ctx.event)
+      expect(events.map(e => [e.audit?.action, e.audit?.outcome, e.audit?.reason])).toEqual([
+        ['token.create', 'success', undefined],
+        ['token.delete', 'denied', 'Missing scope'],
+      ])
+      for (const event of events) {
+        expect(event).toMatchObject({ method: 'POST', path: '/internal/tokens', requestId: 'req-filtered', service: 'identity' })
+      }
+      expect(enrich.mock.calls.map(([ctx]) => ctx.headers?.['user-agent'])).toEqual(['test-agent/1', 'test-agent/1'])
     },
   )
+
+  it('registers the audit of a filtered route with waitUntil before an async enrich settles', async () => {
+    const { drain } = createPipelineSpies()
+    initLogger({ drain, silent: true })
+    const enrichGate = Promise.withResolvers<void>()
+    const waitUntil = vi.fn()
+    const { logger } = createMiddlewareLogger({
+      method: 'POST', path: '/internal/tokens', exclude: ['/internal/**'],
+      enrich: () => enrichGate.promise,
+      waitUntil,
+    })
+
+    logger.audit({ action: 'token.create', actor: { type: 'user', id: 'u1' } })
+    expect(waitUntil).toHaveBeenCalledOnce()
+    expect(drain).not.toHaveBeenCalled()
+
+    enrichGate.resolve()
+    await defined(waitUntil.mock.calls[0], 'waitUntil registration')[0]
+    expect(drain).toHaveBeenCalledOnce()
+  })
 
   it('does not skip when path matches include patterns', () => {
     const { skipped } = createMiddlewareLogger({
@@ -129,6 +174,47 @@ describe('createMiddlewareLogger', () => {
     expect(event.path).toBe('/api/checkout')
     expect(event.duration).toBeDefined()
     expect(event.level).toBe('info')
+  })
+
+  it('finish() elevates returned 5xx status to error level while leaving 4xx at info', async () => {
+    const serverFail = createMiddlewareLogger({ method: 'GET', path: '/api/upstream' })
+    const event502 = defined(await serverFail.finish({ status: 502 }), '502 event')
+    expect(event502.status).toBe(502)
+    expect(event502.level).toBe('error')
+
+    const clientRefusal = createMiddlewareLogger({ method: 'GET', path: '/api/missing' })
+    const event404 = defined(await clientRefusal.finish({ status: 404 }), '404 event')
+    expect(event404.status).toBe(404)
+    expect(event404.level).toBe('info')
+  })
+
+  it('finish() respects an explicit log.setLevel() override on returned 5xx responses', async () => {
+    const { logger, finish } = createMiddlewareLogger({ method: 'GET', path: '/api/degraded' })
+    logger.setLevel('warn')
+    const event = defined(await finish({ status: 503 }), '503 event')
+    expect(event.status).toBe(503)
+    expect(event.level).toBe('warn')
+  })
+
+  it('finish() preserves recorded errors after discard() even when setLevel downgrades the level', async () => {
+    const { logger, finish } = createMiddlewareLogger({ method: 'GET', path: '/api/discarded-error' })
+    logger.discard()
+    logger.error(new Error('failure'))
+    logger.setLevel('info')
+
+    const event = defined(await finish({ status: 500 }), 'discarded error event')
+    expect(event.status).toBe(500)
+    expect(event.level).toBe('info')
+    expect((event.error as { message: string }).message).toBe('failure')
+  })
+
+  it('finish() retains bare returned 5xx responses after discard()', async () => {
+    const { logger, finish } = createMiddlewareLogger({ method: 'GET', path: '/api/discarded-5xx' })
+    logger.discard()
+
+    const event = defined(await finish({ status: 503 }), 'discarded 5xx event')
+    expect(event.status).toBe(503)
+    expect(event.level).toBe('error')
   })
 
   it('finish() with error captures error and sets error status', async () => {
@@ -815,6 +901,106 @@ describe('createMiddlewareLogger', () => {
 
       const printed = vi.mocked(console.info).mock.calls.map(call => String(call[0]))
       expect(printed.some(text => text.includes('"path":"/api/plain"'))).toBe(true)
+    })
+  })
+
+  describe('error normalization in finish()', () => {
+    it.each([
+      ['0', 0, '0'],
+      ['empty string', '', ''],
+      ['null', null, 'null'],
+      ['false', false, 'false'],
+      ['undefined with error key present', undefined, 'undefined'],
+    ])('records a falsy thrown value (%s) as an error event', async (_label, thrown, expectedMessage) => {
+      const { drain } = createPipelineSpies()
+      const { finish } = createMiddlewareLogger({ method: 'POST', path: '/api/falsy', drain })
+
+      const event = defined(await finish({ error: thrown }), 'emitted event')
+
+      expect(event.level).toBe('error')
+      expect(event.status).toBe(500)
+      expect(event.error).toMatchObject({ message: expectedMessage })
+    })
+
+    it('preserves status and structured fields on a thrown error-like object', async () => {
+      const { drain } = createPipelineSpies()
+      const { finish } = createMiddlewareLogger({ method: 'POST', path: '/api/error-like', drain })
+
+      const event = defined(
+        await finish({ error: { message: 'Out of stock', status: 409, why: 'No units left' } }),
+        'emitted event',
+      )
+
+      expect(event.level).toBe('error')
+      expect(event.status).toBe(409)
+      expect(event.error).toMatchObject({ message: 'Out of stock', why: 'No units left' })
+    })
+
+    it('handles a null-prototype object and a function with throwing Symbol.toPrimitive', async () => {
+      const { drain } = createPipelineSpies()
+      const bare = Object.assign(Object.create(null), { status: 410 })
+      const bareFinish = createMiddlewareLogger({ method: 'POST', path: '/api/bare', drain }).finish
+      const bareEvent = defined(await bareFinish({ error: bare }), 'bare event')
+      expect(bareEvent).toMatchObject({ level: 'error', status: 410 })
+
+      const throwingFn = Object.assign(() => {}, {
+        [Symbol.toPrimitive]() {
+          throw new Error('no primitive')
+        },
+      })
+      const fnFinish = createMiddlewareLogger({ method: 'POST', path: '/api/fn', drain }).finish
+      const fnEvent = defined(await fnFinish({ error: throwingFn }), 'fn event')
+      expect(fnEvent).toMatchObject({ level: 'error', status: 500 })
+      expect(fnEvent.error).toBeDefined()
+    })
+
+    it('does not throw in development when a thrown error-like object has a non-string stack', async () => {
+      const { drain } = createPipelineSpies()
+      initLogger({ env: { service: 'test-app', environment: 'development' }, pretty: false, drain })
+      const { finish } = createMiddlewareLogger({ method: 'POST', path: '/api/bad-stack', drain })
+
+      const event = defined(await finish({ error: { message: 'failed', stack: [] } }), 'emitted event')
+
+      expect(event.level).toBe('error')
+      expect(event.status).toBe(500)
+      expect(event.error).toMatchObject({ message: 'failed' })
+      expect((event.error as Record<string, unknown>).stack).toBeUndefined()
+    })
+
+    it('preserves diagnostics for thrown arrays and non-error objects without error fields', async () => {
+      const { drain } = createPipelineSpies()
+      const arrayFinish = createMiddlewareLogger({ method: 'POST', path: '/api/array', drain }).finish
+      const arrayEvent = defined(await arrayFinish({ error: ['database offline'] }), 'array event')
+      expect(arrayEvent).toMatchObject({ level: 'error', status: 500, error: { message: 'database offline' } })
+
+      const plainFinish = createMiddlewareLogger({ method: 'POST', path: '/api/plain-obj', drain }).finish
+      const plainEvent = defined(await plainFinish({ error: { reason: 'upstream timeout' } }), 'plain event')
+      expect(plainEvent).toMatchObject({ level: 'error', status: 500, error: { message: '{"reason":"upstream timeout"}' } })
+
+      const circular: Record<string, unknown> = Object.create(null)
+      circular.self = circular
+      const circularFinish = createMiddlewareLogger({ method: 'POST', path: '/api/circular', drain }).finish
+      const circularEvent = defined(await circularFinish({ error: circular }), 'circular event')
+      expect(circularEvent).toMatchObject({ level: 'error', status: 500, error: { message: '[Unserializable error]' } })
+    })
+
+    it('tolerate a thrown error-like object with a Symbol status without throwing', async () => {
+      const { drain } = createPipelineSpies()
+      const { finish } = createMiddlewareLogger({ method: 'POST', path: '/api/symbol-status', drain })
+
+      const event = defined(await finish({ error: { message: 'bad', status: Symbol('bad') } }), 'symbol event')
+
+      expect(event).toMatchObject({ level: 'error', status: 500, error: { message: 'bad' } })
+    })
+
+    it('does not record an error when finish() is called without an error key', async () => {
+      const { finish } = createMiddlewareLogger({ method: 'GET', path: '/api/ok' })
+
+      const event = defined(await finish({ status: 200 }), 'emitted event')
+
+      expect(event.level).toBe('info')
+      expect(event.status).toBe(200)
+      expect(event.error).toBeUndefined()
     })
   })
 })

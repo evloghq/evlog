@@ -11,14 +11,14 @@ import { bindNodeResponseLifecycle } from '../shared/nodeResponse'
 import { flushPendingDrains } from '../shared/shutdown'
 import { createLoggerStorage } from '../shared/storage'
 
-const { storage, useLogger } = createLoggerStorage(
+const { storage, useLogger, getLogger } = createLoggerStorage(
   'middleware context. Make sure EvlogModule.forRoot() is imported in your AppModule.',
   'evlog:nestjs',
 )
 
 export type EvlogNestJSOptions = BaseEvlogOptions
 
-export { useLogger }
+export { getLogger, useLogger }
 
 export interface EvlogModuleAsyncOptions {
   /** Modules to import (for dependency injection into the factory) */
@@ -78,7 +78,8 @@ function createEvlogMiddleware(getOptions: () => EvlogNestJSOptions) {
     const { logger, finish, skipped, runWith } = integration.start(req, getOptions())
 
     if (skipped) {
-      next()
+      req.log = logger as ForkableLogger
+      void runWith(() => next())
       return
     }
 

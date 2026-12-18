@@ -1,3 +1,5 @@
+import posthogSourcemaps from '@posthog/rollup-plugin'
+import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite'
 import { readContentCommitDates } from './config/content-dates'
 import { rawRedirects, redirects } from './config/redirects'
 import { siteUrl, versions } from './versions'
@@ -34,7 +36,7 @@ export default defineNuxtConfig({
 
   compatibilityDate: '2026-10-01',
 
-  // Markdown references components by tag (`::framework-tabs`, `::landing-hero`), and the renderer
+  // Markdown references components by tag (`::framework-tabs`, `::drain-fan-out`), and the renderer
   // resolves a tag it was not handed from the app's global components.
   components: [
     { path: '~/components/content', global: true, pathPrefix: false },
@@ -76,9 +78,9 @@ export default defineNuxtConfig({
     domain: siteUrl,
     title: 'evlog',
     description:
-      'A modern TypeScript logger for everything you ship. Simple structured logs, wide events, and structured errors in one API - for scripts, libraries, jobs, edge, and requests.',
+      'A TypeScript observability library built on wide events: one structured event per request or job, with structured errors, audit logs and drains.',
     notes: [
-      'evlog is an MIT-licensed TypeScript logging library for structured logs, wide events, and actionable errors. Start with one route or job; the migration guides show how to bring existing logging patterns to evlog.',
+      'evlog is an MIT-licensed TypeScript observability library built on wide events, with structured errors, audit logs and drains. Start with one route or job; the migration guides show how to bring existing logging patterns to evlog.',
       'Wide events replace log lines: log.set accumulates context, createError carries why and fix.',
       'The CLI ships `evlog map`, a deterministic observability score that gates in CI.',
       'When to use evlog: you ship TypeScript and want one structured event per request, job, or script run, with the context attached as the work happens instead of scattered across log lines.',
@@ -135,8 +137,10 @@ export default defineNuxtConfig({
 
   mcp: {
     name: 'evlog MCP',
-    // A browser opening /mcp lands on the page that explains how to connect.
-    browserRedirect: '/reference/mcp',
+    // `/mcp/deeplink` and `/mcp/badge.svg`, which the MCP page links to.
+    install: true,
+    // Expose the published repo-root Agent Skills over SEP-2640 `skill://` resources.
+    skills: ['../../skills'],
   },
 
   // Markdown for agents: content negotiation on every page, `/raw/**`, the `llms.txt` bridge, `sitemap.md`,
@@ -147,7 +151,13 @@ export default defineNuxtConfig({
       // The published skills live at the repo root so a bare `npx skills add evloghq/evlog` finds them.
       dir: '../../skills',
     },
-    excludePrefixes: { extend: mounted.map(base => `${base}/`) },
+    // Let version redirects run before the destination negotiates its own Markdown.
+    excludePrefixes: {
+      extend: [
+        ...mounted.map(base => `${base}/`),
+        ...elsewhere.flatMap(({ id }) => [`/${id}/`, `/${id}.md/`]),
+      ],
+    },
   },
 
   runtimeConfig: {
@@ -167,10 +177,17 @@ export default defineNuxtConfig({
     ...redirects,
     ...rawRedirects,
     // A version served by another deployment keeps its old path here. 302, so the path can serve again.
-    ...Object.fromEntries(elsewhere.flatMap(version => [
-      [`/${version.id}`, { redirect: { to: version.url + (version.home ?? '/'), statusCode: 302 } }],
-      [`/${version.id}/**`, { redirect: { to: `${version.url}/**`, statusCode: 302 } }],
-    ])),
+    ...Object.fromEntries(elsewhere.flatMap(({ id, url, home = '/' }) => {
+      const redirect = (path: string) => ({ redirect: { to: `${url}${path}`, statusCode: 302 } })
+      const markdown = redirect(`/raw${home === '/' ? '/index' : home}.md`)
+      return [
+        [`/${id}`, redirect(home)],
+        [`/${id}/**`, redirect('/**')],
+        [`/${id}.md`, markdown],
+        [`/raw/${id}.md`, markdown],
+        [`/raw/${id}/**`, redirect('/raw/**')],
+      ]
+    })),
     ...Object.fromEntries(prerelease.flatMap(base => [
       [base, { robots: 'noindex, follow' }],
       [`${base}/**`, { robots: 'noindex, follow' }],
@@ -195,9 +212,7 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    externals: { inline: ['comark/'] },
-    // MCP tool handlers reach the request through `useEvent()`.
-    experimental: { asyncContext: true },
+    noExternals: ['comark/'],
   },
 
   experimental: {
@@ -261,10 +276,28 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    // The landing's WebGPU shaders are imported as modules.
+    plugins: [wgslVitePlugin()],
+    $client: {
+      plugins: [
+        // Uploads the browser bundle's source maps to PostHog error tracking, then deletes them
+        // so the site never serves them. Builds without the key skip it.
+        posthogSourcemaps({
+          host: 'https://eu.posthog.com',
+          projectId: '245589',
+          sourcemaps: {
+            enabled: Boolean(process.env.HOG_PERSONAL_API_KEY),
+            releaseName: 'evlog-docs',
+            releaseVersion: process.env.VERCEL_GIT_COMMIT_SHA,
+          },
+        }),
+      ],
+    },
     // The search worker is an ES module.
     worker: { format: 'es' },
     optimizeDeps: {
-      include: ['shaders/vue'],
+      // Imported lazily by the landing, so the dev server would only find it after the page loaded, and reload it.
+      include: ['vgpu'],
       // The workspace lockfile resolves @tiptap/vue-3 3.22 against @tiptap/core 3.32, which no longer
       // exports what it imports, and one failed dependency stalls every optimized one. Nothing here
       // renders Nuxt UI's editor, so its packages stay out of the optimizer.

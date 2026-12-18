@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Elysia } from 'elysia'
 import { createError } from '../../src/error'
 import { initLogger } from '../../src/logger'
-import { evlog, useLogger } from '../../src/elysia/index'
+import { evlog, getLogger, useLogger } from '../../src/elysia/index'
 import {
   assertDrainCalledWith,
   assertEnrichBeforeDrain,
@@ -13,7 +13,7 @@ import {
   waitForDrainCalls,
 } from '../helpers/framework'
 import { defined, getDrainCallArg } from '../helpers/defined'
-import { describeStandardHttpMatrix } from '../helpers/frameworkMatrix'
+import { EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudit } from '../helpers/frameworkMatrix'
 import { createDeferredStream } from '../helpers/stream'
 
 describeStandardHttpMatrix({
@@ -22,6 +22,10 @@ describeStandardHttpMatrix({
     const app = new Elysia()
     app.use(evlog(options))
     app.get('/api/users', () => ({ users: [] }))
+    app.get(EXCLUDED_AUDIT_PATH, () => {
+      recordMatrixAudit(useLogger())
+      return { ok: true }
+    })
     return Promise.resolve({
       async fire(req) {
         const res = await app.handle(new Request(`http://localhost${req.path}`, {
@@ -96,6 +100,48 @@ describe('evlog/elysia', () => {
       level: 'info',
     })
     expect(event.duration).toBeDefined()
+  })
+
+  it('emits event with the status of a returned Response object', async () => {
+    const { drain } = createPipelineSpies()
+    const app = new Elysia()
+      .use(evlog({ drain }))
+      .post('/api/chat', () => new Response(JSON.stringify({ error: 'rate limited' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json' },
+      }))
+
+    const res = await request(app, '/api/chat', { method: 'POST' })
+    expect(res.status).toBe(429)
+    await waitForDrainCalls(drain)
+
+    assertHttpEventEmitted(drain, {
+      path: '/api/chat',
+      method: 'POST',
+      status: 429,
+      level: 'info',
+    })
+  })
+
+  it('preserves set.status override when returning a status-200 Response', async () => {
+    const { drain } = createPipelineSpies()
+    const app = new Elysia()
+      .use(evlog({ drain }))
+      .post('/api/items', ({ set }) => {
+        set.status = 201
+        return new Response('created')
+      })
+
+    const res = await request(app, '/api/items', { method: 'POST' })
+    expect(res.status).toBe(201)
+    await waitForDrainCalls(drain)
+
+    assertHttpEventEmitted(drain, {
+      path: '/api/items',
+      method: 'POST',
+      status: 201,
+      level: 'info',
+    })
   })
 
   it('accumulates context set by route handler', async () => {
@@ -287,7 +333,7 @@ describe('evlog/elysia', () => {
         .use(evlog({ exclude: ['/_internal/**'] }))
         .get('/_internal/probe', async ({ log }) => {
           await log.fork('probe', () => {
-            useLogger().set({ probe: true })
+            throw new Error('probe failed')
           })
           return { ok: true }
         })
@@ -296,7 +342,7 @@ describe('evlog/elysia', () => {
       expect(response.status).toBe(200)
       expect(consoleError).toHaveBeenCalledWith(
         '[evlog] log.fork() work "probe" failed:',
-        expect.objectContaining({ message: expect.stringContaining('[evlog] useLogger()') }),
+        expect.objectContaining({ message: 'probe failed' }),
       )
     } finally {
       consoleError.mockRestore()
@@ -456,6 +502,40 @@ describe('evlog/elysia', () => {
   describe('useLogger()', () => {
     it('throws outside middleware context', () => {
       expect(() => useLogger()).toThrow('[evlog] useLogger()')
+    })
+
+    it('getLogger() returns undefined outside context and the active logger inside', async () => {
+      expect(getLogger()).toBeUndefined()
+      let inside: unknown
+      const app = new Elysia()
+        .use(evlog())
+        .get('/api/get-logger', ({ log }) => {
+          inside = getLogger() === log
+          return { ok: true }
+        })
+
+      await request(app, '/api/get-logger')
+      expect(inside).toBe(true)
+      expect(getLogger()).toBeUndefined()
+    })
+
+    it('keeps working with logging disabled while a concurrent request ends', async () => {
+      initLogger({ enabled: false })
+      const gate = Promise.withResolvers<void>()
+      const app = new Elysia()
+        .use(evlog())
+        .get('/slow', async () => {
+          await gate.promise
+          useLogger().set({ late: true })
+          return { ok: true }
+        })
+        .get('/fast', () => ({ ok: true }))
+
+      const slow = request(app, '/slow')
+      await request(app, '/fast')
+      gate.resolve()
+
+      expect((await slow).status).toBe(200)
     })
 
     it('returns same logger as context log', async () => {

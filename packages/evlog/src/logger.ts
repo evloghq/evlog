@@ -7,6 +7,7 @@ import { createPluginRunner, getEmptyPluginRunner } from './shared/plugin'
 import { compactStackForStorage } from './shared/stack-frames'
 import type { TreeEntry } from './shared/pretty-ai'
 import { resolveDevTerminal } from './shared/dev-terminal'
+import { encodeProgramStatus, errorStatus, isErrorWideEvent, programStatusEnabled } from './shared/program-status'
 import { globalConfig } from './shared/globalRegistry'
 import { publishWideEvent } from './shared/wideEventChannel'
 import { deliverPendingDrains } from './shared/shutdown'
@@ -545,6 +546,8 @@ function printPretty(event: WideEvent): void {
   pendingPrettyEvents.push(event)
 }
 
+let prettyErrorCount = 0
+
 function prettyPrintWideEvent(event: Record<string, unknown>): void {
   const { timestamp, level, service, environment, version, ...rest } = event
   const ts = typeof timestamp === 'string' ? timestamp.slice(11, 23) : ''
@@ -673,6 +676,11 @@ function prettyPrintWideEvent(event: Record<string, unknown>): void {
 
   if (!browser && lines.length > 0) {
     flushPrettyLines(lines)
+    if (nativeStdoutWrite && process.env.VITEST !== 'true' && isErrorWideEvent(event) && programStatusEnabled(process.env, process.stdout)) {
+      prettyErrorCount += 1
+      const status = encodeProgramStatus(errorStatus(event, prettyErrorCount))
+      writeOwnOutput(() => nativeStdoutWrite(status))
+    }
   }
 }
 
@@ -978,19 +986,19 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       }
     },
 
-    emit(overrides?: FieldContext<T> & { _forceKeep?: boolean, _durationMs?: number }): WideEvent | null {
+    emit(overrides?: FieldContext<T> & { _forceKeep?: boolean, _durationMs?: number, _defaultLevel?: LogLevel }): WideEvent | null {
       if (emitted) {
         warnPostEmit('log.emit()', 'Ignoring duplicate emit.')
         return null
       }
 
       const durationMs = overrides?._durationMs ?? elapsedMs(startTime)
-      const level: LogLevel = manualLevel ?? (hasFatal ? 'fatal' : hasError ? 'error' : hasWarn ? 'warn' : 'info')
+      const level: LogLevel = manualLevel ?? (hasFatal ? 'fatal' : hasError ? 'error' : overrides?._defaultLevel ?? (hasWarn ? 'warn' : 'info'))
 
       // Audit records are compliance evidence and stay force-kept, so read the
       // flag before discard decides whether the event is dropped.
       const auditForceKeep = consumeAuditForceKeep(context)
-      if (discarded && !auditForceKeep && !hasError && !hasFatal && manualLevel !== 'error' && manualLevel !== 'fatal') {
+      if (discarded && !auditForceKeep && !hasError && !hasFatal && level !== 'error' && level !== 'fatal') {
         emitted = true
         pendingWideEvent = null
         return null
@@ -1029,7 +1037,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       if (overrides) {
         const obj = serializeErrorsIn(overrides) as Record<string, unknown>
         for (const key in obj) {
-          if (key !== '_forceKeep' && key !== '_durationMs') context[key] = obj[key]
+          if (key !== '_forceKeep' && key !== '_durationMs' && key !== '_defaultLevel') context[key] = obj[key]
         }
       }
       context.durationMs = durationMs

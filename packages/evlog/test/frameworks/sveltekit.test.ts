@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
+import { error, redirect } from '@sveltejs/kit'
 import { initLogger } from '../../src/logger'
 import type { RequestLogger } from '../../src/types'
 import { evlog, evlogHandleError, createEvlogHooks, useLogger } from '../../src/sveltekit/index'
 import { createDrainPipeline } from '../../src/pipeline'
-import { EvlogError } from '../../src/error'
+import { EvlogError, createError } from '../../src/error'
+import { definePlugin } from '../../src/shared/plugin'
 import {
   assertDrainCalledWith,
   assertEnrichBeforeDrain,
@@ -14,7 +16,7 @@ import {
   waitForDrainCalls,
 } from '../helpers/framework'
 import { defined, getDrainCallArg } from '../helpers/defined'
-import { describeStandardHttpMatrix } from '../helpers/frameworkMatrix'
+import { EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudit } from '../helpers/frameworkMatrix'
 
 function createMockEvent(method = 'GET', path = '/api/test', headers: Record<string, string> = {}) {
   const reqHeaders = new Headers(headers)
@@ -37,7 +39,13 @@ describeStandardHttpMatrix({
       async fire(req) {
         const event = createMockEvent(req.method || 'GET', req.path, req.headers || {})
         const resolve = createMockResolve()
-        await handle({ event, resolve })
+        await handle({
+          event,
+          resolve: (ev) => {
+            if (req.path === EXCLUDED_AUDIT_PATH) recordMatrixAudit(useLogger())
+            return resolve(ev)
+          },
+        })
         return { status: 200 }
       },
     })
@@ -183,6 +191,50 @@ describe('evlog/sveltekit', () => {
     await expect(handle({ event, resolve })).rejects.toThrow('Unexpected crash')
   })
 
+  // A built app bundles its own copy of Kit, so what it throws is not an instance of the Kit evlog imports
+  const throwRedirectFromAnotherKitCopy = () => {
+    throw { status: 303, location: '/login' }
+  }
+
+  it.each([
+    ['a redirect', () => redirect(303, '/login'), { status: 303, location: '/login' }],
+    ['an http error', () => error(403, 'Admin access required'), { status: 403, body: { message: 'Admin access required' } }],
+    ['a redirect from another copy of Kit', throwRedirectFromAnotherKitCopy, { status: 303, location: '/login' }],
+  ])('logs %s thrown by a later hook with its own status and rethrows it', async (_, throwFromResolve, thrown) => {
+    const { drain } = createPipelineSpies()
+    const onRequestFinish = vi.fn()
+    const handle = evlog({ drain, plugins: [definePlugin({ name: 'lifecycle', onRequestFinish })] })
+    const resolve = vi.fn(throwFromResolve)
+
+    await expect(handle({ event: createMockEvent('GET', '/admin'), resolve })).rejects.toMatchObject(thrown)
+    await waitForDrainCalls(drain)
+
+    const emitted = defined(findEventViaDrain(drain, e => e.path === '/admin'), 'event')
+    expect(emitted.status).toBe(thrown.status)
+    expect(emitted.level).toBe('info')
+    expect(emitted.error).toBeUndefined()
+    expect(onRequestFinish).toHaveBeenCalledOnce()
+  })
+
+  const throwResponse = () => {
+    throw new Response('Forbidden', { status: 403 })
+  }
+
+  it.each([
+    ['a 5xx http error', () => error(503, 'Database unavailable')],
+    ['a Response', throwResponse],
+  ])('logs %s thrown by a later hook as an error', async (_, throwFromResolve) => {
+    const { drain } = createPipelineSpies()
+    const handle = evlog({ drain })
+    const resolve = vi.fn(throwFromResolve)
+
+    await expect(handle({ event: createMockEvent('GET', '/admin'), resolve })).rejects.toBeDefined()
+    await waitForDrainCalls(drain)
+
+    const emitted = defined(findEventViaDrain(drain, e => e.path === '/admin'), 'http error event')
+    expect(emitted.level).toBe('error')
+  })
+
   it('intercepts 500 response when handleError logged an EvlogError', async () => {
     // Simulate SvelteKit's behavior: resolve() catches the error via handleError,
     // then returns a 500 Response. Our handle hook should detect the EvlogError
@@ -218,6 +270,48 @@ describe('evlog/sveltekit', () => {
     expect(body.data.why).toBe('Card declined')
     expect(body.data.fix).toBe('Try another card')
     expect(body.data.orderId).toBe('ord_1')
+  })
+
+  describe('respond: false', () => {
+    it('keeps the response Kit built from the app handleError and logs the EvlogError status', async () => {
+      const { drain } = createPipelineSpies()
+      const evlogHooks = createEvlogHooks({ drain, respond: false })
+      const appHandleError = () => ({ message: 'Something went wrong' })
+      const event = createMockEvent('GET', '/checkout')
+
+      const resolve = vi.fn(async () => {
+        await evlogHooks.handleError({ error: createError({ status: 402, message: 'Card declined' }), event, status: 500, message: 'Internal Error' })
+        const appError = appHandleError()
+        return new Response(`<h1>${appError.message}</h1>`, { status: 500, headers: { 'content-type': 'text/html' } })
+      })
+
+      const response = await evlogHooks.handle({ event, resolve })
+
+      expect(response.status).toBe(500)
+      expect(response.headers.get('content-type')).toBe('text/html')
+      expect(await response.text()).toBe('<h1>Something went wrong</h1>')
+
+      await waitForDrainCalls(drain)
+      const emitted = defined(findEventViaDrain(drain, e => e.path === '/checkout'), 'event')
+      expect(emitted.status).toBe(402)
+      expect(emitted.level).toBe('error')
+      expect(emitted.error).toMatchObject({ name: 'EvlogError', message: 'Card declined' })
+    })
+
+    it('rethrows an EvlogError thrown by a later hook and logs its status', async () => {
+      const { drain } = createPipelineSpies()
+      const handle = evlog({ drain, respond: false })
+      const resolve = vi.fn(() => {
+        throw new EvlogError({ message: 'Payment failed', status: 402 })
+      })
+
+      await expect(handle({ event: createMockEvent('GET', '/api/checkout'), resolve })).rejects.toThrow('Payment failed')
+      await waitForDrainCalls(drain)
+
+      const emitted = defined(findEventViaDrain(drain, e => e.path === '/api/checkout'), 'event')
+      expect(emitted.status).toBe(402)
+      expect(emitted.level).toBe('error')
+    })
   })
 
   it('gives routes not matching include patterns a logger that does nothing', async () => {

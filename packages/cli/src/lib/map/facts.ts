@@ -47,13 +47,15 @@ export interface FileFacts {
   /** evlog entrypoints the file imports, e.g. `evlog`, `evlog/ai`. */
   evlogImports: ReadonlySet<string>
   /**
-   * evlog names this file re-exports, or `*` for `export * from 'evlog'`.
+   * evlog names this file re-exports, as exported name → the evlog export it
+   * stands for (`getRequestLogger` → `useLogger`), or `* → *` for
+   * `export * from 'evlog'`.
    *
    * Re-exporting evlog through a local module is how its own Next.js docs read
    * (`import { useLogger } from '@/lib/evlog'`), so a scan that only trusted the
    * literal source `evlog` scored that recommended shape as uninstrumented.
    */
-  reexportsEvlog: ReadonlySet<string>
+  reexportsEvlog: ReadonlyMap<string, string>
   /**
    * Re-exports from modules other than evlog, so a package's entry can be
    * followed to the file that actually wraps evlog.
@@ -463,6 +465,26 @@ export function patternNames(id: Node): string[] {
   return names
 }
 
+/**
+ * Each name a declaration binds, with the property it reads when it
+ * destructures: `{ useLogger: getRequestLogger }` binds `getRequestLogger` to
+ * `useLogger`. A plain identifier reads nothing, so it is its own key.
+ */
+function patternBindings(id: Node): Array<{ local: string, key: string }> {
+  if (id.type === 'Identifier') return [{ local: id.name, key: id.name }]
+  if (id.type !== 'ObjectPattern') return []
+
+  const bindings: Array<{ local: string, key: string }> = []
+  for (const property of (id as { properties: Node[] }).properties) {
+    if (property.type !== 'Property') continue
+    const { value, key } = property as { value: Node, key: Node }
+    const local = value.type === 'Identifier' ? value.name : key.type === 'Identifier' ? key.name : null
+    if (local === null) continue
+    bindings.push({ local, key: key.type === 'Identifier' ? key.name : local })
+  }
+  return bindings
+}
+
 /** Local name `key` is bound to by an object pattern, honouring renames. */
 function destructuredAs(id: Node, key: string): string | null {
   if (id.type !== 'ObjectPattern') return null
@@ -581,11 +603,12 @@ function statementHandlesError(statement: Node): boolean {
  * not declare the same name itself, so a local `function useLogger()` stub is
  * not mistaken for evlog's.
  * @param options.evlogBarrels - local modules that re-export evlog, keyed by
- * {@link moduleKey}, with the names each one forwards. Collected once per scan so
+ * {@link moduleKey}, with the evlog export each forwarded name stands for. Collected once per scan so
  * that a handler importing from `@/lib/evlog` is credited without this function
  * ever touching the filesystem.
  * @param options.evlogPackages - installed packages that forward evlog, keyed by
- * the exact specifier they are imported by (`@acme/logger`, `@acme/logger/next`).
+ * the exact specifier they are imported by (`@acme/logger`, `@acme/logger/next`),
+ * in the same shape.
  * @param options.requestLoggerMembers - members of the request object the
  * framework's integration parks evlog's logger under.
  * @param options.middlewareRegistered - whether the app registers that
@@ -598,8 +621,8 @@ export function buildFileFacts(
   parsed: ParseResult,
   options: {
     evlogAutoImports?: readonly string[]
-    evlogBarrels?: ReadonlyMap<string, ReadonlySet<string>>
-    evlogPackages?: ReadonlyMap<string, ReadonlySet<string>>
+    evlogBarrels?: ReadonlyMap<string, ReadonlyMap<string, string>>
+    evlogPackages?: ReadonlyMap<string, ReadonlyMap<string, string>>
     requestLoggerMembers?: readonly string[]
     middlewareRegistered?: boolean
     reach?: Reach
@@ -607,13 +630,15 @@ export function buildFileFacts(
 ): FileFacts {
   const { lines } = parsed
   const imports = new Map<string, string>()
+  /** Local binding → the name it is imported under, for `import { a as b }`. */
+  const importedNames = new Map<string, string>()
   const localDeclarations = new Set<string>()
   const calls: CallFact[] = []
   const throwFacts: ThrowFact[] = []
   const catchFacts: CatchFact[] = []
   const inlineErrors: InlineErrorFact[] = []
   const catalogsDeclared: string[] = []
-  const reexportsEvlog = new Set<string>()
+  const reexportsEvlog = new Map<string, string>()
   const reexports: ReexportFact[] = []
   /** `export { local as exported }` with no source — resolved after the pass. */
   const localExports: Array<{ local: string, exported: string }> = []
@@ -631,8 +656,6 @@ export function buildFileFacts(
   const requestLoggerMembers = options.requestLoggerMembers ?? []
   const middlewareRegistered = options.middlewareRegistered ?? false
   const { reach } = options
-  /** Exported bindings whose value comes from a call — resolved after the pass. */
-  const exportedFromFactory: Array<{ names: readonly string[], factory: string }> = []
   /** Source spans in which a failure is caught, handled or surfaced. */
   const guards: SourceRange[] = []
 
@@ -642,10 +665,13 @@ export function buildFileFacts(
       case 'ImportDeclaration': {
         const declaration = node as {
           source: { value: string }
-          specifiers: Array<{ type: string, local?: { name: string } }>
+          specifiers: Array<{ type: string, local?: { name: string }, imported?: { name?: string, value?: string } }>
         }
         for (const specifier of declaration.specifiers) {
-          if (specifier.local) imports.set(specifier.local.name, declaration.source.value)
+          if (!specifier.local) continue
+          imports.set(specifier.local.name, declaration.source.value)
+          const imported = specifierName(specifier.imported)
+          if (imported) importedNames.set(specifier.local.name, imported)
         }
         break
       }
@@ -669,39 +695,31 @@ export function buildFileFacts(
             break
           }
           for (const specifier of exported.specifiers ?? []) {
-            if (specifier.exported?.name) reexportsEvlog.add(specifier.exported.name)
+            const local = specifierName(specifier.local)
+            const name = specifierName(specifier.exported)
+            if (local && name) reexportsEvlog.set(name, local)
           }
           break
         }
 
         /* `export { withEvlog$1 as withEvlog }`: how a bundler writes the
-           destructured factory exports of a published wrapper. */
+           destructured factory exports of a published wrapper. Exported
+           declarations, such as evlog's documented `export const { useLogger,
+           withEvlog } = createEvlog({ … })`, are read after the pass, once the
+           imports say whether the factory is really evlog's. */
         if (!exported.declaration) {
           for (const specifier of exported.specifiers ?? []) {
             const local = specifierName(specifier.local)
             const name = specifierName(specifier.exported)
             if (local && name) localExports.push({ local, exported: name })
           }
-          break
-        }
-
-        /* `export const { useLogger, withEvlog } = createEvlog({ … })` — evlog's
-           documented Next.js setup. Whether the factory is really evlog's can
-           only be answered once the imports are known, so it waits. */
-        if (exported.declaration?.type !== 'VariableDeclaration') break
-        for (const declarator of (exported.declaration as { declarations: Node[] }).declarations) {
-          const { id, init } = declarator as { id: Node, init?: Node }
-          if (init?.type !== 'CallExpression') continue
-          const factory = describeCallee((init as { callee: Node }).callee)
-          if (!factory) continue
-          exportedFromFactory.push({ names: patternNames(id), factory: factory.member })
         }
         break
       }
 
       case 'ExportAllDeclaration': {
         const declaration = node as { source?: { value: string } | null, exported?: Node | null }
-        if (isEvlogSource(declaration.source?.value)) reexportsEvlog.add('*')
+        if (isEvlogSource(declaration.source?.value)) reexportsEvlog.set('*', '*')
         else if (declaration.source && !declaration.exported) {
           reexports.push({ source: declaration.source.value, names: new Map([['*', '*']]) })
         }
@@ -766,7 +784,9 @@ export function buildFileFacts(
 
         if (init.type === 'CallExpression') {
           const described = describeCallee((init as { callee: Node }).callee)
-          if (described && LOGGER_FACTORIES.includes(described.member)) {
+          /* Any call may be a renamed factory: `getRequestLogger()` is
+             `useLogger()` once the imports are known. */
+          if (described) {
             loggerCandidates.push({
               binding: declarator.id.type === 'Identifier' ? declarator.id.name : null,
               factory: described.member,
@@ -869,33 +889,73 @@ export function buildFileFacts(
     }
   })
 
-  /*
-   * Whether a name refers to evlog's export, now that imports and local
-   * declarations are both known.
-   *
-   * An explicit import wins: `import { useLogger } from './my-logger'` is not
-   * evlog's, even in a project where evlog auto-imports that name. A local
-   * declaration beats an auto-import for the same reason.
-   */
+  /* Top-level bindings a name can be traced through: `const getRequestLogger =
+     useLogger`, and `const { useLogger: getRequestLogger } = createEvlog({ … })`. */
+  const topLevelAliases = new Map<string, string>()
+  const topLevelFactories = new Map<string, { factory: string, key: string }>()
+  const exportedDeclarations: string[] = []
+  for (const statement of parsed.program.body as Node[]) {
+    const exportedDeclaration = statement.type === 'ExportNamedDeclaration'
+      ? (statement as { declaration?: Node | null }).declaration
+      : null
+    const declaration = exportedDeclaration ?? statement
+    if (declaration.type !== 'VariableDeclaration') continue
+    for (const declarator of (declaration as { declarations: Node[] }).declarations) {
+      const { id, init } = declarator as { id: Node, init?: Node | null }
+      if (exportedDeclaration) exportedDeclarations.push(...patternNames(id))
+      if (init?.type === 'Identifier' && id.type === 'Identifier') {
+        topLevelAliases.set(id.name, init.name)
+        continue
+      }
+      if (init?.type !== 'CallExpression') continue
+      const factory = describeCallee((init as { callee: Node }).callee)
+      if (!factory) continue
+      for (const { local, key } of patternBindings(id)) topLevelFactories.set(local, { factory: factory.member, key })
+    }
+  }
+
   const evlogAutoImports = options.evlogAutoImports ?? []
   const { evlogBarrels, evlogPackages } = options
-  const resolvesToEvlog = (name: string): boolean => {
+  /*
+   * The evlog export a name refers to, now that imports and local declarations
+   * are both known, or `null` when it is not evlog's.
+   *
+   * Answered by what the name stands for, not how it is spelled: `import {
+   * useLogger as getRequestLogger }` is still `useLogger`. An explicit import
+   * wins: `import { useLogger } from './my-logger'` is not evlog's, even in a
+   * project where evlog auto-imports that name. A local declaration beats an
+   * auto-import for the same reason.
+   */
+  const evlogName = (name: string, seen: Set<string> = new Set()): string | null => {
     const source = imports.get(name)
     if (source !== undefined) {
-      if (isEvlogSource(source)) return true
+      const imported = importedNames.get(name) ?? name
+      if (isEvlogSource(source)) return imported
       /* A module counts only for the names it actually forwards, so a
          hand-written `./my-logger` stub is still not evlog's. A package is
          matched by its exact specifier: `@other/logger` is not `@acme/logger`. */
       const forwarded = evlogPackages?.get(source) ?? evlogBarrels?.get(moduleKey(source))
-      return forwarded !== undefined && (forwarded.has(name) || forwarded.has('*'))
+      if (!forwarded) return null
+      return forwarded.get(imported) ?? (forwarded.has('*') ? imported : null)
     }
-    return evlogAutoImports.includes(name) && !localDeclarations.has(name)
+    if (seen.has(name)) return null
+    seen.add(name)
+    const alias = topLevelAliases.get(name)
+    if (alias !== undefined) return evlogName(alias, seen)
+    const bound = topLevelFactories.get(name)
+    if (bound) return evlogName(bound.factory, seen) === null ? null : bound.key
+    return evlogAutoImports.includes(name) && !localDeclarations.has(name) ? name : null
+  }
+  const isLoggerFactory = (name: string): boolean => {
+    const resolved = evlogName(name)
+    return resolved !== null && LOGGER_FACTORIES.includes(resolved)
   }
 
   const loggerBindings = new Set<string>()
   let loggerInit: HandlerLocation | null = null
   for (const candidate of loggerCandidates) {
-    if (!resolvesToEvlog(candidate.factory)) continue
+    /* evlog/effect's `EvlogLogger` is a service read with `yield*`, not a factory call. */
+    if (!isLoggerFactory(candidate.factory) && evlogName(candidate.factory) !== 'EvlogLogger') continue
     loggerInit ??= { line: candidate.line, column: 0 }
     if (candidate.binding) loggerBindings.add(candidate.binding)
   }
@@ -915,7 +975,7 @@ export function buildFileFacts(
    * event.
    */
   if (!loggerInit) {
-    const bare = calls.find(call => LOGGER_FACTORIES.includes(call.member) && resolvesToEvlog(call.member))
+    const bare = calls.find(call => isLoggerFactory(call.member))
     if (bare) loggerInit = { line: bare.line, column: 0 }
   }
   /* `event.context.log.set({ … })` — used straight off the request, never bound. */
@@ -924,27 +984,13 @@ export function buildFileFacts(
     if (inline) loggerInit = { line: inline.line, column: 0 }
   }
 
-  for (const { names: exportedNames, factory } of exportedFromFactory) {
-    if (!resolvesToEvlog(factory)) continue
-    for (const name of exportedNames) reexportsEvlog.add(name)
+  for (const name of exportedDeclarations) {
+    const resolved = evlogName(name)
+    if (resolved !== null) reexportsEvlog.set(name, resolved)
   }
-
-  if (localExports.length > 0) {
-    const topLevelFactories = new Map<string, string>()
-    for (const statement of parsed.program.body as Node[]) {
-      if (statement.type !== 'VariableDeclaration') continue
-      for (const declarator of (statement as { declarations: Node[] }).declarations) {
-        const { id, init } = declarator as { id: Node, init?: Node | null }
-        if (init?.type !== 'CallExpression') continue
-        const factory = describeCallee((init as { callee: Node }).callee)
-        if (!factory) continue
-        for (const name of patternNames(id)) topLevelFactories.set(name, factory.member)
-      }
-    }
-    for (const { local, exported } of localExports) {
-      const factory = topLevelFactories.get(local)
-      if (factory === undefined ? resolvesToEvlog(local) : resolvesToEvlog(factory)) reexportsEvlog.add(exported)
-    }
+  for (const { local, exported } of localExports) {
+    const resolved = evlogName(local)
+    if (resolved !== null) reexportsEvlog.set(exported, resolved)
   }
 
   const evlogImports = new Set<string>()
@@ -954,9 +1000,8 @@ export function buildFileFacts(
 
   const evlogWrappers = new Set<string>()
   for (const call of calls) {
-    if (EVLOG_WRAPPERS.includes(call.member) && resolvesToEvlog(call.member)) {
-      evlogWrappers.add(call.member)
-    }
+    const resolved = evlogName(call.member)
+    if (resolved !== null && EVLOG_WRAPPERS.includes(resolved)) evlogWrappers.add(resolved)
   }
 
   const network = calls.filter(isNetworkCall)
@@ -983,7 +1028,7 @@ export function buildFileFacts(
     names,
     inlineErrors,
     catalogsDeclared,
-    resolvesToEvlog,
+    resolvesToEvlog: name => evlogName(name) !== null,
     /* Matches anywhere in the chain so `log.audit()` and `log.audit?.deny()`
        both count as audit calls, and reads the logger straight off the request
        context for handlers that never bind it — `req.context.log.set({ … })`,
@@ -992,7 +1037,7 @@ export function buildFileFacts(
       if (!call.chain.includes(member)) return false
       if (call.root !== null && loggerBindings.has(call.root)) return true
       /* `useLogger(event).set({ … })`: the chain hangs on the factory call itself. */
-      if (call.factory && LOGGER_FACTORIES.includes(call.factory) && resolvesToEvlog(call.factory)) return true
+      if (call.factory && isLoggerFactory(call.factory)) return true
       return hasContextLoggerPath(call.chain) || call.onContextLogger || callsRequestLogger(call, requestLoggerMembers, parameters, middlewareRegistered)
     }),
     callsTo: name => calls.filter(call => call.member === name),

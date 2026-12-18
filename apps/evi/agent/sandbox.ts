@@ -2,7 +2,7 @@ import { installAgentBrowser } from '@agent-browser/eve/sandbox'
 import { installCodeTooling } from 'eve/extensions/code/sandbox'
 import { defineSandbox } from 'eve/sandbox'
 import type { SandboxSession } from 'eve/sandbox'
-import { browserSandbox } from './lib/capture'
+import { browserConfigCommand, browserSandbox } from './lib/capture'
 import { cloneUrl, homeRepository } from './lib/repo'
 import { createSandboxEnvironment } from './lib/sandbox-backend'
 import { agentBrowserInstallOptions, cacheWarmupCommand, failedWarmupChecks, workspaceBootstrapCommand } from './lib/workspace-bootstrap'
@@ -62,7 +62,7 @@ export default defineSandbox(async () => {
   const sandbox = await environment.open()
   // The template snapshot is owned by the builder uid, not the session user;
   // without these entries every git command dies on "dubious ownership".
-  await sandbox.run({ command: 'git config --global --add safe.directory /workspace && git config --global --add safe.directory /workspace/repo' })
+  await sandbox.run({ command: `git config --global --add safe.directory /workspace && git config --global --add safe.directory /workspace/repo && ${browserConfigCommand}` })
   await sandbox.run({ command: 'cd repo && git fetch origin main && git checkout -B main origin/main' })
   return sandbox
 })

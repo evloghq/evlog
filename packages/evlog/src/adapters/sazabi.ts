@@ -53,6 +53,7 @@ const SAZABI_FIELDS: ConfigField<SazabiConfig>[] = [
 /**
  * Normalize a Sazabi intake URL to the OTLP HTTP base URL evlog appends `/v1/logs` to:
  * trailing slashes and a pasted `/v1/logs` suffix are removed.
+ * @upstream https://docs.sazabi.com/send-data/backend "The SDK appends /v1/logs and /v1/traces itself, so do not add a path."
  */
 export function toSazabiOTLPEndpoint(endpoint: string): string {
   return trimTrailingSlashes(endpoint.trim()).replace(/\/v1\/logs$/, '')

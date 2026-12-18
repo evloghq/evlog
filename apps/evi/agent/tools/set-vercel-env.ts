@@ -30,7 +30,7 @@ export default defineDynamic(ctx => {
       inputSchema: z.object({
         projectId: z.string().min(1).describe('The Vercel project id, like `prj_...`. Find ids with the read-only `vercel__list_projects`.'),
         key: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'Environment variable names are letters, digits, and underscores.')
-          .describe('The environment variable name, like `EVI_VERCEL_MCP_ROUTE`.'),
+          .describe('The environment variable name, like `EVI_VERCEL_DOCS_PROJECT_ID`.'),
         value: z.string().min(1).max(1024).describe('The plain (non-secret) value.'),
         target: z.array(z.enum(['production', 'preview', 'development'])).min(1)
           .describe('The environments the variable applies to, usually `["production", "preview", "development"]`.'),
