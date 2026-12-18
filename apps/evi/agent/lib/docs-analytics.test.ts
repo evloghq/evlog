@@ -87,6 +87,8 @@ it('runs a HogQL query, hands back PostHog\'s reason for a rejected one, and fai
   request.mockResolvedValueOnce(Response.json({ columns: ['day', 'count()'], results: [['2026-12-16', 0], ['2026-12-17', 4]], hasMore: false, query: 'private' }))
   await expect(docsHogQL('SELECT 1', signal)).resolves.toEqual({ columns: ['day', 'count()'], rows: [['2026-12-16', 0], ['2026-12-17', 4]], hasMore: false })
   expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({ query: { kind: 'HogQLQuery', query: 'SELECT 1' } })
+  request.mockResolvedValueOnce(Response.json({ results: [[1]], columns: null, hasMore: null }))
+  await expect(docsHogQL('SELECT 1', signal)).resolves.toEqual({ columns: [], rows: [[1]], hasMore: false })
   request.mockResolvedValueOnce(Response.json({ type: 'validation_error', detail: 'Unable to resolve field: cta' }, { status: 400 }))
   await expect(docsHogQL('SELECT cta FROM events', signal)).resolves.toEqual({ rejected: 'Unable to resolve field: cta' })
   request.mockResolvedValueOnce(new Response('private', { status: 500 }))
