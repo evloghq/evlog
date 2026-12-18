@@ -4,6 +4,7 @@ import type { WideEvent } from '../../src/types'
 import {
   formatDatadogMessageLine,
   resolveDatadogError,
+  resolveDatadogGitTags,
   resolveDatadogIntakeUrl,
   resolveDatadogLogStatus,
   resolveDatadogTraceContext,
@@ -12,6 +13,7 @@ import {
   sendToDatadog,
   toDatadogLog,
   createDatadogDrain,
+  detectDatadogRepositoryUrl,
 } from '../../src/adapters/datadog'
 import { getFetchCall } from '../helpers/fetch'
 
@@ -236,7 +238,7 @@ describe('datadog adapter', () => {
     it('sets root error.kind, error.message and error.stack on an error event for Error Tracking', () => {
       const event = createTestEvent({
         level: 'error',
-        error: { name: 'PaymentError', message: 'Card declined', stack: 'PaymentError: Card declined\n    at charge (pay.ts:12:5)', status: 402 },
+        error: { name: 'PaymentError', message: 'Card declined', stack: 'PaymentError: Card declined\n    at charge (pay.ts:12:5)', status: 502 },
       })
       const row = toDatadogLog(event)
 
@@ -247,7 +249,7 @@ describe('datadog adapter', () => {
         stack: 'PaymentError: Card declined\n    at charge (pay.ts:12:5)',
       })
       const nested = (row.evlog as Record<string, unknown>).error as Record<string, unknown>
-      expect(nested).toMatchObject({ name: 'PaymentError', message: 'Card declined', httpStatusCode: 402 })
+      expect(nested).toMatchObject({ name: 'PaymentError', message: 'Card declined', httpStatusCode: 502 })
     })
 
     it('sets root error attributes on a fatal event from a real Error', () => {
@@ -268,11 +270,59 @@ describe('datadog adapter', () => {
       expect(resolveDatadogError(createTestEvent({ level: 'error', error: { name: '', message: '' } }))).toBeUndefined()
     })
 
+    it('omits root error for client errors at error level, so thrown 4xx do not open issues', () => {
+      const error = { name: 'EvlogError', message: 'Not found', stack: 'EvlogError: Not found\n    at handler (api.ts:3:9)' }
+      const notFound = toDatadogLog(createTestEvent({ level: 'error', status: 404, error: { ...error, status: 404 } }))
+      expect(notFound).not.toHaveProperty('error')
+      expect(notFound.status).toBe('error')
+      expect((notFound.evlog as Record<string, unknown>).error).toMatchObject({ name: 'EvlogError', httpStatusCode: 404 })
+
+      expect(resolveDatadogError(createTestEvent({ level: 'error', error: { ...error, statusCode: 401 } }))).toBeUndefined()
+      expect(resolveDatadogError(createTestEvent({ level: 'error', status: 400, error }))).toBeUndefined()
+    })
+
+    it('reads a string status and ignores a status that is not a number or string', async () => {
+      const error = { name: 'Error', message: 'boom', stack: 'Error: boom\n    at x (a.ts:1:1)' }
+      expect(resolveDatadogError(createTestEvent({ level: 'error', error: { ...error, status: '404' } }))).toBeUndefined()
+      const odd = createTestEvent({ level: 'error', error: { ...error, status: { toString: 'unexpected' } } })
+      expect(resolveDatadogError(odd)).toMatchObject({ kind: 'Error' })
+
+      await sendBatchToDatadog([odd, createTestEvent()], { apiKey: 'k' })
+      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
+      expect(readBody(options)).toHaveLength(2)
+    })
+
+    it('tracks server errors and fatal client errors', () => {
+      const error = { name: 'Error', message: 'boom', stack: 'Error: boom\n    at x (a.ts:1:1)' }
+      expect(resolveDatadogError(createTestEvent({ level: 'error', status: 500, error }))).toMatchObject({ kind: 'Error' })
+      expect(resolveDatadogError(createTestEvent({ level: 'error', status: 404, error: { ...error, status: 503 } }))).toMatchObject({ kind: 'Error' })
+      expect(resolveDatadogError(createTestEvent({ level: 'fatal', status: 400, error }))).toMatchObject({ kind: 'Error' })
+    })
+
     it('keeps only the non-empty error fields and accepts a string error', () => {
       expect(resolveDatadogError(createTestEvent({ level: 'error', error: { message: 'only a message' } })))
         .toEqual({ message: 'only a message' })
       expect(resolveDatadogError(createTestEvent({ level: 'error', error: 'plain failure' })))
         .toEqual({ message: 'plain failure' })
+    })
+
+    it('adds git.commit.sha from the event commitHash and git.repository_url from options', () => {
+      const event = createTestEvent({ commitHash: 'a1b2c3d' })
+      expect(toDatadogLog(event).ddtags).toBe('env:test,git.commit.sha:a1b2c3d')
+      expect(toDatadogLog(event, { repositoryUrl: 'github.com/acme/shop', commitSha: 'ignored' }).ddtags)
+        .toBe('env:test,git.commit.sha:a1b2c3d,git.repository_url:github.com/acme/shop')
+    })
+
+    it('falls back to options.commitSha and skips values that would break ddtags', () => {
+      expect(resolveDatadogGitTags(createTestEvent(), { commitSha: 'f00d' })).toEqual(['git.commit.sha:f00d'])
+      expect(resolveDatadogGitTags(createTestEvent({ commitHash: 'a,b' }), { repositoryUrl: 'github.com/a b' })).toEqual([])
+      expect(toDatadogLog(createTestEvent()).ddtags).toBe('env:test')
+    })
+
+    it('sends git tags from the drain config', async () => {
+      await sendToDatadog(createTestEvent({ commitHash: 'a1b2c3d' }), { apiKey: 'k', repositoryUrl: 'github.com/acme/shop' })
+      const [, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
+      expect(readBody(options)[0].ddtags).toBe('env:test,git.commit.sha:a1b2c3d,git.repository_url:github.com/acme/shop')
     })
 
     it('adds version to tags when present', () => {
@@ -297,6 +347,40 @@ describe('datadog adapter', () => {
       expect(evlog.status).toBeUndefined()
       expect(evlog.httpStatusCode).toBe(400)
       expect(evlog.level).toBe('error')
+    })
+  })
+
+  describe('detectDatadogRepositoryUrl', () => {
+    it('builds the URL from GitHub Actions variables, without the scheme', () => {
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBe('github.com/acme/shop')
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://ghe.acme.dev/', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBe('ghe.acme.dev/acme/shop')
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://github.com///', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBe('github.com/acme/shop')
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https:///', GITHUB_REPOSITORY: 'acme/shop' }))
+        .toBeUndefined()
+    })
+
+    it('builds the URL from Vercel variables for each provider', () => {
+      const vercel = (provider: string) => detectDatadogRepositoryUrl({
+        VERCEL_GIT_PROVIDER: provider,
+        VERCEL_GIT_REPO_OWNER: 'acme',
+        VERCEL_GIT_REPO_SLUG: 'shop',
+      })
+      expect(vercel('github')).toBe('github.com/acme/shop')
+      expect(vercel('gitlab')).toBe('gitlab.com/acme/shop')
+      expect(vercel('bitbucket')).toBe('bitbucket.org/acme/shop')
+      expect(vercel('unknown')).toBeUndefined()
+      expect(vercel('constructor')).toBeUndefined()
+      expect(vercel('__proto__')).toBeUndefined()
+    })
+
+    it('returns undefined when a variable is missing or empty', () => {
+      expect(detectDatadogRepositoryUrl({})).toBeUndefined()
+      expect(detectDatadogRepositoryUrl({ GITHUB_REPOSITORY: 'acme/shop' })).toBeUndefined()
+      expect(detectDatadogRepositoryUrl({ GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: '' })).toBeUndefined()
+      expect(detectDatadogRepositoryUrl({ VERCEL_GIT_PROVIDER: 'github', VERCEL_GIT_REPO_OWNER: 'acme' })).toBeUndefined()
     })
   })
 
@@ -570,6 +654,66 @@ describe('datadog adapter', () => {
         expect.stringContaining('[evlog/datadog] Missing API key'),
       )
       expect(fetchSpy).not.toHaveBeenCalled()
+    })
+
+    describe('git.repository_url detection', () => {
+      const DETECTION_ENV = [
+        'NUXT_DATADOG_GIT_REPOSITORY_URL',
+        'DD_GIT_REPOSITORY_URL',
+        'GITHUB_SERVER_URL',
+        'GITHUB_REPOSITORY',
+        'VERCEL_GIT_PROVIDER',
+        'VERCEL_GIT_REPO_OWNER',
+        'VERCEL_GIT_REPO_SLUG',
+      ]
+
+      beforeEach(() => {
+        for (const key of DETECTION_ENV) vi.stubEnv(key, undefined)
+      })
+
+      afterEach(() => {
+        vi.unstubAllEnvs()
+      })
+
+      const sentTags = async (overrides?: Parameters<typeof createDatadogDrain>[0]) => {
+        await createDatadogDrain({ apiKey: 'dd-key', ...overrides })(createDrainContext())
+        const { init } = getFetchCall(fetchSpy)
+        return readBody(init)[0].ddtags as string
+      }
+
+      it('detects the repository from GitHub Actions variables', async () => {
+        vi.stubEnv('GITHUB_SERVER_URL', 'https://github.com')
+        vi.stubEnv('GITHUB_REPOSITORY', 'acme/shop')
+        expect(await sentTags()).toBe('env:test,git.repository_url:github.com/acme/shop')
+      })
+
+      it('detects the repository from Vercel variables', async () => {
+        vi.stubEnv('VERCEL_GIT_PROVIDER', 'gitlab')
+        vi.stubEnv('VERCEL_GIT_REPO_OWNER', 'acme')
+        vi.stubEnv('VERCEL_GIT_REPO_SLUG', 'shop')
+        expect(await sentTags()).toBe('env:test,git.repository_url:gitlab.com/acme/shop')
+      })
+
+      it('prefers the repositoryUrl option over detection', async () => {
+        vi.stubEnv('GITHUB_SERVER_URL', 'https://github.com')
+        vi.stubEnv('GITHUB_REPOSITORY', 'acme/shop')
+        expect(await sentTags({ repositoryUrl: 'gitlab.com/acme/explicit' }))
+          .toBe('env:test,git.repository_url:gitlab.com/acme/explicit')
+      })
+
+      it('prefers DD_GIT_REPOSITORY_URL over detection', async () => {
+        vi.stubEnv('DD_GIT_REPOSITORY_URL', 'github.com/acme/from-dd')
+        vi.stubEnv('GITHUB_SERVER_URL', 'https://github.com')
+        vi.stubEnv('GITHUB_REPOSITORY', 'acme/shop')
+        expect(await sentTags()).toBe('env:test,git.repository_url:github.com/acme/from-dd')
+      })
+
+      it('sends no repository tag when the variables are incomplete', async () => {
+        vi.stubEnv('GITHUB_REPOSITORY', 'acme/shop')
+        vi.stubEnv('VERCEL_GIT_PROVIDER', 'github')
+        vi.stubEnv('VERCEL_GIT_REPO_OWNER', 'acme')
+        expect(await sentTags()).toBe('env:test')
+      })
     })
   })
 })

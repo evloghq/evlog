@@ -10,7 +10,6 @@
  * the next deployment connects.
  */
 export const AUTO_APPROVED_KEYS: ReadonlySet<string> = new Set([
-  'EVI_VERCEL_MCP_ROUTE',
   'EVI_VERCEL_DOCS_PROJECT_ID',
   'EVI_VERCEL_API_CONNECTOR',
   'EVI_VERCEL_WRITABLE_PROJECTS',

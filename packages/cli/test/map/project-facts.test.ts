@@ -103,8 +103,8 @@ describe('collectProjectFacts on a package that wraps evlog', () => {
     })
 
     expect(facts.evlogPackages).toEqual(new Map([
-      ['@acme/logger', new Set(['withEvlog', 'useLogger'])],
-      ['@acme/logger/errors', new Set(['fail'])],
+      ['@acme/logger', new Map([['withEvlog', 'withEvlog'], ['useLogger', 'useLogger']])],
+      ['@acme/logger/errors', new Map([['fail', 'createError']])],
     ]))
   })
 
@@ -124,7 +124,7 @@ describe('collectProjectFacts on a package that wraps evlog', () => {
       },
     })
 
-    expect(facts.evlogPackages.get('@acme/logger')).toEqual(new Set(['useLogger', 'withEvlog']))
+    expect(facts.evlogPackages.get('@acme/logger')).toEqual(new Map([['useLogger', 'useLogger'], ['withEvlog', 'withEvlog']]))
   })
 
   it('leaves out a package that does not depend on evlog, whatever it exports', async () => {
@@ -156,7 +156,7 @@ describe('collectProjectFacts on a package that wraps evlog', () => {
       },
     })
 
-    expect(facts.evlogPackages.get('@acme/logger')).toEqual(new Set(['useLogger']))
+    expect(facts.evlogPackages.get('@acme/logger')).toEqual(new Map([['useLogger', 'useLogger']]))
   })
 
   it('reads each entry in full when two entries re-export each other', async () => {
@@ -173,8 +173,8 @@ describe('collectProjectFacts on a package that wraps evlog', () => {
     })
 
     expect(facts.evlogPackages).toEqual(new Map([
-      ['@acme/logger', new Set(['useLogger'])],
-      ['@acme/logger/b', new Set(['useLogger'])],
+      ['@acme/logger', new Map([['useLogger', 'useLogger']])],
+      ['@acme/logger/b', new Map([['useLogger', 'useLogger']])],
     ]))
   })
 })

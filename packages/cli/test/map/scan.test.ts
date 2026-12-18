@@ -746,6 +746,78 @@ describe('the logger an integration parks on the request', () => {
   })
 })
 
+describe('a logger factory renamed on its way to the handler', () => {
+  const roots: string[] = []
+
+  async function next(barrel: string, route: string): Promise<ScanResult> {
+    const root = await mkdtemp(join(tmpdir(), 'evlog-cli-alias-'))
+    roots.push(root)
+    const files: Record<string, string> = {
+      'package.json': JSON.stringify({ name: 'shop', dependencies: { evlog: '^2.0.0', next: '^16.0.0' } }),
+      'next.config.ts': 'export default {}',
+      'lib/evlog.ts': barrel,
+      'app/api/ping/route.ts': route,
+    }
+    for (const [path, source] of Object.entries(files)) {
+      const file = join(root, path)
+      await mkdir(dirname(file), { recursive: true })
+      await writeFile(file, source, 'utf8')
+    }
+    return scan(await ctx(root, 'next'))
+  }
+
+  afterAll(async () => {
+    await Promise.all(roots.map(root => rm(root, { recursive: true, force: true })))
+  })
+
+  const CREATE_EVLOG = 'import { createEvlog } from \'evlog/next\'\nexport const { withEvlog, useLogger } = createEvlog({ service: \'demo\' })'
+  const ROUTE = [
+    'import { withEvlog, getRequestLogger } from \'../../../lib/evlog\'',
+    'async function handle() {',
+    '  const log = getRequestLogger()',
+    '  log.set({ operation: \'ping\' })',
+    '  return Response.json({ ok: true })',
+    '}',
+    'export const GET = withEvlog(handle)',
+  ].join('\n')
+
+  it.each([
+    ['an exported const alias', `${CREATE_EVLOG}\nexport const getRequestLogger = useLogger`, ROUTE],
+    ['a const alias exported by name', `${CREATE_EVLOG}\nconst getRequestLogger = useLogger\nexport { getRequestLogger }`, ROUTE],
+    ['an export specifier alias', `${CREATE_EVLOG}\nexport { useLogger as getRequestLogger }`, ROUTE],
+    [
+      'a renamed destructuring',
+      'import { createEvlog } from \'evlog/next\'\nexport const { withEvlog, useLogger: getRequestLogger } = createEvlog({ service: \'demo\' })',
+      ROUTE,
+    ],
+    [
+      'a renamed import in the route',
+      CREATE_EVLOG,
+      ROUTE.replace('withEvlog, getRequestLogger }', 'withEvlog, useLogger as getRequestLogger }'),
+    ],
+  ])('credits log.set() through %s', async (_, barrel, route) => {
+    const result = await next(barrel, route)
+
+    expect(result.map.routes[0]!.checks.context?.status).toBe('pass')
+    expect(result.map.routes[0]!.event).toEqual({ fields: ['operation'], audit: [] })
+  })
+
+  it('does not credit .set() on a local function that shares the alias name', async () => {
+    const result = await next(`${CREATE_EVLOG}\nexport const getRequestLogger = useLogger`, [
+      'import { withEvlog } from \'../../../lib/evlog\'',
+      'function getRequestLogger() { return new Map() }',
+      'async function handle() {',
+      '  const log = getRequestLogger()',
+      '  log.set({ operation: \'ping\' })',
+      '  return Response.json({ ok: true })',
+      '}',
+      'export const GET = withEvlog(handle)',
+    ].join('\n'))
+
+    expect(result.map.routes[0]!.checks.context?.status).toBe('fail')
+  })
+})
+
 describe('the event an entry point carries', () => {
   let root: string
   let result: ScanResult

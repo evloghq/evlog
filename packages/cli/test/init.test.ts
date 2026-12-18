@@ -442,10 +442,9 @@ import config from '../evlog.config';
 
 initLogger(toLoggerConfig(config));
 
-const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
+const evlogHooks = createEvlogHooks({ ...toMiddlewareOptions(config), respond: false });
 
-// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees,
-// except for an evlog error (createError), which evlog's handle answers with its own JSON response.
+// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees.
 function withEvlogErrors<Input, Output>(appHandleError: (input: Input) => Output | Promise<Output>) {
 \treturn async (input: Input & Parameters<typeof evlogHooks.handleError>[0]): Promise<Output> => {
 \t\tawait evlogHooks.handleError(input);
@@ -493,10 +492,9 @@ import config from '../evlog.config'
 
 initLogger(toLoggerConfig(config))
 
-const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
+const evlogHooks = createEvlogHooks({ ...toMiddlewareOptions(config), respond: false });
 
-// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees,
-// except for an evlog error (createError), which evlog's handle answers with its own JSON response.
+// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees.
 /**
  * @template Input, Output
  * @param {(input: Input) => Output | Promise<Output>} appHandleError
@@ -588,10 +586,9 @@ import config from '../evlog.config'
 
 initLogger(toLoggerConfig(config))
 
-const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
+const evlogHooks = createEvlogHooks({ ...toMiddlewareOptions(config), respond: false });
 
-// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees,
-// except for an evlog error (createError), which evlog's handle answers with its own JSON response.
+// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees.
 function withEvlogErrors<Input, Output>(appHandleError: (input: Input) => Output | Promise<Output>) {
   return async (input: Input & Parameters<typeof evlogHooks.handleError>[0]): Promise<Output> => {
     await evlogHooks.handleError(input)
@@ -721,6 +718,7 @@ export const handleError = withEvlogErrors(appHandleError)
     const steps = plan.manual.filter(step => step.file === hooks)
     expect(steps.map(step => step.title)).toEqual([`Add the evlog hooks to ${hooks}`, `Send your handleError through evlog in ${hooks}`])
     expect(steps[0]?.snippet).not.toContain('export const handleError')
+    expect(steps[0]?.snippet).toContain('const evlogHooks = createEvlogHooks({ ...toMiddlewareOptions(config), respond: false })')
   })
 
   it('wires a hooks file that only mentions evlog/sveltekit in a comment', async () => {

@@ -23,6 +23,12 @@ For each ordered funnel, divide each step by the previous step and the last step
 - `sidebar` and `inlineFramework` measure changes from the same picker. Clearing the sidebar counts as a change. `versionSwitch` excludes choosing the current version. Opening a picker without a change can mean the current choice fits.
 - `nextPage` measures Quick Start footer reach and Next clicks. A reader who copied code may already have finished. Check the copy rate before treating a drop as friction.
 
+## Check the raw events behind a number
+
+When a step drops to zero or moves more than the funnel explains, check the raw events with `docs_analytics__query` before you interpret it. Count the step's event by day over the two weeks, broken down by the properties the step filters on (such as `cta`, `destination` and `section` for `landing_docs_clicked`). An event that still arrives with other property values means the instrumentation changed; an event that stopped arriving means the tracker broke. Check the deploy dates on the `vercel` connection to see which change lines up.
+
+To test a tracker end to end, open the page with the browser tools and perform the action. Your browser passes as a real one, so PostHog records it, and its user agent carries `evlogai`. Then query the event with `properties.$raw_user_agent ILIKE '%evlogai%'` for the last hour. Events can take a few minutes to arrive.
+
 ## Decide what to try
 
 Check the weakest step against the corresponding page or control. Prefer a repeatable problem affecting more sessions over a large swing on a small base. Separate observation from hypothesis. If the counts cannot distinguish a problem from noise, recommend waiting.

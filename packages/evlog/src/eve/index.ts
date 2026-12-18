@@ -20,6 +20,7 @@ import {
   createSharedEnterWithStorage,
 } from '../shared/asyncStorageScope'
 import { warnDeprecated } from '../shared/deprecate'
+import { deliverPendingDrains, detectServerlessPlatform } from '../shared/shutdown'
 
 const DEFAULT_MAX_SESSIONS = 256
 
@@ -1274,14 +1275,21 @@ async function finishSettledTurn(sessionId: string, turnId: string, outcome: str
   if (outcome === 'cancelled') {
     state?.logger.set({ eve: { cancelled: true } })
     await finishTurn(sessionId, turnId, { status: CANCELLED_STATUS })
-    return
-  }
-  if (outcome === 'failed') {
+  } else if (outcome === 'failed') {
     if (error) state?.logger.set({ eve: { failure: failureRecord(error) } })
     await finishTurn(sessionId, turnId, { error: errorFrom(error, 'eve turn failed'), status: 500 })
-    return
+  } else {
+    await finishTurn(sessionId, turnId, { status: 200 })
   }
-  await finishTurn(sessionId, turnId, { status: 200 })
+  await deliverOnServerless()
+}
+
+/**
+ * eve awaits hooks before the turn goes on, so awaiting the batch here keeps a
+ * serverless function up until the turn's events are sent, with no `waitUntil`.
+ */
+async function deliverOnServerless(): Promise<void> {
+  if (detectServerlessPlatform()) await deliverPendingDrains()
 }
 
 async function endSession(
@@ -1306,6 +1314,7 @@ async function endSession(
   } finally {
     clearSessionState(sessionId)
   }
+  await deliverOnServerless()
 }
 
 /**

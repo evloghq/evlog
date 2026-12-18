@@ -6,7 +6,7 @@ const schedule: SessionAuthContext = { attributes: {}, authenticator: 'app', pri
 const stranger: SessionAuthContext = { attributes: {}, authenticator: 'github-webhook', principalId: 'github:67890', principalType: 'user' }
 const remote = 'https://github.com/evloghq/evlog.git'
 
-const allowed = (argv: string[], auth: SessionAuthContext | null = schedule) => authorizeGitHubCommand({ argv, auth })
+const allowed = (argv: string[], auth: SessionAuthContext | null = schedule, repository: string | null = 'acme/widgets') => authorizeGitHubCommand({ argv, auth, repository })
 
 describe('authorizeGitHubCommand', () => {
   it('lets maintainer and schedule turns clone and fetch', () => {
@@ -29,8 +29,17 @@ describe('authorizeGitHubCommand', () => {
     expect(allowed(['git', '-c', 'remote.origin.url=x', 'fetch', remote])).toBe(false)
   })
 
-  it('refuses everyone else, reads included', () => {
+  it('lets every turn read the home repository, and only read it', () => {
+    expect(allowed(['git', 'fetch', 'origin', 'pull/42/head'], stranger, 'EvlogHQ/evlog')).toBe(true)
+    expect(allowed(['gh', 'repo', 'clone', 'evloghq/evlog', '/workspace/evloghq/evlog'], null, 'evloghq/evlog')).toBe(true)
+    expect(allowed(['git', 'push', remote, 'fix/x'], stranger, 'evloghq/evlog')).toBe(false)
+    expect(allowed(['gh', 'pr', 'comment', '42'], stranger, 'evloghq/evlog')).toBe(false)
+  })
+
+  it('refuses everyone else on any other repository, reads included', () => {
     expect(allowed(['git', 'fetch', 'origin'], stranger)).toBe(false)
     expect(allowed(['git', 'fetch', remote], null)).toBe(false)
+    expect(allowed(['git', 'fetch', 'origin'], stranger, 'evloghq/evlog-private')).toBe(false)
+    expect(allowed(['git', 'ls-remote', 'origin'], stranger, null)).toBe(false)
   })
 })

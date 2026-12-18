@@ -4,7 +4,7 @@ import { initLogger } from '../../src/logger'
 import type { RequestLogger } from '../../src/types'
 import { evlog, evlogHandleError, createEvlogHooks, useLogger } from '../../src/sveltekit/index'
 import { createDrainPipeline } from '../../src/pipeline'
-import { EvlogError } from '../../src/error'
+import { EvlogError, createError } from '../../src/error'
 import { definePlugin } from '../../src/shared/plugin'
 import {
   assertDrainCalledWith,
@@ -251,6 +251,48 @@ describe('evlog/sveltekit', () => {
     expect(body.data.why).toBe('Card declined')
     expect(body.data.fix).toBe('Try another card')
     expect(body.data.orderId).toBe('ord_1')
+  })
+
+  describe('respond: false', () => {
+    it('keeps the response Kit built from the app handleError and logs the EvlogError status', async () => {
+      const { drain } = createPipelineSpies()
+      const evlogHooks = createEvlogHooks({ drain, respond: false })
+      const appHandleError = () => ({ message: 'Something went wrong' })
+      const event = createMockEvent('GET', '/checkout')
+
+      const resolve = vi.fn(async () => {
+        await evlogHooks.handleError({ error: createError({ status: 402, message: 'Card declined' }), event, status: 500, message: 'Internal Error' })
+        const appError = appHandleError()
+        return new Response(`<h1>${appError.message}</h1>`, { status: 500, headers: { 'content-type': 'text/html' } })
+      })
+
+      const response = await evlogHooks.handle({ event, resolve })
+
+      expect(response.status).toBe(500)
+      expect(response.headers.get('content-type')).toBe('text/html')
+      expect(await response.text()).toBe('<h1>Something went wrong</h1>')
+
+      await waitForDrainCalls(drain)
+      const emitted = defined(findEventViaDrain(drain, e => e.path === '/checkout'), 'event')
+      expect(emitted.status).toBe(402)
+      expect(emitted.level).toBe('error')
+      expect(emitted.error).toMatchObject({ name: 'EvlogError', message: 'Card declined' })
+    })
+
+    it('rethrows an EvlogError thrown by a later hook and logs its status', async () => {
+      const { drain } = createPipelineSpies()
+      const handle = evlog({ drain, respond: false })
+      const resolve = vi.fn(() => {
+        throw new EvlogError({ message: 'Payment failed', status: 402 })
+      })
+
+      await expect(handle({ event: createMockEvent('GET', '/api/checkout'), resolve })).rejects.toThrow('Payment failed')
+      await waitForDrainCalls(drain)
+
+      const emitted = defined(findEventViaDrain(drain, e => e.path === '/api/checkout'), 'event')
+      expect(emitted.status).toBe(402)
+      expect(emitted.level).toBe('error')
+    })
   })
 
   it('gives routes not matching include patterns a logger that does nothing', async () => {

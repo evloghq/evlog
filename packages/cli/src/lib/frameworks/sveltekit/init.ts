@@ -368,6 +368,11 @@ function renameSplices({ exportStart, declarationStart, nameStart, nameEnd }: Re
   ]
 }
 
+/** With the app's own `handleError` in front, `respond: false` leaves the response to Kit, evlog errors included. */
+function evlogHooksCall(wrapsHandleError: boolean): string {
+  return wrapsHandleError ? 'createEvlogHooks({ ...toMiddlewareOptions(config), respond: false })' : 'createEvlogHooks(toMiddlewareOptions(config))'
+}
+
 /** Kit 2 and 3 export `HandleServerError` from different modules, so the types come from evlog's own hook. */
 function withEvlogErrors(typed: boolean, semi: string, indent: string): string {
   const signature = typed
@@ -378,8 +383,7 @@ function withEvlogErrors(typed: boolean, semi: string, indent: string): string {
  * @returns {(input: Input & Parameters<typeof evlogHooks.handleError>[0]) => Promise<Output>}
  */
 function withEvlogErrors(appHandleError) {`
-  return `// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees,
-// except for an evlog error (createError), which evlog's handle answers with its own JSON response.
+  return `// SvelteKit takes a single handleError: evlog's records the error, yours decides what the user sees.
 ${signature}
 ${indent}return async (input${typed ? ': Input & Parameters<typeof evlogHooks.handleError>[0]): Promise<Output> =>' : ') =>'} {
 ${indent}${indent}await evlogHooks.handleError(input)${semi}
@@ -440,7 +444,7 @@ function hooksPatch({ path, source, program }: ConfigFile, shape: HooksShape, co
   if (!shape.handleError) exports.push(`export const handleError = evlogHooks.handleError${semi}`)
 
   // Always terminated: in a file without semicolons, code below starting with `[` or `(` would continue the call.
-  let setup = `initLogger(toLoggerConfig(config))${semi}\n\nconst evlogHooks = createEvlogHooks(toMiddlewareOptions(config));`
+  let setup = `initLogger(toLoggerConfig(config))${semi}\n\nconst evlogHooks = ${evlogHooksCall(!!shape.handleError)};`
   if (shape.handleError && shape.handleError !== 'manual') {
     splices.push(...renameSplices(shape.handleError, 'appHandleError'))
     setup += `\n\n${withEvlogErrors(path.endsWith('.ts'), semi, indentUnit(source))}`
@@ -494,7 +498,7 @@ function sequenceStep(hooksRelative: string, configImport: string, reason: strin
     file: hooksRelative,
     snippet: `${imports.length > 0 ? `${imports.join('\n')}\n\n` : ''}initLogger(toLoggerConfig(config))
 
-const evlogHooks = createEvlogHooks(toMiddlewareOptions(config))
+const evlogHooks = ${evlogHooksCall(hasHandleError)}
 
 ${exported}${hasHandleError ? '' : '\nexport const handleError = evlogHooks.handleError'}`,
     reason: [
@@ -514,7 +518,7 @@ function handleErrorStep(hooksRelative: string): ManualStep {
 const appHandleError = yourHandleError // renamed, no longer exported
 
 export const handleError = withEvlogErrors(appHandleError)`,
-    reason: 'SvelteKit takes a single handleError, so it cannot be sequenced like handle. evlog\'s records the error on the request\'s wide event. Yours decides the error the user sees, except for an evlog error (createError), which evlog\'s handle answers with its own JSON response and status',
+    reason: 'SvelteKit takes a single handleError, so it cannot be sequenced like handle. evlog\'s records the error on the request\'s wide event. Yours decides the error the user sees, evlog errors (createError) included, once createEvlogHooks() gets respond: false',
   }
 }
 

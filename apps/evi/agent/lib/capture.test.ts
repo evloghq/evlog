@@ -1,5 +1,9 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { browserContext, browserSandbox, captureAttestation, captureFrame, SCREENSHOT_DIR, CAPTURE_MARK, captureMarkdown, describeTarget, escapeInline, markdownUrl, readTargetProbe, resolveTargetExpression, sensitiveCaptureReason, unresolvedTargetMessage, validateCaptureUrl } from './capture'
+import { BROWSER_UA_TOKEN, browserConfigCommand, browserContext, browserSandbox, captureAttestation, captureFrame, SCREENSHOT_DIR, CAPTURE_MARK, captureMarkdown, describeTarget, escapeInline, markdownUrl, readTargetProbe, resolveTargetExpression, sensitiveCaptureReason, unresolvedTargetMessage, validateCaptureUrl } from './capture'
 
 describe('validateCaptureUrl', () => {
   it('accepts evlog surfaces, previews, and local dev servers', () => {
@@ -232,6 +236,17 @@ describe('browserSandbox', () => {
     const ctx = browserContext({ run })
     const first = await ctx.getSandbox()
     expect(await ctx.getSandbox()).toBe(first)
+  })
+})
+
+describe('browserConfigCommand', () => {
+  it('writes a config that passes as a real browser and names Evi', () => {
+    const home = mkdtempSync(join(tmpdir(), 'evi-browser-'))
+    execFileSync('sh', ['-c', browserConfigCommand], { env: { ...process.env, HOME: home } })
+    const config = JSON.parse(readFileSync(join(home, '.agent-browser/config.json'), 'utf8'))
+    expect(config.userAgent).not.toMatch(/headless/i)
+    expect(config.userAgent).toContain(BROWSER_UA_TOKEN)
+    expect(config.args).toBe('--disable-blink-features=AutomationControlled')
   })
 })
 
