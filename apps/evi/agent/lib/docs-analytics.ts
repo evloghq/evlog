@@ -77,7 +77,8 @@ function postQuery(query: object, signal: AbortSignal) {
   })
 }
 
-const hogqlResult = z.object({ columns: z.array(z.string()), results: z.array(z.array(z.unknown())), hasMore: z.boolean().optional() })
+// PostHog sends unset optional fields as null.
+const hogqlResult = z.object({ columns: z.array(z.string()).nullish(), results: z.array(z.array(z.unknown())), hasMore: z.boolean().nullish() })
 
 /**
  * Runs one HogQL query on the docs project. The key only reads, so a query
@@ -94,7 +95,7 @@ export async function docsHogQL(query: string, signal: AbortSignal) {
   if (!response.ok) throw failed()
   const parsed = hogqlResult.safeParse(await response.json())
   if (!parsed.success) throw failed()
-  return { columns: parsed.data.columns, rows: parsed.data.results, hasMore: parsed.data.hasMore ?? false }
+  return { columns: parsed.data.columns ?? [], rows: parsed.data.results, hasMore: parsed.data.hasMore ?? false }
 }
 
 export async function docsAnalytics(metric: Metric, signal: AbortSignal) {
