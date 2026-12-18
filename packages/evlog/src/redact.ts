@@ -108,16 +108,23 @@ function addPathGlobPattern(
 export function matchesRedactPath(fullPath: string, leafKey: string, matchers: RedactPathMatchers): boolean {
   if (matchers.exactPaths.has(fullPath)) return true
 
-  if (matchers.caseInsensitiveLeaves.has(leafKey.toLowerCase())) return true
+  if (matchesRedactKey(leafKey, matchers)) return true
 
   for (const glob of matchers.pathGlobs) {
     glob.lastIndex = 0
     if (glob.test(fullPath)) return true
   }
 
+  return false
+}
+
+/** Whether a key is redacted wherever it appears: a single-segment path or a key glob. */
+function matchesRedactKey(key: string, matchers: RedactPathMatchers): boolean {
+  if (matchers.caseInsensitiveLeaves.has(key.toLowerCase())) return true
+
   for (const glob of matchers.keyGlobs) {
     glob.lastIndex = 0
-    if (glob.test(leafKey)) return true
+    if (glob.test(key)) return true
   }
 
   return false
@@ -172,8 +179,18 @@ export function redactPathsInTree(
     return
   }
 
+  if (obj instanceof Map || obj instanceof Set) {
+    redactCollection(obj, prefix, (value, key, path, named) => {
+      if (named && matchesRedactPath(path, key, matchers)) return resolveReplacement(replacement, value, { path, key })
+      redactPathsInTree(value, matchers, replacement, path)
+      return value
+    })
+    return
+  }
+
   if (typeof obj === 'object') {
     const record = obj as Record<string, unknown>
+    if (isErrorShaped(record)) redactErrorText(record, prefix, key => matchesRedactKey(key, matchers), replacement)
     for (const key of redactableKeys(record)) {
       const fullPath = prefix ? `${prefix}.${key}` : key
       if (matchesRedactPath(fullPath, key, matchers)) {
@@ -185,8 +202,11 @@ export function redactPathsInTree(
   }
 }
 
+/** Own fields an Error keeps non-enumerable. `structuredClone` copies them onto a cloned Error. */
+const ERROR_OWN_FIELDS = ['message', 'stack', 'cause'] as const
+
 /**
- * Own enumerable keys only.
+ * Own enumerable keys, plus an Error's own `message`, `stack` and `cause`.
  *
  * `for…in` walks the prototype chain, which on platform objects hands back
  * getter-only accessors — a `DOMException` cause yields `code`, `name` and 25
@@ -194,7 +214,86 @@ export function redactPathsInTree(
  * caller actually set, on plain records and class instances alike.
  */
 function redactableKeys(record: Record<string, unknown>): string[] {
-  return Object.keys(record)
+  const keys = Object.keys(record)
+  if (!(record instanceof Error)) return keys
+  for (const key of ERROR_OWN_FIELDS) {
+    if (Object.hasOwn(record, key) && !keys.includes(key)) keys.push(key)
+  }
+  return keys
+}
+
+/**
+ * Walk the values of a Map or Set. `visit` returns the value to keep. A string Map
+ * key names its value like a field key (`named`); Set values and other Map keys are
+ * positions, named by index like array items. A Set has no slot to rewrite, so it is
+ * rebuilt in order when a value changes.
+ */
+function redactCollection(
+  collection: Map<unknown, unknown> | Set<unknown>,
+  prefix: string,
+  visit: (value: unknown, key: string, path: string, named: boolean) => unknown,
+): void {
+  if (collection instanceof Map) {
+    let index = 0
+    for (const [mapKey, value] of collection) {
+      const named = typeof mapKey === 'string'
+      const key = named ? mapKey : String(index)
+      const next = visit(value, key, prefix ? `${prefix}.${key}` : key, named)
+      if (!Object.is(next, value)) collection.set(mapKey, next)
+      index++
+    }
+    return
+  }
+
+  const items = [...collection]
+  let changed = false
+  for (let i = 0; i < items.length; i++) {
+    const key = String(i)
+    const next = visit(items[i], key, prefix ? `${prefix}.${key}` : key, false)
+    if (!Object.is(next, items[i])) {
+      items[i] = next
+      changed = true
+    }
+  }
+  if (!changed) return
+  collection.clear()
+  for (const item of items) collection.add(item)
+}
+
+/**
+ * `key=value` and `"key": value` pairs in free text. The key must start a word and
+ * is bounded, as is a quoted value, so the scan stays linear in the text length.
+ */
+const INLINE_FIELD = /(?<![\w-])(?:"([A-Za-z_][\w-]{0,63})"\s{0,4}:|([A-Za-z_][\w-]{0,63})\s{0,4}=)\s{0,4}("[^"\n]{0,1024}"|'[^'\n]{0,1024}'|[^\s"',;&]+)/g
+
+/** A serialized error or an Error instance: a string `name` and `message`. */
+function isErrorShaped(record: Record<string, unknown>): boolean {
+  return typeof record.name === 'string' && typeof record.message === 'string'
+}
+
+/**
+ * Replace the values of secret keys written into an error's `message` and `stack`,
+ * where a secret shows up as `password=…` rather than under a field of its own.
+ */
+function redactErrorText(
+  record: Record<string, unknown>,
+  prefix: string,
+  isSecretKey: (key: string) => boolean,
+  replacement: RedactReplacement,
+): void {
+  for (const field of ['message', 'stack']) {
+    const text = record[field]
+    if (typeof text !== 'string' || (!text.includes('=') && !text.includes(':'))) continue
+    const path = prefix ? `${prefix}.${field}` : field
+    const redacted = text.replace(INLINE_FIELD, (match: string, quotedKey: string | undefined, bareKey: string | undefined, value: string) => {
+      const key = (quotedKey ?? bareKey)!
+      if (!isSecretKey(key)) return match
+      const quote = value[0] === '"' || value[0] === '\'' ? value[0] : ''
+      const secret = quote ? value.slice(1, -1) : value
+      return `${match.slice(0, match.length - value.length)}${quote}${resolveReplacement(replacement, secret, { path, key })}${quote}`
+    })
+    if (redacted !== text) setRedacted(record, field, redacted, path)
+  }
 }
 
 /**
@@ -508,6 +607,15 @@ export type BuiltinRedactName = BuiltinPatternName | 'secrets'
  */
 const SECRET_KEY = /(?:password|passwd|secret|token)$/i
 
+function isSecretKey(key: string): boolean {
+  return SECRET_KEY.test(key)
+}
+
+/** Booleans and `null` under a secret key carry no secret (`hasPassword: true`). */
+function isSecretField(key: string, value: unknown): boolean {
+  return SECRET_KEY.test(key) && value !== null && value !== undefined && typeof value !== 'boolean'
+}
+
 /**
  * Replace every value stored under a {@link SECRET_KEY} key, at any depth.
  * Booleans and `null` carry no secret (`hasPassword: true`) and are kept.
@@ -523,11 +631,21 @@ function redactSecretKeys(obj: unknown, replacement: RedactReplacement, prefix =
     return
   }
 
+  if (obj instanceof Map || obj instanceof Set) {
+    redactCollection(obj, prefix, (value, key, path, named) => {
+      if (named && isSecretField(key, value)) return resolveReplacement(replacement, value, { path, key })
+      redactSecretKeys(value, replacement, path)
+      return value
+    })
+    return
+  }
+
   const record = obj as Record<string, unknown>
+  if (isErrorShaped(record)) redactErrorText(record, prefix, isSecretKey, replacement)
   for (const key of redactableKeys(record)) {
     const fullPath = prefix ? `${prefix}.${key}` : key
     const value = record[key]
-    if (SECRET_KEY.test(key) && value !== null && value !== undefined && typeof value !== 'boolean') {
+    if (isSecretField(key, value)) {
       setRedacted(record, key, resolveReplacement(replacement, value, { path: fullPath, key }), fullPath)
     } else {
       redactSecretKeys(value, replacement, fullPath)
@@ -726,6 +844,15 @@ export function redactEvent(event: Record<string, unknown>, config: RedactConfig
 function redactPatterns(obj: unknown, patterns: RegExp[], replacement: RedactReplacement, prefix = ''): void {
   if (obj === null || obj === undefined) return
 
+  if (obj instanceof Map || obj instanceof Set) {
+    redactCollection(obj, prefix, (value, key, path) => {
+      if (typeof value === 'string') return applyPatterns(value, patterns, replacement, path, key)
+      redactPatterns(value, patterns, replacement, path)
+      return value
+    })
+    return
+  }
+
   if (Array.isArray(obj)) {
     for (let i = 0; i < obj.length; i++) {
       const key = String(i)
@@ -788,6 +915,17 @@ function captureGroups(args: unknown[]): Array<string | undefined> {
 
 function applyMaskersToTree(obj: unknown, maskers: Masker[]): void {
   if (obj === null || obj === undefined) return
+
+  if (obj instanceof Map || obj instanceof Set) {
+    redactCollection(obj, '', (value, key, _path, named) => {
+      if (typeof value !== 'string') {
+        applyMaskersToTree(value, maskers)
+        return value
+      }
+      return named && isTraceIdField(key, value) ? value : applyMaskers(value, maskers)
+    })
+    return
+  }
 
   if (Array.isArray(obj)) {
     for (let i = 0; i < obj.length; i++) {

@@ -729,3 +729,48 @@ describe('credentials detected by value', () => {
     }
   })
 })
+
+describe('redaction of Map, Set and Error values', () => {
+  afterEach(() => {
+    initLogger()
+  })
+
+  it('keeps their secrets out of the drained event without mutating the originals', async () => {
+    const { drain } = createPipelineSpies()
+    initLogger({ redact: true, pretty: false, silent: true, drain })
+
+    const lookup = new Map([['password', 'hunter2-secret'], ['email', 'alice@example.com'], ['keep', 'ok']])
+    const profile = { token: 'plain-token-secret' }
+    const tags = new Set<unknown>(['alice@example.com', profile])
+    const cause = Object.assign(new Error('upstream password=hunter2-secret'), {
+      data: { accessToken: 'access-secret', email: 'alice@example.com' },
+    })
+    const error = new Error('login failed for alice@example.com password=hunter2-secret token=plain-token-secret', { cause })
+
+    const logger = createLogger()
+    logger.set({ lookup, tags })
+    logger.error(error)
+    logger.emit()
+
+    await waitForDrainCalls(drain)
+    const drained = getDrainCallArg(defined(drain.mock.calls[0], 'drain call')).event
+
+    expect([...(drained.lookup as Map<string, string>)]).toEqual([['password', '[REDACTED]'], ['email', 'a***@***.com'], ['keep', 'ok']])
+    expect([...(drained.tags as Set<unknown>)]).toEqual(['a***@***.com', { token: '[REDACTED]' }])
+    expect(drained.error).toMatchObject({
+      message: 'login failed for a***@***.com password=[REDACTED] token=[REDACTED]',
+      cause: { message: 'upstream password=[REDACTED]', data: { accessToken: '[REDACTED]', email: 'a***@***.com' } },
+    })
+
+    const serialized = `${JSON.stringify(drained)} ${String((drained.error as Record<string, unknown>).stack)}`
+    for (const secret of ['hunter2-secret', 'plain-token-secret', 'access-secret', 'alice@example.com']) {
+      expect(serialized).not.toContain(secret)
+    }
+
+    expect(lookup.get('password')).toBe('hunter2-secret')
+    expect(profile.token).toBe('plain-token-secret')
+    expect(error.message).toContain('password=hunter2-secret')
+    expect(cause.message).toBe('upstream password=hunter2-secret')
+    expect(cause.data.accessToken).toBe('access-secret')
+  })
+})

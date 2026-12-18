@@ -3,6 +3,7 @@ import { redactEvent, normalizeRedactConfig, resolveRedactConfig, builtinPattern
 import type { RedactConfig } from '../../src/types'
 import { createLogger, initLogger } from '../../src/logger'
 import { defined } from '../helpers/defined'
+import { expectLinearTime } from '../helpers/timers'
 
 describe('redactEvent - path-based', () => {
   it('redacts a top-level field', () => {
@@ -1099,5 +1100,131 @@ describe('redactEvent - cloning', () => {
     expect(Object.getPrototypeOf(redacted)).toBe(Object.prototype)
     expect(Object.getOwnPropertyDescriptor(redacted, '__proto__')?.value).toEqual({ email: 'a***@***.com' })
     expect(redacted.email).toBe('b***@***.com')
+  })
+})
+
+describe('redactEvent - Map and Set values', () => {
+  const config = defined(resolveRedactConfig({ paths: ['apiKey'] }), 'redact config')
+
+  it('matches string Map keys like field keys and masks or walks the values', () => {
+    const lookup = new Map<unknown, unknown>([
+      ['password', 'hunter2'],
+      ['apiKey', 'k_123'],
+      ['email', 'alice@example.com'],
+      ['profile', { token: 'abc', contact: 'bob@example.com' }],
+      [42, 'carol@example.com'],
+      ['keep', 'ok'],
+    ])
+    const redacted = redactEvent({ lookup }, config).lookup as Map<unknown, unknown>
+
+    expect([...redacted]).toEqual([
+      ['password', '[REDACTED]'],
+      ['apiKey', '[REDACTED]'],
+      ['email', 'a***@***.com'],
+      ['profile', { token: '[REDACTED]', contact: 'b***@***.com' }],
+      [42, 'c***@***.com'],
+      ['keep', 'ok'],
+    ])
+  })
+
+  it('masks Set values in order and walks object values', () => {
+    const tags = new Set<unknown>(['alice@example.com', 'plain', { password: 'hunter2' }])
+    const redacted = redactEvent({ tags }, config).tags as Set<unknown>
+
+    expect(redacted).toBeInstanceOf(Set)
+    expect([...redacted]).toEqual(['a***@***.com', 'plain', { password: '[REDACTED]' }])
+  })
+
+  it('applies custom patterns to Map and Set values', () => {
+    const patterns = defined(resolveRedactConfig({ builtins: false, patterns: [/sk_\w+/g] }), 'redact config')
+    const redacted = redactEvent({
+      lookup: new Map([['key', 'use sk_live1']]),
+      tags: new Set(['sk_test2', 'plain']),
+    }, patterns)
+
+    expect([...(redacted.lookup as Map<string, string>)]).toEqual([['key', 'use [REDACTED]']])
+    expect([...(redacted.tags as Set<string>)]).toEqual(['[REDACTED]', 'plain'])
+  })
+
+  it('does not mutate the source Map or Set', () => {
+    const profile = { token: 'abc' }
+    const lookup = new Map<string, unknown>([['password', 'hunter2'], ['profile', profile]])
+    const tags = new Set(['alice@example.com'])
+    redactEvent({ lookup, tags }, config)
+
+    expect(lookup.get('password')).toBe('hunter2')
+    expect(profile.token).toBe('abc')
+    expect([...tags]).toEqual(['alice@example.com'])
+  })
+})
+
+describe('redactEvent - error text', () => {
+  const redact = (event: Record<string, unknown>, input: Parameters<typeof resolveRedactConfig>[0] = true) =>
+    redactEvent(event, defined(resolveRedactConfig(input), 'redact config'))
+
+  it('replaces secret-key values in a serialized error message, stack and cause', () => {
+    const error = {
+      name: 'Error',
+      message: 'login failed password=hunter2 token=plain-token-value user=bob',
+      stack: 'Error: login failed password=hunter2 token=plain-token-value user=bob\n    at handler (app.ts:1:1)',
+      cause: { name: 'Error', message: 'upstream client_secret="s3cr3t value"', stack: undefined },
+    }
+
+    expect(redact({ error }).error).toEqual({
+      name: 'Error',
+      message: 'login failed password=[REDACTED] token=[REDACTED] user=bob',
+      stack: 'Error: login failed password=[REDACTED] token=[REDACTED] user=bob\n    at handler (app.ts:1:1)',
+      cause: { name: 'Error', message: 'upstream client_secret="[REDACTED]"', stack: undefined },
+    })
+    expect(error.message).toContain('password=hunter2')
+  })
+
+  it('replaces values of configured path keys, including JSON-quoted keys', () => {
+    const error = { name: 'Error', message: 'rejected {"apiKey":"k_123","region":"eu"} order_ref = A1 note=x' }
+
+    expect(redact({ error }, { builtins: false, paths: ['apiKey', '*_ref'] }).error).toEqual({
+      name: 'Error',
+      message: 'rejected {"apiKey":"[REDACTED]","region":"eu"} order_ref = [REDACTED] note=x',
+    })
+  })
+
+  it('leaves free text outside errors as it is', () => {
+    const event = { note: 'password=hunter2', log: { message: 'token=abc' } }
+    expect(redact(event)).toEqual(event)
+  })
+
+  it('redacts a cloned Error instance, its stack and its cause without mutating the original', () => {
+    const cause = new Error('upstream token=abc')
+    const error = new Error('failed for alice@example.com password=hunter2', { cause })
+    const redacted = redact({ error }).error as Error
+
+    expect(redacted).toBeInstanceOf(Error)
+    expect(redacted.message).toBe('failed for a***@***.com password=[REDACTED]')
+    expect(redacted.stack).not.toContain('hunter2')
+    expect((redacted.cause as Error).message).toBe('upstream token=[REDACTED]')
+    expect(error.message).toBe('failed for alice@example.com password=hunter2')
+    expect(cause.message).toBe('upstream token=abc')
+  })
+
+  it('passes the value, the field path and the key to a function replacement', () => {
+    const error = { name: 'Error', message: 'failed password=hunter2' }
+    const redacted = redact({ error }, {
+      builtins: ['secrets'],
+      replacement: (value, ctx) => `<${ctx.path}:${ctx.key}:${String(value)}>`,
+    })
+
+    expect((redacted.error as Record<string, unknown>).message).toBe('failed password=<error.message:password:hunter2>')
+  })
+
+  it('stays linear on long error text', () => {
+    const config = defined(resolveRedactConfig({ builtins: ['secrets'], paths: ['apiKey'] }), 'redact config')
+    const inputs: Array<(n: number) => string> = [
+      n => 'password="a '.repeat(2000 * n),
+      n => 'x='.repeat(5000 * n),
+      n => `token=${'a'.repeat(20000 * n)}`,
+    ]
+    for (const input of inputs) {
+      expectLinearTime(value => redactEvent({ error: { name: 'Error', message: value } }, config), input, input(1).slice(0, 16))
+    }
   })
 })
