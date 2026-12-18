@@ -1093,6 +1093,45 @@ describe('redactEvent - cloning', () => {
     expect(redacted.named).toHaveProperty('note', 'kept')
   })
 
+  it('replaces a cycle through a Map, a Set or an object with [Circular]', () => {
+    const lookup = new Map<string, unknown>([['password', 'hunter2']])
+    lookup.set('self', lookup)
+    const tags = new Set<unknown>(['alice@example.com'])
+    tags.add(tags)
+    const node: Record<string, unknown> = { token: 'abc' }
+    node.self = node
+    const redacted = redactEvent({ lookup, tags, node }, defined(resolveRedactConfig(true), 'redact config'))
+
+    expect([...(redacted.lookup as Map<string, unknown>)]).toEqual([['password', '[REDACTED]'], ['self', '[Circular]']])
+    expect([...(redacted.tags as Set<unknown>)]).toEqual(['a***@***.com', '[Circular]'])
+    expect(redacted.node).toEqual({ token: '[REDACTED]', self: '[Circular]' })
+    expect(lookup.get('self')).toBe(lookup)
+  })
+
+  it('copies Maps, Sets and Errors when neither structuredClone nor JSON can copy the event', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const lookup = new Map([['password', 'hunter2']])
+    const tags = new Set(['alice@example.com'])
+    const error = new Error('failed token=abc')
+    const profile = { secret: 's1' }
+    const redacted = redactEvent(
+      { lookup, tags, error, profile, big: 1n, handler: () => {} },
+      defined(resolveRedactConfig(true), 'redact config'),
+    )
+
+    expect([...(redacted.lookup as Map<string, string>)]).toEqual([['password', '[REDACTED]']])
+    expect([...(redacted.tags as Set<string>)]).toEqual(['a***@***.com'])
+    expect((redacted.error as Error).message).toBe('failed token=[REDACTED]')
+    expect(redacted.profile).toEqual({ secret: '[REDACTED]' })
+    expect(redacted.big).toBe(1n)
+    expect(lookup.get('password')).toBe('hunter2')
+    expect([...tags]).toEqual(['alice@example.com'])
+    expect(error.message).toBe('failed token=abc')
+    expect(profile.secret).toBe('s1')
+    expect(warnSpy).not.toHaveBeenCalled()
+    warnSpy.mockRestore()
+  })
+
   it('keeps an own __proto__ key as a field', () => {
     const source: Record<string, unknown> = JSON.parse('{"__proto__":{"email":"alice@example.com"},"email":"bob@example.com"}')
     const redacted = redactEvent(source, emails)
@@ -1216,12 +1255,46 @@ describe('redactEvent - error text', () => {
     expect((redacted.error as Record<string, unknown>).message).toBe('failed password=<error.message:password:hunter2>')
   })
 
+  it('replaces a whole quoted value, with escaped quotes and above 1,024 characters', () => {
+    const long = 'x'.repeat(2000)
+    const message = `rejected ${JSON.stringify({ password: `a"b-${long}`, user: 'bob' })}`
+    const redacted = redact({ error: { name: 'Error', message } }).error as Record<string, unknown>
+
+    expect(redacted.message).toBe('rejected {"password":"[REDACTED]","user":"bob"}')
+  })
+
+  it('replaces an unclosed quoted value up to the end of the line', () => {
+    const error = { name: 'Error', message: 'failed token="abc def\nnext line' }
+    expect((redact({ error }).error as Record<string, unknown>).message).toBe('failed token="[REDACTED]\nnext line')
+  })
+
+  it('replaces a whole bare value, delimiters included', () => {
+    const error = { name: 'Error', message: 'failed password=cred,a;b=c&d next' }
+    expect((redact({ error }).error as Record<string, unknown>).message).toBe('failed password=[REDACTED] next')
+  })
+
+  it('reaches pairs inside the value of another key', () => {
+    const error = { name: 'Error', message: 'fetch failed url=https://host/?a=1&token=abc data="secret=s1 x" done' }
+    expect((redact({ error }).error as Record<string, unknown>).message)
+      .toBe('fetch failed url=https://host/?a=1&token=[REDACTED] data="secret=[REDACTED] x" done')
+  })
+
+  it('runs after custom patterns, so a pattern sees the whole credential', () => {
+    const error = { name: 'Error', message: 'failed password=cred a' }
+    const redacted = redact({ error }, { builtins: ['secrets'], patterns: [/cred \w+/g], replacement: '<hidden>' })
+
+    expect((redacted.error as Record<string, unknown>).message).toBe('failed password=<hidden>')
+  })
+
   it('stays linear on long error text', () => {
     const config = defined(resolveRedactConfig({ builtins: ['secrets'], paths: ['apiKey'] }), 'redact config')
     const inputs: Array<(n: number) => string> = [
       n => 'password="a '.repeat(2000 * n),
       n => 'x='.repeat(5000 * n),
       n => `token=${'a'.repeat(20000 * n)}`,
+      n => `a="${'x'.repeat(20000 * n)}`,
+      n => `url=${'a'.repeat(20000 * n)}`,
+      n => 'a="b=\'c '.repeat(2000 * n),
     ]
     for (const input of inputs) {
       expectLinearTime(value => redactEvent({ error: { name: 'Error', message: value } }, config), input, input(1).slice(0, 16))

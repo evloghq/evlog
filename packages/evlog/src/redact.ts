@@ -190,7 +190,6 @@ export function redactPathsInTree(
 
   if (typeof obj === 'object') {
     const record = obj as Record<string, unknown>
-    if (isErrorShaped(record)) redactErrorText(record, prefix, key => matchesRedactKey(key, matchers), replacement)
     for (const key of redactableKeys(record)) {
       const fullPath = prefix ? `${prefix}.${key}` : key
       if (matchesRedactPath(fullPath, key, matchers)) {
@@ -261,10 +260,15 @@ function redactCollection(
 }
 
 /**
- * `key=value` and `"key": value` pairs in free text. The key must start a word and
- * is bounded, as is a quoted value, so the scan stays linear in the text length.
+ * A `key=value` or `"key": value` pair in free text. Groups: the part before the value,
+ * the quoted key, the bare key, the opening quote and the quoted text, or the bare value.
+ * A quoted value honours backslash escapes and runs to the end of the line when it is
+ * not closed. A bare value stops at `=`, so a non-secret value never swallows the next pair.
  */
-const INLINE_FIELD = /(?<![\w-])(?:"([A-Za-z_][\w-]{0,63})"\s{0,4}:|([A-Za-z_][\w-]{0,63})\s{0,4}=)\s{0,4}("[^"\n]{0,1024}"|'[^'\n]{0,1024}'|[^\s"',;&]+)/g
+const INLINE_FIELD = /(?<![\w-])((?:"([A-Za-z_][\w-]{0,63})"\s{0,4}:|([A-Za-z_][\w-]{0,63})\s{0,4}=)\s{0,4})(?:(["'])((?:(?!\4)[^\\\n]|\\(?:.|$))*)|([^\s"'=]+))/gm
+
+/** The rest of a secret's bare value, up to whitespace or a quote: `password=a=b,c` is replaced whole. */
+const BARE_VALUE_TAIL = /[^\s"']*/y
 
 /** A serialized error or an Error instance: a string `name` and `message`. */
 function isErrorShaped(record: Record<string, unknown>): boolean {
@@ -285,15 +289,93 @@ function redactErrorText(
     const text = record[field]
     if (typeof text !== 'string' || (!text.includes('=') && !text.includes(':'))) continue
     const path = prefix ? `${prefix}.${field}` : field
-    const redacted = text.replace(INLINE_FIELD, (match: string, quotedKey: string | undefined, bareKey: string | undefined, value: string) => {
-      const key = (quotedKey ?? bareKey)!
-      if (!isSecretKey(key)) return match
-      const quote = value[0] === '"' || value[0] === '\'' ? value[0] : ''
-      const secret = quote ? value.slice(1, -1) : value
-      return `${match.slice(0, match.length - value.length)}${quote}${resolveReplacement(replacement, secret, { path, key })}${quote}`
-    })
+    const redacted = redactInlineFields(text, isSecretKey, replacement, path)
     if (redacted !== text) setRedacted(record, field, redacted, path)
   }
+}
+
+/**
+ * Replace the value of every pair in `text` whose key `isSecretKey` accepts. The scan
+ * resumes inside the value of any other key, so `url=https://host/?token=abc` and
+ * `data="token=abc"` still reach `token`.
+ */
+function redactInlineFields(
+  text: string,
+  isSecretKey: (key: string) => boolean,
+  replacement: RedactReplacement,
+  path: string,
+): string {
+  const parts: string[] = []
+  let copied = 0
+  INLINE_FIELD.lastIndex = 0
+  for (let m = INLINE_FIELD.exec(text); m !== null; m = INLINE_FIELD.exec(text)) {
+    const [match, head, quotedKey, bareKey, quote] = m
+    const key = (quotedKey ?? bareKey)!
+    const valueStart = m.index + head!.length
+    if (!isSecretKey(key)) {
+      INLINE_FIELD.lastIndex = quote ? valueStart + 1 : valueStart
+      continue
+    }
+
+    let secretStart = valueStart
+    let secretEnd = m.index + match.length
+    if (quote) {
+      secretStart++
+    } else {
+      BARE_VALUE_TAIL.lastIndex = secretEnd
+      BARE_VALUE_TAIL.exec(text)
+      secretEnd = BARE_VALUE_TAIL.lastIndex
+      INLINE_FIELD.lastIndex = secretEnd
+    }
+    const secret = text.slice(secretStart, secretEnd)
+    parts.push(text.slice(copied, secretStart), resolveReplacement(replacement, secret, { path, key }))
+    copied = secretEnd
+  }
+  if (copied === 0) return text
+  parts.push(text.slice(copied))
+  return parts.join('')
+}
+
+/** Walk the event for errors and redact secret pairs written into their text. */
+function redactErrorTextInTree(
+  obj: unknown,
+  isSecretKey: (key: string) => boolean,
+  replacement: RedactReplacement,
+  prefix = '',
+): void {
+  if (obj === null || typeof obj !== 'object') return
+
+  if (Array.isArray(obj)) {
+    for (let i = 0; i < obj.length; i++) {
+      redactErrorTextInTree(obj[i], isSecretKey, replacement, prefix ? `${prefix}.${i}` : String(i))
+    }
+    return
+  }
+
+  if (obj instanceof Map || obj instanceof Set) {
+    redactCollection(obj, prefix, (value, _key, path) => {
+      redactErrorTextInTree(value, isSecretKey, replacement, path)
+      return value
+    })
+    return
+  }
+
+  const record = obj as Record<string, unknown>
+  if (isErrorShaped(record)) redactErrorText(record, prefix, isSecretKey, replacement)
+  for (const key of redactableKeys(record)) {
+    redactErrorTextInTree(record[key], isSecretKey, replacement, prefix ? `${prefix}.${key}` : key)
+  }
+}
+
+/** Keys whose value is replaced in error text: `secrets` key names, and bare keys and key globs from `paths`. */
+function errorTextKeyMatcher(
+  secrets: boolean,
+  matchers: RedactPathMatchers | undefined,
+): ((key: string) => boolean) | undefined {
+  if (secrets && matchers) return key => isSecretKey(key) || matchesRedactKey(key, matchers)
+  if (secrets) return isSecretKey
+  if (matchers) return key => matchesRedactKey(key, matchers)
+  return undefined
 }
 
 /**
@@ -641,7 +723,6 @@ function redactSecretKeys(obj: unknown, replacement: RedactReplacement, prefix =
   }
 
   const record = obj as Record<string, unknown>
-  if (isErrorShaped(record)) redactErrorText(record, prefix, isSecretKey, replacement)
   for (const key of redactableKeys(record)) {
     const fullPath = prefix ? `${prefix}.${key}` : key
     const value = record[key]
@@ -773,24 +854,101 @@ function clonePlainEvent(event: Record<string, unknown>): Record<string, unknown
   }
 }
 
+const CIRCULAR = '[Circular]'
+
 /**
  * Clone before redaction. Wide events are JSON-shaped; fall back when
  * `structuredClone` rejects non-cloneable values (functions, symbols, etc.).
+ * Every redaction stage writes into the copy, so it shares no record, array,
+ * Map, Set or Error with the caller and holds no cycle.
  */
 function cloneForRedaction(event: Record<string, unknown>): Record<string, unknown> {
   const plain = clonePlainEvent(event)
   if (plain !== undefined) return plain
 
+  let copy: Record<string, unknown>
   try {
-    return structuredClone(event)
+    copy = structuredClone(event)
   } catch {
     try {
       return JSON.parse(JSON.stringify(event)) as Record<string, unknown>
     } catch {
-      console.warn('[cloneForRedaction] Shallow clone used — nested objects may be mutated by redactPath, redactPatterns, and applyMaskersToTree')
-      return { ...event }
+      return copyContainers(event, new Set()) as Record<string, unknown>
     }
   }
+  breakCycles(copy, new Set())
+  return copy
+}
+
+/**
+ * Replace every reference back to an ancestor with `'[Circular]'`, in place.
+ * `structuredClone` keeps cycles, and the redaction stages would follow one forever.
+ */
+function breakCycles(node: unknown, ancestors: Set<object>): unknown {
+  if (node === null || typeof node !== 'object') return node
+  if (ancestors.has(node)) return CIRCULAR
+  ancestors.add(node)
+
+  if (Array.isArray(node)) {
+    for (let i = 0; i < node.length; i++) {
+      const next = breakCycles(node[i], ancestors)
+      if (next !== node[i]) node[i] = next
+    }
+  } else if (node instanceof Map || node instanceof Set) {
+    redactCollection(node, '', value => breakCycles(value, ancestors))
+  } else {
+    const record = node as Record<string, unknown>
+    for (const key of redactableKeys(record)) {
+      const next = breakCycles(record[key], ancestors)
+      if (next !== record[key]) setRedacted(record, key, next, key)
+    }
+  }
+
+  ancestors.delete(node)
+  return node
+}
+
+/**
+ * Copy for an event neither `structuredClone` nor JSON can copy, such as one holding
+ * both a function and a BigInt. Copies the records, arrays, Maps, Sets and Errors the
+ * redaction stages write into, and keeps other values by reference.
+ */
+function copyContainers(value: unknown, ancestors: Set<object>): unknown {
+  if (value === null || typeof value !== 'object') return value
+  if (ancestors.has(value)) return CIRCULAR
+  if (!Array.isArray(value) && !(value instanceof Map) && !(value instanceof Set) && !(value instanceof Error) && !isFieldRecord(value)) {
+    return value
+  }
+  ancestors.add(value)
+
+  let copy: unknown
+  if (Array.isArray(value)) {
+    copy = value.map(item => copyContainers(item, ancestors))
+  } else if (value instanceof Map) {
+    copy = new Map([...value].map(([key, item]) => [key, copyContainers(item, ancestors)]))
+  } else if (value instanceof Set) {
+    copy = new Set([...value].map(item => copyContainers(item, ancestors)))
+  } else {
+    const source = value as Record<string, unknown>
+    const record = Object.create(Object.getPrototypeOf(source)) as Record<string, unknown>
+    // An Error's name and message can be prototype getters that throw on a copy.
+    const keys = source instanceof Error ? ['name', ...redactableKeys(source)] : redactableKeys(source)
+    for (const key of keys) {
+      Object.defineProperty(record, key, {
+        value: copyContainers(source[key], ancestors),
+        enumerable: Object.prototype.propertyIsEnumerable.call(source, key),
+        writable: true,
+        configurable: true,
+      })
+    }
+    if (source instanceof Error && !keys.includes('message')) {
+      Object.defineProperty(record, 'message', { value: source.message, writable: true, configurable: true })
+    }
+    copy = record
+  }
+
+  ancestors.delete(value)
+  return copy
 }
 
 /**
@@ -802,6 +960,7 @@ function cloneForRedaction(event: Record<string, unknown>): Record<string, unkno
  *    The `secrets` built-in adds every key ending in `password`, `passwd`, `secret` or `token`.
  * 2. **Masker-based**: built-in patterns with smart partial masking (e.g. `****1111`).
  * 3. **Pattern-based**: custom RegExp patterns on string values replaced with `replacement`.
+ * 4. **Error text**: in an error's `message` and `stack`, the value after a `secrets` key name or a bare `paths` key (`password=…`).
  *
  * @returns A redacted deep clone of `event`.
  */
@@ -836,6 +995,12 @@ export function redactEvent(event: Record<string, unknown>, config: RedactConfig
 
   if (config.patterns?.length) {
     redactPatterns(clone, config.patterns, replacement)
+  }
+
+  // Last, so a custom pattern sees a credential whole before part of it is replaced.
+  const isErrorTextKey = errorTextKeyMatcher(config._secretKeys === true, pathMatchers)
+  if (isErrorTextKey) {
+    redactErrorTextInTree(clone, isErrorTextKey, replacement)
   }
 
   return clone
