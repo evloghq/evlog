@@ -34,12 +34,12 @@ export function versionItems(versions: DocsVersion[], current: DocsVersion | und
 }
 
 /**
- * The released version a reader of another one is pointed to, when the current one is a prerelease or
- * a mounted older version. `undefined` on the released docs themselves.
+ * The released version a reader of another one is pointed to, when the current one is a prerelease,
+ * archived or a mounted older version. `undefined` on the released docs themselves.
  */
 export function releasedVersion(versions: DocsVersion[], current: DocsVersion | undefined) {
-  if (!current || (!current.prerelease && !current.branch)) return undefined
-  return versions.find(version => version !== current && !version.prerelease)
+  if (!current || (!current.prerelease && !current.archived && !current.branch)) return undefined
+  return versions.find(version => version !== current && !version.prerelease && !version.archived)
 }
 
 /** The versions listed in `nuxt.config.ts`. Nuxt types an array in the runtime config without its entries. */

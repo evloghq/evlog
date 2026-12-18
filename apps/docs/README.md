@@ -16,11 +16,12 @@ The app is the same on `main` and `v3`. What differs per branch is `content/`, `
 - An entry with a `url` is served by its own deployment. The version switch links to its `home` there, the sidebar of a prerelease points to the released version, and `/<id>/**` redirects to it with a 302.
 - An entry with a `branch` and a `contentDir` is mounted at `/<id>` instead: `server/utils/mounted-versions.ts` reads it from GitHub, and `server/api/content/<id>/` needs a `[...path].get.ts` and a `head.get.ts` calling `serveVersion` and `resolveVersionSha`. No version is mounted today. Production then needs `GITHUB_TOKEN` (or `NUXT_DOCS_GITHUB_TOKEN`) to stay under the API rate limit.
 - `prerelease: true` on the app's own version makes the whole site `noindex` and drops `robots.txt` to `Disallow: /`. It also redirects `/` to the version's `home` with a 302: the landing belongs to the released site, and the released site links to the beta from its hero.
+- `archived: true` on the app's own version does the same for a site that keeps an older version online: `noindex`, `Disallow: /`, `/` to the docs, and a sidebar line and llms.txt note pointing to the current release. Without it, the older site and www would publish near-identical pages and split their ranking.
 - `guided: true` marks content written for the sidebar in `app.config.ts`, the framework picker and the tests under `test/` that read v3 pages.
 
 ## When v3 ships
 
-1. Cut a `v2` branch from `main`. In its `versions.ts`, set `siteUrl` to `https://v2.evlog.dev` and give v3 `url: 'https://www.evlog.dev'` with no badge or `prerelease`.
+1. Cut a `v2` branch from `main`. In its `versions.ts`, set `siteUrl` to `https://v2.evlog.dev`, add `archived: true` to v2's own entry, and give v3 `url: 'https://www.evlog.dev'` with no badge or `prerelease`.
 2. In Vercel, bind `v2.evlog.dev` to the `v2` branch, and turn `v3.evlog.dev` into a 308 redirect to `www.evlog.dev`.
 3. Drop `@beta` from the install commands in `content/` (`rg '@beta' content`). The landing's install command follows `prerelease` on its own.
 4. Merge `v3` into `main`. Its `content/` and `config/redirects.ts` (every v2 path to its v3 page) come along. In `versions.ts` on `main`, set `siteUrl` to `https://www.evlog.dev`, drop v3's badge and `prerelease`, and give v2 `url: 'https://v2.evlog.dev'`.
