@@ -1,4 +1,4 @@
-import type { ProgramStatusReport } from 'evlog/toolkit'
+import type { ProgramStatusReport } from '../lib/terminal/status'
 import type { CliContext } from '../core/context'
 import { createStyle, EXIT_FAIL, EXIT_USAGE } from '../core/output'
 import { defineEvlogCommand, failWith } from '../lib/command'

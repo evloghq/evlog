@@ -1,5 +1,5 @@
 import { sep } from 'node:path'
-import type { ProgramStatusReport } from 'evlog/toolkit'
+import type { ProgramStatusReport } from '../lib/terminal/status'
 import { EXIT_FAIL } from '../core/output'
 import { defineEvlogCommand, failWith } from '../lib/command'
 import { cliErrors } from '../lib/errors'
