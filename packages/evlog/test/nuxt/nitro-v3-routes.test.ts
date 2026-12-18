@@ -25,7 +25,7 @@ function send(headers: Record<string, string>, body: unknown) {
 
 describe('nuxt routes on Nitro v3', () => {
   beforeEach(() => {
-    callHook.mockClear()
+    callHook.mockReset().mockResolvedValue(undefined)
     vi.spyOn(console, 'info').mockImplementation(() => {})
     initLogger({ pretty: false })
   })
@@ -43,6 +43,20 @@ describe('nuxt routes on Nitro v3', () => {
     expect(drainCtx.event).toMatchObject({ level: 'warn', message: 'hi', source: 'client' })
     expect(drainCtx.event.service).not.toBe('spoofed')
     expect(drainCtx.headers).not.toHaveProperty('authorization')
+  })
+
+  it('awaits the drain before answering when the runtime has no waitUntil', async () => {
+    let drained = false
+    callHook.mockImplementation(async (name: string) => {
+      if (name !== 'evlog:drain') return
+      await new Promise(resolve => setTimeout(resolve, 20))
+      drained = true
+    })
+
+    const res = await send({ origin: 'http://localhost' }, { timestamp: '2026-12-18T10:00:00.000Z', level: 'info' })
+
+    expect(res.status).toBe(204)
+    expect(drained).toBe(true)
   })
 
   it('answers the status the payload check fails with', async () => {
