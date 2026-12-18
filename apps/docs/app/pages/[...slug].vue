@@ -221,7 +221,7 @@ if (import.meta.client) {
   })
 }
 
-useRobotsRule(computed(() => (current.value?.prerelease ? 'noindex, follow' : 'index, follow')))
+useRobotsRule(computed(() => (current.value?.prerelease || current.value?.archived ? 'noindex, follow' : 'index, follow')))
 useSeoMeta({
   title: () => fm.value.seo?.title || fm.value.title,
   description: () => fm.value.seo?.description || fm.value.description,

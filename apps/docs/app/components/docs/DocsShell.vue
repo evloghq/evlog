@@ -12,8 +12,8 @@ const openings = useDocsOpenings(inject(DOCS_PREFETCH, undefined))
 if (openings.cancel) onScopeDispose(useRouter().beforeEach(openings.cancel))
 provide(DOCS_OPENINGS, openings)
 provide('docs-sidebar', useDocsSidebar())
-// The logo leads to the site's landing; on a mounted version or a prerelease site, which have none, to the version's first page.
-const home = computed(() => content.value.routeBase || current.value?.prerelease ? prefixLink(current.value?.home ?? '/', content.value.routeBase) : '/')
+// The logo leads to the site's landing; on a mounted version or a prerelease or archived site, which have none, to the version's first page.
+const home = computed(() => content.value.routeBase || current.value?.prerelease || current.value?.archived ? prefixLink(current.value?.home ?? '/', content.value.routeBase) : '/')
 const menuOpen = ref(false)
 const { open: searching } = useContentSearch()
 const focus = useFocusReading()
