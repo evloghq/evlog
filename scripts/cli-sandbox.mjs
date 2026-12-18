@@ -17,7 +17,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
@@ -53,6 +53,7 @@ const cyan = text => paint('36', text)
 const APPS = [
   { name: 'nuxt', fixture: 'nuxt-basic' },
   { name: 'next', fixture: 'next-app-router', augment: augmentNextApp },
+  { name: 'sveltekit', fixture: 'sveltekit-basic' },
   { name: 'tanstack', fixture: 'tanstack-basic' },
   { name: 'nitro', generate: generateNitroApp },
   { name: 'hono', fixture: 'hono-basic' },
@@ -345,25 +346,30 @@ check('init splits dev and production destinations', (dir) => {
   const payload = json(cli(dir, initArgs('--json', '--yes', '--no-install', '--prod-drain', 'axiom,sentry')))
   expect(payload.prodDrains.join() === 'axiom,sentry', `prodDrains were ${payload.prodDrains}`)
 
+  /* AGENTS.md is left out: its conventions mention NODE_ENV, which would pass the branch check below on its own. */
   const wired = payload.written.map(file => join(dir, file.file))
-    .filter(path => !path.endsWith('.env.example'))
+    .filter(path => !path.endsWith('.env.example') && !path.endsWith('AGENTS.md'))
     .map(path => readFileSync(path, 'utf8')).join('\n')
   expect(wired.includes('createFsDrain'), 'the development sink was not wired')
   expect(wired.includes('createAxiomDrain') && wired.includes('createSentryDrain'), 'both production drains were not wired')
-  expect(/import\.meta\.dev|NODE_ENV/.test(wired), 'the two were not branched on the environment')
+  /* SvelteKit reads Vite's import.meta.env.DEV, the others NODE_ENV or Nuxt's import.meta.dev. */
+  expect(/import\.meta\.dev|import\.meta\.env\??\.DEV|NODE_ENV/.test(wired), 'the two were not branched on the environment')
 })
 
-check('init writes an evlog.config.ts that type-checks before nuxi prepare', (dir) => {
+check('init writes an evlog.config.ts that type-checks in a fresh project', (dir) => {
   const payload = json(cli(dir, initArgs('--json', '--yes', '--no-install', '--prod-drain', 'axiom')))
   expect(payload.written.some(file => file.file === 'evlog.config.ts'), 'init did not write evlog.config.ts')
 
   const config = readFileSync(join(dir, 'evlog.config.ts'), 'utf8')
   expect(!config.includes('import.meta.dev'), 'the config reads import.meta.dev, typed only once nuxi prepare has run')
 
-  /* Only @types/node is in scope: the ImportMeta augmentation comes from
-     nuxi prepare, which a fresh project has not run yet. */
+  /* The types a fresh project has in scope. Elsewhere only @types/node: the
+     ImportMeta augmentation comes from nuxi prepare, which has not run yet.
+     SvelteKit ships no @types/node, and Kit brings Vite's client types instead. */
+  const sveltekit = basename(dir) === 'sveltekit'
+  if (sveltekit) expect(!config.includes('process.env'), 'the config reads process.env, which a SvelteKit project does not type')
   writeFileSync(join(dir, 'tsconfig.evlog-check.json'), JSON.stringify({
-    compilerOptions: { strict: true, noEmit: true, module: 'esnext', moduleResolution: 'bundler', target: 'es2022', skipLibCheck: true, types: ['node'] },
+    compilerOptions: { strict: true, noEmit: true, module: 'esnext', moduleResolution: 'bundler', target: 'es2022', skipLibCheck: true, types: [sveltekit ? 'vite/client' : 'node'] },
     files: ['evlog.config.ts'],
   }))
   const tsc = spawnSync(process.execPath, [join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.evlog-check.json'], { cwd: dir, encoding: 'utf8' })

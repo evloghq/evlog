@@ -77,6 +77,11 @@ describe('detect', () => {
     expect(result.framework).toBe('hono')
   })
 
+  it('detects sveltekit in fixture', async () => {
+    const project = await resolveProject(join(FIXTURES, 'sveltekit-basic'))
+    expect(detectFramework(project).framework).toBe('sveltekit')
+  })
+
   it.each(['express', 'fastify'] as const)('detects %s in fixture', async (framework) => {
     const project = await resolveProject(join(FIXTURES, `${framework}-basic`))
     expect(detectFramework(project).framework).toBe(framework)
@@ -177,6 +182,28 @@ describe('hono extraction', () => {
   })
 })
 
+describe('sveltekit extraction', () => {
+  it('extracts all entry points from sveltekit-basic fixture', async () => {
+    const root = join(FIXTURES, 'sveltekit-basic')
+    const adapter = await getFramework('sveltekit').map()
+    const routes = await adapter.extractRoutes(await ctx(root, 'sveltekit'))
+
+    const paths = routes.map(r => `${r.method ?? '*'} ${r.path} (${r.kind})`).sort()
+    expect(paths).toEqual([
+      '* / (page)',
+      '* /orders/:id (page)',
+      'GET /api/checkout (api)',
+      'GET load:/orders/:id (api)',
+      'GET query:lib/orders#listOrders (server-action)',
+      'POST /api/checkout (api)',
+      'POST /orders/:id (server-action)',
+      'POST /orders/:id?/cancel (server-action)',
+      'POST command:lib/orders#archiveOrder (server-action)',
+      'POST form:lib/orders#createOrder (server-action)',
+    ])
+  })
+})
+
 describe('full scan snapshots', () => {
   it('nuxt-basic map snapshot', async () => {
     const root = join(FIXTURES, 'nuxt-basic')
@@ -193,6 +220,12 @@ describe('full scan snapshots', () => {
   it('tanstack-basic map snapshot', async () => {
     const root = join(FIXTURES, 'tanstack-basic')
     const result = await scan(await ctx(root, 'tanstack-start'))
+    expect(mapForSnapshot(result.map)).toMatchSnapshot()
+  })
+
+  it('sveltekit-basic map snapshot', async () => {
+    const root = join(FIXTURES, 'sveltekit-basic')
+    const result = await scan(await ctx(root, 'sveltekit'))
     expect(mapForSnapshot(result.map)).toMatchSnapshot()
   })
 
@@ -255,6 +288,37 @@ describe('hono checks', () => {
     const health = result.map.routes.find(r => r.path === '/health')
     expect(health?.checks['wide-event']?.status).toBe('fail')
     expect(health?.checks['context']?.status).toBe('fail')
+  })
+})
+
+describe('sveltekit checks', () => {
+  let result: ScanResult
+
+  beforeAll(async () => {
+    result = await scan(await ctx(join(FIXTURES, 'sveltekit-basic'), 'sveltekit'))
+  })
+
+  const route = (path: string, method: string | null) => result.map.routes.find(r => r.path === path && r.method === method)
+
+  it('credits a handler that logs through locals.log', () => {
+    expect(route('/api/checkout', 'POST')?.score).toBe(100)
+    expect(route('load:/orders/:id', 'GET')?.checks['wide-event']?.status).toBe('pass')
+  })
+
+  it('credits a remote function that calls useLogger()', () => {
+    expect(route('query:lib/orders#listOrders', 'GET')?.checks['wide-event']?.status).toBe('pass')
+  })
+
+  it('judges each form action and remote function on its own code', () => {
+    expect(route('/orders/:id', 'POST')?.checks['wide-event']?.status).toBe('pass')
+    expect(route('/orders/:id?/cancel', 'POST')?.checks['wide-event']?.status).toBe('fail')
+    expect(route('form:lib/orders#createOrder', 'POST')?.checks['wide-event']?.status).toBe('fail')
+  })
+
+  it('reads pages without failing them, script or not', () => {
+    expect(result.warnings).toEqual([])
+    expect(route('/', null)?.checks['page-error-handling']?.status).toBe('n/a')
+    expect(route('/orders/:id', null)?.checks['page-error-handling']?.status).toBe('n/a')
   })
 })
 

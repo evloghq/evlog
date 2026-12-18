@@ -10,7 +10,7 @@ metadata:
 Extend the coverage scanner in `@evlog/cli`. Two kinds of extension:
 
 - **A rule**: a new question asked of every entry point (`packages/cli/src/lib/map/rules/`). This is the common case.
-- **A framework adapter**: teach `evlog map` to find entry points in a new framework (`packages/cli/src/lib/map/adapters/`). Rarer and heavier; see the last section.
+- **A framework adapter**: teach `evlog map` to find entry points in a new framework (`packages/cli/src/lib/frameworks/<id>/`). Rarer and heavier; see the last section.
 
 ## PR Title
 

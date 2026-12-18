@@ -69,7 +69,7 @@ export const cliErrors = defineErrorCatalog('cli', {
   },
   MAP_FRAMEWORK_NOT_DETECTED: {
     status: 400,
-    message: 'Could not detect a supported framework (nuxt, nitro, next, tanstack-start, hono)',
+    message: `Could not detect a supported framework (${FRAMEWORK_IDS.join(', ')})`,
     why: 'No matching dependency or config file was found in this project',
     fix: 'Use --framework <name> to override detection',
     tags: ['map', 'project'],
@@ -80,14 +80,6 @@ export const cliErrors = defineErrorCatalog('cli', {
       `Unknown --framework "${value}"`,
     why: `map only ships adapters for ${FRAMEWORK_IDS.join(', ')}`,
     fix: `Pass one of: ${FRAMEWORK_IDS.join(', ')}`,
-    tags: ['map'],
-  },
-  MAP_FRAMEWORK_UNSUPPORTED: {
-    status: 400,
-    message: ({ framework }: { framework: string }) =>
-      `evlog map cannot scan ${framework} yet`,
-    why: 'init can wire the framework, but map has no route scanner for it',
-    fix: 'Run evlog init to wire evlog. map has nothing to score here until it can read the framework\'s routes',
     tags: ['map'],
   },
   INIT_INVALID_FRAMEWORK: {

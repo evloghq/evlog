@@ -32,7 +32,7 @@ export function readConfig(path: string): ConfigFile | null {
     return null
   }
   const parsed = parseSource(path, source)
-  if (!parsed || parsed.errors.length > 0) return null
+  if (parsed.errors.length > 0) return null
   return { path, source, program: parsed.program }
 }
 

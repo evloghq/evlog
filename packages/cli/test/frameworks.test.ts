@@ -20,7 +20,7 @@ describe('framework registry', () => {
     expect(new Set(FRAMEWORKS.map(f => f.label)).size).toBe(FRAMEWORKS.length)
   })
 
-  it.each(FRAMEWORK_IDS.filter(id => id !== 'sveltekit'))('loads a map adapter for %s', async (id) => {
+  it.each(FRAMEWORK_IDS)('loads a map adapter for %s', async (id) => {
     const adapter = await getFramework(id).map()
     expect(typeof adapter.extractRoutes).toBe('function')
   })
@@ -50,12 +50,15 @@ describe('framework registry', () => {
   })
 
   it.each([
-    ['/todos?/enter', 'enter: async (event) => {'],
-    ['/todos?/mark-done', '"mark-done": async (event) => {'],
-    ['/todos?/can\'t', '"can\'t": async (event) => {'],
-    ['/:lang?/about?/cancel', 'cancel: async (event) => {'],
-  ])('names the SvelteKit form action in %s as an object key', (path, opening) => {
-    const route = { framework: 'sveltekit', kind: 'server-action', method: 'POST', path, file: 'src/routes/todos/+page.server.ts', handler: null } as const
+    ['/todos?/enter', 'src/routes/todos/+page.server.ts', 'enter: async (event) => {'],
+    ['/todos?/mark-done', 'src/routes/todos/+page.server.ts', '"mark-done": async (event) => {'],
+    ['/todos?/can\'t', 'src/routes/todos/+page.server.ts', '"can\'t": async (event) => {'],
+    ['/:lang?/about?/cancel', 'src/routes/[[lang]]/about/+page.server.ts', 'cancel: async (event) => {'],
+    ['/:lang?/about', 'src/routes/[[lang]]/about/+page.server.ts', 'default: async (event) => {'],
+    ['/:lang?/about', 'src/routes/[lang]/+page.server.ts', 'about: async (event) => {'],
+    ['/?/login', 'src/routes/(auth)/+page.server.ts', 'login: async (event) => {'],
+  ])('names the SvelteKit form action in %s from %s as an object key', (path, file, opening) => {
+    const route = { framework: 'sveltekit', kind: 'server-action', method: 'POST', path, file, handler: null } as const
     expect(getFramework('sveltekit').shape.handler(route, ['log.set({})'])[0]).toBe(opening)
   })
 
