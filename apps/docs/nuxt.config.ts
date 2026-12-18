@@ -8,6 +8,8 @@ const mounted = versions.filter(version => version.branch).map(version => `/${ve
 const prerelease = versions.filter(version => version.branch && version.prerelease).map(version => `/${version.id}`)
 const elsewhere = versions.filter(version => version.url)
 const root = versions.find(version => !version.branch && !version.url)
+// A site serving a prerelease or an archived version is not the current release: search engines and the landing belong to that one.
+const unreleased = root?.prerelease || root?.archived
 
 export default defineNuxtConfig({
   modules: [
@@ -68,8 +70,7 @@ export default defineNuxtConfig({
   site: {
     name: 'evlog',
     url: siteUrl,
-    // A site serving a prerelease stays out of search engines until it ships.
-    indexable: !root?.prerelease,
+    indexable: !unreleased,
   },
 
   llms: {
@@ -93,6 +94,10 @@ export default defineNuxtConfig({
       ...(root?.prerelease
         ? versions.filter(version => version.url && !version.prerelease)
           .map(version => `This documents evlog ${root.id.slice(1)}, in beta. The released evlog ${version.id.slice(1)} is documented at ${version.url}.`)
+        : []),
+      ...(root?.archived
+        ? versions.filter(version => version.url && !version.prerelease)
+          .map(version => `This documents evlog ${root.id.slice(1)}, an older version. The current evlog ${version.id.slice(1)} is documented at ${version.url}.`)
         : []),
       `Querying this documentation from an MCP client: connect to ${siteUrl}/mcp over streamable HTTP.`,
     ],
@@ -176,6 +181,14 @@ export default defineNuxtConfig({
     '/_ph/**': { proxy: 'https://eu.i.posthog.com/**' },
     ...redirects,
     ...rawRedirects,
+    // The landing lives on the released site only, so a prerelease or archived site opens on its docs. 302, so the landing can serve again.
+    ...(unreleased && root.home
+      ? {
+        '/': { redirect: { to: root.home, statusCode: 302 } },
+        '/index.md': { redirect: { to: `/raw${root.home}.md`, statusCode: 302 } },
+        '/raw/index.md': { redirect: { to: `/raw${root.home}.md`, statusCode: 302 } },
+      }
+      : {}),
     // A version served by another deployment keeps its old path here. 302, so the path can serve again.
     ...Object.fromEntries(elsewhere.flatMap(({ id, url, home = '/' }) => {
       const redirect = (path: string) => ({ redirect: { to: `${url}${path}`, statusCode: 302 } })
