@@ -23,6 +23,7 @@ export const v2Pages: Record<string, string> = {
   '/cli/scoring': '/map',
   '/cli/ci': '/map/ci',
   '/cli/observability-score': '/map/observability-score',
+  '/cli/terminal': '/cli',
   '/extend/consumer-recipes': '/drains/stream',
   '/extend/custom-drains': '/extend/custom-drain',
   '/extend/custom-enrichers': '/events/enrichers',
