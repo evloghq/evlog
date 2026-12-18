@@ -15,7 +15,7 @@ The app is the same on `main` and `v3`. What differs per branch is `content/`, `
 
 - An entry with a `url` is served by its own deployment. The version switch links to its `home` there, the sidebar of a prerelease points to the released version, and `/<id>/**` redirects to it with a 302.
 - An entry with a `branch` and a `contentDir` is mounted at `/<id>` instead: `server/utils/mounted-versions.ts` reads it from GitHub, and `server/api/content/<id>/` needs a `[...path].get.ts` and a `head.get.ts` calling `serveVersion` and `resolveVersionSha`. No version is mounted today. Production then needs `GITHUB_TOKEN` (or `NUXT_DOCS_GITHUB_TOKEN`) to stay under the API rate limit.
-- `prerelease: true` on the app's own version makes the whole site `noindex` and drops `robots.txt` to `Disallow: /`.
+- `prerelease: true` on the app's own version makes the whole site `noindex` and drops `robots.txt` to `Disallow: /`. It also redirects `/` to the version's `home` with a 302: the landing belongs to the released site, and the released site links to the beta from its hero.
 - `guided: true` marks content written for the sidebar in `app.config.ts`, the framework picker and the tests under `test/` that read v3 pages.
 
 ## When v3 ships
