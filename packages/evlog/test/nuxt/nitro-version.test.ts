@@ -74,12 +74,12 @@ describe('nuxt module nitro version selection', () => {
     await setupModule({ transport: { enabled: true }, stream: true })
 
     expect(addServerHandler.mock.calls.map(([entry]) => entry.handler)).toEqual([
-      '../runtime/server/v3/ingest.post',
-      '../runtime/server/v3/stream-info.get',
+      '../runtime/server/routes/_evlog/ingest.post',
+      '../runtime/server/routes/_evlog/stream-info.get',
     ])
     expect(addServerPlugin.mock.calls.map(([path]) => path)).toEqual([
       '../nitro/plugin',
-      '../runtime/server/v3/public-config',
+      '../runtime/server/public-config',
     ])
   })
 
@@ -88,12 +88,12 @@ describe('nuxt module nitro version selection', () => {
     await setupModule({ transport: { enabled: true }, stream: true })
 
     expect(addServerHandler.mock.calls.map(([entry]) => entry.handler)).toEqual([
-      '../runtime/server/routes/_evlog/ingest.post',
-      '../runtime/server/routes/_evlog/stream-info.get',
+      '../runtime/server/v2/ingest.post',
+      '../runtime/server/v2/stream-info.get',
     ])
     expect(addServerPlugin.mock.calls.map(([path]) => path)).toEqual([
       '../nitro/v2/plugin',
-      '../runtime/server/public-config',
+      '../runtime/server/v2/public-config',
     ])
   })
 

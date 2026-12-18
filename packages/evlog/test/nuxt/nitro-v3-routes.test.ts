@@ -8,8 +8,8 @@ vi.mock('nitro/app', () => ({
   useNitroHooks: () => ({ callHook }),
 }))
 
-const { default: ingest } = await import('../../src/runtime/server/v3/ingest.post')
-const { default: streamInfo } = await import('../../src/runtime/server/v3/stream-info.get')
+const { default: ingest } = await import('../../src/runtime/server/routes/_evlog/ingest.post')
+const { default: streamInfo } = await import('../../src/runtime/server/routes/_evlog/stream-info.get')
 
 const app = new H3()
   .post('/api/_evlog/ingest', ingest)

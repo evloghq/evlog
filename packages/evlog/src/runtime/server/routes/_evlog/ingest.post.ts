@@ -1,34 +1,21 @@
-import { createError, defineEventHandler, getHeader, getHeaders, getRequestHost, readRawBody, setResponseStatus } from 'h3'
-import { useNitroApp } from 'nitropack/runtime'
+import { useNitroHooks } from 'nitro/app'
+import { HTTPError, defineHandler } from 'nitro/h3'
 import { ingestClientEvent } from '../../core/ingest'
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** Resolve platform waitUntil from Nitro event context (Cloudflare Workers, Vercel Edge). */
-function resolveWaitUntil(event: unknown): ((promise: Promise<unknown>) => void) | undefined {
-  if (!isRecord(event) || !isRecord(event.context)) return undefined
-  const { cloudflare } = event.context
-  const host = isRecord(cloudflare) && isRecord(cloudflare.context) ? cloudflare.context : event.context
-  const { waitUntil } = host
-  return typeof waitUntil === 'function' ? promise => waitUntil.call(host, promise) : undefined
-}
-
-/** Nitro v2 client log ingestion route. */
-export default defineEventHandler(async (event) => {
-  const nitroApp = useNitroApp()
+/** Nitro v3 client log ingestion route. */
+export default defineHandler(async (event) => {
+  const hooks = useNitroHooks()
   await ingestClientEvent({
-    header: name => getHeader(event, name),
-    headers: getHeaders(event),
-    host: getRequestHost(event),
-    path: event.path,
-    readBody: () => readRawBody(event, 'utf8'),
-    enrich: ctx => nitroApp.hooks.callHook('evlog:enrich', ctx),
-    drain: ctx => nitroApp.hooks.callHook('evlog:drain', ctx),
-    waitUntil: resolveWaitUntil(event),
-    fail: (statusCode, message) => createError({ statusCode, message }),
+    header: name => event.req.headers.get(name) ?? undefined,
+    headers: Object.fromEntries(event.req.headers.entries()),
+    host: event.url.host,
+    path: event.url.pathname + event.url.search,
+    readBody: () => event.req.text(),
+    enrich: ctx => hooks.callHook('evlog:enrich', ctx),
+    drain: ctx => hooks.callHook('evlog:drain', ctx),
+    waitUntil: promise => event.waitUntil(promise),
+    fail: (status, message) => new HTTPError({ status, message }),
   })
-  setResponseStatus(event, 204)
+  event.res.status = 204
   return null
 })

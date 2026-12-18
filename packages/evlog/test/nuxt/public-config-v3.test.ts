@@ -6,7 +6,7 @@ const runtimeConfig = { public: { evlog: { enabled: '', pretty: true, minLevel: 
 vi.mock('nitro', () => ({ definePlugin: (plugin: unknown) => plugin }))
 vi.mock('nuxt/server', () => ({ useRuntimeConfig: () => runtimeConfig }))
 
-const { default: plugin } = await import('../../src/runtime/server/v3/public-config') as unknown as {
+const { default: plugin } = await import('../../src/runtime/server/public-config') as unknown as {
   default: (nitroApp: { hooks: { hook: (name: string, handler: () => void) => void } }) => void
 }
 
