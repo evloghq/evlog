@@ -317,19 +317,18 @@ function redactInlineFields(
       continue
     }
 
-    let secretStart = valueStart
-    let secretEnd = m.index + match.length
+    let from = valueStart
+    let to = m.index + match.length
     if (quote) {
-      secretStart++
+      from++
     } else {
-      BARE_VALUE_TAIL.lastIndex = secretEnd
+      BARE_VALUE_TAIL.lastIndex = to
       BARE_VALUE_TAIL.exec(text)
-      secretEnd = BARE_VALUE_TAIL.lastIndex
-      INLINE_FIELD.lastIndex = secretEnd
+      to = BARE_VALUE_TAIL.lastIndex
+      INLINE_FIELD.lastIndex = to
     }
-    const secret = text.slice(secretStart, secretEnd)
-    parts.push(text.slice(copied, secretStart), resolveReplacement(replacement, secret, { path, key }))
-    copied = secretEnd
+    parts.push(text.slice(copied, from), resolveReplacement(replacement, text.slice(from, to), { path, key }))
+    copied = to
   }
   if (copied === 0) return text
   parts.push(text.slice(copied))
