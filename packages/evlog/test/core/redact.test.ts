@@ -582,6 +582,16 @@ describe('redactEvent - secrets built-in', () => {
     expect(redact({ dsn: 'postgres://user:pa?token=abc@host/db' }, { builtins: ['secrets'] }).dsn).toBe('postgres://user:pa?token=abc@host/db')
   })
 
+  it('keeps scanning a query whose parameters hold a URL with userinfo', () => {
+    expect(redact({ url: '/cb?next=https://u:p@host/path&token=opaque' }, { builtins: ['secrets'] }).url)
+      .toBe('/cb?next=https://u:p@host/path&token=[REDACTED]')
+    expect(redact({ url: '/cb?token=https://u:p@host/path' }, { builtins: ['secrets'] }).url).toBe('/cb?token=[REDACTED]')
+    expect(redact({ url: '/cb?next=https://u:p@host/path&token=opaque' }, { builtins: ['secrets', 'urlPassword'] }).url)
+      .toBe('/cb?next=https://u:***@host/path&token=[REDACTED]')
+    expect(redact({ note: 'see /cb?token=t1 then postgres://user:pa?token=abc@host/db?password=pw' }, { builtins: ['secrets', 'urlPassword'] }).note)
+      .toBe('see /cb?token=[REDACTED] then postgres://user:***@host/db?password=[REDACTED]')
+  })
+
   it('reads percent-encoded parameter names and keeps them as written', () => {
     const result = redact({
       url: '/cb?access_tok%65n=opaque&keep=ok',
