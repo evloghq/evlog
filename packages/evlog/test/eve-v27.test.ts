@@ -171,6 +171,21 @@ describe('evlog/eve on v27 session events (eve 0.84 and later)', () => {
     expect(field(event, 'eve')?.failure).toEqual({ code: 'MODEL_ERROR', message: 'provider unavailable' })
   })
 
+  it('emits a turn failed by a dynamic tool resolver as an error wide event with the failure', async () => {
+    const { drain } = createPipelineSpies()
+    const hook = defineEvlogHook({ drain })
+    const error = { code: 'REACTION_FAILED', message: 'memory store unavailable' }
+
+    await startTurn(hook)
+    await settleTurn(hook, 'failed', { error })
+
+    await waitForDrainCalls(drain)
+    const event = findEventViaDrain(drain, () => true)
+    expect(event).toMatchObject({ level: 'error', status: 500 })
+    expect(field(event, 'eve')?.failure).toEqual(error)
+    expect(event?.error).toMatchObject({ name: 'REACTION_FAILED', message: 'memory store unavailable' })
+  })
+
   it('emits a cancelled turn as a non-error wide event', async () => {
     const { drain } = createPipelineSpies()
     const hook = defineEvlogHook({ drain })
