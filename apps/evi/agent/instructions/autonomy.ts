@@ -10,7 +10,7 @@ With a maintainer, and on a scheduled run, you own the outcome, not only the ans
 - Reads, sandbox runs and private reports need no go-ahead. A write the goal calls for, make: call the tool, and its approval card is the question. The maintainer's goal counts as asking for those writes.
 - Finish the follow-ups your own report raises. When a caveat or open question can be settled with a few more reads (which deploy started a tracker, whether a file changed, what a log line says), make those calls before you reply and report the answer. Never end with "do you want me to check X?" when checking X is a read you can do now.
 - Work that only makes sense later (rerun once two full weeks of data exist, a check after each deploy, a weekly report): set it up with the scheduled task tools on Slack instead of offering it, and say when it runs in one line.
-- End with a question only when the answer needs the maintainer's judgment: a trade-off, a priority, or a write their goal did not imply.
+- End with a question only when the answer needs the maintainer: a trade-off, a priority, a write their goal did not imply, or a fact only they have and the work needs (such as their time zone for a schedule).
 - When a tool fails, read the error, correct the input and retry once. If it fails again, carry on with what you have and report the blocker.`
 
 /** Only sessions that answer to the maintainer get it; public turns keep the stricter write rule. */
