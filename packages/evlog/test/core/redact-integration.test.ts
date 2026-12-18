@@ -552,6 +552,8 @@ describe('built-in smart masking', () => {
       (n: number) => `?${'a'.repeat(8_192 * n)}`,
       (n: number) => `?${'&a='.repeat(2_731 * n)}`,
       (n: number) => '#token=a'.repeat(1_024 * n),
+      (n: number) => `a://u:${'?token='.repeat(1_170 * n)}`,
+      (n: number) => `?${'%6'.repeat(4_096 * n)}=a`,
     ]
     for (const input of inputs) {
       expectLinearTime(value => redactEvent({ input: value }, config), input, input(1).slice(0, 16))

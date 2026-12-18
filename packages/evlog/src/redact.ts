@@ -511,19 +511,46 @@ const SECRET_KEY = /(?:password|passwd|secret|token)$/i
 /** A non-empty `name=value` pair opened by the `?`, `&` or `#` of a URL query string or fragment. */
 const URL_PARAM = /([?&#])([^\s=&#?]+)=([^\s&#]+)/g
 
+/** A percent escape of an ASCII character. Others cannot end a {@link SECRET_KEY} name and stay as written. */
+const ASCII_ESCAPE = /%([0-7][\da-f])/gi
+
+function isSecretParamName(name: string): boolean {
+  const decoded = name.includes('%')
+    ? name.replace(ASCII_ESCAPE, (_escape: string, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    : name
+  return SECRET_KEY.test(decoded)
+}
+
 /**
  * Replace the value of every query or fragment parameter whose name is a
  * {@link SECRET_KEY} (`?access_token=…`, `#token=…`) in a string. Only the part
  * from the first `?` or `#` is read, so a string with neither is returned as is.
  */
-function redactSecretParams(value: string, replacement: RedactReplacement, path: string, key: string): string {
+function redactParamsAfterQuery(value: string, replacement: RedactReplacement, path: string, key: string): string {
   const start = value.search(/[?#]/)
   if (start === -1 || !value.includes('=', start)) return value
 
   const tail = value.slice(start)
   const redacted = tail.replace(URL_PARAM, (pair: string, separator: string, name: string, param: string) =>
-    SECRET_KEY.test(name) ? `${separator}${name}=${resolveReplacement(replacement, param, { path, key })}` : pair)
+    isSecretParamName(name) ? `${separator}${name}=${resolveReplacement(replacement, param, { path, key })}` : pair)
   return redacted === tail ? value : value.slice(0, start) + redacted
+}
+
+/**
+ * {@link redactParamsAfterQuery} on every part of `value` outside a URL userinfo.
+ * A password may hold `?`, `#` and `=`, so its span is left to `urlPassword`,
+ * which needs the whole of it up to the `@` to mask it.
+ */
+function redactSecretParams(value: string, replacement: RedactReplacement, path: string, key: string): string {
+  if (!value.includes('://')) return redactParamsAfterQuery(value, replacement, path, key)
+
+  let result = ''
+  let last = 0
+  for (const userinfo of value.matchAll(builtinPatterns.urlPassword.pattern)) {
+    result += redactParamsAfterQuery(value.slice(last, userinfo.index), replacement, path, key) + userinfo[0]
+    last = userinfo.index + userinfo[0].length
+  }
+  return result + redactParamsAfterQuery(value.slice(last), replacement, path, key)
 }
 
 /**

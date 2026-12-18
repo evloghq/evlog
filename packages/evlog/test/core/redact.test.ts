@@ -574,6 +574,27 @@ describe('redactEvent - secrets built-in', () => {
       .toBe('https://user:***@app.example.com/cb?token=[REDACTED]')
   })
 
+  it('leaves the userinfo of a URL to urlPassword, even when the password holds a query-like part', () => {
+    const both = { builtins: ['secrets', 'urlPassword'] } as const
+    expect(redact({ dsn: 'postgres://user:pa?token=abc@host/db' }, { builtins: [...both.builtins] }).dsn).toBe('postgres://user:***@host/db')
+    expect(redact({ dsn: 'postgres://user:pa#token=abc@host/db?sslmode=require&password=pw' }, { builtins: [...both.builtins] }).dsn)
+      .toBe('postgres://user:***@host/db?sslmode=require&password=[REDACTED]')
+    expect(redact({ dsn: 'postgres://user:pa?token=abc@host/db' }, { builtins: ['secrets'] }).dsn).toBe('postgres://user:pa?token=abc@host/db')
+  })
+
+  it('reads percent-encoded parameter names and keeps them as written', () => {
+    const result = redact({
+      url: '/cb?access_tok%65n=opaque&keep=ok',
+      fragment: 'https://app.example.com/cb#%70assword=pw&state=s1',
+      malformed: '/cb?a%zz=1&token%=2&tok%65n=3',
+    })
+    expect(result).toEqual({
+      url: '/cb?access_tok%65n=[REDACTED]&keep=ok',
+      fragment: 'https://app.example.com/cb#%70assword=[REDACTED]&state=s1',
+      malformed: '/cb?a%zz=1&token%=2&tok%65n=[REDACTED]',
+    })
+  })
+
   it('keeps replacing parsed query parameters by key', () => {
     const result = redact({ request: { query: { access_token: 'a', password: 'p', token: 't', keep: 'ok' } } })
     expect(result).toEqual({ request: { query: { access_token: '[REDACTED]', password: '[REDACTED]', token: '[REDACTED]', keep: 'ok' } } })
