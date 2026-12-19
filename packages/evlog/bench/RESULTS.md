@@ -1,6 +1,6 @@
 # Benchmark results
 
-> Generated on 2026-11-11
+> Generated on 2026-12-19
 
 ## Bundle size
 
@@ -9,136 +9,137 @@
 
 | Entry | Raw | Gzip |
 |-------|----:|-----:|
-| evlog/nuxt | 201.68 kB | 58.21 kB |
-| evlog/eve | 197.26 kB | 55.70 kB |
-| evlog/vite | 189.74 kB | 54.62 kB |
-| evlog/toolkit | 170.76 kB | 51.16 kB |
-| evlog/nitro/v3 | 169.61 kB | 50.70 kB |
-| evlog/sveltekit | 162.60 kB | 48.26 kB |
-| evlog/nitro | 159.91 kB | 47.81 kB |
-| evlog | 158.37 kB | 47.25 kB |
-| evlog/effect | 153.49 kB | 45.93 kB |
-| evlog/orpc | 151.79 kB | 45.81 kB |
-| evlog/next | 149.20 kB | 45.11 kB |
-| evlog/elysia | 143.70 kB | 43.35 kB |
-| evlog/nestjs | 143.74 kB | 43.34 kB |
-| evlog/workers | 142.67 kB | 42.60 kB |
-| evlog/fastify | 141.43 kB | 42.52 kB |
-| evlog/hono | 140.02 kB | 42.44 kB |
-| evlog/express | 140.98 kB | 42.42 kB |
-| evlog/react-router | 140.00 kB | 42.11 kB |
-| evlog/sentry | 60.29 kB | 19.15 kB |
-| evlog/posthog | 60.61 kB | 18.51 kB |
-| evlog/hyperdx | 54.61 kB | 16.96 kB |
-| evlog/sazabi | 54.48 kB | 16.95 kB |
-| evlog/otlp | 51.77 kB | 16.40 kB |
-| evlog/datadog | 47.81 kB | 15.62 kB |
-| evlog/fs | 47.50 kB | 15.46 kB |
-| evlog/next/stream | 44.55 kB | 14.40 kB |
-| evlog/loki | 40.84 kB | 13.67 kB |
-| evlog/clickhouse | 41.21 kB | 13.62 kB |
-| evlog/memory | 40.70 kB | 13.46 kB |
-| evlog/axiom | 39.85 kB | 13.13 kB |
-| evlog/better-stack | 39.45 kB | 13.00 kB |
-| evlog/browser | 28.27 kB | 9.67 kB |
-| evlog/next/instrumentation/create | 28.35 kB | 9.34 kB |
-| evlog/enrichers | 25.39 kB | 8.57 kB |
-| evlog/catalog | 22.10 kB | 7.70 kB |
-| evlog/next/client | 21.26 kB | 7.47 kB |
-| evlog/client | 20.34 kB | 7.16 kB |
-| evlog/http | 19.08 kB | 6.95 kB |
-| evlog/toolkit/storage | 18.65 kB | 6.85 kB |
-| evlog/better-auth | 16.84 kB | 6.11 kB |
-| evlog/ai | 20.94 kB | 5.52 kB |
-| evlog/stream | 13.89 kB | 4.95 kB |
-| evlog/pipeline | 5.79 kB | 1.96 kB |
+| evlog/nuxt | 234.68 kB | 67.95 kB |
+| evlog/eve | 230.97 kB | 65.68 kB |
+| evlog/toolkit | 215.97 kB | 65.03 kB |
+| evlog/vite | 221.98 kB | 64.19 kB |
+| evlog/nitro/v3 | 202.72 kB | 60.48 kB |
+| evlog/sveltekit | 199.67 kB | 59.24 kB |
+| evlog | 196.63 kB | 58.61 kB |
+| evlog/nitro | 192.72 kB | 57.61 kB |
+| evlog/orpc | 188.15 kB | 56.60 kB |
+| evlog/next | 187.63 kB | 56.28 kB |
+| evlog/effect | 185.85 kB | 55.66 kB |
+| evlog/nestjs | 179.74 kB | 54.06 kB |
+| evlog/fastify | 177.51 kB | 53.25 kB |
+| evlog/elysia | 176.79 kB | 53.22 kB |
+| evlog/hono | 175.92 kB | 53.18 kB |
+| evlog/express | 176.85 kB | 53.04 kB |
+| evlog/react-router | 175.91 kB | 52.79 kB |
+| evlog/workers | 175.01 kB | 52.38 kB |
+| evlog/sentry | 79.25 kB | 24.86 kB |
+| evlog/posthog | 68.74 kB | 21.06 kB |
+| evlog/sazabi | 62.25 kB | 19.47 kB |
+| evlog/hyperdx | 62.40 kB | 19.46 kB |
+| evlog/datadog | 58.93 kB | 19.27 kB |
+| evlog/otlp | 59.36 kB | 18.83 kB |
+| evlog/next/stream | 54.26 kB | 17.63 kB |
+| evlog/fs | 51.96 kB | 17.00 kB |
+| evlog/loki | 44.99 kB | 15.07 kB |
+| evlog/clickhouse | 45.22 kB | 14.99 kB |
+| evlog/browser | 46.72 kB | 14.98 kB |
+| evlog/memory | 44.99 kB | 14.93 kB |
+| evlog/better-stack | 44.46 kB | 14.71 kB |
+| evlog/axiom | 43.92 kB | 14.55 kB |
+| evlog/polylane | 44.29 kB | 14.54 kB |
+| evlog/http | 37.27 kB | 12.18 kB |
+| evlog/next/instrumentation/create | 34.77 kB | 11.38 kB |
+| evlog/catalog | 27.70 kB | 9.43 kB |
+| evlog/enrichers | 26.33 kB | 8.82 kB |
+| evlog/toolkit/storage | 22.80 kB | 8.04 kB |
+| evlog/next/client | 22.36 kB | 7.74 kB |
+| evlog/better-auth | 22.19 kB | 7.52 kB |
+| evlog/client | 21.44 kB | 7.43 kB |
+| evlog/pipeline | 23.50 kB | 7.25 kB |
+| evlog/stream | 17.34 kB | 6.25 kB |
+| evlog/ai | 24.45 kB | 6.16 kB |
 | evlog/otlp/protobuf | 4.50 kB | 1.49 kB |
-| evlog/diagnostics | 2.92 kB | 1.21 kB |
+| evlog/diagnostics | 2.89 kB | 1.20 kB |
 | evlog/next/instrumentation | 1.43 kB | 611 B |
-| **Total** | **3730.41 kB** | **1135.20 kB** |
+| **Total** | **4595.42 kB** | **1396.06 kB** |
 
 ## Bundled size vs alternatives
 
-> Canonical basic setup per library (`bench/bundled/`), bundled with esbuild 0.25.12 (esm, platform node, target node18, minify on), gzipped.
+> Canonical basic setup per library (`bench/bundled/`), bundled with esbuild 0.28.2 (esm, platform node, target node18, minify on), gzipped.
 > See `bench/scripts/bundled-size.ts` for methodology.
 
 | Library | Version | Raw | Gzip | Modules |
 |---------|---------|----:|-----:|--------:|
-| evlog | 2.29.0 | 31.17 kB | 11.80 kB | 24 |
-| pino | 10.3.1 | 59.94 kB | 20.05 kB | 30 |
-| consola | 3.4.2 | 74.73 kB | 22.61 kB | 6 |
-| winston | 3.19.0 | 144.14 kB | 47.42 kB | 116 |
+| evlog | 2.41.0 | 47.05 kB | 17.29 kB | 30 |
+| pino | 10.4.0 | 61.01 kB | 20.46 kB | 30 |
+| consola | 3.4.2 | 74.78 kB | 22.64 kB | 6 |
+| winston | 3.19.0 | 144.17 kB | 47.44 kB | 116 |
 
 ## Comparison vs alternatives
 
-> All loggers configured for JSON output to no-op destinations.
-> See `bench/comparison/vs-alternatives.bench.ts` for methodology.
+> These workloads use different output paths, so the numbers do not rank the libraries. Pino serializes JSON and writes to /dev/null, Winston serializes to a no-op stream, and silent evlog and the no-op Consola reporter skip console serialization. The lifecycle group compares one evlog event with several records from the other libraries.
+> See `bench/comparison/vs-alternatives.bench.ts` for the setup.
 
 ### simple string log
 
-| Library | ops/sec | Mean | Relative |
-|---------|--------:|-----:|---------:|
-| consola | **2.79M** | 358ns | **fastest** |
-| evlog | **1.83M** | 548ns | 1.53x slower |
-| winston | **1.20M** | 830ns | 2.32x slower |
-| pino | **1.09M** | 918ns | 2.56x slower |
+| Workload | ops/sec | Mean |
+|----------|--------:|-----:|
+| evlog | 1.83M | 548ns |
+| pino | 1.09M | 918ns |
+| winston | 1.20M | 830ns |
+| consola | 2.79M | 358ns |
 
 ### structured log (5 fields)
 
-| Library | ops/sec | Mean | Relative |
-|---------|--------:|-----:|---------:|
-| consola | **1.71M** | 585ns | **fastest** |
-| evlog | **1.64M** | 610ns | 1.04x slower |
-| pino | **716.1K** | 1.40µs | 2.39x slower |
-| winston | **431.6K** | 2.32µs | 3.96x slower |
+| Workload | ops/sec | Mean |
+|----------|--------:|-----:|
+| evlog | 1.64M | 610ns |
+| pino | 716.1K | 1.40µs |
+| winston | 431.6K | 2.32µs |
+| consola | 1.71M | 585ns |
 
 ### deep nested log
 
-| Library | ops/sec | Mean | Relative |
-|---------|--------:|-----:|---------:|
-| evlog | **1.55M** | 643ns | **fastest** |
-| consola | **1.01M** | 989ns | 1.54x slower |
-| pino | **464.9K** | 2.15µs | 3.34x slower |
-| winston | **164.0K** | 6.10µs | 9.48x slower |
+| Workload | ops/sec | Mean |
+|----------|--------:|-----:|
+| evlog | 1.55M | 643ns |
+| pino | 464.9K | 2.15µs |
+| winston | 164.0K | 6.10µs |
+| consola | 1.01M | 989ns |
 
 ### child / scoped logger
 
-| Library | ops/sec | Mean | Relative |
-|---------|--------:|-----:|---------:|
-| evlog | **1.70M** | 587ns | **fastest** |
-| pino | **845.0K** | 1.18µs | 2.02x slower |
-| winston | **430.0K** | 2.33µs | 3.96x slower |
-| consola | **280.4K** | 3.57µs | 6.07x slower |
+| Workload | ops/sec | Mean |
+|----------|--------:|-----:|
+| evlog (createLogger + set + emit) | 1.70M | 587ns |
+| pino (child.info) | 845.0K | 1.18µs |
+| winston (child.info) | 430.0K | 2.33µs |
+| consola (withTag.info) | 280.4K | 3.57µs |
 
 ### wide event lifecycle (evlog-native pattern)
 
-| Library | ops/sec | Mean | Relative |
-|---------|--------:|-----:|---------:|
-| evlog | **1.58M** | 634ns | **fastest** |
-| pino | **205.8K** | 4.86µs | 7.67x slower |
-| winston | **111.9K** | 8.94µs | 14.10x slower |
+| Workload | ops/sec | Mean |
+|----------|--------:|-----:|
+| evlog — accumulate + emit (1 event) | 1.58M | 634ns |
+| pino — 4 separate log calls | 205.8K | 4.86µs |
+| winston — 4 separate log calls | 111.9K | 8.94µs |
 
 ### burst — 100 sequential logs
 
-| Library | ops/sec | Mean | Relative |
-|---------|--------:|-----:|---------:|
-| consola | **39.4K** | 25.38µs | **fastest** |
-| evlog | **17.8K** | 56.26µs | 2.22x slower |
-| pino | **10.3K** | 97.47µs | 3.84x slower |
-| winston | **7.5K** | 133.88µs | 5.28x slower |
+| Workload | ops/sec | Mean |
+|----------|--------:|-----:|
+| evlog | 17.8K | 56.26µs |
+| pino | 10.3K | 97.47µs |
+| winston | 7.5K | 133.88µs |
+| consola | 39.4K | 25.38µs |
 
 ### logger creation cost
 
-| Library | ops/sec | Mean | Relative |
-|---------|--------:|-----:|---------:|
-| evlog | **16.85M** | 59ns | **fastest** |
-| pino | **7.50M** | 133ns | 2.25x slower |
-| winston | **5.38M** | 186ns | 3.13x slower |
-| consola | **310.3K** | 3.22µs | 54.30x slower |
+| Workload | ops/sec | Mean |
+|----------|--------:|-----:|
+| evlog — createLogger() | 16.85M | 59ns |
+| pino — pino.child() | 7.50M | 133ns |
+| winston — winston.child() | 5.38M | 186ns |
+| consola — consola.withTag() | 310.3K | 3.22µs |
 
 ## Core benchmarks
 
-> Recorded 2026-11-11 (sandbox VM, not the GitHub Actions runner used by CI): Node v24.22.2, Intel(R) Xeon(R) Processor @ 2.50GHz (4 vCPU), Debian GNU/Linux 12 (bookworm), Linux 6.18.56 x86_64.
+> Recorded 2026-11-11 at `7407ea9` (sandbox VM): Node v24.22.2, Intel(R) Xeon(R) Processor @ 2.50GHz (4 vCPU), Debian GNU/Linux 12 (bookworm), Linux 6.18.56 x86_64. See /reference/benchmarks/core on evlog.dev for every recorded run.
 >
 > These numbers only compare with a run on the same machine. Another machine, including a GitHub Actions runner, gives different numbers for the same code. The CI `bench` job benchmarks the base branch and the pull request on one runner and compares those two runs, not this baseline.
 
