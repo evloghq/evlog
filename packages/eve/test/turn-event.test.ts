@@ -52,6 +52,10 @@ describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
   let hostedEvents: TurnEvent[] = []
   let readsRefused: TurnEvent[] = []
   let readsWithoutConnector: TurnEvent[] = []
+  const batchedOnVercel = mkdtempSync(join(tmpdir(), 'evlog-eve-'))
+  const batchedLongLived = mkdtempSync(join(tmpdir(), 'evlog-eve-'))
+  let batchedOnVercelEvents: TurnEvent[] = []
+  let batchedLongLivedEvents: TurnEvent[] = []
   const read = (dir: string) => readdirSync(dir).filter(file => file.endsWith('.jsonl')).flatMap(file =>
     readFileSync(join(dir, file), 'utf8').trim().split('\n').map(line => JSON.parse(line) as TurnEvent))
   const evaluate = (dir: string, args: string[], env: Record<string, string> = {}) => {
@@ -72,7 +76,11 @@ describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
     // On Vercel with nothing configured: auto must not fall back to the (empty) local files.
     await evaluate(noConnector, ['--tag', 'vercel'], { EVLOG_FIXTURE_SOURCE: 'auto', VERCEL: '1', VERCEL_OIDC_TOKEN: OIDC }).catch(() => {})
     await evaluate(hosted, ['refund-ok'], { EVLOG_FIXTURE_HOST_SERVICE: 'web' })
+    await evaluate(batchedOnVercel, ['refund-ok'], { EVLOG_FIXTURE_HOST_BATCH: '1', VERCEL: '1' })
+    await evaluate(batchedLongLived, ['refund-ok'], { EVLOG_FIXTURE_HOST_BATCH: '1' })
     hostedEvents = read(hosted)
+    batchedOnVercelEvents = read(batchedOnVercel)
+    batchedLongLivedEvents = read(batchedLongLived)
     events = read(logs)
     readsWithoutOidc = read(noOidc)
     readsRefused = read(refused)
@@ -80,12 +88,22 @@ describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
   }, 180_000)
 
   afterAll(() => {
-    for (const dir of [logs, noOidc, refused, hosted, noConnector]) rmSync(dir, { recursive: true, force: true })
+    for (const dir of [logs, noOidc, refused, hosted, noConnector, batchedOnVercel, batchedLongLived]) rmSync(dir, { recursive: true, force: true })
   })
 
   it('names each turn with the mount\'s service, also when the host app initialised evlog first', () => {
     expect(events.map(event => event.service)).toEqual(events.map(() => 'refund-agent'))
     expect(hostedEvents.map(event => event.service)).toEqual(['refund-agent'])
+  })
+
+  // The fixture's host batch waits 60 seconds and the eval process exits with process.exit,
+  // so the turn reaches the files only when the hook delivered it before the turn moved on.
+  it('delivers the turn through a batched drain the host app owns before a serverless function ends', () => {
+    expect(batchedOnVercelEvents.map(event => event.order?.id)).toEqual(['9001'])
+  })
+
+  it('leaves a host app\'s batch to its interval on a long-lived server', () => {
+    expect(batchedLongLivedEvents).toEqual([])
   })
 
   const byOrder = (id: string) => {
