@@ -1,16 +1,13 @@
 ---
 name: create-evlog-map-rule
-description: Add a new rule or a new framework adapter to `evlog map` in @evlog/cli. Use when adding a coverage check (requirement or opportunity) that scores entry points, or when extending the map scanner to a new framework. Covers rule source, registry, types, tests, docs, and the published skill.
+description: Add a new rule to `evlog map` in @evlog/cli. Use when adding a coverage check (requirement or opportunity) that scores entry points. Covers rule source, registry, types, tests, docs, and the published skill. A new framework for the scanner is create-map-adapter.
 metadata:
   internal: true
 ---
 
-# Create an `evlog map` Rule (or Framework Adapter)
+# Create an `evlog map` Rule
 
-Extend the coverage scanner in `@evlog/cli`. Two kinds of extension:
-
-- **A rule**: a new question asked of every entry point (`packages/cli/src/lib/map/rules/`). This is the common case.
-- **A framework adapter**: teach `evlog map` to find entry points in a new framework (`packages/cli/src/lib/frameworks/<id>/`). Rarer and heavier; see the last section.
+Add a new question asked of every entry point (`packages/cli/src/lib/map/rules/`). Teaching `evlog map` a new framework is a different change: follow `.agents/skills/create-map-adapter/SKILL.md`.
 
 ## PR Title
 
@@ -139,32 +136,3 @@ pnpm --filter @evlog/cli run test
 
 Then sanity-check on a real project: `pnpm cli:sandbox` builds disposable, unevenly-instrumented apps under `.sandbox/` (one per supported framework, each a git repo), and prints the commands to run against them. `pnpm cli:sandbox --reset` rolls an app back to pristine after an `init` or `map` run; `--smoke` drives the whole non-interactive feature matrix and reports what broke.
 
----
-
-## Variant: New Framework Adapter
-
-Teaching `evlog map` a new framework is a different, heavier change: the adapter owns route discovery and the framework's capabilities.
-
-A framework is one directory under `packages/cli/src/lib/frameworks/<id>/`:
-
-| File | Role |
-|------|------|
-| `index.ts` | The definition: `defineFramework({ id, label, docs, detect, accessor, requestLogger, evlogAutoImports?, requestLoggerMembers?, shape, map, init? })`. Stays free of parser and template code; `map` and `init` are `() => import(...)` loaders so `evlog doctor` never pays for a scanner |
-| `map.ts` | Route discovery (`MapAdapter`: `extractRoutes`, optional `resolveRequestLogger`). A file that can declare several entry points sets `scope` on each route, the source range it is written in, so each one is judged on its own code; leave it out when the file is the entry point. Code-first frameworks build it from `shared/code-routes.ts` with a method table (`hono`, `express`, `fastify` are each a dozen lines) |
-| `init.ts` | Optional: the `evlog init` planner (`InitPlanner`), default export. Code-first frameworks call `addMiddlewareModule` from `init/wiring.ts`. A planner that edits an existing file splices it with the helpers in `init/edit.ts` and never reprints it |
-
-The `Framework` type, `--framework` parsing and help text, detection, labels, docs links, telemetry allowlists, error messages and the `AGENTS.md` accessor all derive from the registry in `frameworks/index.ts`; adding the definition to `DEFINITIONS` is the only registration step.
-
-| # | File | Action |
-|---|------|--------|
-| 1 | `packages/cli/src/lib/frameworks/{id}/index.ts` | Write the definition. `shape.loggerCall` and `shape.handler` are what `evlog map <file>` suggests; `requestLoggerMembers` (e.g. `['log']` for `req.log`) is how `facts.ts` credits a handler that never names `useLogger`. A member the framework also uses for its own logger (Fastify's `request.log`) only counts when the app registers evlog's middleware or the call is `set`, `audit` or `fork` |
-| 2 | `packages/cli/src/lib/frameworks/{id}/map.ts` | Route discovery. File-based routers: see `nuxt/map.ts`, `next/map.ts`, `tanstack-start/map.ts`. Code-registered routes: `codeRoutesAdapter({ framework, methods, on?, routeObject?, middleware })` |
-| 3 | `packages/cli/src/lib/frameworks/{id}/init.ts` | Optional. Leave `init` out of the definition when `evlog init` cannot wire the framework yet, and say so in the PR |
-| 4 | `packages/cli/src/lib/frameworks/index.ts` | Add the definition to `DEFINITIONS` |
-| 5 | `packages/cli/test/map/fixtures/{id}-basic/` + `test/map/scan.test.ts` + `test/map/adapters.test.ts` | A fixture with one instrumented and one dark route; detection, extraction and `wide-event` credit against it. `test/frameworks.test.ts` already checks every registry entry detects and loads |
-| 6 | `apps/docs/content/3.cli/2.map.md` + `0.overview.md` + `9.observability-score.md` + `0.landing.md` + `7.reference/6.agent-skills.md` | Update the supported-frameworks statements |
-| 7 | `skills/review-logging-patterns/SKILL.md` | Update every supported-frameworks list (frontmatter description, CLI section, `--framework` flag), same in `references/code-review.md`, `skills/build-audit-logs/SKILL.md` (Pass 2) and `skills/analyze-logs/SKILL.md` (init suggestion) |
-| 8 | `scripts/cli-sandbox.mjs` | Add the framework to `APPS` (reuse the map fixture) so `pnpm cli:sandbox` covers it and `--smoke` exercises every CLI command against it |
-| 9 | `.changeset/{id}-framework.md` | Changeset for `"@evlog/cli": minor` |
-
-Reference implementations: `nuxt/` (file-based, shared with `nitro/`), `next/`, `tanstack-start/`, and `hono/`, `express/`, `fastify/` for code-registered routes with a per-project `resolveRequestLogger`.
