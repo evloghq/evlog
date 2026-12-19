@@ -40,8 +40,10 @@ describe('evlog/toolkit barrel exports', () => {
     expect(toolkit.runEnrichAndDrain).toBeTypeOf('function')
   })
 
-  it('exports flushPendingDrains, bindNodeResponseLifecycle, chunking, and trace-context helpers', () => {
+  it('exports the drain delivery helpers, bindNodeResponseLifecycle, chunking, and trace-context helpers', () => {
     expect(toolkit.flushPendingDrains).toBeTypeOf('function')
+    expect(toolkit.deliverPendingDrains).toBeTypeOf('function')
+    expect(toolkit.detectServerlessPlatform).toBeTypeOf('function')
     expect(toolkit.bindNodeResponseLifecycle).toBeTypeOf('function')
     expect(toolkit.chunkSerialized).toBeTypeOf('function')
     expect(toolkit.utf8ByteLength).toBeTypeOf('function')

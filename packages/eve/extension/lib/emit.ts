@@ -1,6 +1,6 @@
 import type { HookContext } from 'eve/hooks'
 import { createError, initLogger, toLoggerConfig, toMiddlewareOptions } from 'evlog'
-import { createMiddlewareLogger, flushPendingDrains, isLoggerInitialized, isLoggerLocked, resolveRedactConfig } from 'evlog/toolkit'
+import { createMiddlewareLogger, deliverPendingDrains, detectServerlessPlatform, isLoggerInitialized, isLoggerLocked, resolveRedactConfig } from 'evlog/toolkit'
 import extension from '../extension'
 import type { RecordedError, TurnSlot } from './state'
 import { takeTurnTrace } from './traces'
@@ -137,12 +137,7 @@ export async function emitTurn(turnId: string, slot: Pick<TurnSlot, 'calls' | 'c
 
   const { flush } = (config.drain ?? {}) as { flush?: () => Promise<void> }
   if (typeof flush === 'function') await flush()
-  // eve awaits the hook before the turn goes on, so flushing here keeps a serverless
+  // eve awaits the hook before the turn goes on, so delivering here keeps a serverless
   // function up until a batch the host app owns has sent the turn, with no waitUntil.
-  if (onServerless()) await flushPendingDrains()
-}
-
-/** Platforms that freeze or stop the function once it answers, as evlog detects them. */
-function onServerless(): boolean {
-  return Boolean(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME)
+  if (detectServerlessPlatform()) await deliverPendingDrains()
 }
