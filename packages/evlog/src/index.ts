@@ -58,7 +58,7 @@ export type {
   ErrorFactoryOverrides,
 } from './catalog'
 export { EvlogError, createError, createEvlogError } from './error'
-export { createLogger, createRequestLogger, getEnvironment, initLogger, isEnabled, log, shouldKeep } from './logger'
+export { child, createLogger, createRequestLogger, getEnvironment, initLogger, isEnabled, log, shouldKeep, withTag } from './logger'
 export { default } from './logger'
 export { isLevelEnabled } from './utils'
 export { getLogger, useLogger } from './runtime/server/useLogger'
@@ -113,6 +113,7 @@ export type {
   SamplingConfig,
   SamplingRates,
   ServerEvent,
+  TaggedLog,
   TailSamplingCondition,
   TailSamplingContext,
   TransportConfig,

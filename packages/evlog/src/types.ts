@@ -991,6 +991,19 @@ export interface Log {
 }
 
 /**
+ * The simple {@link Log} API with its tag bound, returned by `withTag()`.
+ * Messages accept the same printf-style interpolation as {@link Log}.
+ */
+export interface TaggedLog {
+  info(message: string, ...args: unknown[]): void
+  error(message: string, ...args: unknown[]): void
+  warn(message: string, ...args: unknown[]): void
+  debug(message: string, ...args: unknown[]): void
+  fatal(message: string, ...args: unknown[]): void
+  trace(message: string, ...args: unknown[]): void
+}
+
+/**
  * Module-augmentable registry of error catalogs.
  *
  * Augment via `declare module 'evlog'` so `createError({ code })`, `parseError(err).code`,
