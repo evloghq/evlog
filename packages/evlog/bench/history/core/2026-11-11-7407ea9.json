@@ -2,6 +2,7 @@
   "suite": "core",
   "recordedAt": "2026-11-11T17:29:17Z",
   "source": "7407ea938ebdc93ac230657c2f7bb829d3c32aa9",
+  "version": "2.35.1",
   "environment": {
     "runner": "sandbox VM",
     "node": "v24.22.2",

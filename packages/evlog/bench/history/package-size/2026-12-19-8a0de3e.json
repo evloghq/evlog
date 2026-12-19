@@ -2,6 +2,7 @@
   "suite": "package-size",
   "recordedAt": "2026-12-19T00:02:32Z",
   "source": "8a0de3ef8f0d5b82599b14b3351d356044b9f213",
+  "version": "2.41.0",
   "environment": {
     "runner": "sandbox VM",
     "node": "v24.22.3",

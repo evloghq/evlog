@@ -52,6 +52,8 @@ export interface BenchEnvironment {
 export interface RunMeta {
   recordedAt: string
   source: string
+  /** `version` in packages/evlog/package.json at the measured commit. */
+  version: string
   environment: BenchEnvironment
   tools: Record<string, string>
 }

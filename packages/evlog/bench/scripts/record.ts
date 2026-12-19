@@ -22,9 +22,12 @@ if (!SUITE_IDS.includes(suite)) {
 
 const baseline: unknown = JSON.parse(await readFile(new URL(`../baseline/${SUITES[suite].baseline}`, import.meta.url), 'utf8'))
 
+const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }
+
 const meta: RunMeta = {
   recordedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
   source: sourceRevision(suite),
+  version: pkg.version,
   environment: collectEnvironment(),
   tools: {},
 }

@@ -1,0 +1,1034 @@
+{
+  "suite": "core",
+  "recordedAt": "2026-12-19T00:15:47Z",
+  "source": "8a0de3ef8f0d5b82599b14b3351d356044b9f213",
+  "version": "2.41.0",
+  "environment": {
+    "runner": "sandbox VM",
+    "node": "v24.22.3",
+    "cpu": "AMD EPYC 9655P 96-Core Processor",
+    "vcpu": 1,
+    "os": "Linux 7.3.4 x64",
+    "memTotalKiB": 3595732
+  },
+  "tools": {
+    "vitest": "4.1.12"
+  },
+  "command": "pnpm --filter evlog exec vitest bench --run bench/core/",
+  "groups": [
+    {
+      "name": "multi-step agent flush throughput",
+      "file": "bench/core/ai-flush.bench.ts",
+      "benchmarks": [
+        {
+          "name": "6 steps, no subscriber",
+          "hz": 6677.013053354745,
+          "mean": 0.14976756702573285,
+          "p75": 0.09729000000004362,
+          "p99": 1.6379790000000867,
+          "rme": 12.315536844201509,
+          "sampleCount": 3342
+        },
+        {
+          "name": "6 steps, with subscriber",
+          "hz": 11651.753938260608,
+          "mean": 0.08582398884311503,
+          "p75": 0.05196000000000822,
+          "p99": 0.869980000000055,
+          "rme": 10.70933242240681,
+          "sampleCount": 5826
+        },
+        {
+          "name": "50 steps, no subscriber",
+          "hz": 5795.783967948311,
+          "mean": 0.17253921221532292,
+          "p75": 0.14109000000007654,
+          "p99": 1.3731789999999364,
+          "rme": 6.485193722572891,
+          "sampleCount": 2898
+        },
+        {
+          "name": "50 steps, with subscriber",
+          "hz": 3609.694778648274,
+          "mean": 0.27703173296399064,
+          "p75": 0.19769999999971333,
+          "p99": 3.421019000000342,
+          "rme": 9.102506058349089,
+          "sampleCount": 1805
+        }
+      ]
+    },
+    {
+      "name": "client log serialization",
+      "file": "bench/core/client.bench.ts",
+      "benchmarks": [
+        {
+          "name": "JSON.stringify — minimal log",
+          "hz": 5135081.414601194,
+          "mean": 0.0001947388793401756,
+          "p75": 0.00018999999997504347,
+          "p99": 0.00022000000012667442,
+          "rme": 1.1503975960293966,
+          "sampleCount": 2567541
+        },
+        {
+          "name": "JSON.stringify — rich log",
+          "hz": 1887201.3696747127,
+          "mean": 0.0005298851601471469,
+          "p75": 0.000529999999798747,
+          "p99": 0.000559999999950378,
+          "rme": 0.6240581521093052,
+          "sampleCount": 943601
+        },
+        {
+          "name": "JSON.stringify — batch of 10",
+          "hz": 251472.95990783384,
+          "mean": 0.003976570683251612,
+          "p75": 0.0039000000001578883,
+          "p99": 0.007210000000213768,
+          "rme": 0.37589688122743153,
+          "sampleCount": 125737
+        },
+        {
+          "name": "JSON.stringify — batch of 50",
+          "hz": 50685.71828877121,
+          "mean": 0.019729423469994258,
+          "p75": 0.019200000000182627,
+          "p99": 0.02521000000024287,
+          "rme": 2.510263223670232,
+          "sampleCount": 25343
+        }
+      ]
+    },
+    {
+      "name": "client log formatting",
+      "file": "bench/core/client.bench.ts",
+      "benchmarks": [
+        {
+          "name": "build formatted log object (minimal)",
+          "hz": 2953421.078531584,
+          "mean": 0.00033859039175585204,
+          "p75": 0.00033999999959632987,
+          "p99": 0.0003500000002532033,
+          "rme": 0.7481767626559954,
+          "sampleCount": 1476711
+        },
+        {
+          "name": "build formatted log object (with identity spread)",
+          "hz": 2486673.015280839,
+          "mean": 0.00040214374542004767,
+          "p75": 0.0003999999998995918,
+          "p99": 0.00043000000005122274,
+          "rme": 0.16687248402537272,
+          "sampleCount": 1243337
+        },
+        {
+          "name": "build + serialize (rich log)",
+          "hz": 1229041.0954251906,
+          "mean": 0.0008136424434644693,
+          "p75": 0.0008000000007086783,
+          "p99": 0.0008500000003550667,
+          "rme": 1.6443443458118556,
+          "sampleCount": 614521
+        }
+      ]
+    },
+    {
+      "name": "pipeline — push throughput",
+      "file": "bench/core/client.bench.ts",
+      "benchmarks": [
+        {
+          "name": "push 1 event (no flush)",
+          "hz": 116560.1183277738,
+          "mean": 0.00857926376831518,
+          "p75": 0.0016200000000026193,
+          "p99": 0.020230000000083237,
+          "rme": 40.81372623751859,
+          "sampleCount": 58286
+        },
+        {
+          "name": "push 100 events (no flush)",
+          "hz": 12331.903512879431,
+          "mean": 0.08109048201322697,
+          "p75": 0.017430000000786094,
+          "p99": 2.4632190000002083,
+          "rme": 34.18454825113342,
+          "sampleCount": 6199
+        },
+        {
+          "name": "push 1000 events (no flush)",
+          "hz": 2109.6690351217853,
+          "mean": 0.47400799999999654,
+          "p75": 0.16579000000001543,
+          "p99": 3.1589590000003227,
+          "rme": 46.526594638500484,
+          "sampleCount": 1117
+        }
+      ]
+    },
+    {
+      "name": "pipeline — push + batch trigger",
+      "file": "bench/core/client.bench.ts",
+      "benchmarks": [
+        {
+          "name": "push 50 events (triggers 1 batch flush)",
+          "hz": 1532.027859078135,
+          "mean": 0.6527296446173823,
+          "p75": 0.018009999999776483,
+          "p99": 7.802106999999523,
+          "rme": 23.543255781942964,
+          "sampleCount": 771
+        },
+        {
+          "name": "push 200 events (triggers 4 batch flushes)",
+          "hz": 4038.572902888559,
+          "mean": 0.24761221947603262,
+          "p75": 0.04039000000011583,
+          "p99": 7.128197,
+          "rme": 24.554924200427124,
+          "sampleCount": 2023
+        }
+      ]
+    },
+    {
+      "name": "pipeline — buffer overflow",
+      "file": "bench/core/client.bench.ts",
+      "benchmarks": [
+        {
+          "name": "push 1100 events (100 dropped, buffer=1000)",
+          "hz": 582.315567120572,
+          "mean": 1.7172819283276068,
+          "p75": 0.3348100000002887,
+          "p99": 29.45267899999999,
+          "rme": 37.04926630586429,
+          "sampleCount": 293
+        }
+      ]
+    },
+    {
+      "name": "pipeline — serialization in drain",
+      "file": "bench/core/client.bench.ts",
+      "benchmarks": [
+        {
+          "name": "push 50 + JSON.stringify batch in drain",
+          "hz": 5631.907096060542,
+          "mean": 0.17755974715909095,
+          "p75": 0.022429999999076244,
+          "p99": 6.974377999998978,
+          "rme": 20.533754028702482,
+          "sampleCount": 2816
+        }
+      ]
+    },
+    {
+      "name": "createUserAgentEnricher",
+      "file": "bench/core/enrichers.bench.ts",
+      "benchmarks": [
+        {
+          "name": "Chrome desktop",
+          "hz": 1517968.9768888636,
+          "mean": 0.0006587749916006445,
+          "p75": 0.0006300000000010186,
+          "p99": 0.0011999999999829924,
+          "rme": 1.776981065199278,
+          "sampleCount": 758985
+        },
+        {
+          "name": "Firefox Linux",
+          "hz": 2423315.214845823,
+          "mean": 0.0004126578308400636,
+          "p75": 0.0003999999998995918,
+          "p99": 0.0005699999999251304,
+          "rme": 2.432508117982944,
+          "sampleCount": 1211658
+        },
+        {
+          "name": "Googlebot",
+          "hz": 2920438.7909375965,
+          "mean": 0.0003424142985304457,
+          "p75": 0.00033999999959632987,
+          "p99": 0.00040000000035433914,
+          "rme": 2.5314899384416196,
+          "sampleCount": 1460220
+        },
+        {
+          "name": "no user-agent header",
+          "hz": 17799966.469198417,
+          "mean": 0.000056179881109912725,
+          "p75": 0.00005999999984851456,
+          "p99": 0.00007999999979801942,
+          "rme": 1.235641299327521,
+          "sampleCount": 8899984
+        }
+      ]
+    },
+    {
+      "name": "createGeoEnricher",
+      "file": "bench/core/enrichers.bench.ts",
+      "benchmarks": [
+        {
+          "name": "Vercel headers (full)",
+          "hz": 1541399.704050136,
+          "mean": 0.0006487609913070761,
+          "p75": 0.0006299999995462713,
+          "p99": 0.0008299999999508145,
+          "rme": 1.2518210029759311,
+          "sampleCount": 770700
+        },
+        {
+          "name": "Cloudflare headers (country only)",
+          "hz": 846795.559666508,
+          "mean": 0.0011809225834790965,
+          "p75": 0.0011400000003050081,
+          "p99": 0.0016999999998006388,
+          "rme": 1.1261312122484146,
+          "sampleCount": 423398
+        },
+        {
+          "name": "no geo headers",
+          "hz": 1919492.0075697815,
+          "mean": 0.0005209711715684994,
+          "p75": 0.0005099999998492422,
+          "p99": 0.0006199999997988925,
+          "rme": 0.9668964243382656,
+          "sampleCount": 959747
+        }
+      ]
+    },
+    {
+      "name": "createRequestSizeEnricher",
+      "file": "bench/core/enrichers.bench.ts",
+      "benchmarks": [
+        {
+          "name": "with content-length",
+          "hz": 8882167.165036872,
+          "mean": 0.00011258513619697775,
+          "p75": 0.00011000000085914508,
+          "p99": 0.00013999999828229193,
+          "rme": 0.989090467524906,
+          "sampleCount": 4441084
+        },
+        {
+          "name": "no content-length",
+          "hz": 11501989.447921226,
+          "mean": 0.00008694148125659529,
+          "p75": 0.00008000000161700882,
+          "p99": 0.00014999999984866008,
+          "rme": 1.0428742659340862,
+          "sampleCount": 5750995
+        }
+      ]
+    },
+    {
+      "name": "createTraceContextEnricher",
+      "file": "bench/core/enrichers.bench.ts",
+      "benchmarks": [
+        {
+          "name": "with traceparent",
+          "hz": 2672329.871731953,
+          "mean": 0.00037420529949466676,
+          "p75": 0.0003499999984342139,
+          "p99": 0.00041000000055646524,
+          "rme": 10.412737502878585,
+          "sampleCount": 1336165
+        },
+        {
+          "name": "with traceparent + tracestate",
+          "hz": 4260677.923301045,
+          "mean": 0.00023470443389563467,
+          "p75": 0.00022000000171829015,
+          "p99": 0.00031999999919207767,
+          "rme": 1.8507989354556795,
+          "sampleCount": 2130339
+        },
+        {
+          "name": "no trace headers",
+          "hz": 10316658.638178604,
+          "mean": 0.00009693060854987725,
+          "p75": 0.00009000000136438757,
+          "p99": 0.0001900000006571645,
+          "rme": 0.7854331608291848,
+          "sampleCount": 5158330
+        }
+      ]
+    },
+    {
+      "name": "full enricher pipeline",
+      "file": "bench/core/enrichers.bench.ts",
+      "benchmarks": [
+        {
+          "name": "all enrichers (all headers present)",
+          "hz": 352005.2952852358,
+          "mean": 0.0028408663545520904,
+          "p75": 0.0027399999999033753,
+          "p99": 0.00443000000086613,
+          "rme": 0.9705296024057208,
+          "sampleCount": 176003
+        },
+        {
+          "name": "all enrichers (no headers)",
+          "hz": 1334991.1589563244,
+          "mean": 0.0007490686311224597,
+          "p75": 0.0007200000000011642,
+          "p99": 0.001150000000052387,
+          "rme": 0.773436083230723,
+          "sampleCount": 667496
+        }
+      ]
+    },
+    {
+      "name": "createError",
+      "file": "bench/core/errors.bench.ts",
+      "benchmarks": [
+        {
+          "name": "string message",
+          "hz": 361433.7390448292,
+          "mean": 0.0027667588605389394,
+          "p75": 0.002679999999941174,
+          "p99": 0.004230000000006839,
+          "rme": 1.9801711197864245,
+          "sampleCount": 180717
+        },
+        {
+          "name": "with status",
+          "hz": 352569.8082020267,
+          "mean": 0.002836317735485133,
+          "p75": 0.002809999999954016,
+          "p99": 0.004349999999931242,
+          "rme": 1.071129092749192,
+          "sampleCount": 176285
+        },
+        {
+          "name": "full options",
+          "hz": 351667.7432825643,
+          "mean": 0.002843593190167863,
+          "p75": 0.002779999999802385,
+          "p99": 0.004270000000133223,
+          "rme": 2.7617754555772414,
+          "sampleCount": 175834
+        },
+        {
+          "name": "with cause",
+          "hz": 263548.4445370298,
+          "mean": 0.003794368818061817,
+          "p75": 0.0037699999998039857,
+          "p99": 0.004159999999956199,
+          "rme": 1.1041994809943394,
+          "sampleCount": 131775
+        }
+      ]
+    },
+    {
+      "name": "parseError",
+      "file": "bench/core/errors.bench.ts",
+      "benchmarks": [
+        {
+          "name": "parse EvlogError",
+          "hz": 4655103.366904385,
+          "mean": 0.0002148180010586948,
+          "p75": 0.00020000000040454324,
+          "p99": 0.00025999999979831045,
+          "rme": 3.1780712847856663,
+          "sampleCount": 2327552
+        },
+        {
+          "name": "parse plain Error",
+          "hz": 9946943.16445347,
+          "mean": 0.00010053339839857671,
+          "p75": 0.00009000000045489287,
+          "p99": 0.00014999999984866008,
+          "rme": 3.3334033426259415,
+          "sampleCount": 4973472
+        },
+        {
+          "name": "parse fetch-like error",
+          "hz": 8022671.72723177,
+          "mean": 0.00012464675534531075,
+          "p75": 0.00012000000060652383,
+          "p99": 0.00014000000010128133,
+          "rme": 1.2507087918382278,
+          "sampleCount": 4011336
+        },
+        {
+          "name": "parse string",
+          "hz": 19501497.72703988,
+          "mean": 0.00005127811278891907,
+          "p75": 0.00005000000055588316,
+          "p99": 0.00006000000030326191,
+          "rme": 0.9276659468415164,
+          "sampleCount": 9750749
+        }
+      ]
+    },
+    {
+      "name": "createError + parseError round-trip",
+      "file": "bench/core/errors.bench.ts",
+      "benchmarks": [
+        {
+          "name": "create + parse (simple)",
+          "hz": 340736.83740606136,
+          "mean": 0.002934816228303148,
+          "p75": 0.0029299999987415504,
+          "p99": 0.0036099999997531995,
+          "rme": 1.2820733145222338,
+          "sampleCount": 170369
+        },
+        {
+          "name": "create + parse (full)",
+          "hz": 237351.22718448463,
+          "mean": 0.00421316549260028,
+          "p75": 0.00420999999914784,
+          "p99": 0.005380000000513974,
+          "rme": 1.044423963027651,
+          "sampleCount": 118676
+        }
+      ]
+    },
+    {
+      "name": "EvlogError serialization",
+      "file": "bench/core/errors.bench.ts",
+      "benchmarks": [
+        {
+          "name": "toJSON()",
+          "hz": 6196436.897029892,
+          "mean": 0.00016138306846622214,
+          "p75": 0.00015999999959603883,
+          "p99": 0.0001900000006571645,
+          "rme": 0.8069959412489247,
+          "sampleCount": 3098219
+        },
+        {
+          "name": "toString()",
+          "hz": 2267415.959187167,
+          "mean": 0.0004410306789754114,
+          "p75": 0.0004399999997986015,
+          "p99": 0.00047000000085972715,
+          "rme": 0.6196165780738041,
+          "sampleCount": 1133708
+        },
+        {
+          "name": "JSON.stringify()",
+          "hz": 1504446.3481164693,
+          "mean": 0.000664696352416938,
+          "p75": 0.0006599999996979022,
+          "p99": 0.0006800000010116491,
+          "rme": 0.5047838288633412,
+          "sampleCount": 752224
+        }
+      ]
+    },
+    {
+      "name": "JSON serialization (production mode)",
+      "file": "bench/core/format.bench.ts",
+      "benchmarks": [
+        {
+          "name": "emit + JSON.stringify",
+          "hz": 2209119.6730501647,
+          "mean": 0.00045266900304196056,
+          "p75": 0.00040999999998803105,
+          "p99": 0.0007100000000264117,
+          "rme": 3.4985834751276506,
+          "sampleCount": 1104560
+        }
+      ]
+    },
+    {
+      "name": "pretty print (development mode)",
+      "file": "bench/core/format.bench.ts",
+      "benchmarks": [
+        {
+          "name": "emit + pretty print",
+          "hz": 2259982.9604077535,
+          "mean": 0.00044248121225638656,
+          "p75": 0.0004100000001017179,
+          "p99": 0.0006600000001526496,
+          "rme": 2.784719512970516,
+          "sampleCount": 1129992
+        }
+      ]
+    },
+    {
+      "name": "silent mode (no output)",
+      "file": "bench/core/format.bench.ts",
+      "benchmarks": [
+        {
+          "name": "emit silent (event build only)",
+          "hz": 2324461.488618092,
+          "mean": 0.00043020717051952824,
+          "p75": 0.00040000000035433914,
+          "p99": 0.0006300000000010186,
+          "rme": 2.35983938657225,
+          "sampleCount": 1162231
+        }
+      ]
+    },
+    {
+      "name": "JSON.stringify baseline",
+      "file": "bench/core/format.bench.ts",
+      "benchmarks": [
+        {
+          "name": "raw JSON.stringify (same payload)",
+          "hz": 1977763.3868932882,
+          "mean": 0.0005056216565778481,
+          "p75": 0.00045999999974810635,
+          "p99": 0.0004899999998997373,
+          "rme": 3.3990214791907607,
+          "sampleCount": 988882
+        }
+      ]
+    },
+    {
+      "name": "createLogger",
+      "file": "bench/core/logger.bench.ts",
+      "benchmarks": [
+        {
+          "name": "no initial context",
+          "hz": 8501425.659950832,
+          "mean": 0.00011762732981491289,
+          "p75": 0.00011000000006333721,
+          "p99": 0.0001599999998234125,
+          "rme": 2.982873322081177,
+          "sampleCount": 4250713
+        },
+        {
+          "name": "with shallow context",
+          "hz": 8512895.301927298,
+          "mean": 0.00011746884749934638,
+          "p75": 0.00010999999994965037,
+          "p99": 0.00014000000010128133,
+          "rme": 2.1837070573916884,
+          "sampleCount": 4256448
+        },
+        {
+          "name": "with nested context",
+          "hz": 5148124.270225024,
+          "mean": 0.00019424550525783832,
+          "p75": 0.0001899999997476698,
+          "p99": 0.0002500000000509317,
+          "rme": 1.057109898736261,
+          "sampleCount": 2574063
+        }
+      ]
+    },
+    {
+      "name": "createRequestLogger",
+      "file": "bench/core/logger.bench.ts",
+      "benchmarks": [
+        {
+          "name": "with method + path",
+          "hz": 7954787.872723453,
+          "mean": 0.0001257104546343652,
+          "p75": 0.00012000000060652383,
+          "p99": 0.0001900000006571645,
+          "rme": 1.0696380146593787,
+          "sampleCount": 3977394
+        },
+        {
+          "name": "with method + path + requestId",
+          "hz": 5904840.500171413,
+          "mean": 0.00016935258453991617,
+          "p75": 0.00016000000050553354,
+          "p99": 0.00019999999949504854,
+          "rme": 0.7695947379252679,
+          "sampleCount": 2952421
+        }
+      ]
+    },
+    {
+      "name": "log.set()",
+      "file": "bench/core/logger.bench.ts",
+      "benchmarks": [
+        {
+          "name": "shallow merge (3 fields)",
+          "hz": 2073319.3158022407,
+          "mean": 0.00048231837343060905,
+          "p75": 0.0005000000001018634,
+          "p99": 0.0006700000003547757,
+          "rme": 0.8776193887579639,
+          "sampleCount": 1036660
+        },
+        {
+          "name": "shallow merge (10 fields)",
+          "hz": 951571.0293972042,
+          "mean": 0.0010508937001092544,
+          "p75": 0.0010199999996984843,
+          "p99": 0.0012900000001536682,
+          "rme": 3.155707226611051,
+          "sampleCount": 475786
+        },
+        {
+          "name": "deep nested merge",
+          "hz": 1182270.0303385337,
+          "mean": 0.0008458304569503956,
+          "p75": 0.0008200000011129305,
+          "p99": 0.0011199999989912612,
+          "rme": 1.0448797967899301,
+          "sampleCount": 591136
+        },
+        {
+          "name": "multiple sequential sets",
+          "hz": 1295025.158233202,
+          "mean": 0.0007721857707878789,
+          "p75": 0.0006999999986874172,
+          "p99": 0.0010600000005069887,
+          "rme": 5.901575538565474,
+          "sampleCount": 647513
+        },
+        {
+          "name": "merge into an existing nested key",
+          "hz": 887029.1803850599,
+          "mean": 0.00112735862823126,
+          "p75": 0.0010800000000017462,
+          "p99": 0.0013299999991431832,
+          "rme": 2.302159650845193,
+          "sampleCount": 443515
+        }
+      ]
+    },
+    {
+      "name": "log.emit()",
+      "file": "bench/core/logger.bench.ts",
+      "benchmarks": [
+        {
+          "name": "emit minimal event",
+          "hz": 2799628.7289631157,
+          "mean": 0.0003571902194225464,
+          "p75": 0.00036999999974796083,
+          "p99": 0.0005899999996472616,
+          "rme": 0.9738204270663054,
+          "sampleCount": 1399815
+        },
+        {
+          "name": "emit with context",
+          "hz": 1177265.2795122871,
+          "mean": 0.000849426223131524,
+          "p75": 0.0008100000013655517,
+          "p99": 0.0012299999998504063,
+          "rme": 1.2751887326393387,
+          "sampleCount": 588633
+        },
+        {
+          "name": "emit with error",
+          "hz": 55646.402391774245,
+          "mean": 0.017970613678842638,
+          "p75": 0.01592999999957101,
+          "p99": 0.02380000000084692,
+          "rme": 4.083371567495037,
+          "sampleCount": 27824
+        },
+        {
+          "name": "full lifecycle (create + set + emit)",
+          "hz": 1029096.847412466,
+          "mean": 0.000971725841464167,
+          "p75": 0.0009300000001530861,
+          "p99": 0.0015400000011140946,
+          "rme": 0.9884740995168814,
+          "sampleCount": 514549
+        }
+      ]
+    },
+    {
+      "name": "log.set() payload sizes",
+      "file": "bench/core/logger.bench.ts",
+      "benchmarks": [
+        {
+          "name": "small payload (2 fields)",
+          "hz": 1482462.404877495,
+          "mean": 0.0006745533625067788,
+          "p75": 0.0006799999991926597,
+          "p99": 0.0008699999998498242,
+          "rme": 1.2938110303979984,
+          "sampleCount": 741232
+        },
+        {
+          "name": "medium payload (50 fields)",
+          "hz": 188328.13931799494,
+          "mean": 0.005309880953644876,
+          "p75": 0.00525999999808846,
+          "p99": 0.008460000000923174,
+          "rme": 1.0650109750759733,
+          "sampleCount": 94165
+        },
+        {
+          "name": "large payload (200 nested fields)",
+          "hz": 28047.383630693148,
+          "mean": 0.03565394951512226,
+          "p75": 0.03483000000051106,
+          "p99": 0.04200000000128057,
+          "rme": 1.6920227842443367,
+          "sampleCount": 14024
+        }
+      ]
+    },
+    {
+      "name": "diagnostics channel",
+      "file": "bench/core/logger.bench.ts",
+      "benchmarks": [
+        {
+          "name": "emit — channel disabled",
+          "hz": 1357505.595459235,
+          "mean": 0.0007366452140933583,
+          "p75": 0.0007200000000011642,
+          "p99": 0.0008999999990919605,
+          "rme": 1.3037123029831816,
+          "sampleCount": 678753
+        },
+        {
+          "name": "emit — channel enabled, no subscriber",
+          "hz": 1345761.9867427645,
+          "mean": 0.0007430734482405505,
+          "p75": 0.0007200000000011642,
+          "p99": 0.0008999999990919605,
+          "rme": 1.6785218196959433,
+          "sampleCount": 672882
+        }
+      ]
+    },
+    {
+      "name": "resolveMiddlewarePluginRunner (cached hot path)",
+      "file": "bench/core/middleware.bench.ts",
+      "benchmarks": [
+        {
+          "name": "no local plugins (returns global empty runner)",
+          "hz": 20478427.057987895,
+          "mean": 0.00004883187547404604,
+          "p75": 0.00005000000010113581,
+          "p99": 0.00005000000010113581,
+          "rme": 1.673826197362201,
+          "sampleCount": 10239214
+        },
+        {
+          "name": "2 local plugins (cached after first call)",
+          "hz": 18782494.30955427,
+          "mean": 0.000053241064978857494,
+          "p75": 0.00005000000055588316,
+          "p99": 0.00006000000030326191,
+          "rme": 1.173305285421245,
+          "sampleCount": 9391248
+        },
+        {
+          "name": "3 local plugins (cached after first call)",
+          "hz": 18777545.896934915,
+          "mean": 0.000053255095500164984,
+          "p75": 0.00005000000055588316,
+          "p99": 0.00006000000030326191,
+          "rme": 0.2491154848979527,
+          "sampleCount": 9388774
+        }
+      ]
+    },
+    {
+      "name": "createMiddlewareLogger (full per-request setup)",
+      "file": "bench/core/middleware.bench.ts",
+      "benchmarks": [
+        {
+          "name": "no plugins, no headers",
+          "hz": 1605687.5889449946,
+          "mean": 0.0006227861552178047,
+          "p75": 0.0005799999998998828,
+          "p99": 0.0014699999992444646,
+          "rme": 5.189492898764493,
+          "sampleCount": 802844
+        },
+        {
+          "name": "no plugins, safe headers",
+          "hz": 1629099.87944466,
+          "mean": 0.0006138359057155463,
+          "p75": 0.0005799999998998828,
+          "p99": 0.0016100000011647353,
+          "rme": 2.454443735959039,
+          "sampleCount": 814550
+        },
+        {
+          "name": "2 plugins (cached merge)",
+          "hz": 1658584.344733917,
+          "mean": 0.00060292381462242,
+          "p75": 0.0005799999998998828,
+          "p99": 0.0016000000014173565,
+          "rme": 2.2236809714639523,
+          "sampleCount": 829293
+        }
+      ]
+    },
+    {
+      "name": "full request lifecycle (createMiddlewareLogger → set → finish)",
+      "file": "bench/core/middleware.bench.ts",
+      "benchmarks": [
+        {
+          "name": "no plugins, no drain",
+          "hz": 731626.5952775928,
+          "mean": 0.0013668174536774205,
+          "p75": 0.0013299999991431832,
+          "p99": 0.002449999999953434,
+          "rme": 2.960495528434108,
+          "sampleCount": 365814
+        },
+        {
+          "name": "2 plugins, sync drain",
+          "hz": 424616.79161827866,
+          "mean": 0.0023550646600405253,
+          "p75": 0.0023499999988416675,
+          "p99": 0.0037699999993492384,
+          "rme": 1.368384512208628,
+          "sampleCount": 213393
+        }
+      ]
+    },
+    {
+      "name": "redactEvent with default built-ins",
+      "file": "bench/core/redact.bench.ts",
+      "benchmarks": [
+        {
+          "name": "request event, nothing to redact",
+          "hz": 723353.7280189833,
+          "mean": 0.001382449500521212,
+          "p75": 0.001329999999938991,
+          "p99": 0.0019000000000346517,
+          "rme": 2.223070042472331,
+          "sampleCount": 361677
+        },
+        {
+          "name": "checkout event, nothing to redact",
+          "hz": 197432.8845041988,
+          "mean": 0.005065012358560425,
+          "p75": 0.004850000000033106,
+          "p99": 0.005549999999971078,
+          "rme": 2.2540864085036283,
+          "sampleCount": 98717
+        },
+        {
+          "name": "checkout event with PII",
+          "hz": 122107.41168649223,
+          "mean": 0.008189511072165508,
+          "p75": 0.008049999999911961,
+          "p99": 0.01163999999994303,
+          "rme": 1.0237947782176569,
+          "sampleCount": 61054
+        },
+        {
+          "name": "event holding a Date (structuredClone path)",
+          "hz": 109776.83746327928,
+          "mean": 0.009109389768442758,
+          "p75": 0.008890000000064902,
+          "p99": 0.013270000000375148,
+          "rme": 1.2328211994905625,
+          "sampleCount": 54889
+        }
+      ]
+    },
+    {
+      "name": "emit with redaction",
+      "file": "bench/core/redact.bench.ts",
+      "benchmarks": [
+        {
+          "name": "redact: false",
+          "hz": 462589.30889167386,
+          "mean": 0.002161744728592881,
+          "p75": 0.0021200000001044828,
+          "p99": 0.002989999999954307,
+          "rme": 1.2179296624831801,
+          "sampleCount": 231295
+        },
+        {
+          "name": "redact: true",
+          "hz": 188551.39701261104,
+          "mean": 0.00530359369298715,
+          "p75": 0.005059999999957654,
+          "p99": 0.006190000000060536,
+          "rme": 2.5986287976114597,
+          "sampleCount": 94276
+        }
+      ]
+    },
+    {
+      "name": "head sampling",
+      "file": "bench/core/sampling.bench.ts",
+      "benchmarks": [
+        {
+          "name": "no sampling configured",
+          "hz": 443987.8241808199,
+          "mean": 0.002252314017495977,
+          "p75": 0.0022099999999909414,
+          "p99": 0.003659999999968022,
+          "rme": 0.9907436570588626,
+          "sampleCount": 221994
+        },
+        {
+          "name": "with sampling rates",
+          "hz": 473356.3669205401,
+          "mean": 0.0021125732532248052,
+          "p75": 0.0020499999999401552,
+          "p99": 0.003609999999980573,
+          "rme": 1.4311188755014104,
+          "sampleCount": 236679
+        }
+      ]
+    },
+    {
+      "name": "tail sampling (shouldKeep)",
+      "file": "bench/core/sampling.bench.ts",
+      "benchmarks": [
+        {
+          "name": "no match (fast path)",
+          "hz": 24684885.605075564,
+          "mean": 0.000040510619169909615,
+          "p75": 0.00003999999989900971,
+          "p99": 0.00004000000035375706,
+          "rme": 0.9365078728600216,
+          "sampleCount": 12342443
+        },
+        {
+          "name": "status match",
+          "hz": 24679321.950618938,
+          "mean": 0.000040519751798728844,
+          "p75": 0.00003999999989900971,
+          "p99": 0.00004000000080850441,
+          "rme": 1.1415132122899236,
+          "sampleCount": 12339661
+        },
+        {
+          "name": "duration match",
+          "hz": 24351865.269506343,
+          "mean": 0.0000410646161570305,
+          "p75": 0.00004000000080850441,
+          "p99": 0.00004000000080850441,
+          "rme": 1.5434895048845727,
+          "sampleCount": 12175933
+        },
+        {
+          "name": "path glob match",
+          "hz": 24525746.136019822,
+          "mean": 0.00004077347920238588,
+          "p75": 0.00004000000080850441,
+          "p99": 0.00004000000080850441,
+          "rme": 1.694403648345822,
+          "sampleCount": 12262874
+        }
+      ]
+    },
+    {
+      "name": "head + tail sampling combined",
+      "file": "bench/core/sampling.bench.ts",
+      "benchmarks": [
+        {
+          "name": "full emit with sampling (likely sampled out)",
+          "hz": 4496185.63130948,
+          "mean": 0.00022241074590791696,
+          "p75": 0.00020000000040454324,
+          "p99": 0.0004399999997986015,
+          "rme": 1.2001328908182975,
+          "sampleCount": 2248093
+        },
+        {
+          "name": "full emit with force-keep (tail sampling hit)",
+          "hz": 2655135.028218657,
+          "mean": 0.00037662867966112626,
+          "p75": 0.00035000000207219273,
+          "p99": 0.0005999999993946403,
+          "rme": 0.7975926480898979,
+          "sampleCount": 1327568
+        }
+      ]
+    }
+  ]
+}

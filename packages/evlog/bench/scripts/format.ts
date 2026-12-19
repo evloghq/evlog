@@ -6,9 +6,9 @@ export function formatHz(hz: number): string {
 
 export function formatNs(ms: number): string {
   const ns = ms * 1_000_000
-  if (ns < 1000) return `${ns.toFixed(0)}ns`
-  if (ns < 1_000_000) return `${(ns / 1000).toFixed(2)}µs`
-  return `${ms.toFixed(3)}ms`
+  if (ns < 1000) return `${ns.toFixed(0)} ns`
+  if (ns < 1_000_000) return `${(ns / 1000).toFixed(2)} µs`
+  return `${ms.toFixed(3)} ms`
 }
 
 export function formatBytes(bytes: number): string {
