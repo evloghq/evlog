@@ -48,7 +48,7 @@ const cyan = text => paint('36', text)
  * All but one come from the `map` test fixtures rather than being written
  * again here: they are already realistic apps with deliberately uneven
  * instrumentation, which is exactly what makes a `map` report worth reading.
- * Nitro has no fixture, so it is generated.
+ * Nitro's fixture is the minimum its expected map needs, so its app is generated.
  */
 const APPS = [
   { name: 'nuxt', fixture: 'nuxt-basic' },
@@ -59,6 +59,8 @@ const APPS = [
   { name: 'hono', fixture: 'hono-basic' },
   { name: 'express', fixture: 'express-basic' },
   { name: 'fastify', fixture: 'fastify-basic' },
+  /* `evlog init` cannot wire Elysia yet, so its smoke run skips the init checks. */
+  { name: 'elysia', fixture: 'elysia-basic', init: false },
 ]
 
 /**
@@ -499,6 +501,7 @@ function smokeApp(app) {
   let failed = 0
   process.stderr.write(`${bold(app.name)}\n`)
   for (const { name, fn } of checks) {
+    if (app.init === false && name.startsWith('init')) continue
     /* A fresh copy per check: `init` writes files, and a check that inherits
        the previous one's leftovers passes or fails for the wrong reason. */
     const dir = createApp(app)

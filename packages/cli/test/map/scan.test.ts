@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getFramework } from '../../src/lib/frameworks'
+import type { Framework } from '../../src/lib/frameworks'
 import { detectFramework } from '../../src/lib/map/detect'
 import { scan } from '../../src/lib/map/scan'
 import type { ScanContext, ScanResult } from '../../src/lib/map/types'
@@ -204,35 +205,38 @@ describe('sveltekit extraction', () => {
   })
 })
 
+/**
+ * The fixture behind each framework's committed expected map.
+ *
+ * Typed against the registry, so a framework added without a fixture does not
+ * typecheck: an adapter that misreads a layout scores every app on that
+ * framework wrong, and nothing else in the suite fails.
+ */
+const FIXTURE_OF: Record<Framework, string> = {
+  'nuxt': 'nuxt-basic',
+  'nitro': 'nitro-basic',
+  'next': 'next-app-router',
+  'sveltekit': 'sveltekit-basic',
+  'tanstack-start': 'tanstack-basic',
+  'hono': 'hono-basic',
+  'express': 'express-basic',
+  'fastify': 'fastify-basic',
+  'elysia': 'elysia-basic',
+}
+
+const FIXTURE_CASES = Object.entries(FIXTURE_OF).map(([framework, fixture]) => [fixture, framework as Framework] as const)
+
 describe('full scan snapshots', () => {
-  it('nuxt-basic map snapshot', async () => {
-    const root = join(FIXTURES, 'nuxt-basic')
-    const result = await scan(await ctx(root, 'nuxt'))
+  it.each(FIXTURE_CASES)('%s map snapshot', async (fixture, framework) => {
+    const result = await scan(await ctx(join(FIXTURES, fixture), framework))
     expect(mapForSnapshot(result.map)).toMatchSnapshot()
   })
 
-  it('next-app-router map snapshot', async () => {
-    const root = join(FIXTURES, 'next-app-router')
-    const result = await scan(await ctx(root, 'next'))
-    expect(mapForSnapshot(result.map)).toMatchSnapshot()
-  })
-
-  it('tanstack-basic map snapshot', async () => {
-    const root = join(FIXTURES, 'tanstack-basic')
-    const result = await scan(await ctx(root, 'tanstack-start'))
-    expect(mapForSnapshot(result.map)).toMatchSnapshot()
-  })
-
-  it('sveltekit-basic map snapshot', async () => {
-    const root = join(FIXTURES, 'sveltekit-basic')
-    const result = await scan(await ctx(root, 'sveltekit'))
-    expect(mapForSnapshot(result.map)).toMatchSnapshot()
-  })
-
-  it('hono-basic map snapshot', async () => {
-    const root = join(FIXTURES, 'hono-basic')
-    const result = await scan(await ctx(root, 'hono'))
-    expect(mapForSnapshot(result.map)).toMatchSnapshot()
+  it.each(FIXTURE_CASES)('%s has an instrumented and a dark entry point', async (fixture, framework) => {
+    const result = await scan(await ctx(join(FIXTURES, fixture), framework))
+    const wideEvent = result.map.routes.map(route => route.checks['wide-event']?.status)
+    expect(wideEvent).toContain('pass')
+    expect(wideEvent).toContain('fail')
   })
 })
 
@@ -682,6 +686,21 @@ describe('a file that declares several entry points', () => {
     })
 
     expect(statuses(result, 'context')).toEqual({ 'GET /api/orders': 'pass', 'POST /api/orders': 'fail' })
+  })
+
+  it('credits the logger call it suggests for a TanStack Start route', async () => {
+    const result = await scanned('tanstack-start', { '@tanstack/react-start': '^1.0.0', 'evlog': '^2.0.0' }, {
+      'src/routes/api/orders.ts': [
+        'import { createFileRoute } from \'@tanstack/react-router\'',
+        'import { useRequest } from \'nitro/context\'',
+        'import type { RequestLogger } from \'evlog\'',
+        'export const Route = createFileRoute(\'/api/orders\')({ server: { handlers: {',
+        `  GET: async () => { ${getFramework('tanstack-start').shape.loggerCall}; log.set({ orders: { listed: true } }); return Response.json([]) },`,
+        '} } })',
+      ].join('\n'),
+    })
+
+    expect(statuses(result, 'wide-event')).toEqual({ 'GET /api/orders': 'pass' })
   })
 
   it('writes nothing about where a handler sits into the map', async () => {
