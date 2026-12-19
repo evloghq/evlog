@@ -151,39 +151,6 @@ export interface ScanContext {
   ignore?: readonly string[]
 }
 
-export interface FrameworkAdapter {
-  framework: Framework
-  extractRoutes: (ctx: ScanContext) => Promise<RawRouteEntry[]>
-  /**
-   * evlog identifiers the framework injects without an import.
-   *
-   * Framework knowledge belongs here rather than in the rules: a rule asks
-   * "is this evlog's logger?" and the adapter is what makes an un-imported
-   * `useLogger()` a legitimate answer. Only evlog's own names go here — h3's
-   * `createError` is auto-imported too, but it is not evidence of evlog.
-   */
-  evlogAutoImports?: readonly string[]
-  /**
-   * Whether a request logger exists without the handler asking for one.
-   *
-   * `ambient` means the framework integration emits an event per request on its
-   * own (evlog's Nitro plugin does), so a handler that never calls `useLogger()`
-   * still produces an event — just one with no business context. `explicit`
-   * means nothing is emitted until the code opts in.
-   */
-  requestLogger: 'ambient' | 'explicit'
-  /**
-   * Per-project override for `requestLogger`, for frameworks where ambient
-   * emission depends on app code (Hono's `app.use(evlog())`) rather than a
-   * module the framework loads on its own.
-   */
-  resolveRequestLogger?: (ctx: ScanContext) => 'ambient' | 'explicit'
-  /** How a handler acquires its request logger, as suggested by `evlog map <file>`. */
-  loggerCall: string
-  /** Wrap suggested statements in this framework's handler declaration for `route`. */
-  handlerShape: (route: RawRouteEntry, body: readonly string[]) => string[]
-}
-
 /**
  * `unscored` means the scan found no entry point the score has an opinion
  * about. The number is still reported, but it is not a grade and never passes
