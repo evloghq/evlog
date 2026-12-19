@@ -10,12 +10,14 @@ export const tanstackStart = defineFramework({
   accessor: '`req.context.log` inside a server route',
   requestLogger: 'explicit',
   shape: {
-    loggerCall: 'const log = useLogger()',
+    loggerCall: 'const log = useRequest().context.log as RequestLogger',
     handler(route, body) {
+      /* No catch-all handler key, and a server function is not a route a verb names. */
+      if (route.method === null) return [...body]
       return [
         `export const Route = createFileRoute('${route.path}')({`,
         indent(1, 'server: { handlers: {'),
-        indent(2, `${route.method ?? 'POST'}: async () => {`),
+        indent(2, `${route.method}: async () => {`),
         ...body.map(line => indent(3, line)),
         indent(2, '},'),
         indent(1, '} },'),

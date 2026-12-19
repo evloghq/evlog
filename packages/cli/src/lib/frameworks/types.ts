@@ -21,7 +21,16 @@ export interface FrameworkDetection {
 export interface FrameworkShape {
   /** How a handler acquires its request logger. */
   loggerCall: string
-  /** Wrap suggested statements in the handler declaration for `route`. */
+  /**
+   * Wrap suggested statements in the handler declaration for `route`.
+   *
+   * Receives every kind the adapter emits except `page`, and writes each in the
+   * framework's own spelling: a middleware as a middleware, an action as an
+   * action. A route with `method: null` gets the framework's catch-all
+   * (`app.all`, SvelteKit's `fallback`, h3's `defineEventHandler`). Where the
+   * framework has none, return `body` unwrapped: a guessed verb reads as a
+   * correct suggestion and is not one, an unwrapped body is only incomplete.
+   */
   handler: (route: RawRouteEntry, body: readonly string[]) => string[]
 }
 
