@@ -1,0 +1,254 @@
+{
+  "suite": "package-size",
+  "recordedAt": "2026-12-19T22:19:48Z",
+  "source": "99dee18cca2e4739b1720e0c27c16b5bdb19a396",
+  "version": "3.0.0-beta.6",
+  "environment": {
+    "runner": "sandbox VM",
+    "node": "v24.22.3",
+    "cpu": "AMD EPYC 9655P 96-Core Processor",
+    "vcpu": 1,
+    "os": "Linux 7.3.4 x64",
+    "memTotalKiB": 3595732
+  },
+  "tools": {
+    "tsdown": "0.23.7"
+  },
+  "command": "pnpm --filter evlog build && pnpm --filter evlog run size",
+  "entries": [
+    {
+      "entry": "evlog/nuxt",
+      "raw": 196523,
+      "gzip": 56883
+    },
+    {
+      "entry": "evlog/vite",
+      "raw": 192385,
+      "gzip": 55817
+    },
+    {
+      "entry": "evlog",
+      "raw": 181457,
+      "gzip": 55241
+    },
+    {
+      "entry": "evlog/toolkit",
+      "raw": 173182,
+      "gzip": 52723
+    },
+    {
+      "entry": "evlog/nitro",
+      "raw": 167447,
+      "gzip": 50868
+    },
+    {
+      "entry": "evlog/sveltekit",
+      "raw": 164953,
+      "gzip": 49954
+    },
+    {
+      "entry": "evlog/nitro/v2",
+      "raw": 156716,
+      "gzip": 47823
+    },
+    {
+      "entry": "evlog/orpc",
+      "raw": 153196,
+      "gzip": 47145
+    },
+    {
+      "entry": "evlog/next",
+      "raw": 152908,
+      "gzip": 46604
+    },
+    {
+      "entry": "evlog/effect",
+      "raw": 150422,
+      "gzip": 45995
+    },
+    {
+      "entry": "evlog/nestjs",
+      "raw": 143983,
+      "gzip": 44369
+    },
+    {
+      "entry": "evlog/fastify",
+      "raw": 141694,
+      "gzip": 43504
+    },
+    {
+      "entry": "evlog/express",
+      "raw": 141020,
+      "gzip": 43324
+    },
+    {
+      "entry": "evlog/elysia",
+      "raw": 141185,
+      "gzip": 43224
+    },
+    {
+      "entry": "evlog/hono",
+      "raw": 140062,
+      "gzip": 43176
+    },
+    {
+      "entry": "evlog/react-router",
+      "raw": 140048,
+      "gzip": 43013
+    },
+    {
+      "entry": "evlog/workers",
+      "raw": 139774,
+      "gzip": 42782
+    },
+    {
+      "entry": "evlog/sentry",
+      "raw": 69990,
+      "gzip": 22154
+    },
+    {
+      "entry": "evlog/datadog",
+      "raw": 49883,
+      "gzip": 16529
+    },
+    {
+      "entry": "evlog/sazabi",
+      "raw": 53114,
+      "gzip": 16441
+    },
+    {
+      "entry": "evlog/next/stream",
+      "raw": 46516,
+      "gzip": 15408
+    },
+    {
+      "entry": "evlog/posthog",
+      "raw": 49239,
+      "gzip": 14571
+    },
+    {
+      "entry": "evlog/hyperdx",
+      "raw": 43665,
+      "gzip": 13047
+    },
+    {
+      "entry": "evlog/otlp",
+      "raw": 40407,
+      "gzip": 12402
+    },
+    {
+      "entry": "evlog/loki",
+      "raw": 35601,
+      "gzip": 12228
+    },
+    {
+      "entry": "evlog/clickhouse",
+      "raw": 35837,
+      "gzip": 12174
+    },
+    {
+      "entry": "evlog/http",
+      "raw": 36734,
+      "gzip": 11933
+    },
+    {
+      "entry": "evlog/better-stack",
+      "raw": 34478,
+      "gzip": 11742
+    },
+    {
+      "entry": "evlog/polylane",
+      "raw": 34879,
+      "gzip": 11687
+    },
+    {
+      "entry": "evlog/axiom",
+      "raw": 34043,
+      "gzip": 11563
+    },
+    {
+      "entry": "evlog/fs",
+      "raw": 33330,
+      "gzip": 10906
+    },
+    {
+      "entry": "evlog/catalog",
+      "raw": 28617,
+      "gzip": 9826
+    },
+    {
+      "entry": "evlog/next/instrumentation/create",
+      "raw": 26557,
+      "gzip": 9042
+    },
+    {
+      "entry": "evlog/memory",
+      "raw": 25854,
+      "gzip": 8593
+    },
+    {
+      "entry": "evlog/enrichers",
+      "raw": 25530,
+      "gzip": 8480
+    },
+    {
+      "entry": "evlog/next/client",
+      "raw": 24234,
+      "gzip": 8337
+    },
+    {
+      "entry": "evlog/client",
+      "raw": 23291,
+      "gzip": 8019
+    },
+    {
+      "entry": "evlog/toolkit/storage",
+      "raw": 22263,
+      "gzip": 7773
+    },
+    {
+      "entry": "evlog/pipeline",
+      "raw": 24061,
+      "gzip": 7424
+    },
+    {
+      "entry": "evlog/ai",
+      "raw": 27567,
+      "gzip": 6933
+    },
+    {
+      "entry": "evlog/better-auth",
+      "raw": 19530,
+      "gzip": 6626
+    },
+    {
+      "entry": "evlog/stream",
+      "raw": 17760,
+      "gzip": 6400
+    },
+    {
+      "entry": "evlog/otlp/protobuf",
+      "raw": 4606,
+      "gzip": 1524
+    },
+    {
+      "entry": "evlog/otel",
+      "raw": 4874,
+      "gzip": 1515
+    },
+    {
+      "entry": "evlog/diagnostics",
+      "raw": 2959,
+      "gzip": 1224
+    },
+    {
+      "entry": "evlog/next/instrumentation",
+      "raw": 1468,
+      "gzip": 611
+    }
+  ],
+  "total": {
+    "raw": 3553842,
+    "gzip": 1097557
+  }
+}

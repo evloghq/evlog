@@ -1,7 +1,7 @@
 {
   "bundler": {
     "name": "esbuild",
-    "version": "0.25.12"
+    "version": "0.28.2"
   },
   "options": {
     "platform": "node",
@@ -12,30 +12,30 @@
   "entries": [
     {
       "library": "evlog",
-      "version": "2.29.0",
-      "raw": 31918,
-      "gzip": 12083,
-      "modules": 24
+      "version": "3.0.0-beta.6",
+      "raw": 45464,
+      "gzip": 17070,
+      "modules": 34
     },
     {
       "library": "pino",
-      "version": "10.3.1",
-      "raw": 61382,
-      "gzip": 20531,
+      "version": "10.4.0",
+      "raw": 62477,
+      "gzip": 20949,
       "modules": 30
     },
     {
       "library": "consola",
       "version": "3.4.2",
-      "raw": 76523,
-      "gzip": 23155,
+      "raw": 76576,
+      "gzip": 23182,
       "modules": 6
     },
     {
       "library": "winston",
       "version": "3.19.0",
-      "raw": 147599,
-      "gzip": 48560,
+      "raw": 147632,
+      "gzip": 48580,
       "modules": 116
     }
   ]
