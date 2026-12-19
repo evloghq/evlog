@@ -1,15 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { CoreRun, PackageSizeRun, RunMeta, VitestBenchReport } from '../../bench/scripts/history'
-import { bundledSizeRun, coreRun, packageSizeRun, readHistory, runFileName, SUITE_IDS, summarizeVitestReport } from '../../bench/scripts/history'
-import { PAGES_DIR, PER_REQUEST, renderBundledSizePage, renderCorePage, renderPackageSizePage, renderPages } from '../../bench/scripts/pages'
+import { bundledSizeRun, coreRun, DEFAULT_RUNNER, packageSizeRun, readHistory, runFileName, SUITE_IDS, summarizeVitestReport } from '../../bench/scripts/history'
+import { HISTORY_BRANCH, PAGES_DIR, PER_REQUEST, renderBundledSizePage, renderCorePage, renderPackageSizePage, renderPages } from '../../bench/scripts/pages'
 
-function meta(recordedAt: string, source: string, cpu = 'Test CPU'): RunMeta {
+function meta(recordedAt: string, source: string, cpu = 'Test CPU', runner = 'bench-box'): RunMeta {
   return {
     recordedAt,
     source,
     version: '2.41.0',
-    environment: { runner: 'local machine', node: 'v24.0.0', cpu, vcpu: 8, os: 'Linux 6.0.0 x64', memTotalKiB: 16_777_216 },
+    environment: { runner, node: 'v24.0.0', cpu, vcpu: 8, os: 'Linux 6.0.0 x64', memTotalKiB: 16_777_216 },
     tools: { vitest: '4.1.12' },
   }
 }
@@ -47,8 +47,8 @@ describe('benchmark history', () => {
     }
   })
 
-  it('names a run file after the day it was recorded and the commit it measured', () => {
-    expect(runFileName(coreRun(report(), meta('2026-11-11T17:29:17Z', '7407ea938ebdc93ac230657c2f7bb829d3c32aa9')))).toBe('2026-11-11-7407ea9.json')
+  it('names a run file after the time it was recorded and the commit it measured', () => {
+    expect(runFileName(coreRun(report(), meta('2026-11-11T17:29:17Z', '7407ea938ebdc93ac230657c2f7bb829d3c32aa9')))).toBe('2026-11-11-172917-7407ea9.json')
   })
 
   it('splits a vitest group into its file and describe name, drops empty groups and the raw samples', () => {
@@ -114,6 +114,21 @@ describe('benchmark pages', () => {
     expect(page).toContain('The 1 run from other machines is left out.')
     expect(page).toContain('| Benchmark | 2.41.0, 2026-12-06 | 2.41.0, 2026-12-05 | 2.41.0, 2026-12-04 | 2.41.0, 2026-12-03 | 2.41.0, 2026-12-02 |')
     expect(page).toContain('| shallow merge (3 fields) | 1.67 µs | 2.00 µs | 2.50 µs | 3.33 µs | 5.00 µs |')
+  })
+
+  it('never compare runs that carry no machine-specific label', () => {
+    const page = renderCorePage([
+      coreRun(report(), meta('2026-12-02T10:00:00Z', 'a'.repeat(40), 'Test CPU', DEFAULT_RUNNER)),
+      coreRun(report(), meta('2026-12-01T10:00:00Z', 'b'.repeat(40), 'Test CPU', DEFAULT_RUNNER)),
+    ])
+
+    expect(page).not.toContain('across runs')
+  })
+
+  it('link raw data on the branch the history ships from', () => {
+    const page = renderCorePage([coreRun(report(), meta('2026-12-01T10:00:00Z', 'a'.repeat(40)))])
+
+    expect(page).toContain(`https://github.com/evloghq/evlog/blob/${HISTORY_BRANCH}/packages/evlog/bench/history/core/2026-12-01-100000-aaaaaaa.json`)
   })
 
   it('show no comparison across time when no earlier run shares the machine', () => {

@@ -7,11 +7,11 @@
  *   tsx bench/scripts/pages.ts
  */
 
-import { readdirSync } from 'node:fs'
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { readdirSync, readFileSync } from 'node:fs'
+import { mkdir, readdir, rm } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import type { BenchResult, BenchRun, BundledSizeRun, CoreRun, History, PackageSizeRun, SuiteId } from './history'
-import { readHistory, runFileName } from './history'
+import { DEFAULT_RUNNER, readHistory, runFileName, writeFileAtomic } from './history'
 import { formatBytes, formatCount, formatHz, formatNs } from './format'
 
 const CONTENT_DIR = new URL('../../../../apps/docs/content/', import.meta.url)
@@ -21,6 +21,10 @@ if (!REFERENCE_DIR) throw new Error('No <n>.reference section in apps/docs/conte
 export const PAGES_DIR = new URL(`${REFERENCE_DIR}/benchmarks/`, CONTENT_DIR)
 
 const REPO = 'https://github.com/evloghq/evlog'
+
+const { version: PACKAGE_VERSION } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }
+/** The branch these pages and their history ship from: `v3` publishes prereleases while 2.x stays on `main`. */
+export const HISTORY_BRANCH = PACKAGE_VERSION.includes('-') ? 'v3' : 'main'
 const BASE_PATH = '/reference/benchmarks'
 const TREND_RUNS = 5
 /** Above this relative margin of error, a rerun can move the mean more than a small code change would. */
@@ -92,7 +96,7 @@ function commitLink(sha: string, full = false): string {
 }
 
 function rawDataLink(run: BenchRun): string {
-  return `[\`${runFileName(run)}\`](${REPO}/blob/main/packages/evlog/bench/history/${run.suite}/${runFileName(run)})`
+  return `[\`${runFileName(run)}\`](${REPO}/blob/${HISTORY_BRANCH}/packages/evlog/bench/history/${run.suite}/${runFileName(run)})`
 }
 
 function sourceLink(run: BenchRun, path: string): string {
@@ -107,8 +111,9 @@ function machine(run: BenchRun): string {
   return `${run.environment.cpu}, ${run.environment.vcpu} vCPU`
 }
 
+/** A run without a machine-specific label can share its CPU with another machine, so it never counts as the same one. */
 function sameMachine(a: BenchRun, b: BenchRun): boolean {
-  return a.environment.runner === b.environment.runner && a.environment.cpu === b.environment.cpu && a.environment.vcpu === b.environment.vcpu
+  return a.environment.runner !== DEFAULT_RUNNER && a.environment.runner === b.environment.runner && a.environment.cpu === b.environment.cpu && a.environment.vcpu === b.environment.vcpu
 }
 
 function measured(run: BenchRun): string {
@@ -391,7 +396,7 @@ export function renderIndexPage(history: History): string {
     '',
     '## How a run is recorded',
     '',
-    `Each run is one JSON file in [\`packages/evlog/bench/history/\`](${REPO}/tree/main/packages/evlog/bench/history), named after the day it was recorded and the commit it measured. Recording stops when the measured sources have uncommitted changes, so the commit of a run is the code that produced its numbers. A new run adds a file. Only a second run of the same commit on the same day replaces one.`,
+    `Each run is one JSON file in [\`packages/evlog/bench/history/\`](${REPO}/tree/${HISTORY_BRANCH}/packages/evlog/bench/history), named after the time it was recorded and the commit it measured. Recording stops when the measured sources or \`package.json\` have uncommitted changes, so the commit of a run is the code that produced its numbers. A new run adds a file, and a recorded file is never replaced. Runs are compared over time only when a machine-specific \`BENCH_RUNNER\` label and the CPU match.`,
     '',
     'These commands assume a checkout of the repository. Each one measures a suite, adds the run to the history, and regenerates these pages and `bench/RESULTS.md`:',
     '',
@@ -420,7 +425,7 @@ async function run(): Promise<void> {
     if (!Object.hasOwn(pages, file)) await rm(new URL(file, PAGES_DIR))
   }
   for (const [file, content] of Object.entries(pages)) {
-    await writeFile(new URL(file, PAGES_DIR), content)
+    writeFileAtomic(new URL(file, PAGES_DIR), content)
   }
   console.log(`Pages written to apps/docs/content/${REFERENCE_DIR}/benchmarks/`)
 }

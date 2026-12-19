@@ -4,15 +4,15 @@
  * Usage:
  *   tsx bench/scripts/report.ts
  *
- * Reads from bench/baseline/{bench,bundled-size,comparison,size}.json and the
- * latest core run in bench/history/core/ for its machine.
+ * Reads from bench/baseline/{bundled-size,comparison,size}.json and the latest
+ * core run in bench/history/core/, so its numbers and its commit come from one record.
  * Writes to bench/RESULTS.md
  */
 
 import { readFile, writeFile } from 'node:fs/promises'
 import type { CoreRun } from './history'
 import { readRuns } from './history'
-import { formatBytes, formatHz, formatNs } from './format'
+import { formatBytes, formatCount, formatHz, formatNs } from './format'
 
 // --- Types ---
 
@@ -85,35 +85,25 @@ function stripPrefix(fullName: string): string {
 
 // --- Report generators ---
 
-function renderCoreBenchmarks(report: BenchReport, run: CoreRun | undefined): string {
+function renderCoreBenchmarks(run: CoreRun): string {
+  const { environment } = run
   const lines: string[] = []
   lines.push('## Core benchmarks')
   lines.push('')
-  if (run) {
-    const { environment } = run
-    lines.push(`> Recorded ${run.recordedAt.split('T')[0]} at \`${run.source.slice(0, 7)}\` (${environment.runner}): Node ${environment.node}, ${environment.cpu} (${environment.vcpu} vCPU), ${environment.os}. See /reference/benchmarks/core on evlog.dev for every recorded run.`)
-    lines.push('>')
-  }
-  lines.push('> These numbers only compare with a run on the same machine. Another machine, including a GitHub Actions runner, gives different numbers for the same code. The CI `bench` job benchmarks the base branch and the pull request on one runner and compares those two runs, not this baseline.')
+  lines.push(`> evlog ${run.version} at \`${run.source.slice(0, 7)}\`, recorded ${run.recordedAt.split('T')[0]} (${environment.runner}): Node ${environment.node}, ${environment.cpu} (${environment.vcpu} vCPU), ${environment.os}. Every recorded run is in bench/history/core/.`)
+  lines.push('>')
+  lines.push('> These numbers only compare with a run on the same machine. Another machine, including a GitHub Actions runner, gives different numbers for the same code. The CI `bench` job benchmarks the base branch and the pull request on one runner and compares those two runs, not this record.')
   lines.push('')
 
-  for (const file of report.files) {
-    for (const group of file.groups) {
-      if (group.benchmarks.length === 0) continue
-
-      const groupName = stripPrefix(group.fullName)
-      lines.push(`### ${groupName}`)
-      lines.push('')
-      lines.push('| Benchmark | ops/sec | Mean | p99 | Samples |')
-      lines.push('|-----------|--------:|-----:|----:|--------:|')
-
-      const sorted = [...group.benchmarks].sort((a, b) => b.hz - a.hz)
-      for (const b of sorted) {
-        lines.push(`| ${b.name} | **${formatHz(b.hz)}** | ${formatNs(b.mean)} | ${formatNs(b.p99)} | ${b.sampleCount.toLocaleString()} |`)
-      }
-
-      lines.push('')
+  for (const group of run.groups) {
+    lines.push(`### ${group.name}`)
+    lines.push('')
+    lines.push('| Benchmark | ops/sec | Mean | p99 | Samples |')
+    lines.push('|-----------|--------:|-----:|----:|--------:|')
+    for (const b of group.benchmarks) {
+      lines.push(`| ${b.name} | ${formatHz(b.hz)} | ${formatNs(b.mean)} | ${formatNs(b.p99)} | ${formatCount(b.sampleCount)} |`)
     }
+    lines.push('')
   }
 
   return lines.join('\n')
@@ -191,7 +181,6 @@ function renderBundledSize(report: BundledSizeReport): string {
 
 const BASE = new URL('../baseline/', import.meta.url).pathname
 
-const bench = await loadJSON<BenchReport>(`${BASE}bench.json`)
 const comparison = await loadJSON<BenchReport>(`${BASE}comparison.json`)
 const size = await loadJSON<SizeReport>(`${BASE}size.json`)
 const bundledSize = await loadJSON<BundledSizeReport>(`${BASE}bundled-size.json`)
@@ -216,8 +205,8 @@ if (comparison) {
   sections.push(renderComparison(comparison))
 }
 
-if (bench) {
-  sections.push(renderCoreBenchmarks(bench, coreRun))
+if (coreRun) {
+  sections.push(renderCoreBenchmarks(coreRun))
 }
 
 const output = sections.join('\n')

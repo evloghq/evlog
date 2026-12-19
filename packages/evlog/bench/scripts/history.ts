@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { arch, availableParallelism, cpus, release, totalmem, type } from 'node:os'
 
@@ -16,7 +16,7 @@ export interface Suite {
   baseline: string
   /** Command that reproduces a run from the repository root. */
   command: string
-  /** Paths under packages/evlog that decide the results; recording refuses while they have uncommitted changes. */
+  /** Paths under packages/evlog that decide the results, generated baselines excluded; recording refuses while they have uncommitted changes. */
   inputs: string[]
 }
 
@@ -24,17 +24,17 @@ export const SUITES: Record<SuiteId, Suite> = {
   'core': {
     baseline: 'bench.json',
     command: 'pnpm --filter evlog exec vitest bench --run bench/core/',
-    inputs: ['src', 'bench/core', 'vitest.config.ts'],
+    inputs: ['package.json', 'src', 'bench/core', 'vitest.config.ts'],
   },
   'package-size': {
     baseline: 'size.json',
     command: 'pnpm --filter evlog build && pnpm --filter evlog run size',
-    inputs: ['src', 'tsdown.config.ts'],
+    inputs: ['package.json', 'src', 'tsdown.config.ts', 'bench/scripts/size.ts'],
   },
   'bundled-size': {
     baseline: 'bundled-size.json',
     command: 'pnpm --filter evlog build && pnpm --filter evlog exec tsx bench/scripts/bundled-size.ts',
-    inputs: ['src', 'tsdown.config.ts', 'bench/bundled'],
+    inputs: ['package.json', 'src', 'tsdown.config.ts', 'bench/bundled', 'bench/scripts/bundled-size.ts'],
   },
 }
 
@@ -171,14 +171,26 @@ export function bundledSizeRun(report: BundledSizeReport, meta: RunMeta): Bundle
   }
 }
 
+/** Unique per run, so a recorded file is never replaced and a link to it keeps its numbers. */
 export function runFileName(run: BenchRun): string {
-  return `${run.recordedAt.slice(0, 10)}-${run.source.slice(0, 7)}.json`
+  const time = run.recordedAt.slice(11, 19).replaceAll(':', '')
+  return `${run.recordedAt.slice(0, 10)}-${time}-${run.source.slice(0, 7)}.json`
 }
+
+/** Writes next to the target and renames, so an interrupted write never leaves a partial file. */
+export function writeFileAtomic(target: URL, content: string): void {
+  const temporary = new URL(`${target.href}.${process.pid}.tmp`)
+  writeFileSync(temporary, content)
+  renameSync(temporary, target)
+}
+
+/** The runner label when nothing names the machine; runs carrying it are never compared with each other. */
+export const DEFAULT_RUNNER = 'local machine'
 
 /** `BENCH_RUNNER` names the machine when "local machine" would not say which one, such as a cloud VM. */
 export function collectEnvironment(): BenchEnvironment {
   return {
-    runner: process.env.BENCH_RUNNER ?? (process.env.GITHUB_ACTIONS ? 'GitHub Actions runner' : 'local machine'),
+    runner: process.env.BENCH_RUNNER ?? (process.env.GITHUB_ACTIONS ? 'GitHub Actions runner' : DEFAULT_RUNNER),
     node: process.version,
     cpu: cpus()[0]!.model.trim(),
     vcpu: availableParallelism(),

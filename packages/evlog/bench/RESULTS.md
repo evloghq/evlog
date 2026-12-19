@@ -139,266 +139,266 @@
 
 ## Core benchmarks
 
-> Recorded 2026-12-19 at `8a0de3e` (sandbox VM): Node v24.22.3, AMD EPYC 9655P 96-Core Processor (1 vCPU), Linux 7.3.4 x64. See /reference/benchmarks/core on evlog.dev for every recorded run.
+> evlog 2.41.0 at `8a0de3e`, recorded 2026-12-19 (sandbox VM): Node v24.22.3, AMD EPYC 9655P 96-Core Processor (1 vCPU), Linux 7.3.4 x64. Every recorded run is in bench/history/core/.
 >
-> These numbers only compare with a run on the same machine. Another machine, including a GitHub Actions runner, gives different numbers for the same code. The CI `bench` job benchmarks the base branch and the pull request on one runner and compares those two runs, not this baseline.
+> These numbers only compare with a run on the same machine. Another machine, including a GitHub Actions runner, gives different numbers for the same code. The CI `bench` job benchmarks the base branch and the pull request on one runner and compares those two runs, not this record.
 
 ### multi-step agent flush throughput
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| 6 steps, with subscriber | **11.7K** | 85.82 µs | 869.98 µs | 5,826 |
-| 6 steps, no subscriber | **6.7K** | 149.77 µs | 1.638 ms | 3,342 |
-| 50 steps, no subscriber | **5.8K** | 172.54 µs | 1.373 ms | 2,898 |
-| 50 steps, with subscriber | **3.6K** | 277.03 µs | 3.421 ms | 1,805 |
+| 6 steps, no subscriber | 6.7K | 149.77 µs | 1.638 ms | 3,342 |
+| 6 steps, with subscriber | 11.7K | 85.82 µs | 869.98 µs | 5,826 |
+| 50 steps, no subscriber | 5.8K | 172.54 µs | 1.373 ms | 2,898 |
+| 50 steps, with subscriber | 3.6K | 277.03 µs | 3.421 ms | 1,805 |
 
 ### client log serialization
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| JSON.stringify — minimal log | **5.14M** | 195 ns | 220 ns | 2,567,541 |
-| JSON.stringify — rich log | **1.89M** | 530 ns | 560 ns | 943,601 |
-| JSON.stringify — batch of 10 | **251.5K** | 3.98 µs | 7.21 µs | 125,737 |
-| JSON.stringify — batch of 50 | **50.7K** | 19.73 µs | 25.21 µs | 25,343 |
+| JSON.stringify — minimal log | 5.14M | 195 ns | 220 ns | 2,567,541 |
+| JSON.stringify — rich log | 1.89M | 530 ns | 560 ns | 943,601 |
+| JSON.stringify — batch of 10 | 251.5K | 3.98 µs | 7.21 µs | 125,737 |
+| JSON.stringify — batch of 50 | 50.7K | 19.73 µs | 25.21 µs | 25,343 |
 
 ### client log formatting
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| build formatted log object (minimal) | **2.95M** | 339 ns | 350 ns | 1,476,711 |
-| build formatted log object (with identity spread) | **2.49M** | 402 ns | 430 ns | 1,243,337 |
-| build + serialize (rich log) | **1.23M** | 814 ns | 850 ns | 614,521 |
+| build formatted log object (minimal) | 2.95M | 339 ns | 350 ns | 1,476,711 |
+| build formatted log object (with identity spread) | 2.49M | 402 ns | 430 ns | 1,243,337 |
+| build + serialize (rich log) | 1.23M | 814 ns | 850 ns | 614,521 |
 
 ### pipeline — push throughput
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| push 1 event (no flush) | **116.6K** | 8.58 µs | 20.23 µs | 58,286 |
-| push 100 events (no flush) | **12.3K** | 81.09 µs | 2.463 ms | 6,199 |
-| push 1000 events (no flush) | **2.1K** | 474.01 µs | 3.159 ms | 1,117 |
+| push 1 event (no flush) | 116.6K | 8.58 µs | 20.23 µs | 58,286 |
+| push 100 events (no flush) | 12.3K | 81.09 µs | 2.463 ms | 6,199 |
+| push 1000 events (no flush) | 2.1K | 474.01 µs | 3.159 ms | 1,117 |
 
 ### pipeline — push + batch trigger
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| push 200 events (triggers 4 batch flushes) | **4.0K** | 247.61 µs | 7.128 ms | 2,023 |
-| push 50 events (triggers 1 batch flush) | **1.5K** | 652.73 µs | 7.802 ms | 771 |
+| push 50 events (triggers 1 batch flush) | 1.5K | 652.73 µs | 7.802 ms | 771 |
+| push 200 events (triggers 4 batch flushes) | 4.0K | 247.61 µs | 7.128 ms | 2,023 |
 
 ### pipeline — buffer overflow
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| push 1100 events (100 dropped, buffer=1000) | **582** | 1.717 ms | 29.453 ms | 293 |
+| push 1100 events (100 dropped, buffer=1000) | 582 | 1.717 ms | 29.453 ms | 293 |
 
 ### pipeline — serialization in drain
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| push 50 + JSON.stringify batch in drain | **5.6K** | 177.56 µs | 6.974 ms | 2,816 |
+| push 50 + JSON.stringify batch in drain | 5.6K | 177.56 µs | 6.974 ms | 2,816 |
 
 ### createUserAgentEnricher
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| no user-agent header | **17.80M** | 56 ns | 80 ns | 8,899,984 |
-| Googlebot | **2.92M** | 342 ns | 400 ns | 1,460,220 |
-| Firefox Linux | **2.42M** | 413 ns | 570 ns | 1,211,658 |
-| Chrome desktop | **1.52M** | 659 ns | 1.20 µs | 758,985 |
+| Chrome desktop | 1.52M | 659 ns | 1.20 µs | 758,985 |
+| Firefox Linux | 2.42M | 413 ns | 570 ns | 1,211,658 |
+| Googlebot | 2.92M | 342 ns | 400 ns | 1,460,220 |
+| no user-agent header | 17.80M | 56 ns | 80 ns | 8,899,984 |
 
 ### createGeoEnricher
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| no geo headers | **1.92M** | 521 ns | 620 ns | 959,747 |
-| Vercel headers (full) | **1.54M** | 649 ns | 830 ns | 770,700 |
-| Cloudflare headers (country only) | **846.8K** | 1.18 µs | 1.70 µs | 423,398 |
+| Vercel headers (full) | 1.54M | 649 ns | 830 ns | 770,700 |
+| Cloudflare headers (country only) | 846.8K | 1.18 µs | 1.70 µs | 423,398 |
+| no geo headers | 1.92M | 521 ns | 620 ns | 959,747 |
 
 ### createRequestSizeEnricher
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| no content-length | **11.50M** | 87 ns | 150 ns | 5,750,995 |
-| with content-length | **8.88M** | 113 ns | 140 ns | 4,441,084 |
+| with content-length | 8.88M | 113 ns | 140 ns | 4,441,084 |
+| no content-length | 11.50M | 87 ns | 150 ns | 5,750,995 |
 
 ### createTraceContextEnricher
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| no trace headers | **10.32M** | 97 ns | 190 ns | 5,158,330 |
-| with traceparent + tracestate | **4.26M** | 235 ns | 320 ns | 2,130,339 |
-| with traceparent | **2.67M** | 374 ns | 410 ns | 1,336,165 |
+| with traceparent | 2.67M | 374 ns | 410 ns | 1,336,165 |
+| with traceparent + tracestate | 4.26M | 235 ns | 320 ns | 2,130,339 |
+| no trace headers | 10.32M | 97 ns | 190 ns | 5,158,330 |
 
 ### full enricher pipeline
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| all enrichers (no headers) | **1.33M** | 749 ns | 1.15 µs | 667,496 |
-| all enrichers (all headers present) | **352.0K** | 2.84 µs | 4.43 µs | 176,003 |
+| all enrichers (all headers present) | 352.0K | 2.84 µs | 4.43 µs | 176,003 |
+| all enrichers (no headers) | 1.33M | 749 ns | 1.15 µs | 667,496 |
 
 ### createError
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| string message | **361.4K** | 2.77 µs | 4.23 µs | 180,717 |
-| with status | **352.6K** | 2.84 µs | 4.35 µs | 176,285 |
-| full options | **351.7K** | 2.84 µs | 4.27 µs | 175,834 |
-| with cause | **263.5K** | 3.79 µs | 4.16 µs | 131,775 |
+| string message | 361.4K | 2.77 µs | 4.23 µs | 180,717 |
+| with status | 352.6K | 2.84 µs | 4.35 µs | 176,285 |
+| full options | 351.7K | 2.84 µs | 4.27 µs | 175,834 |
+| with cause | 263.5K | 3.79 µs | 4.16 µs | 131,775 |
 
 ### parseError
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| parse string | **19.50M** | 51 ns | 60 ns | 9,750,749 |
-| parse plain Error | **9.95M** | 101 ns | 150 ns | 4,973,472 |
-| parse fetch-like error | **8.02M** | 125 ns | 140 ns | 4,011,336 |
-| parse EvlogError | **4.66M** | 215 ns | 260 ns | 2,327,552 |
+| parse EvlogError | 4.66M | 215 ns | 260 ns | 2,327,552 |
+| parse plain Error | 9.95M | 101 ns | 150 ns | 4,973,472 |
+| parse fetch-like error | 8.02M | 125 ns | 140 ns | 4,011,336 |
+| parse string | 19.50M | 51 ns | 60 ns | 9,750,749 |
 
 ### createError + parseError round-trip
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| create + parse (simple) | **340.7K** | 2.93 µs | 3.61 µs | 170,369 |
-| create + parse (full) | **237.4K** | 4.21 µs | 5.38 µs | 118,676 |
+| create + parse (simple) | 340.7K | 2.93 µs | 3.61 µs | 170,369 |
+| create + parse (full) | 237.4K | 4.21 µs | 5.38 µs | 118,676 |
 
 ### EvlogError serialization
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| toJSON() | **6.20M** | 161 ns | 190 ns | 3,098,219 |
-| toString() | **2.27M** | 441 ns | 470 ns | 1,133,708 |
-| JSON.stringify() | **1.50M** | 665 ns | 680 ns | 752,224 |
+| toJSON() | 6.20M | 161 ns | 190 ns | 3,098,219 |
+| toString() | 2.27M | 441 ns | 470 ns | 1,133,708 |
+| JSON.stringify() | 1.50M | 665 ns | 680 ns | 752,224 |
 
 ### JSON serialization (production mode)
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| emit + JSON.stringify | **2.21M** | 453 ns | 710 ns | 1,104,560 |
+| emit + JSON.stringify | 2.21M | 453 ns | 710 ns | 1,104,560 |
 
 ### pretty print (development mode)
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| emit + pretty print | **2.26M** | 442 ns | 660 ns | 1,129,992 |
+| emit + pretty print | 2.26M | 442 ns | 660 ns | 1,129,992 |
 
 ### silent mode (no output)
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| emit silent (event build only) | **2.32M** | 430 ns | 630 ns | 1,162,231 |
+| emit silent (event build only) | 2.32M | 430 ns | 630 ns | 1,162,231 |
 
 ### JSON.stringify baseline
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| raw JSON.stringify (same payload) | **1.98M** | 506 ns | 490 ns | 988,882 |
+| raw JSON.stringify (same payload) | 1.98M | 506 ns | 490 ns | 988,882 |
 
 ### createLogger
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| with shallow context | **8.51M** | 117 ns | 140 ns | 4,256,448 |
-| no initial context | **8.50M** | 118 ns | 160 ns | 4,250,713 |
-| with nested context | **5.15M** | 194 ns | 250 ns | 2,574,063 |
+| no initial context | 8.50M | 118 ns | 160 ns | 4,250,713 |
+| with shallow context | 8.51M | 117 ns | 140 ns | 4,256,448 |
+| with nested context | 5.15M | 194 ns | 250 ns | 2,574,063 |
 
 ### createRequestLogger
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| with method + path | **7.95M** | 126 ns | 190 ns | 3,977,394 |
-| with method + path + requestId | **5.90M** | 169 ns | 200 ns | 2,952,421 |
+| with method + path | 7.95M | 126 ns | 190 ns | 3,977,394 |
+| with method + path + requestId | 5.90M | 169 ns | 200 ns | 2,952,421 |
 
 ### log.set()
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| shallow merge (3 fields) | **2.07M** | 482 ns | 670 ns | 1,036,660 |
-| multiple sequential sets | **1.30M** | 772 ns | 1.06 µs | 647,513 |
-| deep nested merge | **1.18M** | 846 ns | 1.12 µs | 591,136 |
-| shallow merge (10 fields) | **951.6K** | 1.05 µs | 1.29 µs | 475,786 |
-| merge into an existing nested key | **887.0K** | 1.13 µs | 1.33 µs | 443,515 |
+| shallow merge (3 fields) | 2.07M | 482 ns | 670 ns | 1,036,660 |
+| shallow merge (10 fields) | 951.6K | 1.05 µs | 1.29 µs | 475,786 |
+| deep nested merge | 1.18M | 846 ns | 1.12 µs | 591,136 |
+| multiple sequential sets | 1.30M | 772 ns | 1.06 µs | 647,513 |
+| merge into an existing nested key | 887.0K | 1.13 µs | 1.33 µs | 443,515 |
 
 ### log.emit()
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| emit minimal event | **2.80M** | 357 ns | 590 ns | 1,399,815 |
-| emit with context | **1.18M** | 849 ns | 1.23 µs | 588,633 |
-| full lifecycle (create + set + emit) | **1.03M** | 972 ns | 1.54 µs | 514,549 |
-| emit with error | **55.6K** | 17.97 µs | 23.80 µs | 27,824 |
+| emit minimal event | 2.80M | 357 ns | 590 ns | 1,399,815 |
+| emit with context | 1.18M | 849 ns | 1.23 µs | 588,633 |
+| emit with error | 55.6K | 17.97 µs | 23.80 µs | 27,824 |
+| full lifecycle (create + set + emit) | 1.03M | 972 ns | 1.54 µs | 514,549 |
 
 ### log.set() payload sizes
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| small payload (2 fields) | **1.48M** | 675 ns | 870 ns | 741,232 |
-| medium payload (50 fields) | **188.3K** | 5.31 µs | 8.46 µs | 94,165 |
-| large payload (200 nested fields) | **28.0K** | 35.65 µs | 42.00 µs | 14,024 |
+| small payload (2 fields) | 1.48M | 675 ns | 870 ns | 741,232 |
+| medium payload (50 fields) | 188.3K | 5.31 µs | 8.46 µs | 94,165 |
+| large payload (200 nested fields) | 28.0K | 35.65 µs | 42.00 µs | 14,024 |
 
 ### diagnostics channel
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| emit — channel disabled | **1.36M** | 737 ns | 900 ns | 678,753 |
-| emit — channel enabled, no subscriber | **1.35M** | 743 ns | 900 ns | 672,882 |
+| emit — channel disabled | 1.36M | 737 ns | 900 ns | 678,753 |
+| emit — channel enabled, no subscriber | 1.35M | 743 ns | 900 ns | 672,882 |
 
 ### resolveMiddlewarePluginRunner (cached hot path)
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| no local plugins (returns global empty runner) | **20.48M** | 49 ns | 50 ns | 10,239,214 |
-| 2 local plugins (cached after first call) | **18.78M** | 53 ns | 60 ns | 9,391,248 |
-| 3 local plugins (cached after first call) | **18.78M** | 53 ns | 60 ns | 9,388,774 |
+| no local plugins (returns global empty runner) | 20.48M | 49 ns | 50 ns | 10,239,214 |
+| 2 local plugins (cached after first call) | 18.78M | 53 ns | 60 ns | 9,391,248 |
+| 3 local plugins (cached after first call) | 18.78M | 53 ns | 60 ns | 9,388,774 |
 
 ### createMiddlewareLogger (full per-request setup)
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| 2 plugins (cached merge) | **1.66M** | 603 ns | 1.60 µs | 829,293 |
-| no plugins, safe headers | **1.63M** | 614 ns | 1.61 µs | 814,550 |
-| no plugins, no headers | **1.61M** | 623 ns | 1.47 µs | 802,844 |
+| no plugins, no headers | 1.61M | 623 ns | 1.47 µs | 802,844 |
+| no plugins, safe headers | 1.63M | 614 ns | 1.61 µs | 814,550 |
+| 2 plugins (cached merge) | 1.66M | 603 ns | 1.60 µs | 829,293 |
 
 ### full request lifecycle (createMiddlewareLogger → set → finish)
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| no plugins, no drain | **731.6K** | 1.37 µs | 2.45 µs | 365,814 |
-| 2 plugins, sync drain | **424.6K** | 2.36 µs | 3.77 µs | 213,393 |
+| no plugins, no drain | 731.6K | 1.37 µs | 2.45 µs | 365,814 |
+| 2 plugins, sync drain | 424.6K | 2.36 µs | 3.77 µs | 213,393 |
 
 ### redactEvent with default built-ins
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| request event, nothing to redact | **723.4K** | 1.38 µs | 1.90 µs | 361,677 |
-| checkout event, nothing to redact | **197.4K** | 5.07 µs | 5.55 µs | 98,717 |
-| checkout event with PII | **122.1K** | 8.19 µs | 11.64 µs | 61,054 |
-| event holding a Date (structuredClone path) | **109.8K** | 9.11 µs | 13.27 µs | 54,889 |
+| request event, nothing to redact | 723.4K | 1.38 µs | 1.90 µs | 361,677 |
+| checkout event, nothing to redact | 197.4K | 5.07 µs | 5.55 µs | 98,717 |
+| checkout event with PII | 122.1K | 8.19 µs | 11.64 µs | 61,054 |
+| event holding a Date (structuredClone path) | 109.8K | 9.11 µs | 13.27 µs | 54,889 |
 
 ### emit with redaction
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| redact: false | **462.6K** | 2.16 µs | 2.99 µs | 231,295 |
-| redact: true | **188.6K** | 5.30 µs | 6.19 µs | 94,276 |
+| redact: false | 462.6K | 2.16 µs | 2.99 µs | 231,295 |
+| redact: true | 188.6K | 5.30 µs | 6.19 µs | 94,276 |
 
 ### head sampling
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| with sampling rates | **473.4K** | 2.11 µs | 3.61 µs | 236,679 |
-| no sampling configured | **444.0K** | 2.25 µs | 3.66 µs | 221,994 |
+| no sampling configured | 444.0K | 2.25 µs | 3.66 µs | 221,994 |
+| with sampling rates | 473.4K | 2.11 µs | 3.61 µs | 236,679 |
 
 ### tail sampling (shouldKeep)
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| no match (fast path) | **24.68M** | 41 ns | 40 ns | 12,342,443 |
-| status match | **24.68M** | 41 ns | 40 ns | 12,339,661 |
-| path glob match | **24.53M** | 41 ns | 40 ns | 12,262,874 |
-| duration match | **24.35M** | 41 ns | 40 ns | 12,175,933 |
+| no match (fast path) | 24.68M | 41 ns | 40 ns | 12,342,443 |
+| status match | 24.68M | 41 ns | 40 ns | 12,339,661 |
+| duration match | 24.35M | 41 ns | 40 ns | 12,175,933 |
+| path glob match | 24.53M | 41 ns | 40 ns | 12,262,874 |
 
 ### head + tail sampling combined
 
 | Benchmark | ops/sec | Mean | p99 | Samples |
 |-----------|--------:|-----:|----:|--------:|
-| full emit with sampling (likely sampled out) | **4.50M** | 222 ns | 440 ns | 2,248,093 |
-| full emit with force-keep (tail sampling hit) | **2.66M** | 377 ns | 600 ns | 1,327,568 |
+| full emit with sampling (likely sampled out) | 4.50M | 222 ns | 440 ns | 2,248,093 |
+| full emit with force-keep (tail sampling hit) | 2.66M | 377 ns | 600 ns | 1,327,568 |
