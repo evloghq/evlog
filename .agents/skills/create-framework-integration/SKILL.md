@@ -167,6 +167,7 @@ For integrations that bind with `enterWith()`, use `createSharedEnterWithStorage
 6. **Never duplicate pipeline logic**: `runEnrichAndDrain` is internal to `createMiddlewareLogger`/`finish`.
 7. **Export type helpers** for typed context access (e.g., `EvlogVariables` for Hono).
 8. **Flush on close**: when the framework has a close hook it awaits (Fastify `onClose`, NestJS `onApplicationShutdown`, Nitro `close`), return `flushPendingDrains()` from it (`../shared/shutdown` inside core, or `evlog/toolkit` for external packages). Signals and `beforeExit` are handled process-wide, so never add a `SIGTERM` or `SIGINT` listener in an integration.
+9. **No `waitUntil`, but an awaited end hook**: when the runtime awaits the hook that emits (eve's `turn.settled`), await `deliverPendingDrains()` there only when `detectServerlessPlatform()` returns a platform (both from `evlog/toolkit`). On a long-lived server it waits for the batch interval, so leave batches alone there. See `packages/eve/extension/lib/emit.ts`.
 
 ### When to fall back to custom mode
 

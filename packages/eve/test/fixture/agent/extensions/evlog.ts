@@ -1,6 +1,8 @@
 import evlog from '@evlog/eve'
 import { initLogger } from 'evlog'
+import type { DrainContext } from 'evlog'
 import { createFsDrain } from 'evlog/fs'
+import { createDrainPipeline } from 'evlog/pipeline'
 
 const dir = process.env.EVLOG_FIXTURE_LOGS ?? '.evlog/logs'
 
@@ -13,12 +15,20 @@ if (connectStatus) {
     : original(input, init)
 }
 
+// EVLOG_FIXTURE_HOST_BATCH stands in for a host app that owns a batched drain, so the mount passes none.
+// The interval outlasts the eval run, which ends with process.exit.
+const hostBatch = process.env.EVLOG_FIXTURE_HOST_BATCH
+  ? createDrainPipeline<DrainContext>({ batch: { size: 10, intervalMs: 60_000 } })(createFsDrain({ dir }))
+  : undefined
+
 // EVLOG_FIXTURE_HOST_SERVICE stands in for a host app, such as Next, that initialised evlog before the first turn.
-if (process.env.EVLOG_FIXTURE_HOST_SERVICE) initLogger({ env: { service: process.env.EVLOG_FIXTURE_HOST_SERVICE }, silent: true })
+if (process.env.EVLOG_FIXTURE_HOST_SERVICE || hostBatch) {
+  initLogger({ env: { service: process.env.EVLOG_FIXTURE_HOST_SERVICE ?? 'web' }, silent: true, ...(hostBatch && { drain: hostBatch }) })
+}
 
 export default evlog({
   service: 'refund-agent',
-  drain: createFsDrain({ dir }),
+  ...(!hostBatch && { drain: createFsDrain({ dir }) }),
   // The background-tasks eval's calls: a long reply under the default cap, a cut
   // that falls inside an email address, and a value kept whole.
   tools: { triage: { output: 'full' }, deploy: { input: true, output: { maxLength: 20 } }, researcher: { output: true } },
