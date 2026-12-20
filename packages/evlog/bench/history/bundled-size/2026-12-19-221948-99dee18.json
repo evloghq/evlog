@@ -1,0 +1,55 @@
+{
+  "suite": "bundled-size",
+  "recordedAt": "2026-12-19T22:19:48Z",
+  "source": "99dee18cca2e4739b1720e0c27c16b5bdb19a396",
+  "version": "3.0.0-beta.6",
+  "environment": {
+    "runner": "sandbox VM",
+    "node": "v24.22.3",
+    "cpu": "AMD EPYC 9655P 96-Core Processor",
+    "vcpu": 1,
+    "os": "Linux 7.3.4 x64",
+    "memTotalKiB": 3595732
+  },
+  "tools": {
+    "tsdown": "0.23.7",
+    "esbuild": "0.28.2"
+  },
+  "command": "pnpm --filter evlog build && pnpm --filter evlog exec tsx bench/scripts/bundled-size.ts",
+  "options": {
+    "platform": "node",
+    "format": "esm",
+    "target": "node18",
+    "minify": true
+  },
+  "entries": [
+    {
+      "library": "evlog",
+      "version": "3.0.0-beta.6",
+      "raw": 45464,
+      "gzip": 17070,
+      "modules": 34
+    },
+    {
+      "library": "pino",
+      "version": "10.4.0",
+      "raw": 62477,
+      "gzip": 20949,
+      "modules": 30
+    },
+    {
+      "library": "consola",
+      "version": "3.4.2",
+      "raw": 76576,
+      "gzip": 23182,
+      "modules": 6
+    },
+    {
+      "library": "winston",
+      "version": "3.19.0",
+      "raw": 147632,
+      "gzip": 48580,
+      "modules": 116
+    }
+  ]
+}
