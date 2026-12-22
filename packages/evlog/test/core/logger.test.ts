@@ -2184,3 +2184,162 @@ describe('fatal and trace levels', () => {
     expect(drain).not.toHaveBeenCalled()
   })
 })
+
+describe('per-instance logger configuration', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('isolates per-instance drain/sink without mutating global initLogger', async () => {
+    const globalEvents: WideEvent[] = []
+    const workerEvents: WideEvent[] = []
+    const billingEvents: WideEvent[] = []
+
+    initLogger({
+      silent: true,
+      env: { service: 'global-app', environment: 'test' },
+      drain: ({ event }) => {
+        globalEvents.push(event)
+      },
+    })
+
+    const workerLog = createLogger(
+      { jobId: 42 },
+      {
+        sink: ({ event }) => {
+          workerEvents.push(event)
+        },
+        service: 'worker',
+        environment: 'production',
+        silent: true,
+      },
+    )
+    const billingLog = createRequestLogger({
+      method: 'POST',
+      path: '/pay',
+      drain: ({ event }) => {
+        billingEvents.push(event)
+      },
+      service: 'billing',
+      silent: true,
+    })
+
+    workerLog.emit()
+    billingLog.emit()
+    createLogger({ op: 'global' }).emit()
+    await Promise.resolve()
+
+    expect(workerEvents).toHaveLength(1)
+    expect(workerEvents[0]?.service).toBe('worker')
+    expect(workerEvents[0]?.environment).toBe('production')
+    expect(workerEvents[0]?.jobId).toBe(42)
+
+    expect(billingEvents).toHaveLength(1)
+    expect(billingEvents[0]?.service).toBe('billing')
+    expect(billingEvents[0]?.path).toBe('/pay')
+
+    expect(globalEvents).toHaveLength(1)
+    expect(globalEvents[0]?.op).toBe('global')
+    expect(globalEvents[0]?.service).toBe('global-app')
+  })
+
+  it('supports injectable clock, idGenerator, minLevel, sampling, and child()', () => {
+    const captured: WideEvent[] = []
+    initLogger({ silent: true, minLevel: 'trace', sampling: { rates: { info: 100 } } })
+
+    let nowMs = 1_700_000_000_000
+    let seq = 0
+    const logger = createRequestLogger({
+      method: 'GET',
+      path: '/items',
+      drain: ({ event }) => {
+        captured.push(event)
+      },
+      minLevel: 'warn',
+      clock: () => nowMs,
+      idGenerator: () => `req-${++seq}`,
+      silent: true,
+    })
+
+    // Dropped because per-instance minLevel is 'warn' while default emit level is 'info'
+    expect(logger.emit()).toBeNull()
+
+    const keptLogger = createRequestLogger({
+      method: 'GET',
+      path: '/items',
+      drain: ({ event }) => {
+        captured.push(event)
+      },
+      minLevel: 'warn',
+      clock: () => nowMs,
+      idGenerator: () => `req-${++seq}`,
+      silent: true,
+    })
+    nowMs += 250
+    keptLogger.warn('degraded upstream')
+    const event = defined(keptLogger.emit({ status: 500 }))
+    expect(event).toBeDefined()
+    expect(event.durationMs).toBe(250)
+
+    const warnLogger = createLogger(
+      { action: 'retry' },
+      {
+        sink: ({ event: ev }) => {
+          captured.push(ev)
+        },
+        minLevel: 'warn',
+        sampling: { rates: { warn: 100 } },
+        clock: () => nowMs,
+        idGenerator: () => `id-${++seq}`,
+        silent: true,
+      },
+    )
+    warnLogger.warn('slow query')
+    const warnEvent = defined(warnLogger.emit())
+    expect(warnEvent.requestId).toBe('id-3')
+    expect(warnEvent.timestamp).toBe(new Date(1_700_000_000_250).toISOString())
+    expect(warnEvent.durationMs).toBe(0)
+
+    const timedLogger = createRequestLogger({
+      method: 'POST',
+      path: '/sync',
+      clock: () => nowMs,
+      idGenerator: () => `req-${++seq}`,
+      silent: true,
+    })
+    nowMs += 125
+    const timedEvent = defined(timedLogger.emit())
+    expect(timedEvent.requestId).toBe('req-4')
+    expect(timedEvent.durationMs).toBe(125)
+    expect(timedEvent.duration).toBe('125ms')
+
+    const childEvents: WideEvent[] = []
+    const childLog = createRequestLogger({
+      requestId: 'explicit-id',
+      idGenerator: () => 'unused',
+      drain: ({ event: ev }) => {
+        childEvents.push(ev)
+      },
+      silent: true,
+    })
+    expect(defined(childLog.emit()).requestId).toBe('explicit-id')
+    expect(childEvents).toHaveLength(1)
+
+    const scopedEvents: WideEvent[] = []
+    initLogger({ silent: true, minLevel: 'debug' })
+    expect(getEnvironment().service).toBeDefined()
+    const errorBlocked = createLogger(
+      {},
+      {
+        drain: ({ event: ev }) => {
+          scopedEvents.push(ev)
+        },
+        minLevel: 'fatal',
+        silent: true,
+      },
+    )
+    errorBlocked.error(new Error('non-fatal'))
+    expect(errorBlocked.emit()).toBeNull()
+    expect(scopedEvents).toHaveLength(0)
+  })
+})
