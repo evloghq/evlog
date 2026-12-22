@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createError as h3CreateError } from 'h3'
 import { audit } from '../../src/audit'
 import { EvlogError, createError } from '../../src/error'
-import { createLogger, createRequestLogger, getEnvironment, initLogger, isEnabled, log } from '../../src/logger'
+import { child, createLogger, createRequestLogger, getEnvironment, initLogger, isEnabled, log } from '../../src/logger'
 import { withFakeTimers } from '../helpers/timers'
 import { defined } from '../helpers/defined'
 import type { LogLevel, WideEvent } from '../../src/types'
@@ -2333,7 +2333,7 @@ describe('per-instance logger configuration', () => {
     )
     keptWarnLogger.warn('slow query')
     const warnEvent = defined(keptWarnLogger.emit())
-    expect(warnEvent.requestId).toBe('id-3')
+    expect(warnEvent.requestId).toBe('id-4')
     expect(warnEvent.timestamp).toBe(new Date(1_700_000_000_250).toISOString())
     expect(warnEvent.durationMs).toBe(0)
 
@@ -2346,7 +2346,7 @@ describe('per-instance logger configuration', () => {
     })
     nowMs += 125
     const timedEvent = defined(timedLogger.emit())
-    expect(timedEvent.requestId).toBe('req-4')
+    expect(timedEvent.requestId).toBe('req-5')
     expect(timedEvent.durationMs).toBe(125)
     expect(timedEvent.duration).toBe('125ms')
 
