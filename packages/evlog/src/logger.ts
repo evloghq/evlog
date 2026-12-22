@@ -999,11 +999,20 @@ type CreateLoggerOptions = LoggerInstanceOptions & CreateLoggerInternalOptions
 function resolveInstanceEnv(options?: LoggerInstanceOptions): Partial<EnvironmentContext> | undefined {
   if (!options) return undefined
   const { env, service, environment } = options
-  if (env === undefined && service === undefined && environment === undefined) {
+  const definedEnv = env
+    ? (Object.fromEntries(
+      Object.entries(env).filter(([, value]) => value !== undefined),
+    ) as Partial<EnvironmentContext>)
+    : undefined
+  if (
+    (!definedEnv || Object.keys(definedEnv).length === 0) &&
+    service === undefined &&
+    environment === undefined
+  ) {
     return undefined
   }
   return {
-    ...env,
+    ...definedEnv,
     ...(service !== undefined ? { service } : {}),
     ...(environment !== undefined ? { environment } : {}),
   }

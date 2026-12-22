@@ -2245,7 +2245,28 @@ describe('per-instance logger configuration', () => {
 
   it('supports injectable clock, idGenerator, minLevel, sampling, and child()', () => {
     const captured: WideEvent[] = []
-    initLogger({ silent: true, minLevel: 'trace', sampling: { rates: { info: 100 } } })
+    const envEvents: WideEvent[] = []
+    initLogger({
+      silent: true,
+      env: { service: 'global-svc', environment: 'production' },
+      minLevel: 'trace',
+      sampling: { rates: { info: 100, warn: 100 } },
+    })
+
+    const undefEnvLogger = createLogger(
+      {},
+      {
+        env: { service: undefined },
+        drain: ({ event: ev }) => {
+          envEvents.push(ev)
+        },
+        silent: true,
+      },
+    )
+    const envEvent = defined(undefEnvLogger.emit())
+    expect(envEvent.service).toBe('global-svc')
+    expect(envEvent.environment).toBe('production')
+    expect(envEvents).toHaveLength(1)
 
     let nowMs = 1_700_000_000_000
     let seq = 0
@@ -2288,14 +2309,30 @@ describe('per-instance logger configuration', () => {
           captured.push(ev)
         },
         minLevel: 'warn',
-        sampling: { rates: { warn: 100 } },
+        sampling: { rates: { warn: 0 } },
         clock: () => nowMs,
         idGenerator: () => `id-${++seq}`,
         silent: true,
       },
     )
     warnLogger.warn('slow query')
-    const warnEvent = defined(warnLogger.emit())
+    expect(warnLogger.emit()).toBeNull()
+
+    const keptWarnLogger = createLogger(
+      { action: 'retry' },
+      {
+        sink: ({ event: ev }) => {
+          captured.push(ev)
+        },
+        minLevel: 'warn',
+        sampling: { rates: { warn: 100 } },
+        clock: () => nowMs,
+        idGenerator: () => `id-${++seq}`,
+        silent: true,
+      },
+    )
+    keptWarnLogger.warn('slow query')
+    const warnEvent = defined(keptWarnLogger.emit())
     expect(warnEvent.requestId).toBe('id-3')
     expect(warnEvent.timestamp).toBe(new Date(1_700_000_000_250).toISOString())
     expect(warnEvent.durationMs).toBe(0)
@@ -2313,16 +2350,24 @@ describe('per-instance logger configuration', () => {
     expect(timedEvent.durationMs).toBe(125)
     expect(timedEvent.duration).toBe('125ms')
 
-    const childEvents: WideEvent[] = []
-    const childLog = createRequestLogger({
+    const reqExplicit = createRequestLogger({
       requestId: 'explicit-id',
       idGenerator: () => 'unused',
-      drain: ({ event: ev }) => {
-        childEvents.push(ev)
-      },
       silent: true,
     })
-    expect(defined(childLog.emit()).requestId).toBe('explicit-id')
+    expect(defined(reqExplicit.emit()).requestId).toBe('explicit-id')
+
+    const childEvents: WideEvent[] = []
+    const childLog = child(
+      { module: 'billing' },
+      {
+        drain: ({ event: ev }) => {
+          childEvents.push(ev)
+        },
+        silent: true,
+      },
+    )
+    expect(defined(childLog.emit()).module).toBe('billing')
     expect(childEvents).toHaveLength(1)
 
     const scopedEvents: WideEvent[] = []
