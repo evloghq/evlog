@@ -143,10 +143,10 @@ function pageItems(items: NavigationItem[], ancestors: string[] = []): PageItem[
   })
 }
 
-/** The palette never measures its rows: `min-h-13` for a search result, one line otherwise. */
+/** The palette never measures its rows: `min-h-11` for a search result, one line otherwise. */
 function rowHeight() {
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-  return (query.value && !local.value ? 3.25 : 2) * rem
+  return (query.value && !local.value ? 2.75 : 2) * rem
 }
 
 function browseOnly(query: string, items?: PageItem[]): PageItem[] {
@@ -237,7 +237,7 @@ const groups = computed(() => {
     :fuse="local ? { resultLimit: sections.length } : { resultLimit: 14 }"
     :content="{ onCloseAutoFocus: afterClose, onClickCapture: selectResult }"
     :virtualize="{ estimateSize: rowHeight, overscan: 6 }"
-    :ui="{ item: query && !local ? 'min-h-13' : undefined }"
+    :ui="query && !local ? { item: 'min-h-11', itemWrapper: 'leading-4' } : undefined"
     :unmount-on-hide="false"
     :icon="local ? 'i-lucide-list-tree' : 'i-lucide-search'"
     :groups
@@ -252,17 +252,16 @@ const groups = computed(() => {
       <span v-else>No matching pages.</span>
     </template>
     <template v-if="sections.length" #footer>
-      <div class="flex items-center justify-between gap-2 px-1 py-0.5 text-xs text-dimmed">
-        <div role="group" aria-label="Search scope" class="relative grid grid-cols-2 bg-(--ui-bg)/60 p-0.5 shadow-[inset_0_0_0_var(--hair)_var(--d-line)]">
-          <span aria-hidden="true" class="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': local }" />
-          <button type="button" :aria-pressed="!local" class="relative h-7 px-2.5 transition-colors duration-150 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, false)">
+      <div class="flex items-center justify-between gap-2 text-xs text-dimmed">
+        <div role="group" aria-label="Search scope" class="flex">
+          <button type="button" :aria-pressed="!local" class="h-10 px-3 transition-colors duration-150 hover:text-default focus-visible:-outline-offset-2 aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted" @click="changeScope($event, false)">
             All docs
           </button>
-          <button type="button" :aria-pressed="local" class="relative h-7 px-2.5 transition-colors duration-150 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, true)">
+          <button type="button" :aria-pressed="local" class="h-10 px-3 transition-colors duration-150 hover:text-default focus-visible:-outline-offset-2 aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted" @click="changeScope($event, true)">
             <kbd class="mr-1 font-mono" :class="{ 'text-(--d-signal-text)': local }">#</kbd>This page
           </button>
         </div>
-        <div class="hidden items-center gap-3 pr-1.5 text-[11.5px] sm:flex" aria-hidden="true">
+        <div class="hidden items-center gap-3 pr-3 text-[11.5px] sm:flex" aria-hidden="true">
           <span class="inline-flex items-center gap-1">
             <kbd class="grid h-[18px] min-w-[18px] place-items-center bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_var(--hair)_var(--d-line)]">↑↓</kbd>
             <span>Navigate</span>
@@ -282,6 +281,12 @@ const groups = computed(() => {
 </template>
 
 <style>
+/* The font leaves more room above its letters than below, so a full-height highlight reaches the line above. */
+[data-slot='itemLabelBase'] > mark,
+[data-slot='itemDescription'] > mark {
+  background: linear-gradient(color-mix(in srgb, var(--ui-primary) 15%, transparent) 0 0) 0 100% / 100% calc(100% - 2px) no-repeat;
+}
+
 .d-section-search [data-slot='itemLabelPrefix'] {
   margin-right: 0.625rem;
   font: 12px var(--font-mono);
