@@ -84,24 +84,11 @@ async function changeView(event: Event) {
 </script>
 
 <template>
-  <div
-    class="reader plate"
-    :class="{ visible, detailed: selected }"
-    :style="{ '--lit': `${100 * (current + 1) / (chapters.length + 1)}%` }"
-    data-section="landing-reader"
-  >
-    <div class="chapter" :title="chapters[current]?.useCase ?? 'Get started'">
-      <span class="count">{{ String(current + 1).padStart(2, '0') }}<span class="sr"> of {{ chapters.length + 1 }}: {{ chapters[current]?.useCase ?? 'Get started' }}</span></span>
-    </div>
+  <div class="reader plate" :class="{ visible, detailed: selected }" data-section="landing-reader">
     <label class="depth">
-      <span>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4Q5 2 1.5 3v10Q5 12 8 14q3-2 6.5-1V3Q11 2 8 4v10" /></svg>
-        Guided
-      </span>
-      <span>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5-3.5 3.5 3.5 3.5m7-7L15 8l-3.5 3.5M9.5 2l-3 12" /></svg>
-        Technical
-      </span>
+      <span class="chosen d-pill" />
+      <span class="mode">Guided</span>
+      <span class="mode">Technical</span>
       <input
         type="range"
         min="0"
@@ -113,34 +100,36 @@ async function changeView(event: Event) {
         @input="changeView"
       >
     </label>
+    <div class="chapter" :title="chapters[current]?.useCase ?? 'Get started'">
+      <i v-for="(_, i) in chapters.length + 1" :key="i" :class="{ read: i < current, now: i === current }" />
+      <span class="sr">{{ current + 1 }} of {{ chapters.length + 1 }}: {{ chapters[current]?.useCase ?? 'Get started' }}</span>
+    </div>
   </div>
 </template>
 
 <style>
 .lp .reader.plate {
   position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 6;
-  display: flex; width: max-content; height: 40px; padding: var(--hair); color: var(--fg);
+  display: flex; width: max-content; height: 40px; padding: 4px; color: var(--fg);
   filter: drop-shadow(0 8px 16px #000A);
   translate: -50% 18px; opacity: 0; pointer-events: none;
   transition: translate .5s var(--ease), opacity .3s ease;
-  &::before { transition: background-size .55s var(--ease); }
   &.visible, &:focus-within { translate: -50% 0; opacity: 1; pointer-events: auto; }
-  .chapter { display: grid; place-items: center; width: 44px; border-right: var(--hair) solid var(--rim); font: 400 12px/20px var(--mono); }
   .depth { position: relative; display: grid; grid-template-columns: 1fr 1fr; }
-  .depth::before { content: ''; position: absolute; inset: 0 50% 0 0; background: #212327; transition: translate .18s var(--ease); }
-  .depth span { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; padding-inline: 14px; font: 500 13px/20px var(--sans); color: var(--fg-3-lift); transition: color .15s; }
-  .depth svg { width: 14px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; transition: color .15s; }
-  .depth svg path { stroke-width: 1.2; }
-  &.detailed .depth::before { translate: 100% 0; }
-  .depth:hover span { color: var(--fg-2); }
-  &:not(.detailed) .depth span:first-child, &.detailed .depth span:nth-child(2) {
-    color: var(--fg);
-  }
-  .depth:has(:focus-visible)::before { outline: 1px solid var(--ink-blue); outline-offset: -1px; }
-  .depth input { position: absolute; inset: -2px 0; width: 100%; height: 44px; opacity: 0; cursor: pointer; touch-action: pan-y; }
+  /* Inset by 4px, a 6px cut runs parallel to the 8px cut of the frame. */
+  .chosen { --cut: calc(6px * .7071); --face: #24262B; position: absolute; inset: 0 50% 0 0; transition: translate .22s var(--ease); }
+  &.detailed .chosen { translate: 100% 0; }
+  .mode { position: relative; display: grid; place-items: center; padding-inline: 16px; font: 500 13px/20px var(--sans); letter-spacing: -.01em; color: var(--fg-3-lift); transition: color .15s; }
+  .depth:hover .mode { color: var(--fg-2); }
+  &:not(.detailed) .chosen + .mode, &.detailed .chosen + .mode + .mode { color: var(--fg); }
+  .depth:has(:focus-visible) .chosen { --d-edge: var(--ink-blue); }
+  .depth input { position: absolute; inset: -6px 0; width: 100%; height: 44px; opacity: 0; cursor: pointer; touch-action: pan-y; }
+  .chapter { display: flex; align-items: center; gap: 3px; padding-inline: 14px 12px; }
+  .chapter i { width: 2px; height: 10px; background: var(--rim); transition: background-color .3s, scale .3s var(--ease); }
+  .chapter .read { background: var(--fg-3-lift); }
+  .chapter .now { background: var(--ink-blue); scale: 1 1.6; }
   @media (max-width: 640px) {
     bottom: calc(12px + env(safe-area-inset-bottom));
-    .depth span { padding-inline: 11px; }
   }
 }
 </style>
