@@ -143,10 +143,10 @@ function pageItems(items: NavigationItem[], ancestors: string[] = []): PageItem[
   })
 }
 
-/** The palette never measures its rows: `min-h-11` for a search result, one line otherwise. */
+/** The palette never measures its rows: `min-h-12` for a search result, one line otherwise. */
 function rowHeight() {
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-  return (query.value && !local.value ? 2.75 : 2) * rem
+  return (query.value && !local.value ? 3 : 2) * rem
 }
 
 function browseOnly(query: string, items?: PageItem[]): PageItem[] {
@@ -237,7 +237,7 @@ const groups = computed(() => {
     :fuse="local ? { resultLimit: sections.length } : { resultLimit: 14 }"
     :content="{ onCloseAutoFocus: afterClose, onClickCapture: selectResult }"
     :virtualize="{ estimateSize: rowHeight, overscan: 6 }"
-    :ui="query && !local ? { item: 'min-h-11', itemWrapper: 'leading-4' } : undefined"
+    :ui="query && !local ? { item: 'min-h-12', itemWrapper: 'leading-4.5' } : undefined"
     :unmount-on-hide="false"
     :icon="local ? 'i-lucide-list-tree' : 'i-lucide-search'"
     :groups
