@@ -230,7 +230,8 @@ const groups = computed(() => {
     :navigation="local ? [] : navigation"
     :fuse="local ? { resultLimit: sections.length } : { resultLimit: 14 }"
     :content="{ onCloseAutoFocus: afterClose, onClickCapture: selectResult }"
-    :virtualize="{ estimateSize: 34, overscan: 6 }"
+    :virtualize="{ estimateSize: query && !local ? 52 : 32, overscan: 6 }"
+    :ui="{ item: query && !local ? 'min-h-13' : undefined }"
     :unmount-on-hide="false"
     :icon="local ? 'i-lucide-list-tree' : 'i-lucide-search'"
     :groups
