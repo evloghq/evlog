@@ -29,7 +29,7 @@ if (preview) {
 } else {
   const mono = create(asset('fonts/commit-mono-400.woff'))
   if (mono.isCollection) throw new Error('Expected a single Commit Mono font')
-  const [, icon] = /<path [^>]*d="([^"]+)"/.exec(readFileSync(resolve(import.meta.dirname, '../public/favicon.svg'), 'utf8'))!
+  const [, icon] = /<path [^>]*d="([^"]+)"/.exec(readFileSync(resolve(import.meta.dirname, '../app/assets/brand/evlog-icon-dark.svg'), 'utf8'))!
   const screen = (view: typeof views[number], content: string) => ({
     artwork: artwork(view.scene),
     display: `<g transform="translate(700 0) matrix(${view.matrix})">${content}</g>`,
