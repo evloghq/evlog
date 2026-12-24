@@ -443,7 +443,7 @@ jobs:
           PREVIEW_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         # Previews are immutable per commit, so publishing the same commit again fails.
         run: |
-          if curl -sf -o /dev/null "https://pkg.pr.new/${GITHUB_REPOSITORY}/evlog@${PREVIEW_SHA}"; then
+          if curl -sf --max-time 30 -o /dev/null "https://pkg.pr.new/${GITHUB_REPOSITORY}/evlog@${PREVIEW_SHA}"; then
             echo "::notice::Previews for ${PREVIEW_SHA} are already published"
             exit 0
           fi
