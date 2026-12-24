@@ -1,5 +1,21 @@
 # @evlog/cli
 
+## 0.15.0
+
+### Minor Changes
+
+- [#1426](https://github.com/evloghq/evlog/pull/1426) [`45a8ff4`](https://github.com/evloghq/evlog/commit/45a8ff4e4fc825325ac5f555f84181bb66ef74cb) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog map` scans Elysia apps. It reads routes registered with `app.get()`, `app.post()` and the other verb methods, route options after the handler included, and `app.route('METHOD', '/path', handler)`. A handler counts as instrumented when it uses `log` from the route context or `useLogger()` from `evlog/elysia`. A `prefix` on `new Elysia()` and `.group()` are not resolved, and `evlog init` does not wire Elysia yet.
+
+- [#1440](https://github.com/evloghq/evlog/pull/1440) [`28ce17f`](https://github.com/evloghq/evlog/commit/28ce17fba36f6b4eb8791b0c4a67223ddd45cca2) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds the `evlog/loglane` drain adapter (`createLoglaneDrain`, `sendToLoglane`, `sendBatchToLoglane`, `toLoglaneEvent`, `resolveLoglaneUrl`) to send wide events to [Loglane](https://loglane.dev), on Loglane Cloud or your own Cloudflare account. Set `LOGLANE_INGEST_TOKEN`, and `LOGLANE_INGEST_URL=https://events.<domain>` when you self-host. `evlog init` offers it as `--prod-drain loglane`.
+
+  It replaces `evlog/polylane`, which is removed along with `--prod-drain polylane`. To move, import `createLoglaneDrain` from `evlog/loglane` instead of `createPolylaneDrain` from `evlog/polylane`, and replace `POLYLANE_TELEMETRY_TOKEN` with a Loglane ingest token in `LOGLANE_INGEST_TOKEN`.
+
+### Patch Changes
+
+- [#1440](https://github.com/evloghq/evlog/pull/1440) [`28ce17f`](https://github.com/evloghq/evlog/commit/28ce17fba36f6b4eb8791b0c4a67223ddd45cca2) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog init` stops before writing anything in an app when the evlog installed there does not export a drain you picked, such as `evlog/loglane` on evlog 2.41.0. It exits 1 with `cli.INIT_DRAIN_NOT_IN_EVLOG` and asks you to update evlog first. Before, it wrote an import that could not be resolved.
+
+- [#1426](https://github.com/evloghq/evlog/pull/1426) [`45a8ff4`](https://github.com/evloghq/evlog/commit/45a8ff4e4fc825325ac5f555f84181bb66ef74cb) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog map <file>` suggests a Next.js middleware as `export async function middleware()` and a server action as the function it exports, where it used to suggest a `POST` route handler for both. An entry point the scan cannot name a method for no longer gets an invented `POST`: a Next.js route file without a method export and a TanStack Start server function get the suggested statements without a wrapper. On TanStack Start, the suggested logger is `useRequest().context.log`, the one evlog's TanStack Start setup provides.
+
 ## 0.14.0
 
 ### Minor Changes

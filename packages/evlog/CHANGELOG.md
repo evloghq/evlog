@@ -1,5 +1,15 @@
 # evlog
 
+## 2.42.0
+
+### Minor Changes
+
+- [#1422](https://github.com/evloghq/evlog/pull/1422) [`b5fbbfa`](https://github.com/evloghq/evlog/commit/b5fbbfa885ac8882ea37dc2d298edc81deb809bc) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Add `child()` and `withTag()` to the `evlog` entry point, under the names pino and consola use. `child(bindings)` is `createLogger(bindings)`: the bindings start one wide event that accumulates until `emit()`. `withTag(tag)` returns the simple `log` API with the tag bound, so `consola.withTag('checkout')` becomes `withTag('checkout')` and `withTag('checkout').info('cart loaded with %d items', 3)` prints under `[checkout]`.
+
+- [#1440](https://github.com/evloghq/evlog/pull/1440) [`28ce17f`](https://github.com/evloghq/evlog/commit/28ce17fba36f6b4eb8791b0c4a67223ddd45cca2) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds the `evlog/loglane` drain adapter (`createLoglaneDrain`, `sendToLoglane`, `sendBatchToLoglane`, `toLoglaneEvent`, `resolveLoglaneUrl`) to send wide events to [Loglane](https://loglane.dev), on Loglane Cloud or your own Cloudflare account. Set `LOGLANE_INGEST_TOKEN`, and `LOGLANE_INGEST_URL=https://events.<domain>` when you self-host. `evlog init` offers it as `--prod-drain loglane`.
+
+  It replaces `evlog/polylane`, which is removed along with `--prod-drain polylane`. To move, import `createLoglaneDrain` from `evlog/loglane` instead of `createPolylaneDrain` from `evlog/polylane`, and replace `POLYLANE_TELEMETRY_TOKEN` with a Loglane ingest token in `LOGLANE_INGEST_TOKEN`.
+
 ## 2.41.0
 
 ### Minor Changes
