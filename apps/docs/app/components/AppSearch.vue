@@ -230,7 +230,8 @@ const groups = computed(() => {
     :navigation="local ? [] : navigation"
     :fuse="local ? { resultLimit: sections.length } : { resultLimit: 14 }"
     :content="{ onCloseAutoFocus: afterClose, onClickCapture: selectResult }"
-    :virtualize="{ estimateSize: 34, overscan: 6 }"
+    :virtualize="{ estimateSize: query && !local ? 52 : 32, overscan: 6 }"
+    :ui="{ item: query && !local ? 'min-h-13' : undefined }"
     :unmount-on-hide="false"
     :icon="local ? 'i-lucide-list-tree' : 'i-lucide-search'"
     :groups
@@ -246,8 +247,8 @@ const groups = computed(() => {
     </template>
     <template v-if="sections.length" #footer>
       <div class="flex items-center justify-between gap-2 px-1 py-0.5 text-xs text-dimmed">
-        <div role="group" aria-label="Search scope" class="relative grid grid-cols-2 rounded-(--d-r-md) bg-(--ui-bg)/60 p-0.5 shadow-[inset_0_0_0_1px_var(--d-line)]">
-          <span aria-hidden="true" class="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-[4px] bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': local }" />
+        <div role="group" aria-label="Search scope" class="relative grid grid-cols-2 bg-(--ui-bg)/60 p-0.5 shadow-[inset_0_0_0_var(--hair)_var(--d-line)]">
+          <span aria-hidden="true" class="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': local }" />
           <button type="button" :aria-pressed="!local" class="relative h-7 px-2.5 transition-colors duration-150 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, false)">
             All docs
           </button>
@@ -257,15 +258,15 @@ const groups = computed(() => {
         </div>
         <div class="hidden items-center gap-3 pr-1.5 text-[11.5px] sm:flex" aria-hidden="true">
           <span class="inline-flex items-center gap-1">
-            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_1px_var(--d-line)]">↑↓</kbd>
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_var(--hair)_var(--d-line)]">↑↓</kbd>
             <span>Navigate</span>
           </span>
           <span class="inline-flex items-center gap-1">
-            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_1px_var(--d-line)]">↵</kbd>
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_var(--hair)_var(--d-line)]">↵</kbd>
             <span>{{ local ? 'Jump' : 'Open' }}</span>
           </span>
           <span class="inline-flex items-center gap-1">
-            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_1px_var(--d-line)]">Esc</kbd>
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_var(--hair)_var(--d-line)]">Esc</kbd>
             <span>Close</span>
           </span>
         </div>

@@ -176,7 +176,7 @@ function toggleFieldChip(field: string) {
         <span :class="status && 'max-[380px]:sr-only'">Output</span>
         <span
           v-if="status"
-          class="rounded-(--d-r-sm) px-1.5 py-px font-mono text-[11px]"
+          class="px-1.5 py-px font-mono text-[11px]"
           :class="status.tone === 'error' ? 'bg-(--d-out-error)/10 text-(--d-out-error)' : status.tone === 'ok' ? 'bg-(--d-out-ok)/10 text-(--d-out-ok)' : 'bg-(--d-raised-strong) text-muted'"
         >{{ status.label }}</span>
         <span v-if="typeof duration === 'number'" class="hidden font-mono text-[11.5px] sm:inline">{{ formatTook(duration) }}</span>
@@ -184,7 +184,7 @@ function toggleFieldChip(field: string) {
         <button
           v-if="current.event"
           type="button"
-          class="group/run grid size-7 place-items-center rounded-(--d-r-md) text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted motion-reduce:hidden"
+          class="group/run grid size-7 place-items-center text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted motion-reduce:hidden"
           aria-label="Replay output"
           title="Replay output"
           @click="replay++"
@@ -229,7 +229,7 @@ function toggleFieldChip(field: string) {
               v-for="field in added"
               :key="field"
               type="button"
-              class="rounded-(--d-r-sm) px-1.5 py-px font-mono text-[11.5px] transition-colors duration-150"
+              class="px-1.5 py-px font-mono text-[11.5px] transition-colors duration-150"
               :class="activeFields.includes(field) ? 'bg-(--d-signal)/15 text-highlighted' : 'text-default hover:bg-(--d-raised-strong) hover:text-highlighted'"
               :aria-pressed="lockedFields.length === 1 && lockedFields[0] === field"
               @pointerenter="hoveredFields = [field]"
@@ -296,18 +296,12 @@ function toggleFieldChip(field: string) {
   display: contents;
 }
 
-.emits-code > :deep(figure > .d-figure-frame) {
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
 .emits-code > :deep(figure > .d-figure-caption) {
   order: 1;
 }
 
 .emits-out {
   overflow: hidden;
-  border-radius: 0 0 var(--d-r-lg) var(--d-r-lg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -352,7 +346,7 @@ function toggleFieldChip(field: string) {
   align-items: center;
   gap: 0.5rem;
   padding: 0.375rem 0.5rem 0.375rem 1rem;
-  border-top: 1px solid var(--d-line);
+  border-top: var(--hair) solid var(--d-line);
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--ui-text-dimmed);

@@ -18,7 +18,7 @@ const open = ref(false)
     :open-delay="150"
     :close-delay="120"
     :content="{ side: 'top', align: 'start', sideOffset: 8, collisionPadding: 16 }"
-    :ui="{ content: 'd-preview-card w-72 overflow-hidden rounded-(--d-r-lg) bg-[#101013] p-0 shadow-none ring-0 origin-(--reka-popover-content-transform-origin)' }"
+    :ui="{ content: 'd-preview-card w-72 overflow-hidden bg-(--d-menu) p-0 shadow-none ring-0 origin-(--reka-popover-content-transform-origin)' }"
   >
     <NuxtLink
       :to="href"
@@ -38,7 +38,7 @@ const open = ref(false)
       </div>
       <NuxtLink
         :to="href"
-        class="group/term flex items-center justify-between border-t border-white/[0.06] px-3.5 py-2 text-[12px] transition-colors duration-150 hover:bg-white/[0.03]"
+        class="group/term flex items-center justify-between border-t border-(--d-line) px-3.5 py-2 text-[12px] transition-colors duration-150 hover:bg-white/[0.03]"
         @click="open = false"
       >
         <code class="font-mono text-[11.5px] text-default transition-colors duration-150 group-hover/term:text-highlighted">{{ entry.code }}</code>

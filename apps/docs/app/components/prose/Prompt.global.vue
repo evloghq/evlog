@@ -46,7 +46,7 @@ function openIn(action: Exclude<PromptAction, 'copy'>) {
 </script>
 
 <template>
-  <div class="my-7 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised) py-1.5 pr-1.5 pl-4">
+  <div class="my-7 flex flex-wrap items-center gap-x-4 gap-y-2 d-block bg-(--d-raised) py-1.5 pr-1.5 pl-4">
     <p v-if="props.description" class="flex min-w-0 flex-1 items-center gap-2.5 py-1 text-[14px]/5 text-highlighted">
       <UIcon v-if="props.icon" :name="props.icon" class="size-4 shrink-0 text-dimmed" />
       {{ props.description }}
@@ -57,7 +57,7 @@ function openIn(action: Exclude<PromptAction, 'copy'>) {
         v-for="opener in openers"
         :key="opener.action"
         type="button"
-        class="inline-flex h-7 items-center gap-1.5 rounded-(--d-r-md) px-2 text-[12.5px] text-dimmed transition-[color,background-color,transform] duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted active:scale-[0.96]"
+        class="inline-flex h-7 items-center gap-1.5 px-2 text-[12.5px] text-dimmed transition-[color,background-color,transform] duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted active:scale-[0.96]"
         @click="openIn(opener.action)"
       >
         <UIcon :name="opener.icon" class="size-3.5" />

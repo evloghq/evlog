@@ -168,14 +168,14 @@ const number = new Intl.NumberFormat('en-US')
   /* the card overlaps the stream's foot by --over and hangs the rest of its height under the panel */
   .fig { --card-h: 152px; --over: var(--sp32); padding-bottom: calc(var(--card-h) - var(--over)); }
 
-  .panel { position: relative; border: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-panel); }
-  .p-head { display: flex; align-items: center; gap: var(--sp12); height: 48px; padding: 0 var(--sp16) 0 var(--sp24); box-shadow: inset 0 -1px var(--edge); }
+  .panel { position: relative; border: 0; box-shadow: var(--shadow-panel); }
+  .p-head { display: flex; align-items: center; gap: var(--sp12); height: 48px; padding: 0 var(--sp16) 0 var(--sp24); box-shadow: inset 0 calc(-1 * var(--hair)) var(--edge); }
   .p-head .tn { font: 500 14px/20px var(--sans); color: var(--fg); }
   .p-head .env, .range { font: var(--t-code); color: var(--fg-3); }
   .range { margin-left: auto; }
-  .playback { display: flex; align-items: center; justify-content: center; gap: var(--sp8); width: 84px; height: 28px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--edge); color: var(--fg-2); font: var(--t-code); }
+  .playback { display: flex; align-items: center; justify-content: center; gap: var(--sp8); width: 84px; height: 28px; box-shadow: inset 0 0 0 var(--hair) var(--edge); color: var(--fg-2); font: var(--t-code); }
   .playback:hover { background: var(--wash); color: var(--ink-blue); }
-  .timeline { padding: var(--sp24); border-bottom: 1px solid var(--edge); }
+  .timeline { padding: var(--sp24); border-bottom: var(--hair) solid var(--edge); }
   .timeline .result-line { display: flex; gap: var(--sp8); align-items: baseline; font: var(--t-body); color: var(--fg-2); font-variant-numeric: tabular-nums; letter-spacing: -.015em; }
   .progress { margin-left: auto; font: var(--t-code); letter-spacing: normal; color: var(--fg-2); }
   .ticks { display: block; width: 100%; height: 32px; margin-top: var(--sp16); overflow: hidden; stroke: var(--fg-3); stroke-width: 1px; }
@@ -186,10 +186,10 @@ const number = new Intl.NumberFormat('en-US')
   /* ── the stream ── */
   .stream { --tcols: 96px minmax(0, 1fr) 56px 72px 168px; min-width: 0; padding-bottom: var(--sp8); font: var(--t-code); }
   .cols, .rq { display: grid; grid-template-columns: var(--tcols); column-gap: var(--sp16); align-items: center; padding: 0 var(--sp16) 0 var(--sp24); white-space: nowrap; }
-  .cols { height: 32px; color: var(--fg-3); box-shadow: inset 0 -1px var(--edge); margin-bottom: var(--sp4); }
+  .cols { height: 32px; color: var(--fg-3); box-shadow: inset 0 calc(-1 * var(--hair)) var(--edge); margin-bottom: var(--sp4); }
   .cols .r, .rq .r { text-align: right; }
   .rows { position: relative; overflow: hidden; }
-  .rq { height: 44px; box-shadow: inset 0 -1px var(--rule); }
+  .rq { height: 44px; box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule); }
   .arrival-move, .arrival-enter-active, .arrival-leave-active { transition: transform .36s var(--ease), opacity .28s; }
   .arrival-enter-from { transform: translateY(-100%); opacity: 0; }
   .arrival-leave-active { position: absolute; inset: auto 0 0; }
@@ -206,7 +206,7 @@ const number = new Intl.NumberFormat('en-US')
   .rq.active .p, .active .chip, .by-list .active .c, .cap a { color: var(--ink-blue); }
 
   /* ── what was sent and what it weighs ── */
-  .sum { display: flex; flex-direction: column; gap: var(--sp24); padding: var(--sp24); box-shadow: inset 1px 0 var(--edge); }
+  .sum { display: flex; flex-direction: column; gap: var(--sp24); padding: var(--sp24); box-shadow: inset var(--hair) 0 var(--edge); }
   .sum h3 { font: 500 14px/20px var(--sans); letter-spacing: 0; color: var(--fg); }
   .by-list { list-style: none; margin-top: var(--sp8); font: var(--t-code); }
   .by-list li { display: flex; align-items: center; justify-content: space-between; height: 32px; }
@@ -257,7 +257,7 @@ const number = new Intl.NumberFormat('en-US')
     .rq { height: 56px; grid-template-rows: 20px 20px; padding-block: var(--sp8); }
     .rq .t { display: block; grid-area: 2 / 2 / 3 / -1; justify-self: end; }
     .rq .by { grid-area: 2 / 1; justify-self: start; }
-    .sum { box-shadow: inset 0 1px var(--edge); padding: var(--sp24) var(--sp16) var(--sp48); }
+    .sum { box-shadow: inset 0 var(--hair) var(--edge); padding: var(--sp24) var(--sp16) var(--sp48); }
     .card { position: relative; left: auto; bottom: auto; width: auto; height: auto; margin: calc(-1 * var(--sp32)) var(--sp8) 0; }
     /* the config breaks where a formatter would at this width, so every line fits the card */
     .card pre { padding-inline: var(--sp12); }

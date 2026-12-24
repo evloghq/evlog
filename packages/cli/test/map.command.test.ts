@@ -131,6 +131,18 @@ describe('formatMapReport', () => {
     expect(out).toContain(String(result.scan.map.score))
   })
 
+  it('gives server actions a coverage row of their own, apart from middleware and jobs', async () => {
+    const cwd = join(FIXTURES, 'sveltekit-basic')
+    const ctx = fakeContext(cwd)
+    const result = await runMap(ctx, undefined, { noWrite: true })
+    const coverage = formatMapReport(ctx, result).split('\n\n').find(block => block.startsWith('COVERAGE'))!
+    const actions = result.scan.map.routes.filter(route => route.kind === 'server-action')
+
+    expect(actions.length).toBeGreaterThan(0)
+    expect(coverage).toMatch(/Server actions .*(?:every action covered|\d+ of \d+ have gaps)/)
+    expect(coverage).not.toContain('run without any logging')
+  })
+
   it('colors the report only when the context allows it', async () => {
     const { result } = await nuxt()
     const colored = formatMapReport(fakeContext(join(FIXTURES, 'nuxt-basic'), { color: true }), result)
@@ -318,10 +330,19 @@ describe('formatMapReport', () => {
       const { ctx, result } = await express()
       const rows = formatMapReport(ctx, result, { all: true }).split('\n')
 
-      expect(rows.find(row => row.includes('index.ts · GET /health'))).toMatch(/\b45\b/)
-      expect(rows.find(row => row.includes('index.ts · GET /orders'))).toMatch(/\b100\b/)
-      expect(rows.find(row => row.includes('index.ts · POST /orders'))).toMatch(/\b45\b/)
+      const file = rows.findIndex(row => row.endsWith(' index.ts'))
+      expect(rows.slice(file + 1, file + 4).map(row => row.match(/(GET|POST) \/\w+\s+▰+▱*\s+(\d+)/)?.slice(1)))
+        .toEqual([['GET', '45'], ['POST', '45'], ['GET', '100']])
       expect(rows.find(row => row.includes('checkout.ts'))).not.toContain('POST /checkout')
+    })
+
+    it('keeps the file and the method readable in an 80-column --all matrix', async () => {
+      const ctx = fakeContext(join(FIXTURES, 'sveltekit-basic'))
+      const out = formatMapReport(ctx, await runMap(ctx, undefined, { noWrite: true }), { all: true })
+
+      expect(out).toContain('├─ routes/orders/[id=uuid]/+page.server.ts\n')
+      expect(out).toMatch(/│ {2}POST …\S+#createOrder /)
+      expect(out).toContain('│  GET /api/checkout ')
     })
 
     it('inspects one by method and path when two share the path', async () => {
@@ -515,22 +536,6 @@ describe('map command', () => {
     expect(payload.error).toMatchObject({ code: 'cli.MAP_PARSE_FAILED', message: 'src/health.ts failed to parse: Unexpected token' })
     expect(process.exitCode).toBe(1)
     expect(await readFile(join(cwd, 'evlog.map.json'), 'utf8')).toBe(committed)
-  })
-
-  it('refuses a SvelteKit app it has no scanner for instead of scoring it', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'evlog-cli-map-sveltekit-'))
-    tempDirs.push(cwd)
-    await writeFile(join(cwd, 'package.json'), JSON.stringify({ name: 'web', devDependencies: { '@sveltejs/kit': '^2.0.0' } }))
-    const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
-    vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
-
-    await runCommand(map, { rawArgs: ['--cwd', cwd, '--json', '--no-header', '--no-write'] })
-
-    const payload = JSON.parse(stdout.mock.calls.map(([chunk]) => String(chunk)).join('')) as { error?: { code: string, message: string }, map?: unknown }
-    expect(payload.error).toMatchObject({ code: 'cli.MAP_FRAMEWORK_UNSUPPORTED', message: 'evlog map cannot scan SvelteKit yet' })
-    expect(payload.map).toBeUndefined()
-    expect(process.exitCode).not.toBe(0)
-    expect(existsSync(join(cwd, 'evlog.map.json'))).toBe(false)
   })
 
   it('reports an error as JSON under --format json too', async () => {

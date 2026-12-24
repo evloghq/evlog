@@ -256,7 +256,7 @@ const status = computed(() => {
           </div>
         </div>
 
-        <div class="mt-2 pt-2 border-t border-muted/40 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+        <div class="mt-2 pt-2 border-t border-(--d-line) grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
           <div class="flex items-baseline gap-1.5">
             <span
               class="font-mono text-xl leading-none tabular-nums transition-colors duration-500"
@@ -283,7 +283,7 @@ const status = computed(() => {
         </div>
       </div>
 
-      <div class="border-t border-muted/50 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9px] text-dimmed">
+      <div class="border-t border-(--d-line) px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9px] text-dimmed">
         <span>5 of {{ ENTRY_POINTS }} shown</span>
         <span class="hidden sm:inline">no traffic · same code in, same verdict out</span>
         <span

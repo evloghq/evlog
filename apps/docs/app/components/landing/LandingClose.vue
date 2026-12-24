@@ -106,7 +106,7 @@ const groups = {
     gap: var(--sp24);
     margin-top: var(--sp64);
     padding-top: var(--sp24);
-    border-top: 1px solid var(--rule-2);
+    border-top: var(--hair) solid var(--rule-2);
     color: var(--fg-3);
     font-size: 13px;
   }

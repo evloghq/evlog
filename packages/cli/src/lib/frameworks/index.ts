@@ -1,4 +1,5 @@
 import { effect } from './effect'
+import { elysia } from './elysia'
 import { eve } from './eve'
 import { express } from './express'
 import { fastify } from './fastify'
@@ -21,7 +22,7 @@ export { defineFramework } from './types'
  * `Framework` type, `--framework` parsing and help text, detection, labels,
  * docs links, telemetry allowlists and error messages all derive from the list.
  */
-const DEFINITIONS = [nuxt, nitro, next, sveltekit, tanstackStart, hono, express, fastify, effect, eve] as const
+const DEFINITIONS = [nuxt, nitro, next, sveltekit, tanstackStart, hono, express, fastify, elysia, effect, eve] as const
 
 /** Frameworks the CLI supports. */
 export type Framework = typeof DEFINITIONS[number]['id']

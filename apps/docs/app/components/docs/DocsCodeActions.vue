@@ -31,7 +31,7 @@ watch(wrap, measure, { flush: 'post' })
       aria-label="Wrap lines"
       :aria-pressed="wrap"
       :title="wrap ? 'Unwrap lines' : 'Wrap lines'"
-      class="d-wrap group/wrap grid size-7 place-items-center rounded-(--d-r-md) text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-(--d-signal-text)"
+      class="d-wrap group/wrap grid size-7 place-items-center text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-(--d-signal-text)"
       @click="wrap = !wrap"
     >
       <svg

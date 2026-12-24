@@ -18,6 +18,8 @@ export interface DocsVersion {
   home?: string
   /** Kept out of search engines, the sitemap, llms.txt and agent discovery until it is released. */
   prerelease?: boolean
+  /** An older version kept online for readers who still run it, out of search engines like a prerelease. */
+  archived?: boolean
   /** Its pages follow the sidebar in `app.config.ts` and filter code by the chosen framework. */
   guided?: boolean
 }

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getFramework } from '../../src/lib/frameworks'
+import type { Framework } from '../../src/lib/frameworks'
 import { detectFramework } from '../../src/lib/map/detect'
 import { scan } from '../../src/lib/map/scan'
 import type { ScanContext, ScanResult } from '../../src/lib/map/types'
@@ -75,6 +76,11 @@ describe('detect', () => {
     const project = await resolveProject(join(FIXTURES, 'hono-basic'))
     const result = detectFramework(project)
     expect(result.framework).toBe('hono')
+  })
+
+  it('detects sveltekit in fixture', async () => {
+    const project = await resolveProject(join(FIXTURES, 'sveltekit-basic'))
+    expect(detectFramework(project).framework).toBe('sveltekit')
   })
 
   it.each(['express', 'fastify'] as const)('detects %s in fixture', async (framework) => {
@@ -177,29 +183,62 @@ describe('hono extraction', () => {
   })
 })
 
+describe('sveltekit extraction', () => {
+  it('extracts all entry points from sveltekit-basic fixture', async () => {
+    const root = join(FIXTURES, 'sveltekit-basic')
+    const adapter = await getFramework('sveltekit').map()
+    const routes = await adapter.extractRoutes(await ctx(root, 'sveltekit'))
+
+    const paths = routes.map(r => `${r.method ?? '*'} ${r.path} (${r.kind})`).sort()
+    expect(paths).toEqual([
+      '* / (page)',
+      '* /orders/:id (page)',
+      'GET /api/checkout (api)',
+      'GET load:/orders/:id (api)',
+      'GET query:lib/orders#listOrders (server-action)',
+      'POST /api/checkout (api)',
+      'POST /orders/:id (server-action)',
+      'POST /orders/:id?/cancel (server-action)',
+      'POST command:lib/orders#archiveOrder (server-action)',
+      'POST form:lib/orders#createOrder (server-action)',
+    ])
+  })
+})
+
+/**
+ * The fixture behind each framework's committed expected map.
+ *
+ * Typed against the registry, so a framework added without a fixture does not
+ * typecheck: an adapter that misreads a layout scores every app on that
+ * framework wrong, and nothing else in the suite fails.
+ */
+const FIXTURE_OF: Record<Framework, string> = {
+  'nuxt': 'nuxt-basic',
+  'nitro': 'nitro-basic',
+  'next': 'next-app-router',
+  'sveltekit': 'sveltekit-basic',
+  'tanstack-start': 'tanstack-basic',
+  'hono': 'hono-basic',
+  'express': 'express-basic',
+  'fastify': 'fastify-basic',
+  'elysia': 'elysia-basic',
+  'effect': 'effect-basic',
+  'eve': 'eve-basic',
+}
+
+const FIXTURE_CASES = Object.entries(FIXTURE_OF).map(([framework, fixture]) => [fixture, framework as Framework] as const)
+
 describe('full scan snapshots', () => {
-  it('nuxt-basic map snapshot', async () => {
-    const root = join(FIXTURES, 'nuxt-basic')
-    const result = await scan(await ctx(root, 'nuxt'))
+  it.each(FIXTURE_CASES)('%s map snapshot', async (fixture, framework) => {
+    const result = await scan(await ctx(join(FIXTURES, fixture), framework))
     expect(mapForSnapshot(result.map)).toMatchSnapshot()
   })
 
-  it('next-app-router map snapshot', async () => {
-    const root = join(FIXTURES, 'next-app-router')
-    const result = await scan(await ctx(root, 'next'))
-    expect(mapForSnapshot(result.map)).toMatchSnapshot()
-  })
-
-  it('tanstack-basic map snapshot', async () => {
-    const root = join(FIXTURES, 'tanstack-basic')
-    const result = await scan(await ctx(root, 'tanstack-start'))
-    expect(mapForSnapshot(result.map)).toMatchSnapshot()
-  })
-
-  it('hono-basic map snapshot', async () => {
-    const root = join(FIXTURES, 'hono-basic')
-    const result = await scan(await ctx(root, 'hono'))
-    expect(mapForSnapshot(result.map)).toMatchSnapshot()
+  it.each(FIXTURE_CASES)('%s has an instrumented and a dark entry point', async (fixture, framework) => {
+    const result = await scan(await ctx(join(FIXTURES, fixture), framework))
+    const wideEvent = result.map.routes.map(route => route.checks['wide-event']?.status)
+    expect(wideEvent).toContain('pass')
+    expect(wideEvent).toContain('fail')
   })
 })
 
@@ -281,7 +320,7 @@ describe('effect', () => {
   })
 
   it('leaves an Effect 3 app, which serves HTTP from @effect/platform, undetected', async () => {
-    await expect(detectIn({ 'effect': '^3.10.0', '@effect/platform': '^0.90.0' })).rejects.toMatchObject({ code: 'cli.MAP_FRAMEWORK_NOT_DETECTED', message: expect.stringContaining('fastify, effect') })
+    await expect(detectIn({ 'effect': '^3.10.0', '@effect/platform': '^0.90.0' })).rejects.toMatchObject({ code: 'cli.MAP_FRAMEWORK_NOT_DETECTED', message: expect.stringContaining('elysia, effect') })
   })
 
   it('keeps the web framework of an app that also uses Effect', async () => {
@@ -317,10 +356,6 @@ describe('effect', () => {
 
     const health = result.map.routes.find(r => r.path === '/health')
     expect(health?.checks['wide-event']).toMatchObject({ status: 'fail', message: expect.stringContaining('only method, path and status') })
-  })
-
-  it('effect-basic map snapshot', () => {
-    expect(mapForSnapshot(result.map)).toMatchSnapshot()
   })
 })
 
@@ -388,10 +423,6 @@ describe('eve', () => {
     })
   })
 
-  it('eve-basic map snapshot', () => {
-    expect(mapForSnapshot(result.map)).toMatchSnapshot()
-  })
-
   it('reads each agent of a workspace on its own mount, a directory mount included', async () => {
     const workspace = await scan(await ctx(join(FIXTURES, 'eve-workspace'), 'eve'))
     expect(detectFramework(await resolveProject(join(FIXTURES, 'eve-workspace'))).framework).toBe('eve')
@@ -401,6 +432,37 @@ describe('eve', () => {
       'tool ops/restart_service': 'fail',
       'schedule ops/heartbeat': 'fail',
     })
+  })
+})
+
+describe('sveltekit checks', () => {
+  let result: ScanResult
+
+  beforeAll(async () => {
+    result = await scan(await ctx(join(FIXTURES, 'sveltekit-basic'), 'sveltekit'))
+  })
+
+  const route = (path: string, method: string | null) => result.map.routes.find(r => r.path === path && r.method === method)
+
+  it('credits a handler that logs through locals.log', () => {
+    expect(route('/api/checkout', 'POST')?.score).toBe(100)
+    expect(route('load:/orders/:id', 'GET')?.checks['wide-event']?.status).toBe('pass')
+  })
+
+  it('credits a remote function that calls useLogger()', () => {
+    expect(route('query:lib/orders#listOrders', 'GET')?.checks['wide-event']?.status).toBe('pass')
+  })
+
+  it('judges each form action and remote function on its own code', () => {
+    expect(route('/orders/:id', 'POST')?.checks['wide-event']?.status).toBe('pass')
+    expect(route('/orders/:id?/cancel', 'POST')?.checks['wide-event']?.status).toBe('fail')
+    expect(route('form:lib/orders#createOrder', 'POST')?.checks['wide-event']?.status).toBe('fail')
+  })
+
+  it('reads pages without failing them, script or not', () => {
+    expect(result.warnings).toEqual([])
+    expect(route('/', null)?.checks['page-error-handling']?.status).toBe('n/a')
+    expect(route('/orders/:id', null)?.checks['page-error-handling']?.status).toBe('n/a')
   })
 })
 
@@ -764,6 +826,21 @@ describe('a file that declares several entry points', () => {
     })
 
     expect(statuses(result, 'context')).toEqual({ 'GET /api/orders': 'pass', 'POST /api/orders': 'fail' })
+  })
+
+  it('credits the logger call it suggests for a TanStack Start route', async () => {
+    const result = await scanned('tanstack-start', { '@tanstack/react-start': '^1.0.0', 'evlog': '^2.0.0' }, {
+      'src/routes/api/orders.ts': [
+        'import { createFileRoute } from \'@tanstack/react-router\'',
+        'import { useRequest } from \'nitro/context\'',
+        'import type { RequestLogger } from \'evlog\'',
+        'export const Route = createFileRoute(\'/api/orders\')({ server: { handlers: {',
+        `  GET: async () => { ${getFramework('tanstack-start').shape.loggerCall}; log.set({ orders: { listed: true } }); return Response.json([]) },`,
+        '} } })',
+      ].join('\n'),
+    })
+
+    expect(statuses(result, 'wide-event')).toEqual({ 'GET /api/orders': 'pass' })
   })
 
   it('writes nothing about where a handler sits into the map', async () => {

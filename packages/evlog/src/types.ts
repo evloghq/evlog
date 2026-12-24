@@ -156,7 +156,9 @@ export interface RedactConfig {
    * `'secrets'` matches key names instead of values: any key ending in `password`,
    * `passwd`, `secret`, `token`, `apiKey`, `privateKey`, `credentials`,
    * `authorization`, `dsn` or `connectionString` (case-insensitive) has its value
-   * replaced with `replacement`. Booleans and `null` are kept.
+   * replaced with `replacement`. Booleans and `null` are kept. The same names are
+   * matched on query and fragment parameters inside string values
+   * (`?access_token=[REDACTED]`).
    *
    * `'apiKeys'`, `'privateKey'` and `'urlPassword'` match credentials by value,
    * under any key and inside longer strings, and keep the part that is safe to read: `apiKeys` masks GitHub, npm,
@@ -987,6 +989,19 @@ export interface Log {
    */
   trace(tag: string, message: string, ...args: unknown[]): void
   trace(event: Record<string, unknown>): void
+}
+
+/**
+ * The simple {@link Log} API with its tag bound, returned by `withTag()`.
+ * Messages accept the same printf-style interpolation as {@link Log}.
+ */
+export interface TaggedLog {
+  info(message: string, ...args: unknown[]): void
+  error(message: string, ...args: unknown[]): void
+  warn(message: string, ...args: unknown[]): void
+  debug(message: string, ...args: unknown[]): void
+  fatal(message: string, ...args: unknown[]): void
+  trace(message: string, ...args: unknown[]): void
 }
 
 /**

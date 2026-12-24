@@ -8,7 +8,7 @@ const checked = defineModel<boolean>({ required: true })
     <input v-model="checked" type="checkbox" :aria-label="label" class="peer sr-only">
     <span
       aria-hidden="true"
-      class="mt-0.5 grid size-4 shrink-0 place-items-center rounded-(--d-r-sm) text-transparent ring-1 ring-(--ui-text-dimmed) ring-inset group-hover/change:ring-(--ui-text-highlighted) peer-checked:bg-(--ui-text-highlighted) peer-checked:text-(--ui-bg) peer-checked:ring-transparent motion-safe:transition-colors"
+      class="mt-0.5 grid size-4 shrink-0 place-items-center text-transparent ring-1 ring-(--ui-text-dimmed) ring-inset group-hover/change:ring-(--ui-text-highlighted) peer-checked:bg-(--ui-text-highlighted) peer-checked:text-(--ui-bg) peer-checked:ring-transparent motion-safe:transition-colors"
     >
       <UIcon name="i-lucide-check" class="size-3.5" />
     </span>

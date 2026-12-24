@@ -33,7 +33,8 @@ For anything substantial, the repo already has a step-by-step skill. Read the re
 | New drain adapter | `.agents/skills/create-adapter/SKILL.md` |
 | New enricher | `.agents/skills/create-enricher/SKILL.md` |
 | New framework integration | `.agents/skills/create-framework-integration/SKILL.md` |
-| New `evlog map` rule or framework adapter | `.agents/skills/create-map-rule/SKILL.md` |
+| New `evlog map` rule | `.agents/skills/create-map-rule/SKILL.md` |
+| New `evlog map` framework adapter | `.agents/skills/create-map-adapter/SKILL.md` |
 
 Each covers source, build config, package exports, tests, and every doc page that has to move with it. They are long and specific; point people at them and read the relevant section rather than summarizing from memory. On a GitHub turn they are on disk under `/workspace/.agents/skills/`.
 

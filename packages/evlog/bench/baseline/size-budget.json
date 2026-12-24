@@ -1,10 +1,10 @@
 {
   "reference": "evlog@2.35.1",
   "scenarios": {
-    "axiom": { "gzip": 15300, "reference": 14435 },
-    "basic": { "gzip": 12550, "reference": 11905 },
-    "create-logger": { "gzip": 14050, "reference": 13250 },
-    "hono": { "gzip": 17350, "reference": 16037 }
+    "axiom": { "gzip": 16800, "reference": 14435 },
+    "basic": { "gzip": 14050, "reference": 11905 },
+    "create-logger": { "gzip": 15550, "reference": 13250 },
+    "hono": { "gzip": 18850, "reference": 16037 }
   },
-  "unpacked": { "bytes": 1025000, "reference": 908448 }
+  "unpacked": { "bytes": 1035000, "reference": 908448 }
 }

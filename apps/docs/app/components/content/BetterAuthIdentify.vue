@@ -121,7 +121,7 @@ function valueClass(value: string) {
           <li v-for="(step, i) in steps" :key="step.label" class="flex min-w-0 gap-3">
             <span
               class="mt-[7px] size-[5px] shrink-0 rounded-full transition-colors duration-300"
-              :class="reached > i ? 'bg-(--d-signal)' : 'bg-(--d-line-strong)'"
+              :class="reached > i ? 'bg-(--d-signal)' : 'bg-(--d-line)'"
             />
             <div class="min-w-0">
               <p class="text-[13px]/5 transition-colors duration-300" :class="reached > i ? 'text-highlighted' : 'text-dimmed'">

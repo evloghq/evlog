@@ -60,7 +60,7 @@
     "@evlog/telemetry": "workspace:*",
     "@vercel/oidc": "^4.0.9",
     "citty": "^0.2.2",
-    "oxc-parser": "^0.158.0"
+    "oxc-parser": "^0.164.0"
   },
   "peerDependencies": {
     "@evlog/signals": ">=0.2.0 || >=1.0.0-beta.0",
@@ -77,10 +77,10 @@
   },
   "devDependencies": {
     "@evlog/signals": "workspace:*",
-    "ai": "^7.0.173",
+    "ai": "^7.1.17",
     "evlog": "workspace:*",
-    "tsdown": "^0.23.7",
-    "tsx": "^4.23.15",
+    "tsdown": "^0.23.11",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
   },

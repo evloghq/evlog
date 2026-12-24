@@ -17,25 +17,25 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@agent-browser/eve": "0.45.0",
+    "@agent-browser/eve": "0.45.1",
     "@evlog/eve": "workspace:*",
-    "@github-tools/eve-extension": "0.15.0",
+    "@github-tools/eve-extension": "0.16.0",
     "@opentelemetry/api": "^1.10.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
     "@opentelemetry/sdk-trace-base": "^2.12.0",
-    "@posthog/ai": "^8.20.0",
+    "@posthog/ai": "^8.25.3",
     "@vercel/blob": "^2.9.0",
-    "@vercel/connect": "^2.9.8",
+    "@vercel/connect": "^2.10.0",
     "@vercel/oidc": "^3.8.10",
     "@vercel/otel": "^2.3.0",
-    "ai": "^7.0.173",
-    "eve": "1.11.0",
+    "ai": "^7.1.15",
+    "eve": "1.21.0",
     "evlog": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
-    "typescript": "7.0.2",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
     "vitest": "^4.1.12",
     "yaml": "^2.9.1"
   }

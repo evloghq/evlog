@@ -234,8 +234,8 @@ const estimatedCost = computed(() => {
           </ol>
         </div>
 
-        <div class="border-t border-default/30 lg:border-t-0 lg:border-l">
-          <div class="flex items-center gap-2 border-b border-default/30 px-4 py-2.5">
+        <div class="border-t border-(--d-line) lg:border-t-0 lg:border-l">
+          <div class="flex items-center gap-2 border-b border-(--d-line) px-4 py-2.5">
             <UIcon name="i-lucide-package" class="size-3 text-primary" />
             <span class="font-mono text-[10px] tracking-widest text-dimmed uppercase">wide event · ai field</span>
             <span
@@ -312,7 +312,7 @@ const estimatedCost = computed(() => {
         </div>
       </div>
 
-      <div class="border-t border-muted/50 px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-[10px]">
+      <div class="border-t border-(--d-line) px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-[10px]">
         <div class="flex flex-col gap-0.5">
           <span class="text-dimmed text-[9px] tracking-widest uppercase">tokens</span>
           <span class="text-pink-400 tabular-nums">{{ totalTokens.toLocaleString('en-US') }}</span>

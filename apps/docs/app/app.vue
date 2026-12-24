@@ -67,7 +67,7 @@ useHead({
     { name: 'theme-color', content: '#09090b' },
     { name: 'color-scheme', content: 'dark' },
   ],
-  link: [{ rel: 'icon', href: '/favicon.ico' }],
+  link: [{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
 })
 
 useSeoMeta({

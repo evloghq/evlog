@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="p-body">
             <div class="dsts">
-              <div class="dst" data-drain="axiom">
+              <div class="dst r-panel" data-drain="axiom">
                 <div class="dh">
                   <span class="slot"><span class="mk" /></span><span class="nm">Axiom</span><span class="rule">every event</span><span class="sts"><span class="note">429, paused 60 s</span><span><span class="dl">1,284</span> <span class="k">delivered</span></span><span><span class="dr">0</span> <span class="k">dropped</span></span></span>
                 </div>
@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
               </div>
-              <div class="dst" data-drain="sentry">
+              <div class="dst r-panel" data-drain="sentry">
                 <div class="dh">
                   <span class="slot"><span class="mk" /></span><span class="nm">Sentry</span><span class="rule">errors only</span><span class="sts"><span><span class="dl">37</span> <span class="k">delivered</span></span><span><span class="dr">0</span> <span class="k">dropped</span></span></span>
                 </div>
@@ -199,7 +199,7 @@ onBeforeUnmount(() => {
                   </p>
                 </div>
               </div>
-              <div class="dst" data-drain="fs">
+              <div class="dst r-panel" data-drain="fs">
                 <div class="dh">
                   <span class="slot"><span class="mk" /></span><span class="nm fs">.evlog/logs<span class="dt">/{{ date }}.jsonl</span></span><span class="rule">every event</span><span class="sts"><span><span class="dl">1,284</span> <span class="k">delivered</span></span><span><span class="dr">0</span> <span class="k">dropped</span></span></span>
                 </div>
@@ -248,8 +248,8 @@ onBeforeUnmount(() => {
 
   /* --cw: the card's width, set by its header (file name and the pipeline defaults on one line) */
   .fig { --cw: 528px; --card-h: 472px; }
-  .panel { position: relative; border: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-panel); }
-  .p-head { display: flex; align-items: center; gap: var(--sp12); height: 48px; padding: 0 var(--sp24); box-shadow: inset 0 -1px var(--edge); }
+  .panel { position: relative; border: 0; box-shadow: var(--shadow-panel); }
+  .p-head { display: flex; align-items: center; gap: var(--sp12); height: 48px; padding: 0 var(--sp24); box-shadow: inset 0 calc(-1 * var(--hair)) var(--edge); }
   .p-head .tn { font: 500 14px/20px var(--sans); color: var(--fg); }
   .p-head .env { font: var(--t-code); color: var(--fg-3); }
   .p-head .event { margin-left: auto; font: var(--t-code); color: var(--fg); }
@@ -258,10 +258,10 @@ onBeforeUnmount(() => {
   /* the card's column, the leaders' gap, then one block per destination */
   .p-body { position: relative; isolation: isolate; display: grid; grid-template-columns: var(--cw) 104px minmax(0, 1fr); min-height: calc(var(--card-h) + 2 * var(--sp24)); padding: var(--sp24); }
   .dsts { grid-column: 3; display: flex; flex-direction: column; gap: var(--sp16); min-width: 0; }
-  .dst { background: var(--lift-2); border-radius: var(--r2); box-shadow: 0 0 0 1px var(--edge); transition: box-shadow .2s; }
+  .dst { background: var(--lift-2); box-shadow: 0 0 0 var(--hair) var(--edge); transition: box-shadow .2s; }
 
   /* a destination: its mark, its name, what the config sends it, what its pipeline counted; then the tool itself */
-  .dh { display: flex; align-items: center; gap: var(--sp8); padding-inline: var(--sp12); height: 44px; box-shadow: inset 0 -1px var(--edge); white-space: nowrap; }
+  .dh { display: flex; align-items: center; gap: var(--sp8); padding-inline: var(--sp12); height: 44px; box-shadow: inset 0 calc(-1 * var(--hair)) var(--edge); white-space: nowrap; }
   .dh .nm { font: 500 14px/20px var(--sans); color: var(--fg); }
   .dh .nm.fs { font: var(--t-code); }
   .dh .rule { margin-left: var(--sp4); font: var(--t-code); color: var(--ink-blue); }
@@ -275,7 +275,7 @@ onBeforeUnmount(() => {
   /* Axiom: the query result, its own column names, one row per event */
   .tb { padding-bottom: var(--sp4); }
   .tr { display: grid; grid-template-columns: 96px 48px minmax(0, 1fr) 48px 64px; column-gap: var(--sp16); align-items: center; height: 28px; padding: 0 var(--sp16); white-space: nowrap; color: var(--fg-2); }
-  .tr.th { height: 32px; color: var(--fg-3); box-shadow: inset 0 -1px var(--edge); margin-bottom: var(--sp4); }
+  .tr.th { height: 32px; color: var(--fg-3); box-shadow: inset 0 calc(-1 * var(--hair)) var(--edge); margin-bottom: var(--sp4); }
   .tr .r { text-align: right; }
   .tr .t, .tr .m { color: var(--fg-3); }
   .tr.on { position: relative; background: var(--wash); color: var(--fg); }
@@ -304,18 +304,18 @@ onBeforeUnmount(() => {
 
   /* the leaders: one per composeDrains entry, from its line at the card's edge to its tool's mark */
   .ld { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; fill: none; }
-  .ld g { color: #657daa; transition: color .18s; }
+  .ld g { color: #637EAA; transition: color .18s; }
   .ld .wire { stroke: currentColor; }
-  .ld .pulse { stroke: #cde9ff; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 11 110; stroke-dashoffset: 12; filter: drop-shadow(0 0 3px #4387ff); }
-  .ld .tracing { color: #98c6ff; }
+  .ld .pulse { stroke: #D6E6FF; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 11 110; stroke-dashoffset: 12; filter: drop-shadow(0 0 3px #4088FF); }
+  .ld .tracing { color: #A0C4FF; }
   &.in .pulse { animation: trace-route 1.35s ease-in-out calc(.1s + .16s * var(--order)) backwards; }
   .ld .tracing .trace { animation: trace-route .95s ease-in-out; }
   .fig[data-route="axiom"] :is([data-to="axiom"], [data-drain="axiom"]),
   .fig[data-route="sentry"] :is([data-to="sentry"], [data-drain="sentry"]),
   .fig[data-route="fs"] :is([data-to="fs"], [data-drain="fs"]) {
-    &.dst { box-shadow: 0 0 0 1px #5475a9, 0 0 20px #326eff0d; }
-    &.l { background: linear-gradient(90deg, #467fff0a, #467fff30); color: #d2e6ff; }
-    .mk { background: #aacbff; }
+    &.dst { --edge: #6EA4FE; box-shadow: 0 0 0 var(--hair) var(--edge), 0 -4px 16px #2F7BFF26; }
+    &.l { background: linear-gradient(90deg, #3682FE0a, #3682FE30); color: #D5E5FE; }
+    .mk { background: #ABCBFE; }
   }
 
   /* the evlog piece: the whole config file, over the panel's left side, as tall as the tools beside it (an editor runs

@@ -49,7 +49,7 @@
   },
   "peerDependencies": {
     "evlog": "^3.0.0-beta.0",
-    "@nuxthub/core": "^0.10.12",
+    "@nuxthub/core": "^0.10.17",
     "drizzle-orm": ">=0.45.4"
   },
   "peerDependenciesMeta": {

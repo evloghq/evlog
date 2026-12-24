@@ -3,6 +3,7 @@ import { redactEvent, normalizeRedactConfig, resolveRedactConfig, builtinPattern
 import type { RedactConfig } from '../../src/types'
 import { createLogger, initLogger } from '../../src/logger'
 import { defined } from '../helpers/defined'
+import { expectLinearTime } from '../helpers/timers'
 
 describe('redactEvent - path-based', () => {
   it('redacts a top-level field', () => {
@@ -648,6 +649,99 @@ describe('redactEvent - secrets built-in', () => {
     expect(config._maskers).toHaveLength(0)
     expect(redactEvent({ password: 'x', email: 'a@b.com' }, config)).toEqual({ password: '[REDACTED]', email: 'a@b.com' })
   })
+
+  it('replaces secret query parameters in URL strings', () => {
+    const result = redact({
+      url: 'https://app.example.com/callback?access_token=oauth-access&password=hunter2&token=plain-token&keep=ok',
+      request: { url: '/callback?client_secret=cs_1&page=2' },
+      redirects: ['/login?next=/home&refreshToken=rt_1'],
+    })
+    expect(result).toEqual({
+      url: 'https://app.example.com/callback?access_token=[REDACTED]&password=[REDACTED]&token=[REDACTED]&keep=ok',
+      request: { url: '/callback?client_secret=[REDACTED]&page=2' },
+      redirects: ['/login?next=/home&refreshToken=[REDACTED]'],
+    })
+  })
+
+  it('replaces secret parameters in URL fragments', () => {
+    const result = redact({
+      url: 'https://app.example.com/callback#access_token=frag-token&state=xyz&token_type=bearer',
+      route: 'https://app.example.com/#/callback?token=route-token',
+      request: { url: 'https://app.example.com/cb?code=c1&password=hunter2#access_token=frag-token' },
+    })
+    expect(result).toEqual({
+      url: 'https://app.example.com/callback#access_token=[REDACTED]&state=xyz&token_type=bearer',
+      route: 'https://app.example.com/#/callback?token=[REDACTED]',
+      request: { url: 'https://app.example.com/cb?code=c1&password=[REDACTED]#access_token=[REDACTED]' },
+    })
+  })
+
+  it('keeps anchors, hash routes and empty parameters', () => {
+    const event = {
+      links: ['https://docs.example.com/guide#password-reset', 'https://app.example.com/#/settings/token', '/cb?token=&next=/home'],
+      form: 'grant_type=refresh&client_secret=cs_1',
+    }
+    expect(redact(event)).toEqual(event)
+  })
+
+  it('still masks value-shaped data in the rest of the URL', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.e30.sig'
+    expect(redact({ url: `https://app.example.com/cb?token=plain&email=alice@example.com&id=${jwt}` }).url)
+      .toBe('https://app.example.com/cb?token=[REDACTED]&email=a***@***.com&id=eyJ***.***')
+  })
+
+  it('leaves the query and fragment to secrets when urlPassword masks the userinfo', () => {
+    const url = 'https://user:pw@app.example.com/cb?code=c1#state=s1'
+    expect(redact({ url }, { builtins: ['urlPassword'] }).url).toBe('https://user:***@app.example.com/cb?code=c1#state=s1')
+    expect(redact({ url: 'https://user:pw@app.example.com/cb?token=t1' }, { builtins: ['urlPassword', 'secrets'] }).url)
+      .toBe('https://user:***@app.example.com/cb?token=[REDACTED]')
+  })
+
+  it('leaves the userinfo of a URL to urlPassword, even when the password holds a query-like part', () => {
+    const both = { builtins: ['secrets', 'urlPassword'] } as const
+    expect(redact({ url: 'postgres://user:pa?token=abc@host/db' }, { builtins: [...both.builtins] }).url).toBe('postgres://user:***@host/db')
+    expect(redact({ url: 'postgres://user:pa#token=abc@host/db?sslmode=require&password=pw' }, { builtins: [...both.builtins] }).url)
+      .toBe('postgres://user:***@host/db?sslmode=require&password=[REDACTED]')
+    expect(redact({ url: 'postgres://user:pa?token=abc@host/db' }, { builtins: ['secrets'] }).url).toBe('postgres://user:pa?token=abc@host/db')
+  })
+
+  it('keeps scanning a query whose parameters hold a URL with userinfo', () => {
+    expect(redact({ url: '/cb?next=https://u:p@host/path&token=opaque' }, { builtins: ['secrets'] }).url)
+      .toBe('/cb?next=https://u:p@host/path&token=[REDACTED]')
+    expect(redact({ url: '/cb?token=https://u:p@host/path' }, { builtins: ['secrets'] }).url).toBe('/cb?token=[REDACTED]')
+    expect(redact({ url: '/cb?next=https://u:p@host/path&token=opaque' }, { builtins: ['secrets', 'urlPassword'] }).url)
+      .toBe('/cb?next=https://u:***@host/path&token=[REDACTED]')
+    expect(redact({ note: 'see /cb?token=t1 then postgres://user:pa?token=abc@host/db?password=pw' }, { builtins: ['secrets', 'urlPassword'] }).note)
+      .toBe('see /cb?token=[REDACTED] then postgres://user:***@host/db?password=[REDACTED]')
+  })
+
+  it('reads percent-encoded parameter names and keeps them as written', () => {
+    const result = redact({
+      url: '/cb?access_tok%65n=opaque&keep=ok',
+      fragment: 'https://app.example.com/cb#%70assword=pw&state=s1',
+      malformed: '/cb?a%zz=1&token%=2&tok%65n=3',
+    })
+    expect(result).toEqual({
+      url: '/cb?access_tok%65n=[REDACTED]&keep=ok',
+      fragment: 'https://app.example.com/cb#%70assword=[REDACTED]&state=s1',
+      malformed: '/cb?a%zz=1&token%=2&tok%65n=[REDACTED]',
+    })
+  })
+
+  it('keeps replacing parsed query parameters by key', () => {
+    const result = redact({ request: { query: { access_token: 'a', password: 'p', token: 't', keep: 'ok' } } })
+    expect(result).toEqual({ request: { query: { access_token: '[REDACTED]', password: '[REDACTED]', token: '[REDACTED]', keep: 'ok' } } })
+  })
+
+  it('leaves URL parameters alone when secrets is not listed', () => {
+    expect(redact({ url: '/cb?token=abc' }, { builtins: ['email'] }).url).toBe('/cb?token=abc')
+  })
+
+  it('passes the parameter value and the field path to a function replacement', () => {
+    const replacement = vi.fn((matched: unknown) => `[len:${String(matched).length}]`)
+    expect(redact({ request: { url: '/cb?token=abcdef' } }, { replacement })).toEqual({ request: { url: '/cb?token=[len:6]' } })
+    expect(replacement).toHaveBeenCalledWith('abcdef', { path: 'request.url', key: 'url' })
+  })
 })
 
 /** The built-ins `redact: true` runs, in their run order. */
@@ -1214,6 +1308,81 @@ describe('redactEvent - cloning', () => {
     expect(redacted.named).toHaveProperty('note', 'kept')
   })
 
+  it('replaces a cycle through a Map, a Set or an object with [Circular]', () => {
+    const lookup = new Map<string, unknown>([['password', 'hunter2']])
+    lookup.set('self', lookup)
+    const tags = new Set<unknown>(['alice@example.com'])
+    tags.add(tags)
+    const node: Record<string, unknown> = { token: 'abc' }
+    node.self = node
+    const redacted = redactEvent({ lookup, tags, node }, defined(resolveRedactConfig(true), 'redact config'))
+
+    expect([...(redacted.lookup as Map<string, unknown>)]).toEqual([['password', '[REDACTED]'], ['self', '[Circular]']])
+    expect([...(redacted.tags as Set<unknown>)]).toEqual(['a***@***.com', '[Circular]'])
+    expect(redacted.node).toEqual({ token: '[REDACTED]', self: '[Circular]' })
+    expect(lookup.get('self')).toBe(lookup)
+  })
+
+  it('copies Maps, Sets and Errors when neither structuredClone nor JSON can copy the event', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const lookup = new Map([['password', 'hunter2']])
+    const tags = new Set(['alice@example.com'])
+    const error = new Error('failed token=abc')
+    const profile = { secret: 's1' }
+    const redacted = redactEvent(
+      { lookup, tags, error, profile, big: 1n, handler: () => {} },
+      defined(resolveRedactConfig(true), 'redact config'),
+    )
+
+    expect([...(redacted.lookup as Map<string, string>)]).toEqual([['password', '[REDACTED]']])
+    expect([...(redacted.tags as Set<string>)]).toEqual(['a***@***.com'])
+    expect((redacted.error as Error).message).toBe('failed token=[REDACTED]')
+    expect(redacted.profile).toEqual({ secret: '[REDACTED]' })
+    expect(redacted.big).toBe(1n)
+    expect(lookup.get('password')).toBe('hunter2')
+    expect([...tags]).toEqual(['alice@example.com'])
+    expect(error.message).toBe('failed token=abc')
+    expect(profile.secret).toBe('s1')
+    expect(warnSpy).not.toHaveBeenCalled()
+    warnSpy.mockRestore()
+  })
+
+  it('cuts a cycle the transform adds', () => {
+    const redacted = redactEvent({ password: 'hunter2' }, defined(resolveRedactConfig({
+      transform: (event) => {
+        event.lookup = new Map([['self', event]])
+      },
+    }), 'redact config'))
+
+    expect(redacted.password).toBe('[REDACTED]')
+    expect([...(redacted.lookup as Map<string, unknown>)]).toEqual([['self', '[Circular]']])
+  })
+
+  it('visits a Map shared by many paths once when cutting cycles', () => {
+    let level: Map<string, unknown> = new Map([['leaf', 1]])
+    for (let i = 0; i < 40; i++) level = new Map([['a', level], ['b', level]])
+    const redacted = redactEvent({ level }, {})
+
+    expect(redacted.level).toBeInstanceOf(Map)
+  })
+
+  it('leaves built-ins the last-resort copy keeps by reference untouched', () => {
+    const when = Object.assign(new Date(0), { name: 'Error', message: 'token=abc', password: 'hunter2' })
+    redactEvent({ when, big: 1n, handler: () => {} }, defined(resolveRedactConfig(true), 'redact config'))
+
+    expect(when.message).toBe('token=abc')
+    expect(when.password).toBe('hunter2')
+  })
+
+  it('keeps a non-enumerable toJSON in the last-resort copy', () => {
+    const profile = { secret: 's1', internal: 'kept out of JSON' }
+    Object.defineProperty(profile, 'toJSON', { value: () => ({ secret: '[OMITTED]' }), enumerable: false })
+    const redacted = redactEvent({ profile, big: 1n, handler: () => {} }, defined(resolveRedactConfig(true), 'redact config'))
+
+    expect(JSON.stringify(redacted.profile)).toBe('{"secret":"[OMITTED]"}')
+    expect(profile.secret).toBe('s1')
+  })
+
   it('keeps an own __proto__ key as a field', () => {
     const source: Record<string, unknown> = JSON.parse('{"__proto__":{"email":"alice@example.com"},"email":"bob@example.com"}')
     const redacted = redactEvent(source, emails)
@@ -1221,5 +1390,194 @@ describe('redactEvent - cloning', () => {
     expect(Object.getPrototypeOf(redacted)).toBe(Object.prototype)
     expect(Object.getOwnPropertyDescriptor(redacted, '__proto__')?.value).toEqual({ email: 'a***@***.com' })
     expect(redacted.email).toBe('b***@***.com')
+  })
+})
+
+describe('redactEvent - Map and Set values', () => {
+  const config = defined(resolveRedactConfig({ paths: ['apiKey'] }), 'redact config')
+
+  it('matches string Map keys like field keys and masks or walks the values', () => {
+    const lookup = new Map<unknown, unknown>([
+      ['password', 'hunter2'],
+      ['apiKey', 'k_123'],
+      ['email', 'alice@example.com'],
+      ['profile', { token: 'abc', contact: 'bob@example.com' }],
+      [42, 'carol@example.com'],
+      ['keep', 'ok'],
+    ])
+    const redacted = redactEvent({ lookup }, config).lookup as Map<unknown, unknown>
+
+    expect([...redacted]).toEqual([
+      ['password', '[REDACTED]'],
+      ['apiKey', '[REDACTED]'],
+      ['email', 'a***@***.com'],
+      ['profile', { token: '[REDACTED]', contact: 'b***@***.com' }],
+      [42, 'c***@***.com'],
+      ['keep', 'ok'],
+    ])
+  })
+
+  it('masks Set values in order and walks object values', () => {
+    const tags = new Set<unknown>(['alice@example.com', 'plain', { password: 'hunter2' }])
+    const redacted = redactEvent({ tags }, config).tags as Set<unknown>
+
+    expect(redacted).toBeInstanceOf(Set)
+    expect([...redacted]).toEqual(['a***@***.com', 'plain', { password: '[REDACTED]' }])
+  })
+
+  it('applies custom patterns to Map and Set values', () => {
+    const patterns = defined(resolveRedactConfig({ builtins: false, patterns: [/sk_\w+/g] }), 'redact config')
+    const redacted = redactEvent({
+      lookup: new Map([['key', 'use sk_live1']]),
+      tags: new Set(['sk_test2', 'plain']),
+    }, patterns)
+
+    expect([...(redacted.lookup as Map<string, string>)]).toEqual([['key', 'use [REDACTED]']])
+    expect([...(redacted.tags as Set<string>)]).toEqual(['[REDACTED]', 'plain'])
+  })
+
+  it('redacts secret URL parameters in Map and Set strings', () => {
+    const redacted = redactEvent({
+      lookup: new Map([['callback', 'https://app.example.com/cb?code=c1&access_token=abc']]),
+      tags: new Set(['https://app.example.com/cb#token=xyz']),
+    }, config)
+
+    expect([...(redacted.lookup as Map<string, string>)]).toEqual([['callback', 'https://app.example.com/cb?code=c1&access_token=[REDACTED]']])
+    expect([...(redacted.tags as Set<string>)]).toEqual(['https://app.example.com/cb#token=[REDACTED]'])
+  })
+
+  it('does not mutate the source Map or Set', () => {
+    const profile = { token: 'abc' }
+    const lookup = new Map<string, unknown>([['password', 'hunter2'], ['profile', profile]])
+    const tags = new Set(['alice@example.com'])
+    redactEvent({ lookup, tags }, config)
+
+    expect(lookup.get('password')).toBe('hunter2')
+    expect(profile.token).toBe('abc')
+    expect([...tags]).toEqual(['alice@example.com'])
+  })
+})
+
+describe('redactEvent - error text', () => {
+  const redact = (event: Record<string, unknown>, input: Parameters<typeof resolveRedactConfig>[0] = true) =>
+    redactEvent(event, defined(resolveRedactConfig(input), 'redact config'))
+
+  it('replaces secret-key values in a serialized error message, stack and cause', () => {
+    const error = {
+      name: 'Error',
+      message: 'login failed password=hunter2 token=plain-token-value user=bob',
+      stack: 'Error: login failed password=hunter2 token=plain-token-value user=bob\n    at handler (app.ts:1:1)',
+      cause: { name: 'Error', message: 'upstream client_secret="s3cr3t value"', stack: undefined },
+    }
+
+    expect(redact({ error }).error).toEqual({
+      name: 'Error',
+      message: 'login failed password=[REDACTED] token=[REDACTED] user=bob',
+      stack: 'Error: login failed password=[REDACTED] token=[REDACTED] user=bob\n    at handler (app.ts:1:1)',
+      cause: { name: 'Error', message: 'upstream client_secret="[REDACTED]"', stack: undefined },
+    })
+    expect(error.message).toContain('password=hunter2')
+  })
+
+  it('replaces values of configured path keys, including JSON-quoted keys', () => {
+    const error = { name: 'Error', message: 'rejected {"apiKey":"k_123","region":"eu"} order_ref = A1 note=x' }
+
+    expect(redact({ error }, { builtins: false, paths: ['apiKey', '*_ref'] }).error).toEqual({
+      name: 'Error',
+      message: 'rejected {"apiKey":"[REDACTED]","region":"eu"} order_ref = [REDACTED] note=x',
+    })
+  })
+
+  it('leaves free text outside errors as it is', () => {
+    const event = { note: 'password=hunter2', log: { message: 'token=abc' } }
+    expect(redact(event)).toEqual(event)
+  })
+
+  it('redacts a cloned Error instance, its stack and its cause without mutating the original', () => {
+    const cause = new Error('upstream token=abc')
+    const error = new Error('failed for alice@example.com password=hunter2', { cause })
+    const redacted = redact({ error }).error as Error
+
+    expect(redacted).toBeInstanceOf(Error)
+    expect(redacted.message).toBe('failed for a***@***.com password=[REDACTED]')
+    expect(redacted.stack).not.toContain('hunter2')
+    expect((redacted.cause as Error).message).toBe('upstream token=[REDACTED]')
+    expect(error.message).toBe('failed for alice@example.com password=hunter2')
+    expect(cause.message).toBe('upstream token=abc')
+  })
+
+  it('passes the value, the field path and the key to a function replacement', () => {
+    const error = { name: 'Error', message: 'failed password=hunter2' }
+    const redacted = redact({ error }, {
+      builtins: ['secrets'],
+      replacement: (value, ctx) => `<${ctx.path}:${ctx.key}:${String(value)}>`,
+    })
+
+    expect((redacted.error as Record<string, unknown>).message).toBe('failed password=<error.message:password:hunter2>')
+  })
+
+  it('replaces a whole quoted value, with escaped quotes and above 1,024 characters', () => {
+    const long = 'x'.repeat(2000)
+    const message = `rejected ${JSON.stringify({ password: `a"b-${long}`, user: 'bob' })}`
+    const redacted = redact({ error: { name: 'Error', message } }).error as Record<string, unknown>
+
+    expect(redacted.message).toBe('rejected {"password":"[REDACTED]","user":"bob"}')
+  })
+
+  it('replaces an unclosed quoted value up to the end of the line', () => {
+    const error = { name: 'Error', message: 'failed token="abc def\nnext line' }
+    expect((redact({ error }).error as Record<string, unknown>).message).toBe('failed token="[REDACTED]\nnext line')
+  })
+
+  it('replaces a whole bare value, delimiters included', () => {
+    const error = { name: 'Error', message: 'failed password=cred,a;b=c&d next' }
+    expect((redact({ error }).error as Record<string, unknown>).message).toBe('failed password=[REDACTED] next')
+  })
+
+  it('reaches pairs inside the value of another key', () => {
+    const error = { name: 'Error', message: 'fetch failed url=https://host/?a=1&token=abc data="secret=s1 x" done' }
+    expect((redact({ error }).error as Record<string, unknown>).message)
+      .toBe('fetch failed url=https://host/?a=1&token=[REDACTED] data="secret=[REDACTED] x" done')
+  })
+
+  it('runs after custom patterns, so a pattern sees the whole credential', () => {
+    const error = { name: 'Error', message: 'failed password=cred a' }
+    const redacted = redact({ error }, { builtins: ['secrets'], patterns: [/cred \w+/g], replacement: '<hidden>' })
+
+    expect((redacted.error as Record<string, unknown>).message).toBe('failed password=<hidden>')
+  })
+
+  it('replaces a bare value that starts with =', () => {
+    const error = { name: 'Error', message: 'failed token==abc next' }
+    expect((redact({ error }).error as Record<string, unknown>).message).toBe('failed token=[REDACTED] next')
+  })
+
+  it('finishes when a function replacement redacts another error while it runs', () => {
+    const nested = defined(resolveRedactConfig({ builtins: ['secrets'] }), 'redact config')
+    const error = { name: 'Error', message: 'failed token=1 password=2' }
+    const redacted = redact({ error }, {
+      builtins: ['secrets'],
+      replacement: () => {
+        redactEvent({ error: { name: 'Error', message: 'status=ok' } }, nested)
+        return '<hidden>'
+      },
+    })
+
+    expect((redacted.error as Record<string, unknown>).message).toBe('failed token=<hidden> password=<hidden>')
+  })
+
+  it('stays linear on long error text', () => {
+    const config = defined(resolveRedactConfig({ builtins: ['secrets'], paths: ['apiKey'] }), 'redact config')
+    const inputs: Array<(n: number) => string> = [
+      n => 'password="a '.repeat(2000 * n),
+      n => 'x='.repeat(5000 * n),
+      n => `token=${'a'.repeat(20000 * n)}`,
+      n => `a="${'x'.repeat(20000 * n)}`,
+      n => `url=${'a'.repeat(20000 * n)}`,
+      n => 'a="b=\'c '.repeat(2000 * n),
+    ]
+    for (const input of inputs) {
+      expectLinearTime(value => redactEvent({ error: { name: 'Error', message: value } }, config), input, input(1).slice(0, 16))
+    }
   })
 })

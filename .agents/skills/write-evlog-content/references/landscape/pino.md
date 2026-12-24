@@ -25,3 +25,16 @@ The default comparison. Most readers arriving at evlog either use pino or consid
 - That pino is slow. Do not rank speed without equivalent workloads and a versioned measurement. Any performance sentence naming pino carries a number and its source or does not ship.
 - That pino has no redaction, no serializers, or no request logging. It has all three.
 - That pino cannot do wide events. Nothing stops a user accumulating an object and logging it once; what evlog ships is the accumulation, the request lifecycle, and the error path.
+
+## Security
+
+Checked: 2026-12-18 · pino 10.4.0, pino-http 11.0.0, method in [README.md](./README.md#security)
+Sources: https://registry.npmjs.org/pino/10.4.0 and the registry entry of every package in both trees, https://github.com/advisories, https://github.com/pinojs/pino/blob/main/SECURITY.md, https://github.com/pinojs/.github/blob/main/SECURITY.md, https://scorecard.dev/viewer/?uri=github.com/pinojs/pino, https://scorecard.dev/viewer/?uri=github.com/pinojs/pino-http, https://github.com/pinojs/pino-std-serializers/blob/master/lib/req.js
+
+- `pino` installs 13 packages that 9 npm accounts can publish into. 3 of the 13 carry provenance. pino 10.4.0 itself was published from GitHub Actions.
+- With `pino-http` the tree is 15 packages, 10 accounts, 3 with provenance. pino-http 11.0.0 was published by the `jsumners` account, without provenance.
+- No install scripts in either tree. `npm audit` reports nothing for these versions.
+- Redaction is built in, by path, and off by default: the `redact` option defaults to `null`.
+- pino-http's default request serializer, from `pino-std-serializers`, copies all of `req.headers` into the record, `authorization` and `cookie` included. Nothing is masked until the application sets `redact` paths.
+- pino has a security policy and private vulnerability reporting. pino-http has private reporting and takes its policy from the `pinojs` organization. OpenSSF Scorecard: pino 6.6, pino-http 5.1.
+- In a comparison, name the header default and the `redact` option that covers it in the same sentence. pino-http logging headers is a default, not something pino cannot prevent.

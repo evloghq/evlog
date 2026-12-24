@@ -29,6 +29,12 @@ export interface CodeRoutesOptions {
   /** Member taking one options object: Fastify's `app.route({ method, url, handler })`. */
   routeObject?: { member: string, method: string, path: string }
   /**
+   * Argument index of the handler in `app.get('/path', …)`, counted from the end
+   * when negative. Elysia takes route options after the handler.
+   * @default -1
+   */
+  handlerAt?: number
+  /**
    * evlog's middleware: the subpath it is imported from, its exports (default
    * `evlog`), and the app members that register it. With no member, building
    * it counts, as with Effect's `routerLayer()`, which is a layer and not a call on the app.
@@ -158,7 +164,7 @@ function findRoutes(parsed: ParseResult, options: CodeRoutesOptions): FoundRoute
 
     if (!options.methods.has(name)) return
     const path = stringLiteral(call.arguments[0])
-    if (!path || !isRoutePath(path) || call.arguments.length < 2 || !looksLikeHandler(call.arguments.at(-1))) return
+    if (!path || !isRoutePath(path) || call.arguments.length < 2 || !looksLikeHandler(call.arguments.at(options.handlerAt ?? -1))) return
     found.push({ method: options.methods.get(name) ?? null, path, line: line(), scope })
   })
 
