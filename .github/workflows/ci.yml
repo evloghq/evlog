@@ -539,10 +539,12 @@ jobs:
         env:
           # renovate: datasource=npm depName=pkg-pr-new
           PKG_PR_NEW_VERSION: 0.0.96
+          # On a pull request, previews are stored under the head commit, not the merge commit in GITHUB_SHA.
+          PREVIEW_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         # Previews are immutable per commit, and a fast-forward pushes the commit its PR already published.
         run: |
-          if curl -sf -o /dev/null "https://pkg.pr.new/${GITHUB_REPOSITORY}/evlog@${GITHUB_SHA}"; then
-            echo "::notice::Previews for ${GITHUB_SHA} are already published"
+          if curl -sf --max-time 30 -o /dev/null "https://pkg.pr.new/${GITHUB_REPOSITORY}/evlog@${PREVIEW_SHA}"; then
+            echo "::notice::Previews for ${PREVIEW_SHA} are already published"
             exit 0
           fi
           pnpx "pkg-pr-new@${PKG_PR_NEW_VERSION}" publish --compact --no-template --pnpm './packages/evlog' './packages/nuxthub' './packages/telemetry' './packages/cli' './packages/signals' './packages/eve'
