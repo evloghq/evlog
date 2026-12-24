@@ -42,7 +42,7 @@ export default defineConfig({
     'adapters/loki': 'src/adapters/loki.ts',
     'adapters/clickhouse': 'src/adapters/clickhouse.ts',
     'adapters/sazabi': 'src/adapters/sazabi.ts',
-    'adapters/polylane': 'src/adapters/polylane.ts',
+    'adapters/loglane': 'src/adapters/loglane.ts',
     'adapters/fs': 'src/adapters/fs.ts',
     'adapters/memory': 'src/adapters/memory.ts',
     'enrichers': 'src/enrichers/index.ts',

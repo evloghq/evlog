@@ -1530,38 +1530,38 @@ describe('evlog.config.ts drains', () => {
     expect(contents).toContain('  drain: createSazabiDrain(),')
   })
 
-  it('wires Polylane from its catalog entry', async () => {
+  it('wires Loglane from its catalog entry', async () => {
     const root = await project({ 'package.json': '{"name":"api"}' })
 
     const plan = await planWiring({
       root,
       framework: 'nitro',
       service: 'api',
-      ...wiring({ devDrain: 'none', prodDrains: ['polylane'] }),
+      ...wiring({ devDrain: 'none', prodDrains: ['loglane'] }),
       nitroMajor: 3,
     })
     const { contents } = action(plan, 'evlog.config.ts')
 
-    expect(contents).toContain(`import { createPolylaneDrain } from 'evlog/polylane'`)
-    expect(contents).toContain('  drain: createPolylaneDrain(),')
+    expect(contents).toContain(`import { createLoglaneDrain } from 'evlog/loglane'`)
+    expect(contents).toContain('  drain: createLoglaneDrain(),')
   })
 
-  it('does not ask for optional POLYLANE_DATASET when POLYLANE_TELEMETRY_TOKEN is set', async () => {
-    vi.stubEnv('POLYLANE_DATASET', '')
+  it('does not ask for optional LOGLANE_DATASET when LOGLANE_INGEST_TOKEN is set', async () => {
+    vi.stubEnv('LOGLANE_DATASET', '')
     const root = await project({
       'package.json': '{"name":"api"}',
-      '.env': 'POLYLANE_TELEMETRY_TOKEN=pl_live_test\n',
+      '.env': 'LOGLANE_INGEST_TOKEN=lli_test\n',
     })
 
     const plan = await planWiring({
       root,
       framework: 'nitro',
       service: 'api',
-      ...wiring({ devDrain: 'none', prodDrains: ['polylane'] }),
+      ...wiring({ devDrain: 'none', prodDrains: ['loglane'] }),
       nitroMajor: 3,
     })
 
-    expect(plan.manual.map(step => step.title)).not.toContain('Set the Polylane environment variables')
+    expect(plan.manual.map(step => step.title)).not.toContain('Set the Loglane environment variables')
   })
 
   it('wires Loki from its catalog entry', async () => {

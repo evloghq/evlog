@@ -2,7 +2,7 @@ import { describe, it } from 'vitest'
 import { resolveClickHouseUrl } from '../../src/adapters/clickhouse'
 import { resolveDatadogIntakeUrl } from '../../src/adapters/datadog'
 import { resolveLokiPushUrl } from '../../src/adapters/loki'
-import { resolvePolylaneUrl } from '../../src/adapters/polylane'
+import { resolveLoglaneUrl } from '../../src/adapters/loglane'
 import { toSazabiOTLPEndpoint } from '../../src/adapters/sazabi'
 import { expectLinearTime } from '../helpers/timers'
 
@@ -14,7 +14,7 @@ describe('drain endpoint URLs', () => {
       ['datadog intakeUrl', url => resolveDatadogIntakeUrl({ intakeUrl: url })],
       ['datadog site', url => resolveDatadogIntakeUrl({ site: url })],
       ['loki', resolveLokiPushUrl],
-      ['polylane', url => resolvePolylaneUrl({ endpoint: url })],
+      ['loglane', url => resolveLoglaneUrl({ endpoint: url })],
       ['sazabi', toSazabiOTLPEndpoint],
     ]
     for (const [name, resolve] of resolvers) {
