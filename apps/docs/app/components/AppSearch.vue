@@ -143,6 +143,12 @@ function pageItems(items: NavigationItem[], ancestors: string[] = []): PageItem[
   })
 }
 
+/** The palette never measures its rows: `min-h-13` for a search result, one line otherwise. */
+function rowHeight() {
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+  return (query.value && !local.value ? 3.25 : 2) * rem
+}
+
 function browseOnly(query: string, items?: PageItem[]): PageItem[] {
   return query ? [] : (items ?? [])
 }
@@ -230,7 +236,7 @@ const groups = computed(() => {
     :navigation="local ? [] : navigation"
     :fuse="local ? { resultLimit: sections.length } : { resultLimit: 14 }"
     :content="{ onCloseAutoFocus: afterClose, onClickCapture: selectResult }"
-    :virtualize="{ estimateSize: query && !local ? 52 : 32, overscan: 6 }"
+    :virtualize="{ estimateSize: rowHeight, overscan: 6 }"
     :ui="{ item: query && !local ? 'min-h-13' : undefined }"
     :unmount-on-hide="false"
     :icon="local ? 'i-lucide-list-tree' : 'i-lucide-search'"
