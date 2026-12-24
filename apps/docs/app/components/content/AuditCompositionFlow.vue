@@ -223,7 +223,7 @@ const fanOutReached = computed(() => phase.value === 'fan-out' || phase.value ==
               class="min-w-0 flex-1 border px-3 py-2 transition-all duration-400"
               :class="isReached(i)
                 ? (stage.origin === 'shared' ? 'border-muted bg-elevated/50' : 'border-primary/30 bg-primary/5')
-                : 'border-muted/40 bg-default opacity-60'"
+                : 'border-(--d-line) bg-default opacity-60'"
             >
               <div class="flex items-baseline gap-2">
                 <UIcon
@@ -286,7 +286,7 @@ const fanOutReached = computed(() => phase.value === 'fan-out' || phase.value ==
             class="border px-3 py-2.5 transition-all duration-500"
             :class="drainHits[d.id]
               ? (d.id === 'signed' ? 'border-emerald-400/40 bg-emerald-500/5' : 'border-primary/40 bg-primary/5')
-              : 'border-muted/40 opacity-50'"
+              : 'border-(--d-line) opacity-50'"
           >
             <div class="flex items-baseline gap-2 min-w-0">
               <UIcon :name="d.icon" class="size-3 shrink-0" :class="drainHits[d.id] ? d.accent : 'text-dimmed/60'" />
@@ -301,7 +301,7 @@ const fanOutReached = computed(() => phase.value === 'fan-out' || phase.value ==
         </div>
       </div>
 
-      <div class="border-t border-muted/50 px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10px] text-dimmed">
+      <div class="border-t border-(--d-line) px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10px] text-dimmed">
         <span class="inline-flex items-center gap-1.5">
           <span class="size-1.5 rounded-full bg-primary" />
           audit-only layer

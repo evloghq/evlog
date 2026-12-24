@@ -26,7 +26,7 @@ onBeforeUnmount(() => stop())
         </p>
       </header>
       <div class="ob fig g12">
-        <div class="term" role="figure" aria-label="A coding agent finds an expired invitation in the logs.">
+        <div class="term r-panel" role="figure" aria-label="A coding agent finds an expired invitation in the logs.">
           <div class="term-bar" aria-hidden="true">
             <i /><i /><i /><p>~/shop</p>
           </div>
@@ -108,7 +108,7 @@ onBeforeUnmount(() => stop())
             </div>
           </div>
         </div>
-        <aside class="md" aria-label="The logging rules evlog init wrote into AGENTS.md, the ones the agent follows in the second turn">
+        <aside class="md pop" aria-label="The logging rules evlog init wrote into AGENTS.md, the ones the agent follows in the second turn">
           <header class="md-h">
             <b>AGENTS.md</b><span class="m">+40</span>
           </header>
@@ -159,15 +159,15 @@ onBeforeUnmount(() => stop())
   .ob > .term { grid-column: 1 / span 11; grid-row: 1; }
 
   /* the window */
-  .term { background: var(--ground); border-radius: var(--r-lg); box-shadow: var(--shadow-panel); font: var(--t-code); color: var(--fg-2); font-variant-ligatures: none; }
-  .term-bar { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--surface); box-shadow: inset 0 -1px var(--edge); }
+  .term { background: var(--ground); box-shadow: var(--shadow-panel); font: var(--t-code); color: var(--fg-2); font-variant-ligatures: none; }
+  .term-bar { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); background: var(--surface); box-shadow: inset 0 calc(-1 * var(--hair)) var(--edge); }
   .term-bar i { width: 12px; height: 12px; border-radius: 50%; background: var(--rule-2); }
   .term-bar p { margin-left: var(--sp8); color: var(--fg-3-lift); }
   .term-body { display: flex; flex-direction: column; gap: var(--sp16); padding: var(--sp24) var(--sp24) var(--sp20); }
   .term p, .term code { font: inherit; color: inherit; white-space: pre; overflow-wrap: anywhere; }
 
   /* the developer's turn */
-  .t-u { display: grid; grid-template-columns: 40px minmax(0, 1fr); padding: var(--sp12) var(--sp12) var(--sp12) 0; border-radius: var(--r-sm); background: var(--wash); color: var(--fg); }
+  .t-u { display: grid; grid-template-columns: 40px minmax(0, 1fr); padding: var(--sp12) var(--sp12) var(--sp12) 0; background: var(--wash); color: var(--fg); }
   .t-u p, .t-s.c p { font: var(--t-ui); white-space: normal; }
   .t-u .pr { text-align: center; color: var(--ink-blue); }
   /* the agent's words and its tool calls share one marker column */
@@ -187,7 +187,7 @@ onBeforeUnmount(() => stop())
   .n-del { color: var(--diff-del-fg); }
 
   /* what evlog printed: its own inset surface, in the colours the CLI paints (bold, dim, green ✓, red errors) */
-  .t-prod { width: max-content; max-width: 100%; padding: var(--sp8) var(--sp12); border-radius: var(--r-sm); background: var(--surface); --fg-3: var(--fg-3-lift); }
+  .t-prod { width: max-content; max-width: 100%; padding: var(--sp8) var(--sp12); background: var(--surface); --fg-3: var(--fg-3-lift); }
   .t-prod .o { display: block; min-height: 20px; }
   .o-dim, .o-row .o-t, .o-row .o-d { color: var(--fg-3); }
   .o-hi { color: var(--fg); }
@@ -207,8 +207,8 @@ onBeforeUnmount(() => stop())
 
   /* the diff: line numbers, signs, tinted rows; syntax colour for keywords, strings and calls */
   /* the ring is drawn over the rows: an inset shadow on the box itself would sit under their tints */
-  .t-diff { position: relative; width: max-content; max-width: 100%; margin-top: var(--sp8); padding: var(--sp4) 0; border-radius: var(--r-sm); }
-  .t-diff::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--edge); pointer-events: none; }
+  .t-diff { position: relative; width: max-content; max-width: 100%; margin-top: var(--sp8); padding: var(--sp4) 0; }
+  .t-diff::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 var(--hair) var(--edge); pointer-events: none; }
   .dl { display: grid; grid-template-columns: 4ch 3ch minmax(0, 1fr); padding-right: var(--sp16); }
   .dl .dn { text-align: right; color: var(--fg-3); }
   .dl .ds { text-align: center; }
@@ -226,8 +226,8 @@ onBeforeUnmount(() => stop())
   .y-fn { color: var(--syn-fn); }
 
   /* AGENTS.md as evlog init wrote it: the source, numbered as in the file, soft-wrapped; markdown marks dim */
-  .md { grid-column: 8 / -1; grid-row: 1; z-index: 2; background: var(--surface-2); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); font: var(--t-code); color: var(--fg-2); --fg-3: var(--fg-3-lift); }
-  .md-h { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); box-shadow: inset 0 -1px var(--edge); white-space: nowrap; }
+  .md { grid-column: 8 / -1; grid-row: 1; z-index: 2; background: var(--surface-2); box-shadow: var(--shadow-pop); font: var(--t-code); color: var(--fg-2); --fg-3: var(--fg-3-lift); }
+  .md-h { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); box-shadow: inset 0 calc(-1 * var(--hair)) var(--edge); white-space: nowrap; }
   .md-h b { font-weight: 400; color: var(--fg); }
   .md-h .m { margin-left: auto; color: var(--diff-add-fg); }
   .md-b { padding: var(--sp8) 0 var(--sp12); }

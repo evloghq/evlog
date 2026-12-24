@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import sharp from 'sharp'
 import { rackDisplay } from '../server/og/render.ts'
-import { gradeRack, studio } from './og-studio.ts'
+import { studio } from './og-studio.ts'
 
 // Fade the alpha, not the background, so the same cutouts work over a grid.
 const fade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="630">
@@ -15,6 +15,18 @@ const fade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="500" he
     <stop offset="99%" stop-color="white" stop-opacity="0"/>
   </radialGradient>
   <rect width="500" height="630" fill="url(#fade)"/>
+</svg>`)
+
+// The hero's own fade, so the brighter metal of the rack does not read as a spotlight.
+const rackFade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="630">
+  <linearGradient id="x">
+    <stop offset=".08" stop-color="black"/><stop offset=".22" stop-color="#777"/><stop offset=".38" stop-color="white"/><stop offset=".78" stop-color="white"/><stop offset=".98" stop-color="black"/>
+  </linearGradient>
+  <linearGradient id="y" x2="0" y2="1">
+    <stop offset=".04" stop-color="white" stop-opacity="0"/><stop offset=".3" stop-color="white"/><stop offset=".72" stop-color="white"/><stop offset=".96" stop-color="white" stop-opacity="0"/>
+  </linearGradient>
+  <mask id="m"><rect width="500" height="630" fill="url(#x)"/></mask>
+  <rect width="500" height="630" fill="url(#y)" mask="url(#m)"/>
 </svg>`)
 
 const output = (name: string) => resolve(import.meta.dirname, `../server/og/${name}.webp`)
@@ -31,7 +43,8 @@ if (files.length) {
   }
 } else {
   const display = rackDisplay({ mono, medium: asset('fonts/geist-500.woff') })
-  const crop = sharp(asset('hero/rack-satin.webp')).resize(700).extract({ left: 114, top: 0, width: 500, height: 630 })
-  const rack = await gradeRack(crop)
-  await rack.composite([{ input: display }, mask]).webp({ quality: 96 }).toFile(output('rack'))
+  // The hero draws the lit edge as a second layer over the rack.
+  const lit = await sharp(asset('hero/rack.webp')).composite([{ input: asset('hero/rack-edge.webp'), blend: 'screen' }]).png().toBuffer()
+  const rack = sharp(lit).resize(700).extract({ left: 114, top: 0, width: 500, height: 630 })
+  await rack.composite([{ input: display }, { ...mask, input: rackFade }]).webp({ quality: 96 }).toFile(output('rack'))
 }

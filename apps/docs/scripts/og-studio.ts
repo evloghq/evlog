@@ -1,5 +1,5 @@
 import { create } from 'fontkitten'
-import sharp, { type Sharp } from 'sharp'
+import sharp from 'sharp'
 import { views } from '../server/og/panel.ts'
 import { text } from '../server/og/render.ts'
 
@@ -17,23 +17,6 @@ function smooth(value: number) {
 
 function bell(distance: number, radius: number) {
   return Math.exp(-((distance / radius) ** 2))
-}
-
-// The landing uses a flat export of the hero, so light the active row in the crop.
-export async function gradeRack(rack: Sharp) {
-  const { data: pixels, info: raw } = await rack.ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-  const data = new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength)
-  for (let i = 0; i < data.length; i += 4) {
-    const x = i / 4 % raw.width
-    const row = Math.floor(i / 4 / raw.width) - 343 + 0.16 * (x - 128)
-    const grey = (data[i]! + data[i + 1]! + data[i + 2]!) / 3
-    const steel = bell(x - 146, 255) * bell(row, 159) * (0.24 + 0.76 * smooth((grey - 12) / 72)) * smooth((255 - grey) / 65)
-    const screen = bell(x - 199, 164) * bell(row, 40)
-    data[i] = data[i]! - 20 * steel
-    data[i + 1] = data[i + 1]! - 3 * steel + 4 * screen
-    data[i + 2] = data[i + 2]! + 36 * steel + 14 * screen
-  }
-  return sharp(pixels, { raw })
 }
 
 async function grade(file: string, shot: typeof shots[keyof typeof shots]) {

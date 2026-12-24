@@ -59,12 +59,12 @@ function passes(run: Run) {
         <span class="font-mono text-[12px]">--min-score {{ THRESHOLD }}</span>
       </p>
       <div class="relative mt-5 h-6 overflow-hidden">
-        <div class="absolute inset-x-0 top-3 h-px bg-(--d-line-strong)" />
+        <div class="absolute inset-x-0 top-3 h-px bg-(--d-line)" />
         <div
           class="absolute top-3 left-0 h-px w-full origin-left bg-(--d-signal) transition-transform duration-700 ease-(--d-ease-move)"
           :style="{ transform: `scaleX(${(latest?.score ?? 0) / 100})` }"
         />
-        <div class="absolute top-1 h-5 w-px bg-(--d-line-strong)" :style="{ left: `${THRESHOLD}%` }" />
+        <div class="absolute top-1 h-5 w-px bg-(--d-line)" :style="{ left: `${THRESHOLD}%` }" />
         <div
           class="absolute inset-x-0 top-0 transition-[transform,opacity] duration-700 ease-(--d-ease-move)"
           :class="latest ? 'opacity-100' : 'opacity-0'"

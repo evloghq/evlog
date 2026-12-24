@@ -28,7 +28,7 @@ defineProps<{ spans: EventSpan[] }>()
 [data-branch] {
   color: transparent;
   --bend: calc(0.5lh - 6px);
-  --rail: var(--event-rail, var(--d-rail));
+  --rail: var(--event-rail, var(--d-line));
 }
 
 [data-branch]::before,

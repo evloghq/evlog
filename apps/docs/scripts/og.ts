@@ -7,7 +7,7 @@ const asset = (file: string) => readFileSync(resolve(import.meta.dirname, '../pu
 const render = createOgRenderer({
   light: asset('fonts/geist-300.woff'),
   regular: asset('fonts/geist-400.woff'),
-  medium: asset('fonts/geist-500.woff'),
+  wordmark: readFileSync(resolve(import.meta.dirname, '../app/assets/brand/evlog-dark.svg')),
 })
 
 const [, , preview, scene, title, description] = process.argv

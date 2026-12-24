@@ -41,9 +41,9 @@
   --fg-2: #BABAC3;    /* 10.4:1 body, ledes, code */
   --fg-3: #8E8E98;    /* 6.2:1 labels, captions, mono keys, line numbers */
   --line: #4E4E57;    /* 2.4:1 decorative only: ticks, rails, hollow dots */
-  --lead: #3A3A42; --rule-2: #26262C; --rule: #1A1A1F;
-  --accent: #2853FF;  /* 3.6:1, graphics only */
-  --acc-ink: #6787FF; /* 6.2:1, the accent for small text */
+  --lead: #3A3A42; --rule-2: var(--edge); --rule: var(--edge);
+  --accent: #096AF7;  /* 3.6:1, graphics only */
+  --acc-ink: #6EA4FE; /* 6.2:1, the accent for small text */
 
   --sp4: 4px; --sp8: 8px; --sp12: 12px; --sp16: 16px; --sp20: 20px; --sp24: 24px; --sp32: 32px;
   --sp40: 40px; --sp48: 48px; --sp64: 64px; --sp80: 80px; --sp96: 96px; --sp128: 128px;
@@ -134,13 +134,12 @@
 .lp main {
   --section: var(--sp80);
   --fig: var(--sp40);
-  --ink-blue: #9abaff;
-  --wash: #151f33;
-  --bar-blue: #668fff;
-  --band: #171d29;
-  --edge: #2a2d35;
-  --surface: #0e1014;
-  --surface-2: #12151b;
+  --ink-blue: #6EA4FE;
+  --wash: #191B1E;
+  --bar-blue: #4087FD;
+  --band: #17181B;
+  --surface: #0D0E0F;
+  --surface-2: #111214;
   --lift-1: var(--surface);
   --lift-2: var(--surface-2);
   --t-title: 400 44px/48px var(--sans);
@@ -190,16 +189,14 @@
 
 /* ── elevation, edge fades, diff and syntax colour: sections use these names only ── */
 .lp {
-  --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
-  --surface: #0E0E11; --surface-2: #121216; --surface-3: #17171C;
-  /* One edge for every surface: an opaque 1 px ring in the header-rule colour, so it reads the same on all four sides
+  --surface: #0D0E0F; --surface-2: #111214; --surface-3: #17181B;
+  /* One edge for every surface: an opaque hairline ring in the header-rule colour, so it reads the same on all four sides
      whatever it lies over, and a header rule meets it as one line. Elevation is the soft drops under it, never a
      highlight on the edge. */
-  --edge: var(--rule-2);
-  --shadow-pop: 0 0 0 1px var(--edge), 0 12px 24px -8px rgba(0,0,0,.55), 0 32px 64px -16px rgba(0,0,0,.65);
-  --shadow-panel: 0 0 0 1px var(--edge), 0 24px 48px -24px rgba(0,0,0,.6);
+  --shadow-pop: 0 0 0 var(--hair) var(--edge), 0 12px 24px -8px rgba(0,0,0,.55), 0 32px 64px -16px rgba(0,0,0,.65);
+  --shadow-panel: 0 0 0 var(--hair) var(--edge), 0 24px 48px -24px rgba(0,0,0,.6);
   /* the accent ring at 60 %, opaque, so a rule under it does not show through */
-  --accent-ring: #1B359D;
+  --accent-ring: #0251C2;
   /* terminal-strength red and green: 6:1 or more on every surface and on their own tinted line */
   --diff-add-bg: rgba(34,197,94,.12); --diff-add-fg: #4ADE80; --diff-add-mark: #4ADE80;
   --diff-del-bg: rgba(229,72,77,.12); --diff-del-fg: #FF7078; --diff-del-mark: #FF7078;
@@ -211,25 +208,76 @@
 .lp .fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to left, #000 calc(100% - var(--fade)), transparent); }
 .lp .fade-b { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent); }
 .lp .fade-rb { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent), linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent), linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent); mask-composite: intersect; }
-.lp .pop { box-shadow: var(--shadow-pop); border: 0; background: var(--surface-2); border-radius: var(--r-lg); }
+.lp .pop { box-shadow: var(--shadow-pop); border: 0; background: var(--surface-2); }
 
 /* Surfaces step up from the ground: panel (lift-1), card over a panel (lift-2), one marked band (band).
    On any of them the third text step is --fg-3-lift: 6.57:1 on lift-1, 6.37:1 on lift-2, 6.15:1 on band. */
 .lp {
-  --lift-1: #0E0E11;
-  --lift-2: #121216;
-  --band: #16161B;
+  --lift-1: #0D0E0F;
+  --lift-2: #111214;
+  --band: #17181B;
   --fg-3-lift: #96969F;
-  /* one radius scale: chips, controls and boxes nested in a panel; panels and cards */
-  --r1: 6px;
-  --r2: 10px;
 }
 
 /* the panel: one product surface, cropped */
-.lp .r-panel { border-radius: var(--r2); box-shadow: var(--shadow-panel); }
+.lp .r-panel { box-shadow: var(--shadow-panel); }
 .lp .r-panel.lifted { background: var(--lift-1); --fg-3: var(--fg-3-lift); }
 
 /* the card: the evlog piece behind the surface, laid over it */
-.lp .r-card { position: relative; background: var(--lift-2); border-radius: var(--r2); box-shadow: var(--shadow-pop); --fg-3: var(--fg-3-lift); }
-.lp .r-cardh { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); border-bottom: 1px solid var(--edge); font: var(--t-code); color: var(--fg-2); white-space: nowrap; }
+.lp .r-card { position: relative; background: var(--lift-2); box-shadow: var(--shadow-pop); --fg-3: var(--fg-3-lift); }
+.lp .r-cardh { display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); border-bottom: var(--hair) solid var(--edge); font: var(--t-code); color: var(--fg-2); white-space: nowrap; }
 .lp .r-cardh .m { margin-left: auto; color: var(--fg-3); }
+
+.lp { --edge: var(--d-line); }
+
+/* Every surface has the rack's 45 degree corner. The clip only takes that corner: shadows and overhanging cards stay. */
+.lp :is(.r-panel, .r-card, .pop) {
+  --cut: 14px;
+  clip-path: polygon(calc(var(--cut) + 200px) -200px, calc(100% + 200px) -200px, calc(100% + 200px) calc(100% + 200px), -200px calc(100% + 200px), -200px calc(var(--cut) + 200px));
+}
+.lp :is(.r-panel, .pop) { position: relative; }
+.lp :is(.r-panel, .r-card, .pop)::after {
+  --in: calc(var(--cut) * .7071 + 2.4142 * var(--hair));
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--hair));
+  left: calc(-1 * var(--hair));
+  width: calc(var(--cut) + 2 * var(--hair));
+  aspect-ratio: 1;
+  background: linear-gradient(135deg, var(--edge) calc(var(--in) - .25px), transparent calc(var(--in) + .25px));
+  pointer-events: none;
+}
+
+/* A machined part of the rack: one 45 degree corner and a hairline edge. Its top edge lights up on hover only. */
+.lp .plate {
+  --cut: 8px;
+  --face: #101113;
+  --lit: 0%;
+  position: relative;
+  isolation: isolate;
+  color: #E4E6EA;
+  transition: filter .18s, color .18s, translate .18s var(--ease);
+}
+/* Border, face and corner share one box, so the browser snaps them to the same device pixels. */
+.lp .plate::before {
+  --edge: calc(var(--cut) * .7071);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: var(--hair) solid transparent;
+  background:
+    linear-gradient(135deg, transparent calc(var(--edge) - 0.4142 * var(--hair) - .25px), var(--face) calc(var(--edge) - 0.4142 * var(--hair) + .25px)) padding-box,
+    linear-gradient(#CFE1FF, #4087FD 50%, transparent) 0 0 / var(--lit) 22px no-repeat border-box,
+    linear-gradient(var(--rim), var(--rim)) border-box;
+  mask: linear-gradient(135deg, transparent calc(var(--edge) - .25px), black calc(var(--edge) + .25px)) 0 0 / calc(100% + 2px) calc(100% + 2px) border-box;
+  transition: background-size .22s ease-out;
+}
+.lp .plate:is(:hover, :focus-visible) {
+  --lit: 100%;
+  --face: #16181B;
+  color: white;
+  filter: drop-shadow(0 -4px 5px #2F7BFF40);
+}
+.lp .plate.open { --face: #E9EAED; --rim: var(--face); color: #0C0D10; }
+.lp .plate.open:is(:hover, :focus-visible) { --face: #FFFFFF; color: #0C0D10; filter: drop-shadow(0 -5px 6px #2F7BFF66); }

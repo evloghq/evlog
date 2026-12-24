@@ -52,13 +52,13 @@ function afterClose(event: Event) {
     <UPopover
       v-model:open="open"
       :content="{ align: 'end', collisionPadding: 12, sideOffset: 8, onOpenAutoFocus: focusSection, onCloseAutoFocus: afterClose }"
-      :ui="{ content: 'd-preview-card z-50 flex max-h-(--reka-popover-content-available-height) w-[min(17.5rem,calc(100vw-2rem))] flex-col rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0' }"
+      :ui="{ content: 'd-preview-card z-50 flex max-h-(--reka-popover-content-available-height) w-[min(17.5rem,calc(100vw-2rem))] flex-col bg-(--d-menu) shadow-none ring-0' }"
     >
       <button
         type="button"
         aria-label="On this page"
         title="On this page"
-        class="flex h-9 items-center justify-center rounded-(--d-r-md) px-2 text-muted transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted data-[state=open]:bg-(--d-raised-strong) data-[state=open]:text-highlighted lg:h-7"
+        class="flex h-9 items-center justify-center px-2 text-muted transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted data-[state=open]:bg-(--d-raised-strong) data-[state=open]:text-highlighted lg:h-7"
       >
         <svg
           viewBox="0 0 18 18"
@@ -80,12 +80,12 @@ function afterClose(event: Event) {
       </button>
 
       <template #content>
-        <div class="flex h-9 shrink-0 items-center gap-2 px-3 text-[13px]/4 font-medium text-highlighted shadow-[inset_0_-1px_var(--d-line)]">
+        <div class="flex h-9 shrink-0 items-center gap-2 px-3 text-[13px]/4 font-medium text-highlighted shadow-[inset_0_calc(-1*var(--hair))_var(--d-line)]">
           <span class="truncate">{{ title }}</span>
           <span v-if="index >= 0" class="ml-auto font-mono text-[11px]/4 font-normal whitespace-nowrap text-dimmed">{{ index + 1 }} / {{ links.length }}</span>
         </div>
         <div ref="list" class="d-scroll max-h-[min(50dvh,21rem)] scroll-py-8 px-3 py-1.5" @keydown="move">
-          <DocsToc :links class="text-[13px]/5 [&_a]:rounded-(--d-r-sm) [&_a]:py-1.5 [&_a]:hover:bg-(--d-raised-strong) [&_a]:focus-visible:bg-(--d-raised-strong) pointer-coarse:[&_a]:py-2" @navigate="jump" />
+          <DocsToc :links class="text-[13px]/5 [&_a]:py-1.5 [&_a]:hover:bg-(--d-raised-strong) [&_a]:focus-visible:bg-(--d-raised-strong) pointer-coarse:[&_a]:py-2" @navigate="jump" />
         </div>
       </template>
     </UPopover>

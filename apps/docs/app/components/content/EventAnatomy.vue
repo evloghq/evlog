@@ -97,7 +97,7 @@ function lit(line: { parts: PartId[] }) {
       <div ref="list" role="tablist" aria-label="Parts of evlog" class="relative -ml-2 flex flex-wrap gap-1">
         <span
           aria-hidden="true"
-          class="absolute top-0 left-0 rounded-(--d-r-md) bg-(--d-raised-strong) ring-1 ring-(--d-line) ring-inset"
+          class="absolute top-0 left-0 d-pill"
           :class="pill.travels ? 'transition-[transform,width] duration-[260ms] ease-(--d-ease)' : ''"
           :style="{ transform: `translate(${pill.x}px, ${pill.y}px)`, width: `${pill.w}px`, height: `${pill.h}px` }"
         />
@@ -107,7 +107,7 @@ function lit(line: { parts: PartId[] }) {
           type="button"
           role="tab"
           :aria-selected="active === p.id"
-          class="relative rounded-(--d-r-md) px-2 py-1 text-[13.5px] transition-[color,transform] duration-150 active:scale-[0.97]"
+          class="relative px-2 py-1 text-[13.5px] transition-[color,transform] duration-150 active:scale-[0.97]"
           :class="active === p.id ? 'text-highlighted' : 'text-dimmed hover:text-default'"
           @focus="active = p.id"
           @click="active = p.id"
@@ -127,7 +127,7 @@ function lit(line: { parts: PartId[] }) {
           {{ p.text }}
           <NuxtLink
             :to="prefixLink(p.to, content.routeBase)"
-            class="ml-1 whitespace-nowrap text-highlighted underline decoration-(--d-line-strong) underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-(--d-signal-bright)"
+            class="ml-1 whitespace-nowrap text-highlighted underline decoration-(--d-line) underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-(--d-signal-bright)"
           >
             Read {{ p.name }}
           </NuxtLink>

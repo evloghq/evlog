@@ -87,7 +87,7 @@ const auditCount = computed(() => rows.slice(0, sorted.value).filter(row => row.
               <span class="text-default">{{ row.path }}</span>
               <span
                 v-if="row.audit"
-                class="ml-2 hidden rounded-(--d-r-sm) px-1.5 text-[11.5px] text-(--d-signal-text) ring-1 ring-[color-mix(in_srgb,var(--d-signal)_40%,transparent)] ring-inset sm:inline"
+                class="ml-2 hidden px-1.5 text-[11.5px] text-(--d-signal-text) ring-1 ring-[color-mix(in_srgb,var(--d-signal)_40%,transparent)] ring-inset sm:inline"
               >audit</span>
             </td>
             <td class="font-sans text-[13px] whitespace-nowrap">
@@ -98,7 +98,7 @@ const auditCount = computed(() => rows.slice(0, sorted.value).filter(row => row.
             </td>
             <td class="whitespace-nowrap">
               <span class="d-step inline-flex items-center gap-2" :data-on="sorted > i">
-                <span class="size-[5px] rounded-full" :class="row.audit ? 'bg-(--d-signal)' : 'bg-(--d-line-strong)'" />
+                <span class="size-[5px] rounded-full" :class="row.audit ? 'bg-(--d-signal)' : 'bg-(--d-line)'" />
                 <span v-if="row.hash" class="font-sans text-[13px] text-highlighted">Signed</span>
                 <span v-if="row.hash" class="hidden text-dimmed sm:inline">{{ row.hash }}</span>
                 <span v-else class="font-sans text-[13px] text-dimmed">Skipped</span>

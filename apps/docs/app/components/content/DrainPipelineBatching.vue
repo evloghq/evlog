@@ -78,12 +78,12 @@ function detail(item: typeof step.value) {
   >
     <div v-if="!compact" class="flex h-12 items-center justify-between border-b border-(--d-line) px-2 text-[12.5px] text-muted">
       <div role="group" aria-label="Log provider" class="relative grid grid-cols-2 items-center">
-        <span class="absolute h-7 w-1/2 rounded-(--d-r-md) bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': outage }" />
+        <span class="absolute h-7 w-1/2 bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': outage }" />
         <button
           v-for="(label, i) in ['Healthy', 'Outage']"
           :key="label"
           type="button"
-          class="relative h-8 rounded-(--d-r-md) px-2 hover:text-default aria-pressed:text-highlighted motion-safe:transition-colors"
+          class="relative h-8 px-2 hover:text-default aria-pressed:text-highlighted motion-safe:transition-colors"
           :aria-pressed="outage === Boolean(i)"
           @click="outage = Boolean(i)"
         >
@@ -97,7 +97,7 @@ function detail(item: typeof step.value) {
           v-for="size in [2, 3, 4]"
           :key="size"
           type="button"
-          class="size-7 rounded-(--d-r-md) hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted motion-safe:transition-colors"
+          class="d-tab size-7 hover:text-highlighted aria-pressed:text-highlighted motion-safe:transition-colors"
           :aria-pressed="capacity === size"
           @click="capacity = size"
         >
@@ -118,7 +118,7 @@ function detail(item: typeof step.value) {
         <label
           v-for="(item, i) in steps"
           :key="item.at"
-          class="grid h-9 cursor-pointer content-center rounded-(--d-r-md) text-center font-mono text-[11px]/4 text-muted hover:text-highlighted has-checked:bg-(--d-raised-strong) has-checked:text-highlighted has-focus-visible:outline-2 has-focus-visible:outline-(--d-signal-text) motion-safe:transition-colors"
+          class="grid h-9 cursor-pointer content-center text-center font-mono text-[11px]/4 text-muted hover:text-highlighted has-checked:bg-(--d-raised-strong) has-checked:text-highlighted has-focus-visible:outline-2 has-focus-visible:outline-(--d-signal-text) motion-safe:transition-colors"
         >
           <input
             type="radio"
@@ -153,7 +153,7 @@ function detail(item: typeof step.value) {
               :class="{ 'opacity-0': event.row < 0 }"
               :style="{ color: event.color, transform: `translateY(${event.row * 100}%)`, '--delay': `${event.delay}ms` }"
             >
-              <span class="grid h-6 w-[90%] max-w-8 place-items-center rounded-(--d-r-sm) font-mono text-[11.5px]">#{{ event.id }}</span>
+              <span class="grid h-6 w-[90%] max-w-8 place-items-center font-mono text-[11.5px]">#{{ event.id }}</span>
             </div>
           </div>
         </div>

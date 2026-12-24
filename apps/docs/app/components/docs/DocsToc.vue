@@ -62,7 +62,7 @@ function go(event: MouseEvent, id: string) {
         <path :d="rail.d" stroke="white" fill="none" />
       </mask>
       <g :mask="`url(#${mask})`">
-        <rect width="100%" height="100%" fill="var(--d-line-strong)" />
+        <rect width="100%" height="100%" fill="var(--d-line)" />
         <rect
           v-if="active"
           width="100%"

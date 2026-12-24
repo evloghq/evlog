@@ -15,7 +15,7 @@ const options = [
   <div role="group" aria-label="Show the event as" class="relative grid auto-cols-fr grid-flow-col items-center">
     <span
       aria-hidden="true"
-      class="absolute h-6 rounded-(--d-r-md) bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-[240ms] motion-safe:ease-(--d-ease)"
+      class="absolute h-6 d-pill motion-safe:transition-transform motion-safe:duration-[240ms] motion-safe:ease-(--d-ease)"
       :class="props.compare ? 'w-1/3' : 'w-1/2'"
       :style="{ transform: `translateX(${options.findIndex(option => option.id === view) * 100}%)` }"
     />
@@ -23,7 +23,7 @@ const options = [
       v-for="option in props.compare ? options : options.slice(0, 2)"
       :key="option.id"
       type="button"
-      class="relative h-7 rounded-(--d-r-md) px-1 text-[12px] transition-colors duration-150 sm:px-2 sm:text-[12.5px]"
+      class="relative h-7 px-1 text-[12px] transition-colors duration-150 sm:px-2 sm:text-[12.5px]"
       :class="view === option.id ? 'text-highlighted' : 'text-dimmed hover:text-default'"
       :aria-pressed="view === option.id"
       @click="view = option.id"

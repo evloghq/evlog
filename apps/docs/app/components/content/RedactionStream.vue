@@ -31,7 +31,7 @@ function reset() {
       <span class="font-medium text-default" aria-live="polite">{{ original ? 'Before redaction' : 'At the drain' }}</span>
       <button
         type="button"
-        class="inline-flex h-7 items-center gap-2 rounded-(--d-r-md) px-2 text-muted transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
+        class="inline-flex h-7 items-center gap-2 px-2 text-muted transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
         @click="original = !original"
       >
         <UIcon :name="original ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-3.5" />
@@ -43,7 +43,7 @@ function reset() {
         v-for="field in preview.fields"
         :key="field.key"
         type="button"
-        class="field w-full rounded-(--d-r-md) px-2 text-left font-mono text-[12.5px] text-muted transition-colors enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted"
+        class="field w-full px-2 text-left font-mono text-[12.5px] text-muted transition-colors enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted"
         :aria-pressed="field.selected"
         :disabled="field.rule === 'secrets'"
         @click="toggle(field.key)"

@@ -41,7 +41,7 @@ For a new docs page, set `title`, `description` and `navigation.icon` in frontma
 
 Compare `/og/learn/redaction.png` and `/og/integrate/frameworks/nuxt.png`. The [panel renderer](./server/og/panel.ts) hashes the unversioned page path to pick one of two views of the same rack. Editing the title, changing the icon or adding another page leaves that choice alone.
 
-The [share metadata](./app/composables/useShareImage.ts) points Open Graph and Twitter at the same 1200 × 630 PNG. Keep the plain `evlog` wordmark, Geist type and line fitting in the [renderer](./server/og/render.ts). Keep page titles out of the artwork.
+The [share metadata](./app/composables/useShareImage.ts) points Open Graph and Twitter at the same 1200 × 630 PNG. Keep the [evlog wordmark](./app/assets/brand/evlog-dark.svg), Geist type and line fitting in the [renderer](./server/og/render.ts). Keep page titles out of the artwork.
 
 ### Render the landing or a sample post
 

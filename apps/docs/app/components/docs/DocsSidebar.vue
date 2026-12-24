@@ -165,7 +165,7 @@ onMounted(() => {
     <span
       v-if="selection.visible"
       aria-hidden="true"
-      class="d-sidebar-pill pointer-events-none absolute top-0 left-0 rounded-(--d-r-md) bg-(--d-raised-strong)"
+      class="d-sidebar-pill pointer-events-none absolute top-0 left-0 bg-(--d-raised-strong)"
       :class="{ 'd-sidebar-pill-glide': selection.travels }"
       :style="{
         transform: `translate3d(${selection.left}px, ${selection.top}px, 0)`,
@@ -201,7 +201,7 @@ onMounted(() => {
           <a
             :href="item.to"
             :aria-current="isCurrent(item) ? 'page' : undefined"
-            class="relative z-[1] -mx-2.5 block rounded-(--d-r-md) px-2.5 py-1 motion-safe:transition-colors motion-safe:duration-150"
+            class="relative z-[1] -mx-2.5 block px-2.5 py-1 motion-safe:transition-colors motion-safe:duration-150"
             :class="[isWithin(item) ? 'text-highlighted' : 'text-muted hover:text-highlighted', !selection.visible && isCurrent(item) ? 'bg-(--d-raised-strong)' : '']"
           >
             {{ item.title }}
@@ -220,7 +220,7 @@ onMounted(() => {
               <a
                 :href="child.to"
                 :aria-current="isCurrent(child) ? 'page' : undefined"
-                class="relative z-[1] -mr-2.5 -ml-2 block rounded-(--d-r-md) py-[3px] pr-2.5 pl-2 text-[13px]/5 motion-safe:transition-colors motion-safe:duration-150"
+                class="relative z-[1] -mr-2.5 -ml-2 block py-[3px] pr-2.5 pl-2 text-[13px]/5 motion-safe:transition-colors motion-safe:duration-150"
                 :class="[isCurrent(child) ? 'text-highlighted' : 'text-muted hover:text-highlighted', !selection.visible && isCurrent(child) ? 'bg-(--d-raised-strong)' : '']"
               >
                 {{ child.title }}
@@ -249,7 +249,7 @@ onMounted(() => {
         <li v-for="entry in recent" :key="entry.path">
           <a
             :href="entry.path"
-            class="group/recent -mx-2.5 flex items-center justify-between gap-2 rounded-(--d-r-md) px-2.5 py-1 text-[13px]/5 text-dimmed transition-colors duration-150 hover:bg-white/[0.03] hover:text-highlighted"
+            class="group/recent -mx-2.5 flex items-center justify-between gap-2 px-2.5 py-1 text-[13px]/5 text-dimmed transition-colors duration-150 hover:bg-white/[0.03] hover:text-highlighted"
           >
             <span class="truncate">{{ entry.title }}</span>
             <span v-if="entry.section" class="shrink-0 truncate text-[11px] text-dimmed/70 group-hover/recent:text-dimmed">{{ entry.section }}</span>
@@ -260,7 +260,7 @@ onMounted(() => {
 
     <p v-if="current && released" class="text-[13px]/5 text-dimmed">
       These are the docs for evlog {{ current.label.slice(1) }}{{ current.prerelease ? ', in beta' : '' }}.
-      <NuxtLink :to="versionLink(released)" class="text-muted underline decoration-(--d-line-strong) underline-offset-4 hover:text-highlighted">
+      <NuxtLink :to="versionLink(released)" class="text-muted underline decoration-(--d-line) underline-offset-4 hover:text-highlighted">
         Read the evlog {{ released.label.slice(1) }} docs
       </NuxtLink>
     </p>

@@ -82,7 +82,7 @@ const failed = computed(() => checked.value >= calls.length)
             class="d-step inline-flex items-center gap-2 font-sans text-[13px]"
             :data-on="checked > i"
           >
-            <span class="size-[5px] rounded-full" :class="call.ok ? 'bg-(--d-line-strong)' : 'bg-(--d-out-error)'" />
+            <span class="size-[5px] rounded-full" :class="call.ok ? 'bg-(--d-line)' : 'bg-(--d-out-error)'" />
             <span :class="call.ok ? 'text-dimmed' : 'text-highlighted'">{{ call.ok ? 'Type-checks' : 'Error' }}</span>
           </span>
         </div>

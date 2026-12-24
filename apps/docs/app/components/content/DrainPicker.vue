@@ -58,7 +58,7 @@ const env = computed(() => drain.value.env.map(([key, value]) => `${key}=${value
 
 <template>
   <figure class="not-prose my-10">
-    <div class="d-block grid overflow-hidden rounded-(--d-r-lg) bg-(--d-raised) md:grid-cols-[12.5rem_minmax(0,1fr)]">
+    <div class="d-block grid overflow-hidden bg-(--d-raised) md:grid-cols-[12.5rem_minmax(0,1fr)]">
       <div
         ref="list"
         role="radiogroup"
@@ -68,7 +68,7 @@ const env = computed(() => drain.value.env.map(([key, value]) => `${key}=${value
       >
         <span
           aria-hidden="true"
-          class="absolute top-0 right-2 left-2 hidden rounded-[8px] bg-(--d-raised-strong) md:block"
+          class="absolute top-0 right-2 left-2 hidden bg-(--d-raised-strong) md:block"
           :class="pill.travels ? 'transition-[transform,height] duration-[260ms] ease-(--d-ease)' : ''"
           :style="{ transform: `translateY(${pill.y}px)`, height: `${pill.h}px` }"
         />
@@ -84,7 +84,7 @@ const env = computed(() => drain.value.env.map(([key, value]) => `${key}=${value
             :aria-checked="selected === d.id"
             :tabindex="selected === d.id ? 0 : -1"
             :data-drain="d.id"
-            class="relative block shrink-0 rounded-[8px] px-2.5 py-[5px] text-left text-[13.5px] whitespace-nowrap transition-colors duration-150 md:w-full"
+            class="relative block shrink-0 px-2.5 py-[5px] text-left text-[13.5px] whitespace-nowrap transition-colors duration-150 md:w-full"
             :class="selected === d.id ? 'bg-(--d-raised-strong) text-highlighted md:bg-transparent' : 'text-muted hover:text-highlighted'"
             @click="pick(d.id)"
           >
