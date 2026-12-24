@@ -281,3 +281,22 @@
 }
 .lp .plate.open { --face: #E9EAED; --rim: var(--face); color: #0C0D10; }
 .lp .plate.open:is(:hover, :focus-visible) { --face: #FFFFFF; color: #0C0D10; filter: drop-shadow(0 -5px 6px #2F7BFF66); }
+
+/* The rack's steel: a soft light across the face and a machined edge. Hovering moves the light. */
+.lp .actions .plate::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--hair);
+  clip-path: polygon(calc(var(--cut) - .4142 * var(--hair)) 0, 100% 0, 100% 100%, 0 100%, 0 calc(var(--cut) - .4142 * var(--hair)));
+  background:
+    radial-gradient(60% 190% at 50% 0, var(--sheen), #0000) 0 0 / 200% 100% no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='44'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 1.4' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .1 0 0 0 -.03'/%3E%3C/filter%3E%3Crect width='400' height='44' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(var(--top), var(--bottom));
+  transition: background-position .6s var(--ease);
+}
+.lp .actions .plate:is(:hover, :focus-visible)::after { background-position: 100% 0, 0 0, 0 0; }
+.lp .actions .plate:is(:hover, :focus-visible) { --lit: 0%; filter: brightness(1.08); }
+.lp .actions .plate.open:is(:hover, :focus-visible) { filter: none; }
+.lp .actions .plate { --rim: #75787E; --top: #4D5055; --bottom: #3A3C41; --sheen: #FFFFFF24; color: #FFFFFF; }
+.lp .actions .plate.open { --rim: #F2F3F5; --top: #CFD1D4; --bottom: #B4B7BC; --sheen: #FFFFFF99; color: #0C0D10; }
