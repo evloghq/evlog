@@ -539,7 +539,13 @@ jobs:
         env:
           # renovate: datasource=npm depName=pkg-pr-new
           PKG_PR_NEW_VERSION: 0.0.96
-        run: pnpx "pkg-pr-new@${PKG_PR_NEW_VERSION}" publish --compact --no-template --pnpm './packages/evlog' './packages/nuxthub' './packages/telemetry' './packages/cli' './packages/signals' './packages/eve'
+        # Previews are immutable per commit, and a fast-forward pushes the commit its PR already published.
+        run: |
+          if curl -sf -o /dev/null "https://pkg.pr.new/${GITHUB_REPOSITORY}/evlog@${GITHUB_SHA}"; then
+            echo "::notice::Previews for ${GITHUB_SHA} are already published"
+            exit 0
+          fi
+          pnpx "pkg-pr-new@${PKG_PR_NEW_VERSION}" publish --compact --no-template --pnpm './packages/evlog' './packages/nuxthub' './packages/telemetry' './packages/cli' './packages/signals' './packages/eve'
 
   # Single required check, so branch protection survives job renames
   ci:
