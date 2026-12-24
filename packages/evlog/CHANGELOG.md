@@ -1,5 +1,32 @@
 # evlog
 
+## 3.0.0-beta.7
+
+### Minor Changes
+
+- [#1422](https://github.com/evloghq/evlog/pull/1422) [`b5fbbfa`](https://github.com/evloghq/evlog/commit/b5fbbfa885ac8882ea37dc2d298edc81deb809bc) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Add `child()` and `withTag()` to the `evlog` entry point, under the names pino and consola use. `child(bindings)` is `createLogger(bindings)`: the bindings start one wide event that accumulates until `emit()`. `withTag(tag)` returns the simple `log` API with the tag bound, so `consola.withTag('checkout')` becomes `withTag('checkout')` and `withTag('checkout').info('cart loaded with %d items', 3)` prints under `[checkout]`.
+
+- [#1441](https://github.com/evloghq/evlog/pull/1441) [`8ea53d8`](https://github.com/evloghq/evlog/commit/8ea53d8c7ff57e56f929168b9f1213b821f5d254) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds the `evlog/loglane` drain adapter (`createLoglaneDrain`, `sendToLoglane`, `sendBatchToLoglane`, `toLoglaneEvent`, `resolveLoglaneUrl`) to send wide events to [Loglane](https://loglane.dev), on Loglane Cloud or your own Cloudflare account. Set `LOGLANE_INGEST_TOKEN`, and `LOGLANE_INGEST_URL=https://events.<domain>` when you self-host. `evlog init` offers it as `--prod-drain loglane`.
+
+  It replaces `evlog/polylane`, which is removed along with `--prod-drain polylane`. To move, import `createLoglaneDrain` from `evlog/loglane` instead of `createPolylaneDrain` from `evlog/polylane`, and replace `POLYLANE_TELEMETRY_TOKEN` with a Loglane ingest token in `LOGLANE_INGEST_TOKEN`.
+
+- [#1427](https://github.com/evloghq/evlog/pull/1427) [`e5ead92`](https://github.com/evloghq/evlog/commit/e5ead928e2f129acb42df195224b83fa7574f6b4) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog/toolkit` exports `deliverPendingDrains` and `detectServerlessPlatform`, so an integration outside evlog can send what its pipelines hold before a serverless runtime freezes. `detectServerlessPlatform()` returns `'Vercel'`, `'Netlify'`, `'AWS Lambda'` or `'Cloudflare Workers'`, and `undefined` on a long-lived server. On those platforms, `deliverPendingDrains()` sends the events every pipeline holds now and resolves once they are delivered or dropped. Elsewhere it waits for them on the pipelines' own interval, so call it only on serverless when nothing else keeps the request open:
+
+  ```ts
+  import {
+    deliverPendingDrains,
+    detectServerlessPlatform,
+  } from "evlog/toolkit";
+
+  if (detectServerlessPlatform()) await deliverPendingDrains();
+  ```
+
+### Patch Changes
+
+- [#1413](https://github.com/evloghq/evlog/pull/1413) [`b07eab5`](https://github.com/evloghq/evlog/commit/b07eab56785661bbc499279437293d1fbe53ec1e) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Redaction now reaches `Map` and `Set` values. A string `Map` key is matched by `paths` and the `secrets` built-in like an object key, and the value patterns run on `Map` and `Set` values. A secret key written into an error's `message` or `stack`, such as `password=hunter2` or `"token": "abc"`, has its value replaced too, on the error and on every `cause`.
+
+- [#1412](https://github.com/evloghq/evlog/pull/1412) [`78471e3`](https://github.com/evloghq/evlog/commit/78471e303e5f06b65705f7e4e7f37d38533053d3) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The `secrets` built-in now redacts URL parameters inside string values: `?access_token=`, `&password=` and `#token=` keep their name and have their value replaced, so a logged request URL or callback URL no longer carries the token in its query string or fragment.
+
 ## 3.0.0-beta.6
 
 ### Major Changes

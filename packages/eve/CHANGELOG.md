@@ -1,5 +1,11 @@
 # @evlog/eve
 
+## 1.0.0-beta.3
+
+### Patch Changes
+
+- [#1427](https://github.com/evloghq/evlog/pull/1427) [`e5ead92`](https://github.com/evloghq/evlog/commit/e5ead928e2f129acb42df195224b83fa7574f6b4) Thanks [@HugoRCD](https://github.com/HugoRCD)! - On Vercel, Netlify, and AWS Lambda, a turn's event now leaves a batched drain the host app owns before `turn.settled` returns. Before, an agent whose app initialised evlog with a pipeline drain, and whose mount passed none, left the event in the batch for `batch.intervalMs` with nothing keeping the function up, so a frozen or recycled instance lost it. Long-lived servers keep batching on the drain's own interval. The `evlog` peer range is now `^3.0.0-beta.7`, the first release whose `evlog/toolkit` exports `deliverPendingDrains` and `detectServerlessPlatform`. Upgrade evlog with `pnpm add evlog@beta`.
+
 ## 1.0.0-beta.2
 
 ### Minor Changes
