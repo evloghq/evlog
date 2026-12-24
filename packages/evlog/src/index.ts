@@ -101,6 +101,7 @@ export type {
   InternalFields,
   Log,
   LoggerConfig,
+  LoggerInstanceOptions,
   LogLevel,
   ParsedError,
   RedactConfig,

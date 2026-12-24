@@ -1101,7 +1101,33 @@ export type EvlogErrorData = Record<string, unknown> & {
   link?: string
 }
 
-export interface RequestLoggerOptions {
+export interface LoggerInstanceOptions {
+  /**
+   * Per-instance drain callback (`(ctx) => void | Promise<void>`).
+   * When provided, emitted events are delivered only to this drain instead of the global `initLogger({ drain })` or plugins.
+   */
+  drain?: (ctx: DrainContext) => void | Promise<void>
+  /** Alias for {@link LoggerInstanceOptions.drain}. */
+  sink?: (ctx: DrainContext) => void | Promise<void>
+  /** Override the minimum severity floor (`createLogger().emit()`, `createRequestLogger().emit()`) for this instance. */
+  minLevel?: LogLevel
+  /** Override the `service` name from `initLogger({ env })` for this instance. */
+  service?: string
+  /** Override the `environment` name from `initLogger({ env })` for this instance. */
+  environment?: EnvironmentContext['environment']
+  /** Additional environment field overrides merged onto `initLogger({ env })` for this instance. */
+  env?: Partial<EnvironmentContext>
+  /** Per-instance sampling configuration overrides for `emit()`. */
+  sampling?: SamplingConfig
+  /** Custom epoch-millisecond clock used for `timestamp` and request `durationMs`. */
+  clock?: () => number
+  /** Custom generator for `requestId` in `createRequestLogger()` when `requestId` is omitted. */
+  idGenerator?: () => string
+  /** Suppress console output for this logger instance. */
+  silent?: boolean
+}
+
+export interface RequestLoggerOptions extends LoggerInstanceOptions {
   method?: string
   path?: string
   requestId?: string
