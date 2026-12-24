@@ -84,19 +84,13 @@ async function changeView(event: Event) {
 </script>
 
 <template>
-  <div class="reader" :class="{ visible, detailed: selected }" data-section="landing-reader">
+  <div
+    class="reader plate"
+    :class="{ visible, detailed: selected }"
+    :style="{ '--lit': `${100 * (current + 1) / (chapters.length + 1)}%` }"
+    data-section="landing-reader"
+  >
     <div class="chapter" :title="chapters[current]?.useCase ?? 'Get started'">
-      <svg viewBox="0 0 28 28" aria-hidden="true">
-        <circle cx="14" cy="14" r="13.5" />
-        <circle
-          cx="14"
-          cy="14"
-          r="13.5"
-          pathLength="1"
-          stroke-dasharray="1"
-          :stroke-dashoffset="1 - (current + 1) / (chapters.length + 1)"
-        />
-      </svg>
       <span class="count">{{ String(current + 1).padStart(2, '0') }}<span class="sr"> of {{ chapters.length + 1 }}: {{ chapters[current]?.useCase ?? 'Get started' }}</span></span>
     </div>
     <label class="depth">
@@ -123,35 +117,30 @@ async function changeView(event: Event) {
 </template>
 
 <style>
-.lp .reader {
+.lp .reader.plate {
   position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 6;
-  display: flex; width: max-content; align-items: center; gap: 6px; padding: 4px 4px 4px 6px; border-radius: 99px;
-  background: #111318eb; backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px #ffffff21, 0 6px 24px #0007;
+  display: flex; width: max-content; height: 40px; padding: var(--hair); color: var(--fg);
+  filter: drop-shadow(0 8px 16px #000A);
   translate: -50% 18px; opacity: 0; pointer-events: none;
   transition: translate .5s var(--ease), opacity .3s ease;
+  &::before { transition: background-size .55s var(--ease); }
   &.visible, &:focus-within { translate: -50% 0; opacity: 1; pointer-events: auto; }
-  .chapter { display: grid; place-items: center; font: 11px/1 var(--mono); color: var(--fg-2); }
-  .chapter > * { grid-area: 1 / 1; }
-  .count { text-box: trim-both cap alphabetic; }
-  .chapter svg { width: 28px; rotate: -90deg; fill: none; stroke: #393d46; }
-  .chapter circle + circle { stroke: var(--ink-blue); stroke-linecap: round; transition: stroke-dashoffset .55s var(--ease); }
-  .depth { position: relative; display: grid; grid-template-columns: 1fr 1fr; border-radius: inherit; }
-  .depth::before { content: ''; position: absolute; inset: 0 50% 0 0; border-radius: inherit; background: #ffffff12; transition: translate .18s var(--ease); }
-  .depth span { position: relative; display: flex; align-items: center; height: 32px; justify-content: center; gap: 6px; padding-inline: 12px; font: 500 13px/20px var(--sans); color: #a2a5b0; transition: color .15s; }
+  .chapter { display: grid; place-items: center; width: 44px; border-right: var(--hair) solid var(--rim); font: 400 12px/20px var(--mono); }
+  .depth { position: relative; display: grid; grid-template-columns: 1fr 1fr; }
+  .depth::before { content: ''; position: absolute; inset: 0 50% 0 0; background: #212327; transition: translate .18s var(--ease); }
+  .depth span { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; padding-inline: 14px; font: 500 13px/20px var(--sans); color: var(--fg-3-lift); transition: color .15s; }
   .depth svg { width: 14px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; transition: color .15s; }
   .depth svg path { stroke-width: 1.2; }
   &.detailed .depth::before { translate: 100% 0; }
   .depth:hover span { color: var(--fg-2); }
   &:not(.detailed) .depth span:first-child, &.detailed .depth span:nth-child(2) {
     color: var(--fg);
-    svg { color: var(--ink-blue); }
   }
-  .depth:has(:focus-visible)::before { outline: 1px solid var(--ink-blue); }
-  .depth input { position: absolute; inset: -6px 0; width: 100%; height: 44px; opacity: 0; cursor: pointer; touch-action: pan-y; }
+  .depth:has(:focus-visible)::before { outline: 1px solid var(--ink-blue); outline-offset: -1px; }
+  .depth input { position: absolute; inset: -2px 0; width: 100%; height: 44px; opacity: 0; cursor: pointer; touch-action: pan-y; }
   @media (max-width: 640px) {
     bottom: calc(12px + env(safe-area-inset-bottom));
-    .depth span { padding-inline: 9px; }
+    .depth span { padding-inline: 11px; }
   }
 }
 </style>

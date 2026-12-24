@@ -1,0 +1,9 @@
+{
+  "name": "sveltekit-basic-fixture",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@sveltejs/kit": "^2.27.0",
+    "evlog": "workspace:*"
+  }
+}

@@ -221,7 +221,7 @@ if (import.meta.client) {
   })
 }
 
-useRobotsRule(computed(() => (current.value?.prerelease ? 'noindex, follow' : 'index, follow')))
+useRobotsRule(computed(() => (current.value?.prerelease || current.value?.archived ? 'noindex, follow' : 'index, follow')))
 useSeoMeta({
   title: () => fm.value.seo?.title || fm.value.title,
   description: () => fm.value.seo?.description || fm.value.description,
@@ -267,12 +267,12 @@ useSchemaOrg(computed(() => [
         </NuxtLink>
         <span v-else-if="place" class="text-dimmed">{{ place.label }}</span>
         <span v-if="complete" class="d-xfade d-dock flex min-w-0 items-center gap-2" :data-on="titleGone" :aria-hidden="!titleGone">
-          <span v-if="place" aria-hidden="true" class="text-(--d-line-strong)">/</span>
+          <span v-if="place" aria-hidden="true" class="text-(--d-line)">/</span>
           <span class="truncate text-default">{{ fm.title }}</span>
         </span>
         <!-- The path grows with the reader: the section they are in follows the page. -->
         <span v-if="complete" class="d-xfade flex min-w-0 shrink-[99] items-center gap-2" :data-on="titleGone && Boolean(section)" aria-hidden="true">
-          <span class="text-(--d-line-strong)">/</span>
+          <span class="text-(--d-line)">/</span>
           <span class="d-stack min-w-0">
             <Transition name="d-swap">
               <span :key="section?.id" class="min-w-0 truncate text-muted">{{ section?.text }}</span>
@@ -287,7 +287,7 @@ useSchemaOrg(computed(() => [
         </ClientOnly>
         <button
           type="button"
-          class="inline-flex h-7 items-center gap-1.5 rounded-(--d-r-md) px-2 text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
+          class="inline-flex h-7 items-center gap-1.5 px-2 text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
           :class="{ 'bg-(--d-raised-strong) text-highlighted': focus }"
           :aria-pressed="focus"
           :title="focus ? 'Exit focus mode (F)' : 'Focus reading mode (F)'"
@@ -314,7 +314,7 @@ useSchemaOrg(computed(() => [
           v-if="editUrl"
           :to="editUrl"
           target="_blank"
-          class="inline-flex h-7 items-center rounded-(--d-r-md) px-2 text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
+          class="inline-flex h-7 items-center px-2 text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
         >
           Edit
         </NuxtLink>
@@ -360,11 +360,11 @@ useSchemaOrg(computed(() => [
               v-if="surroundMeta[0]"
               data-direction="previous"
               :to="surroundMeta[0].path"
-              class="group/prev flex flex-col rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
+              class="group/prev flex flex-col d-block px-4 pt-3 pb-3.5 hover:bg-(--d-raised)"
             >
               <span class="flex items-center justify-between text-[12px] text-dimmed">
                 <span>Previous</span>
-                <kbd class="hidden rounded-(--d-r-sm) px-1 font-mono text-[10.5px] ring-1 ring-(--d-line) ring-inset sm:inline">[</kbd>
+                <kbd class="hidden px-1 font-mono text-[10.5px] ring-[length:var(--hair)] ring-(--d-line) ring-inset sm:inline">[</kbd>
               </span>
               <span class="mt-1 flex items-center gap-1.5 text-[14.5px] font-medium text-highlighted">
                 <svg viewBox="0 0 12 12" class="size-3 shrink-0 text-dimmed transition-transform duration-300 ease-(--d-ease) group-hover/prev:-translate-x-0.5 group-hover/prev:text-highlighted" fill="none" aria-hidden="true">
@@ -382,10 +382,10 @@ useSchemaOrg(computed(() => [
               data-direction="next"
               :to="surroundMeta[1].path"
               prefetch-on="visibility"
-              class="group/next flex flex-col rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 text-right transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
+              class="group/next flex flex-col d-block px-4 pt-3 pb-3.5 text-right hover:bg-(--d-raised)"
             >
               <span class="flex items-center justify-between text-[12px] text-dimmed">
-                <kbd class="hidden rounded-(--d-r-sm) px-1 font-mono text-[10.5px] ring-1 ring-(--d-line) ring-inset sm:inline">]</kbd>
+                <kbd class="hidden px-1 font-mono text-[10.5px] ring-[length:var(--hair)] ring-(--d-line) ring-inset sm:inline">]</kbd>
                 <span>Next</span>
               </span>
               <span class="mt-1 flex items-center justify-end gap-1.5 text-[14.5px] font-medium text-highlighted">
@@ -417,7 +417,7 @@ useSchemaOrg(computed(() => [
               @click="shortcutsOpen = true"
             >
               <span>Press</span>
-              <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) px-1 font-mono text-[11px] ring-1 ring-(--d-line-strong) ring-inset">?</kbd>
+              <kbd class="grid h-[18px] min-w-[18px] place-items-center px-1 font-mono text-[11px] ring-[length:var(--hair)] ring-(--d-line) ring-inset">?</kbd>
               <span>for shortcuts</span>
             </button>
           </div>

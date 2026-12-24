@@ -145,7 +145,6 @@ export function collectProjectFacts(
     if (markers.length === 0 && !mayDeclareErrors && !mayReexport) continue
 
     const parsed = parseSource(file, source)
-    if (!parsed) continue
     const facts = buildFileFacts(parsed, { evlogAutoImports: options.evlogAutoImports, evlogPackages: options.evlogModules })
 
     for (const feature of markers) {

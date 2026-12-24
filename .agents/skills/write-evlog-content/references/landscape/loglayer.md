@@ -27,3 +27,14 @@ Sources: https://loglayer.dev/introduction, https://loglayer.dev/mixins/wide-eve
 - Its redaction is path-based and opt-in. evlog's default redaction in production also masks values matched by built-in patterns. Neither guarantees all personal data is found.
 - `MockLogLayer` silences logging; it does not capture records. Do not compare it with evlog's memory drain as if both captured events.
 - Any speed comparison includes the transport's logger: LogLayer over pino costs pino plus the LogLayer layer.
+
+## Security
+
+Checked: 2026-12-18 · loglayer 9.4.0, @loglayer/plugin-redaction 4.1.0, method in [README.md](./README.md#security)
+Sources: https://registry.npmjs.org/loglayer/9.4.0 and the registry entry of every package in the tree, https://github.com/advisories, https://github.com/loglayer/loglayer/blob/master/packages/plugins/redaction/src/index.ts, https://github.com/loglayer/loglayer
+
+- `loglayer` installs 6 packages that 2 npm accounts can publish into. All 6 carry provenance, and loglayer 9.4.0 was published from GitHub Actions.
+- No install scripts in the tree. `npm audit` reports nothing for these versions.
+- Redaction is `@loglayer/plugin-redaction`, by path through `fast-redact` 3.5.0, off until the plugin is added.
+- Private vulnerability reporting, no security policy file in the repository or the `loglayer` organization. Scorecard has not scanned it.
+- The tree counts the core package only. A transport adds the tree of the logger behind it, so LogLayer over pino or winston installs that tree as well.

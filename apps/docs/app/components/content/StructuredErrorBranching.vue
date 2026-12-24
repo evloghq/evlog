@@ -22,14 +22,14 @@ watch(selected, () => {
       <span class="pl-2 font-mono text-xs text-muted @max-[35rem]:hidden">POST /api/checkout</span>
       <div role="radiogroup" aria-label="Checkout failure" class="relative grid grid-cols-3 @max-[35rem]:w-full">
         <span
-          class="absolute inset-y-0 w-1/3 rounded-(--d-r-md) bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--d-ease)"
+          class="absolute inset-y-0 w-1/3 d-pill motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--d-ease)"
           :style="{ transform: `translateX(${selected * 100}%)` }"
           aria-hidden="true"
         />
         <label
           v-for="(failure, i) in checkoutFailures"
           :key="failure.label"
-          class="choice relative flex cursor-pointer items-center justify-center gap-1.5 rounded-(--d-r-md) px-2 py-1.5 text-muted hover:text-highlighted has-checked:text-highlighted motion-safe:transition-colors"
+          class="choice relative flex cursor-pointer items-center justify-center gap-1.5 px-2 py-1.5 text-muted hover:text-highlighted has-checked:text-highlighted motion-safe:transition-colors"
         >
           <input v-model="selected" :name type="radio" :value="i" class="sr-only">
           <UIcon :name="failure.icon" class="size-3.5" />
@@ -43,7 +43,7 @@ watch(selected, () => {
         <code>parseError(err)</code>
         <button
           type="button"
-          class="-mr-2 inline-flex h-8 items-center gap-1.5 rounded-(--d-r-md) px-2 font-sans text-muted hover:bg-(--d-raised-strong) hover:text-highlighted motion-safe:transition-colors"
+          class="-mr-2 inline-flex h-8 items-center gap-1.5 px-2 font-sans text-muted hover:bg-(--d-raised-strong) hover:text-highlighted motion-safe:transition-colors"
           @click="reworded = !reworded"
         >
           <UIcon :name="reworded ? 'i-lucide-undo-2' : 'i-lucide-pencil-line'" class="size-3.5" />
@@ -106,7 +106,7 @@ watch(selected, () => {
         </div>
       </div>
 
-      <div class="checkout relative rounded-(--d-r-lg) bg-(--d-raised-strong) p-3.5 text-xs/5 text-muted ring-1 ring-(--d-line-strong) ring-inset">
+      <div class="checkout d-block bg-(--d-raised-strong) p-3.5 text-xs/5 text-muted">
         <div class="flex items-center justify-between gap-2">
           <span class="font-medium text-default">Checkout</span>
           <span class="tabular-nums">3 items · $99.99</span>
@@ -139,14 +139,14 @@ watch(selected, () => {
             </p>
             <p>Check your items before paying.</p>
           </template>
-          <div v-else class="flex items-center gap-2 rounded-(--d-r-md) bg-(--d-raised) p-3 text-[13px] text-highlighted ring-1 ring-(--d-line-strong)">
+          <div v-else class="flex items-center gap-2 bg-(--d-raised) p-3 text-[13px] text-highlighted ring-[length:var(--hair)] ring-(--d-line)">
             <UIcon name="i-lucide-triangle-alert" class="size-4 text-(--d-out-error)" />
             {{ preview.error.message }}
           </div>
         </div>
         <button
           type="button"
-          class="h-8 w-full rounded-(--d-r-md) bg-(--ui-text-default) font-medium text-(--d-raised) hover:bg-(--ui-text-highlighted) motion-safe:transition motion-safe:active:scale-[0.97]"
+          class="h-8 w-full bg-(--ui-text-default) font-medium text-(--d-raised) hover:bg-(--ui-text-highlighted) motion-safe:transition motion-safe:active:scale-[0.97]"
           @click="acted = !acted"
         >
           {{ action }}
@@ -165,7 +165,6 @@ watch(selected, () => {
 
 .changed {
   background: color-mix(in srgb, var(--d-warn) 12%, transparent);
-  border-radius: var(--d-r-sm);
   color: var(--d-warn);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--d-warn) 12%, transparent);
 }
@@ -174,14 +173,13 @@ watch(selected, () => {
 .cursor {
   position: absolute;
   inset: 0;
-  border-radius: var(--d-r-md);
   box-shadow: inset 2px 0 var(--d-signal-bright);
   background: linear-gradient(90deg, color-mix(in srgb, var(--d-signal) 13%, transparent), transparent);
 }
 
 .branch[aria-current] { z-index: 1; color: var(--ui-text-highlighted); }
 .branch[aria-current] .condition { color: var(--d-signal-text); }
-.wire { color: var(--d-line-strong); }
+.wire { color: var(--d-line); }
 .branch[aria-current] .wire { color: var(--d-signal-text); }
 
 @container (width >= 34rem) {

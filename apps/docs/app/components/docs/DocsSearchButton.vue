@@ -19,10 +19,10 @@ function trigger() {
 <template>
   <button
     type="button"
-    class="d-search-btn group/search relative flex h-9 items-center rounded-(--d-r-md) transition-[color,border-color,background-color,box-shadow] duration-150"
+    class="group/search relative flex h-9 items-center"
     :class="compact
-      ? 'w-9 justify-center text-muted hover:bg-(--d-raised-strong) hover:text-highlighted'
-      : 'w-full gap-2 bg-(--d-raised) px-2.5 text-[13px] text-muted shadow-[inset_0_0_0_1px_var(--d-line)] hover:bg-(--d-raised-strong)/75 hover:text-default hover:shadow-[inset_0_0_0_1px_var(--d-line-strong)]'"
+      ? 'w-9 justify-center text-muted transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted'
+      : 'd-control w-full gap-2 px-2.5 text-[13px] text-muted hover:text-default'"
     :aria-label="compact ? 'Search docs' : undefined"
     @pointerenter="start()"
     @pointerleave="stop"
@@ -45,14 +45,8 @@ function trigger() {
       <span
         v-for="key in [getKbdKey('meta'), 'K']"
         :key
-        class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--ui-bg)/70 px-1 shadow-[inset_0_0_0_1px_var(--d-line)] transition-[color,box-shadow] duration-150 group-hover/search:text-muted group-hover/search:shadow-[inset_0_0_0_1px_var(--d-line-strong)]"
+        class="grid h-[18px] min-w-[18px] place-items-center bg-(--ui-bg)/70 px-1 shadow-[inset_0_0_0_var(--hair)_var(--d-line)] transition-[color,box-shadow] duration-150 group-hover/search:text-muted group-hover/search:shadow-[inset_0_0_0_var(--hair)_var(--rim)]"
       >{{ key }}</span>
     </kbd>
   </button>
 </template>
-
-<style scoped>
-.d-search-btn:active {
-  background-color: var(--d-raised-strong);
-}
-</style>

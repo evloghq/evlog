@@ -31,7 +31,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 <template>
   <button
     type="button"
-    class="prompt"
+    class="prompt plate"
     :class="{ done }"
     :data-copy="prompt"
     aria-label="Onboard your agent: copy setup prompt"
@@ -53,16 +53,11 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <style>
 .lp .actions .prompt {
-  background: linear-gradient(#ffffff08, transparent) #14161b;
-  color: #d9dfe9;
-  box-shadow: inset 0 0 0 1px #d5e3ff20, 0 2px 4px #0003;
-  .cp { display: grid; color: #a6afbe; transition: color .2s; }
+  .cp { display: grid; color: #A6AFBE; transition: color .2s; }
   .cp svg { grid-area: 1 / 1; transition: opacity .16s, scale .24s var(--ease); }
   .i-ok, &.done .i-copy { opacity: 0; scale: .6; }
-  &.done .i-ok { opacity: 1; scale: 1; color: #a7d7ff; }
-  &:is(:focus-visible, :hover) { background-color: #1e222c; color: white; box-shadow: inset 0 0 0 1px #c1d9ff42; }
-  &:is(:focus-visible, :hover) .cp { color: #abd3ff; }
-  &:active { background-color: #101116; }
+  &.done .i-ok { opacity: 1; scale: 1; color: #B7D2FF; }
+  &:is(:focus-visible, :hover) .cp { color: #B4D0FE; }
   .tip {
     position: absolute;
     display: flex;
@@ -72,10 +67,9 @@ onBeforeUnmount(() => clearTimeout(timer))
     padding: 6px 10px;
     font: 500 12px/20px var(--sans);
     letter-spacing: -.01em;
-    background: #191c22;
+    background: #17181B;
     color: var(--fg);
-    border-radius: 8px;
-    box-shadow: inset 0 0 0 1px #ffffff14, 0 4px 12px #0005;
+    box-shadow: inset 0 0 0 var(--hair) var(--edge), 0 4px 12px #0005;
     pointer-events: none;
     opacity: 0;
     translate: 0 -3px;

@@ -225,7 +225,7 @@ function statusLabel(adapter: Adapter, s: AdapterState) {
       </div>
 
       <div class="grid gap-0 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-        <div class="relative flex items-center justify-center px-6 py-8 lg:py-10 border-b border-default/30 lg:border-b-0 lg:border-r">
+        <div class="relative flex items-center justify-center px-6 py-8 lg:py-10 border-b border-(--d-line) lg:border-b-0 lg:border-r">
           <div
             class="relative border bg-elevated/30 p-4 transition-colors duration-500"
             :class="eventSent ? 'border-primary/25' : 'border-muted'"
@@ -291,7 +291,7 @@ function statusLabel(adapter: Adapter, s: AdapterState) {
               <div
                 class="flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-2 border transition-all duration-300"
                 :class="{
-                  'border-muted/40 bg-transparent': stateOf(adapter.id) === 'pending',
+                  'border-(--d-line) bg-transparent': stateOf(adapter.id) === 'pending',
                   'border-primary/30 bg-primary/4': stateOf(adapter.id) === 'inflight' || stateOf(adapter.id) === 'retrying',
                   'border-rose-400/30 bg-rose-400/4': stateOf(adapter.id) === 'failing',
                   'border-amber-500/30 bg-amber-500/4': stateOf(adapter.id) === 'backoff',
@@ -339,7 +339,7 @@ function statusLabel(adapter: Adapter, s: AdapterState) {
         </div>
       </div>
 
-      <div class="border-t border-muted/50 px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10px] text-dimmed">
+      <div class="border-t border-(--d-line) px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10px] text-dimmed">
         <span class="inline-flex items-center gap-1.5">
           <UIcon name="i-lucide-zap" class="size-3 text-primary" />
           fire-and-forget

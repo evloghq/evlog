@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`effect > effect-basic map snapshot 1`] = `
+exports[`full scan snapshots > effect-basic map snapshot 1`] = `
 {
   "cliVersion": "[REDACTED]",
   "framework": "effect",
@@ -195,7 +195,201 @@ exports[`effect > effect-basic map snapshot 1`] = `
 }
 `;
 
-exports[`eve > eve-basic map snapshot 1`] = `
+exports[`full scan snapshots > elysia-basic map snapshot 1`] = `
+{
+  "cliVersion": "[REDACTED]",
+  "framework": "elysia",
+  "generatedAt": "[REDACTED]",
+  "projectName": "elysia-basic-fixture",
+  "routes": [
+    {
+      "checks": {
+        "audit": {
+          "status": "pass",
+        },
+        "context": {
+          "status": "pass",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "status": "pass",
+        },
+      },
+      "event": {
+        "audit": [
+          "checkout.completed",
+        ],
+        "fields": [
+          "cart.id",
+        ],
+      },
+      "file": "src/index.ts",
+      "framework": "elysia",
+      "handler": {
+        "column": 0,
+        "line": 5,
+      },
+      "id": "8fcfe1be6a2f",
+      "kind": "api",
+      "method": "POST",
+      "path": "/checkout",
+      "score": 100,
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "money: path says "checkout"",
+        ],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "evidence": {
+            "file": "src/index.ts",
+            "line": 5,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "src/index.ts",
+            "line": 5,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "src/index.ts",
+      "framework": "elysia",
+      "handler": {
+        "column": 0,
+        "line": 5,
+      },
+      "id": "d8e75baa496d",
+      "kind": "api",
+      "method": "GET",
+      "path": "/health",
+      "score": 45,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "evidence": {
+            "file": "src/orders.ts",
+            "line": 4,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "src/orders.ts",
+            "line": 4,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "src/orders.ts",
+      "framework": "elysia",
+      "handler": {
+        "column": 0,
+        "line": 4,
+      },
+      "id": "9f71618c3fb8",
+      "kind": "api",
+      "method": "DELETE",
+      "path": "/orders/:id",
+      "score": 45,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "status": "pass",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "status": "pass",
+        },
+      },
+      "event": {
+        "audit": [],
+        "fields": [
+          "order.id",
+        ],
+      },
+      "file": "src/orders.ts",
+      "framework": "elysia",
+      "handler": {
+        "column": 0,
+        "line": 4,
+      },
+      "id": "de4deede7b5b",
+      "kind": "api",
+      "method": "GET",
+      "path": "/orders/:id",
+      "score": 100,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+  ],
+  "ruleSetVersion": 4,
+  "score": 78,
+  "version": 1,
+}
+`;
+
+exports[`full scan snapshots > eve-basic map snapshot 1`] = `
 {
   "cliVersion": "[REDACTED]",
   "framework": "eve",
@@ -455,6 +649,218 @@ exports[`eve > eve-basic map snapshot 1`] = `
   ],
   "ruleSetVersion": 4,
   "score": 80,
+  "version": 1,
+}
+`;
+
+exports[`full scan snapshots > express-basic map snapshot 1`] = `
+{
+  "cliVersion": "[REDACTED]",
+  "framework": "express",
+  "generatedAt": "[REDACTED]",
+  "projectName": "express-basic-fixture",
+  "routes": [
+    {
+      "checks": {
+        "audit": {
+          "status": "pass",
+        },
+        "context": {
+          "status": "pass",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "status": "pass",
+        },
+      },
+      "event": {
+        "audit": [
+          "checkout.completed",
+        ],
+        "fields": [
+          "user.id",
+        ],
+      },
+      "file": "src/checkout.ts",
+      "framework": "express",
+      "handler": {
+        "column": 0,
+        "line": 5,
+      },
+      "id": "846f314786a6",
+      "kind": "api",
+      "method": "POST",
+      "path": "/checkout",
+      "score": 100,
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "money: path says "checkout"",
+        ],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "evidence": {
+            "file": "src/index.ts",
+            "line": 10,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "src/index.ts",
+            "line": 10,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "src/index.ts",
+      "framework": "express",
+      "handler": {
+        "column": 0,
+        "line": 10,
+      },
+      "id": "9fe8407d48d1",
+      "kind": "api",
+      "method": "GET",
+      "path": "/health",
+      "score": 45,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+  ],
+  "ruleSetVersion": 4,
+  "score": 82,
+  "version": 1,
+}
+`;
+
+exports[`full scan snapshots > fastify-basic map snapshot 1`] = `
+{
+  "cliVersion": "[REDACTED]",
+  "framework": "fastify",
+  "generatedAt": "[REDACTED]",
+  "projectName": "fastify-basic-fixture",
+  "routes": [
+    {
+      "checks": {
+        "audit": {
+          "status": "pass",
+        },
+        "context": {
+          "status": "pass",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "status": "pass",
+        },
+      },
+      "event": {
+        "audit": [
+          "checkout.completed",
+        ],
+        "fields": [
+          "user.id",
+        ],
+      },
+      "file": "src/checkout.ts",
+      "framework": "fastify",
+      "handler": {
+        "column": 0,
+        "line": 4,
+      },
+      "id": "d45da499afd7",
+      "kind": "api",
+      "method": "POST",
+      "path": "/checkout",
+      "score": 100,
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "money: path says "checkout"",
+        ],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "evidence": {
+            "file": "src/index.ts",
+            "line": 10,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "src/index.ts",
+            "line": 10,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "src/index.ts",
+      "framework": "fastify",
+      "handler": {
+        "column": 0,
+        "line": 10,
+      },
+      "id": "73789ac89a5d",
+      "kind": "api",
+      "method": "GET",
+      "path": "/health",
+      "score": 45,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+  ],
+  "ruleSetVersion": 4,
+  "score": 82,
   "version": 1,
 }
 `;
@@ -942,6 +1348,159 @@ exports[`full scan snapshots > next-app-router map snapshot 1`] = `
   ],
   "ruleSetVersion": 4,
   "score": 52,
+  "version": 1,
+}
+`;
+
+exports[`full scan snapshots > nitro-basic map snapshot 1`] = `
+{
+  "cliVersion": "[REDACTED]",
+  "framework": "nitro",
+  "generatedAt": "[REDACTED]",
+  "projectName": "nitro-basic-fixture",
+  "routes": [
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "evidence": {
+            "file": "middleware/auth.ts",
+            "line": 3,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "middleware/auth.ts",
+            "line": 3,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "middleware/auth.ts",
+      "framework": "nitro",
+      "handler": {
+        "column": 0,
+        "line": 3,
+      },
+      "id": "eed621155e11",
+      "kind": "middleware",
+      "method": null,
+      "path": "*",
+      "score": 45,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "pass",
+        },
+        "context": {
+          "status": "pass",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "status": "pass",
+        },
+      },
+      "event": {
+        "audit": [
+          "checkout.completed",
+        ],
+        "fields": [
+          "cart.id",
+        ],
+      },
+      "file": "api/checkout.post.ts",
+      "framework": "nitro",
+      "handler": {
+        "column": 0,
+        "line": 4,
+      },
+      "id": "ceb93f02d000",
+      "kind": "api",
+      "method": "POST",
+      "path": "/api/checkout",
+      "score": 100,
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "money: path says "checkout"",
+        ],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "evidence": {
+            "file": "routes/health.get.ts",
+            "line": 3,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "routes/health.get.ts",
+            "line": 3,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "routes/health.get.ts",
+      "framework": "nitro",
+      "handler": {
+        "column": 0,
+        "line": 3,
+      },
+      "id": "0bec3e311afa",
+      "kind": "api",
+      "method": "GET",
+      "path": "/health",
+      "score": 45,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+  ],
+  "ruleSetVersion": 4,
+  "score": 73,
   "version": 1,
 }
 `;
@@ -1505,6 +2064,424 @@ exports[`full scan snapshots > nuxt-basic map snapshot 1`] = `
   ],
   "ruleSetVersion": 4,
   "score": 56,
+  "version": 1,
+}
+`;
+
+exports[`full scan snapshots > sveltekit-basic map snapshot 1`] = `
+{
+  "cliVersion": "[REDACTED]",
+  "framework": "sveltekit",
+  "generatedAt": "[REDACTED]",
+  "projectName": "sveltekit-basic-fixture",
+  "routes": [
+    {
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a",
+        },
+      },
+      "file": "src/routes/+page.svelte",
+      "framework": "sveltekit",
+      "handler": null,
+      "id": "3058b8c6eb97",
+      "kind": "page",
+      "method": null,
+      "path": "/",
+      "score": 100,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "evidence": {
+            "file": "src/routes/api/checkout/+server.ts",
+            "line": 10,
+            "snippet": undefined,
+          },
+          "message": "has logger + context but no log.audit() — sensitive route needs audit trail",
+          "status": "fail",
+        },
+        "context": {
+          "evidence": {
+            "file": "src/routes/api/checkout/+server.ts",
+            "line": 10,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "src/routes/api/checkout/+server.ts",
+            "line": 10,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "src/routes/api/checkout/+server.ts",
+      "framework": "sveltekit",
+      "handler": {
+        "column": 0,
+        "line": 10,
+      },
+      "id": "1b3cdd163156",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/checkout",
+      "score": 20,
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "money: path says "checkout"",
+        ],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "pass",
+        },
+        "context": {
+          "status": "pass",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "status": "pass",
+        },
+      },
+      "event": {
+        "audit": [
+          "checkout.completed",
+        ],
+        "fields": [
+          "user.id",
+        ],
+      },
+      "file": "src/routes/api/checkout/+server.ts",
+      "framework": "sveltekit",
+      "handler": {
+        "column": 0,
+        "line": 4,
+      },
+      "id": "9a0666b45460",
+      "kind": "api",
+      "method": "POST",
+      "path": "/api/checkout",
+      "score": 100,
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "money: path says "checkout"",
+        ],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a",
+        },
+      },
+      "file": "src/routes/orders/[id=uuid]/+page.svelte",
+      "framework": "sveltekit",
+      "handler": null,
+      "id": "9f5a995cacb2",
+      "kind": "page",
+      "method": null,
+      "path": "/orders/:id",
+      "score": 100,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "status": "pass",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "status": "pass",
+        },
+      },
+      "event": {
+        "audit": [],
+        "fields": [
+          "order.updated",
+        ],
+      },
+      "file": "src/routes/orders/[id=uuid]/+page.server.ts",
+      "framework": "sveltekit",
+      "handler": {
+        "column": 0,
+        "line": 9,
+      },
+      "id": "61f0d1722ca4",
+      "kind": "server-action",
+      "method": "POST",
+      "path": "/orders/:id",
+      "score": 100,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "evidence": {
+            "file": "src/routes/orders/[id=uuid]/+page.server.ts",
+            "line": 12,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "src/routes/orders/[id=uuid]/+page.server.ts",
+            "line": 12,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "src/routes/orders/[id=uuid]/+page.server.ts",
+      "framework": "sveltekit",
+      "handler": {
+        "column": 0,
+        "line": 12,
+      },
+      "id": "5e88140e3424",
+      "kind": "server-action",
+      "method": "POST",
+      "path": "/orders/:id?/cancel",
+      "score": 45,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "evidence": {
+            "file": "src/lib/orders.remote.ts",
+            "line": 14,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "src/lib/orders.remote.ts",
+            "line": 14,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "src/lib/orders.remote.ts",
+      "framework": "sveltekit",
+      "handler": {
+        "column": 0,
+        "line": 14,
+      },
+      "id": "6978af2e93ed",
+      "kind": "server-action",
+      "method": "POST",
+      "path": "command:lib/orders#archiveOrder",
+      "score": 45,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "evidence": {
+            "file": "src/lib/orders.remote.ts",
+            "line": 10,
+            "snippet": undefined,
+          },
+          "message": "no log.set() context accumulation",
+          "status": "fail",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "evidence": {
+            "file": "src/lib/orders.remote.ts",
+            "line": 10,
+            "snippet": undefined,
+          },
+          "message": "handler adds nothing to its request event — only method, path and status are recorded",
+          "status": "fail",
+        },
+      },
+      "file": "src/lib/orders.remote.ts",
+      "framework": "sveltekit",
+      "handler": {
+        "column": 0,
+        "line": 10,
+      },
+      "id": "7a68353cac3a",
+      "kind": "server-action",
+      "method": "POST",
+      "path": "form:lib/orders#createOrder",
+      "score": 45,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "status": "pass",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "status": "pass",
+        },
+      },
+      "event": {
+        "audit": [],
+        "fields": [
+          "order.id",
+        ],
+      },
+      "file": "src/routes/orders/[id=uuid]/+page.server.ts",
+      "framework": "sveltekit",
+      "handler": {
+        "column": 0,
+        "line": 3,
+      },
+      "id": "6b37864fc2c2",
+      "kind": "api",
+      "method": "GET",
+      "path": "load:/orders/:id",
+      "score": 100,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+    {
+      "checks": {
+        "audit": {
+          "status": "n/a",
+        },
+        "context": {
+          "status": "pass",
+        },
+        "error-handling": {
+          "status": "n/a",
+        },
+        "structured-errors": {
+          "status": "n/a",
+        },
+        "wide-event": {
+          "status": "pass",
+        },
+      },
+      "event": {
+        "audit": [],
+        "fields": [
+          "orders.listed",
+        ],
+      },
+      "file": "src/lib/orders.remote.ts",
+      "framework": "sveltekit",
+      "handler": {
+        "column": 0,
+        "line": 4,
+      },
+      "id": "39a8f5b388b5",
+      "kind": "server-action",
+      "method": "GET",
+      "path": "query:lib/orders#listOrders",
+      "score": 100,
+      "sensitivity": {
+        "level": "none",
+        "reasons": [],
+      },
+      "suggestions": {},
+    },
+  ],
+  "ruleSetVersion": 4,
+  "score": 68,
   "version": 1,
 }
 `;

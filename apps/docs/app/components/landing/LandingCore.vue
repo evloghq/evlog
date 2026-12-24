@@ -90,14 +90,14 @@ onBeforeUnmount(() => {
         @pointerleave="preview = undefined"
         @keydown.esc="pinned = ''"
       >
-        <div class="ed technical" aria-label="Nuxt ticket handler">
+        <div class="ed r-panel technical" aria-label="Nuxt ticket handler">
           <div class="bar">
             <i aria-hidden="true" />server/api/tickets.post.ts <span>3 log.set() calls</span>
           </div>
           <pre class="src"><span class="cl" style="--i:0"><span class="n">1</span><code><span class="kw">import</span> <span class="p">{</span> createError <span class="p">}</span> <span class="kw">from</span> <span class="s">'evlog'</span></code></span><span class="cl" style="--i:0"><span class="n">2</span><code>{{ spaces(1) }}</code></span><span class="cl" style="--i:0"><span class="n">3</span><code><span class="kw">export</span> <span class="kw">default</span> <span class="fn">defineEventHandler</span><span class="p">(</span><span class="kw">async</span> <span class="p">(</span>event<span class="p">)</span> <span class="p">=&gt;</span> <span class="p">{</span></code></span><span class="cl" style="--i:2"><span class="n">4</span><code>  <span class="kw">const</span> log <span class="p">=</span> <span class="fn">useLogger</span><span class="p">(</span>event<span class="p">)</span></code></span><span class="cl" style="--i:2"><span class="n">5</span><code>  <span class="kw">const</span> <span class="p">{</span> team <span class="p">}</span> <span class="p">=</span> <span class="kw">await</span> <span class="fn">requireTeamSession</span><span class="p">(</span>event<span class="p">)</span></code></span><span class="cl m" data-k="team" style="--i:2"><span class="n">6</span><code>  log<span class="p">.</span><span class="fn">set</span><span class="p">({</span> <span class="ky hk">team</span><span class="p">:</span> <span class="p">{</span> <span class="ky">id</span><span class="p">:</span> team<span class="p">.</span>id<span class="p">,</span> <span class="ky">region</span><span class="p">:</span> team<span class="p">.</span>region <span class="p">}</span> <span class="p">})</span></code></span><span class="cl" style="--i:0"><span class="n">7</span><code>{{ spaces(1) }}</code></span><span class="cl" style="--i:2"><span class="n">8</span><code>  <span class="kw">const</span> order <span class="p">=</span> <span class="kw">await</span> <span class="fn">getTeamOrder</span><span class="p">(</span>event, team<span class="p">.</span>id<span class="p">)</span></code></span><span class="cl m" data-k="order" style="--i:2"><span class="n">9</span><code>  log<span class="p">.</span><span class="fn">set</span><span class="p">({</span> <span class="ky hk">order</span><span class="p">:</span> <span class="p">{</span> <span class="ky">id</span><span class="p">:</span> order<span class="p">.</span>id<span class="p">,</span> <span class="ky">status</span><span class="p">:</span> order<span class="p">.</span>status <span class="p">}</span> <span class="p">})</span></code></span><span class="cl" style="--i:0"><span class="n">10</span><code>{{ spaces(1) }}</code></span><span class="cl" style="--i:2"><span class="n">11</span><code>  <span class="kw">const</span> actor <span class="p">=</span> <span class="kw">await</span> <span class="fn">getActor</span><span class="p">(</span>event, team<span class="p">)</span></code></span><span class="cl m" data-k="actor" style="--i:2"><span class="n">12</span><code>  log<span class="p">.</span><span class="fn">set</span><span class="p">({</span> <span class="ky hk">actor</span><span class="p">:</span> <span class="p">{</span> <span class="ky">id</span><span class="p">:</span> actor<span class="p">.</span>id<span class="p">,</span> <span class="ky">role</span><span class="p">:</span> actor<span class="p">.</span>role <span class="p">}</span> <span class="p">})</span></code></span><span class="cl" style="--i:0"><span class="n">13</span><code>{{ spaces(1) }}</code></span><span class="cl" style="--i:2"><span class="n">14</span><code>  <span class="kw">const</span> canWrite <span class="p">=</span> <span class="fn">canOpenTicket</span><span class="p">(</span>actor<span class="p">)</span></code></span><span class="cl" style="--i:2"><span class="n">15</span><code>  <span class="kw">if</span> <span class="p">(</span>!canWrite<span class="p">)</span> <span class="p">{</span></code></span><span class="cl th" style="--i:4"><span class="n">16</span><code>    <span class="kw">throw</span> <span class="fn">createError</span><span class="p">({</span></code></span><span class="cl" style="--i:6"><span class="n">17</span><code>      <span class="ky">status</span><span class="p">:</span> 403<span class="p">,</span></code></span><span class="cl" style="--i:6"><span class="n">18</span><code>      <span class="ky">code</span><span class="p">:</span> <span class="s">'TICKET_DENIED'</span><span class="p">,</span></code></span><span class="cl" style="--i:6"><span class="n">19</span><code>      <span class="ky">message</span><span class="p">:</span> <span class="s">'Ticket creation denied'</span><span class="p">,</span></code></span><span class="cl" style="--i:6"><span class="n">20</span><code>      <span class="ky">why</span><span class="p">:</span> <span class="s">'Viewers cannot open tickets'</span><span class="p">,</span></code></span><span class="cl" style="--i:6"><span class="n">21</span><code>      <span class="ky">fix</span><span class="p">:</span> <span class="s">'Ask a workspace admin to review the role'</span><span class="p">,</span></code></span><span class="cl" style="--i:4"><span class="n">22</span><code>    <span class="p">})</span></code></span><span class="cl" style="--i:2"><span class="n">23</span><code>  <span class="p">}</span></code></span><span class="cl" style="--i:0"><span class="n">24</span><code>{{ spaces(1) }}</code></span><span class="cl" style="--i:2"><span class="n">25</span><code>  <span class="kw">return</span> <span class="fn">openTicket</span>(order, actor)</code></span><span class="cl" style="--i:0"><span class="n">26</span><code><span class="p">})</span></code></span></pre>
         </div>
 
-        <aside id="errors" class="tm" aria-label="Why the ticket request failed">
+        <aside id="errors" class="tm pop" aria-label="Why the ticket request failed">
           <p class="story reason">
             <strong>Try HTTP status, then With evlog.</strong> A 403 tells your agent the request was denied. Logging the assistant’s role tells it why.
           </p>
@@ -163,11 +163,11 @@ onBeforeUnmount(() => {
   .lookup [role=group] { display: flex; gap: var(--sp20); }
   .lookup button { position: relative; height: 48px; font: 500 13px/20px var(--sans); color: var(--fg-3); transition: color .15s; }
   .lookup button:focus-visible { outline-offset: -1px; }
-  .lookup button::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; border-radius: 2px; background: var(--ink-blue); opacity: 0; scale: .7 1; transition: opacity .14s, scale .18s var(--ease); }
+  .lookup button::after { content: ''; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--ink-blue); opacity: 0; scale: .7 1; transition: opacity .14s, scale .18s var(--ease); }
   .lookup button:hover, .lookup button[aria-pressed=true] { color: var(--fg); }
   .lookup button[aria-pressed=true]::after { opacity: 1; scale: 1; }
-  .requests a { display: grid; grid-template-columns: 15ch 22ch 5ch 1fr auto; align-items: center; gap: var(--sp12); border-top: 1px solid var(--edge); padding: var(--sp16) var(--sp24); color: var(--fg-2); }
-  .requests a:last-child { border-radius: 0 0 var(--r2) var(--r2); background: color-mix(in srgb, var(--diff-add-fg) 4%, transparent); }
+  .requests a { display: grid; grid-template-columns: 15ch 22ch 5ch 1fr auto; align-items: center; gap: var(--sp12); border-top: var(--hair) solid var(--edge); padding: var(--sp16) var(--sp24); color: var(--fg-2); }
+  .requests a:last-child { background: color-mix(in srgb, var(--diff-add-fg) 4%, transparent); }
   .requests a:last-child .outcome { color: var(--diff-add-fg); }
   .requests a:focus-visible { outline-offset: -2px; }
   .requests a:is(:hover, :focus-visible) { background: var(--wash); }
@@ -189,17 +189,16 @@ onBeforeUnmount(() => {
   .explain a { color: var(--ink-blue); }
   .cf { --lh: 22px; margin-top: var(--sp24); }
 
-  .ed, .tm { --fg-3: var(--fg-3-lift); --pi: var(--sp20); border-radius: var(--r-lg); font: var(--t-code); color: var(--fg-2); }
+  .ed, .tm { --fg-3: var(--fg-3-lift); --pi: var(--sp20); font: var(--t-code); color: var(--fg-2); }
   .ed { grid-column: 1 / span 6; background: var(--surface); box-shadow: var(--shadow-panel); }
   .tm { grid-column: 7 / span 6; display: flex; flex-direction: column; background: var(--surface-2); box-shadow: var(--shadow-pop); scroll-margin-top: calc(var(--reading-top) + var(--sp16)); }
   .request {
     flex: 1;
     display: grid;
     grid-template-rows: auto 1fr;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
     background: var(--surface);
   }
-  .route { display: flex; align-items: center; gap: var(--sp8); padding: 0 var(--pi); height: 44px; box-shadow: inset 0 -1px var(--rule-2); }
+  .route { display: flex; align-items: center; gap: var(--sp8); padding: 0 var(--pi); height: 44px; box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule-2); }
   .route strong { font-weight: 400; color: var(--ink-blue); }
   .route span { margin-left: auto; color: var(--diff-del-fg); }
   .fields { display: grid; align-content: center; padding: 14px var(--pi); }
@@ -212,7 +211,6 @@ onBeforeUnmount(() => {
     min-height: 44px;
     margin-inline: -8px;
     padding-inline: 8px;
-    border-radius: var(--r-sm);
     transition: background-color .18s;
   }
   .fields b { color: var(--key); font-weight: 400; }
@@ -221,8 +219,8 @@ onBeforeUnmount(() => {
   .fields button[aria-pressed=true] { box-shadow: inset 2px 0 var(--key); }
   .cf[data-active] .fields button { background: color-mix(in srgb, var(--key) calc(8% * var(--highlight, 1)), transparent); }
 
-  .bar { display: flex; align-items: center; gap: var(--sp8); height: 44px; padding: 0 var(--sp16); box-shadow: inset 0 -1px var(--rule-2); font: var(--t-code); color: var(--fg-2); white-space: nowrap; }
-  .tm .bar { border-top: 1px solid var(--edge); }
+  .bar { display: flex; align-items: center; gap: var(--sp8); height: 44px; padding: 0 var(--sp16); box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule-2); font: var(--t-code); color: var(--fg-2); white-space: nowrap; }
+  .tm .bar { border-top: var(--hair) solid var(--edge); }
   .bar span { margin-left: auto; color: var(--ink-blue); }
   .bar i { width: 20px; height: 13px; flex: none; background: var(--fg-3); -webkit-mask: url(/landing/frameworks/nuxt-mark.svg) center / contain no-repeat; mask: url(/landing/frameworks/nuxt-mark.svg) center / contain no-repeat; }
 
@@ -272,7 +270,7 @@ onBeforeUnmount(() => {
     --highlight: 0;
   }
 
-  .fw { margin-top: var(--fig); padding-top: var(--sp24); box-shadow: inset 0 1px var(--rule); }
+  .fw { margin-top: var(--fig); padding-top: var(--sp24); box-shadow: inset 0 var(--hair) var(--rule); }
   .fw p { font: var(--t-ui); color: var(--fg-2); }
   .fw p code { font: var(--t-ui); font-family: var(--mono); color: var(--fg); }
   .fw ul { display: flex; flex-wrap: wrap; gap: var(--sp16) var(--sp40); margin-top: var(--sp20); list-style: none; }
@@ -323,7 +321,8 @@ onBeforeUnmount(() => {
   .requests .status, .lookup code { font: var(--t-cmd); }
   .moment { display: flex; align-items: center; gap: var(--sp16); font: var(--t-ui); }
   .moment time { display: block; font: var(--t-code); }
-  .tm { grid-column: 1 / -1; box-shadow: none; background: none; }
+  .tm { grid-column: 1 / -1; box-shadow: none; background: none; clip-path: none; }
+  .tm::after { content: none; }
   .tm .bar, .out { display: none; }
   .reason { font: var(--t-body); color: var(--fg-2); text-wrap: pretty; }
   .reason strong { font-weight: 500; color: var(--fg); margin-right: var(--sp8); }

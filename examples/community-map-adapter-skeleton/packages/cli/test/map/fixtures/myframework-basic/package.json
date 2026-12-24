@@ -1,0 +1,9 @@
+{
+  "name": "myframework-basic-fixture",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "evlog": "workspace:*",
+    "myframework": "^1.0.0"
+  }
+}

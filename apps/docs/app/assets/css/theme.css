@@ -11,8 +11,8 @@
   /* Code surfaces and syntax accents from the live Geist design system. */
   --geist-background-100: #fff;
   --geist-background-200: #fafafa;
-  --geist-blue-300: #e0efff;
-  --geist-blue-900: #0064e2;
+  --geist-blue-300: #E4EEFE;
+  --geist-blue-900: #0F63E2;
 
   --ui-primary: var(--ui-color-neutral-900);
 
@@ -40,8 +40,8 @@
 .dark {
   --geist-background-100: #000;
   --geist-background-200: #000;
-  --geist-blue-300: #002f62;
-  --geist-blue-900: #50a8ff;
+  --geist-blue-300: #0D2D63;
+  --geist-blue-900: #6BA3FF;
 
   --ui-primary: var(--ui-color-neutral-100);
 

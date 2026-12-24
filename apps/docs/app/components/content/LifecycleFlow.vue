@@ -89,7 +89,7 @@ watch(current, (stage) => {
           v-for="(source, i) in ['log.set()', 'enrich()']"
           :key="source"
           type="button"
-          class="h-7 rounded-(--d-r-md) px-2 hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted motion-safe:transition-colors"
+          class="d-tab h-7 px-2 hover:text-highlighted aria-pressed:text-highlighted motion-safe:transition-colors"
           :aria-pressed="late === Boolean(i)"
           @click="late = Boolean(i)"
         >
@@ -101,7 +101,7 @@ watch(current, (stage) => {
         <div class="flex items-center font-mono" role="group" aria-label="Request outcome">
           <button
             type="button"
-            class="h-7 rounded-(--d-r-md) px-2 hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted motion-safe:transition-colors"
+            class="d-tab h-7 px-2 hover:text-highlighted aria-pressed:text-highlighted motion-safe:transition-colors"
             :aria-pressed="!failed"
             @click="failed = false"
           >
@@ -109,7 +109,7 @@ watch(current, (stage) => {
           </button>
           <button
             type="button"
-            class="h-7 rounded-(--d-r-md) px-2 hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-(--d-out-error) motion-safe:transition-colors"
+            class="d-tab h-7 px-2 hover:text-highlighted aria-pressed:text-(--d-out-error) motion-safe:transition-colors"
             :aria-pressed="failed"
             @click="failed = true"
           >
@@ -119,7 +119,7 @@ watch(current, (stage) => {
 
         <button
           type="button"
-          class="flex h-7 items-center gap-2 rounded-(--d-r-md) px-2 font-mono whitespace-nowrap hover:bg-(--d-raised-strong) hover:text-highlighted motion-safe:transition-colors"
+          class="flex h-7 items-center gap-2 px-2 font-mono whitespace-nowrap hover:bg-(--d-raised-strong) hover:text-highlighted motion-safe:transition-colors"
           role="switch"
           :aria-checked="!drop"
           aria-label="Keep info events"
@@ -145,7 +145,7 @@ watch(current, (stage) => {
         <span class="ml-auto shrink-0 font-mono text-[11px] text-dimmed tabular-nums">+{{ activeStage.ms }}ms</span>
       </div>
       <div class="scrubber relative mt-1 flex h-7 items-center justify-between px-1">
-        <span class="absolute inset-x-1 h-px bg-(--d-line-strong)" aria-hidden="true" />
+        <span class="absolute inset-x-1 h-px bg-(--d-line)" aria-hidden="true" />
         <span
           class="scrubber-fill absolute left-1 h-[1.5px] origin-left bg-(--d-signal-text)"
           :style="{ width: `calc((100% - 0.5rem) * ${current / STAGE.drain})` }"
@@ -291,6 +291,5 @@ watch(current, (stage) => {
 .scrubber:has(input:focus-visible) {
   outline: 1.5px solid var(--d-signal-text);
   outline-offset: 2px;
-  border-radius: var(--d-r-md);
 }
 </style>

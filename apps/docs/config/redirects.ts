@@ -258,6 +258,9 @@ export const redirects: Record<string, RouteRedirect> = {
   '/integrate/adapters/cloud/otlp': r('/integrate/adapters/hybrid/otlp'),
   '/integrate/adapters/cloud/hyperdx': r('/integrate/adapters/hybrid/hyperdx'),
 
+  // The Loglane adapter replaced the Polylane one.
+  '/integrate/adapters/cloud/polylane': r('/integrate/adapters/hybrid/loglane'),
+
   '/adapters/overview': r('/integrate/adapters/overview'),
   '/adapters/cloud/axiom': r('/integrate/adapters/cloud/axiom'),
   '/adapters/cloud/otlp': r('/integrate/adapters/hybrid/otlp'),

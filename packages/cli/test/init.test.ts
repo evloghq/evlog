@@ -360,7 +360,7 @@ describe('planWiring — sveltekit', () => {
     expect(contents).toContain(`import config from '../evlog.config'`)
     expect(contents).toContain('initLogger(toLoggerConfig(config))')
     expect(contents).toContain('export const { handle, handleError } = createEvlogHooks(toMiddlewareOptions(config))')
-    expect(parseSource('hooks.server.ts', contents)?.errors).toEqual([])
+    expect(parseSource('hooks.server.ts', contents).errors).toEqual([])
     expect(action(plan, appTypes).contents).toContain('log: ForkableLogger')
     expect(plan.manual).toEqual([])
   })
@@ -963,7 +963,7 @@ export const handleError = evlogHooks.handleError`)
     const { contents } = action(plan, join('src', 'hooks.server', 'index.ts'))
     expect(contents).toContain(`import config from '../../evlog.config'`)
     expect(contents).toContain('export const handle = sequence(evlogHooks.handle, ({ event, resolve }) => resolve(event))')
-    expect(parseSource('index.ts', contents)?.errors).toEqual([])
+    expect(parseSource('index.ts', contents).errors).toEqual([])
   })
 
   it.each([
@@ -1563,7 +1563,7 @@ describe('runInit — agent guidelines', () => {
 
 describe('catalog files seeded from the scan', () => {
   function parses(file: FileAction): boolean {
-    return parseSource(file.path, file.contents)?.errors.length === 0
+    return parseSource(file.path, file.contents).errors.length === 0
   }
 
   it('writes audit actions that parse for a route that starts with a digit or holds a wildcard', async () => {

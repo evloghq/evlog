@@ -163,7 +163,7 @@ function reset() {
         <span class="text-pretty" aria-live="polite"><span :key="`${selected}:${current.rule}`" class="reason block">{{ reason }}</span></span>
         <button
           type="button"
-          class="ml-auto h-8 shrink-0 rounded-(--d-r-md) bg-(--d-raised-strong) px-2.5 text-highlighted ring-1 ring-(--d-line) hover:ring-(--d-rail) motion-safe:transition motion-safe:active:scale-95"
+          class="ml-auto h-8 shrink-0 bg-(--d-raised-strong) px-2.5 text-highlighted ring-[length:var(--hair)] ring-(--d-line) hover:ring-(--rim) motion-safe:transition motion-safe:active:scale-95"
           @click="tryAlternative"
         >
           {{ current.rule ? `Disable ${labels[current.rule].toLowerCase()}` : `${current.kept ? 'Drop' : 'Keep'} at ${nextRate}%` }}
@@ -182,13 +182,12 @@ function reset() {
   gap: 6px;
   height: 30px;
   padding: 0 10px;
-  border-radius: var(--d-r-md);
-  box-shadow: inset 0 0 0 1px var(--d-line-strong);
+  box-shadow: inset 0 0 0 var(--hair) var(--d-line);
   cursor: pointer;
 }
 .rules label:has(select) { width: 9.5rem; }
 .rules label[data-on='true'] { background: var(--d-raised-strong); color: var(--ui-text-highlighted); }
-.rules label:hover { box-shadow: inset 0 0 0 1px var(--d-rail); }
+.rules label:hover { box-shadow: inset 0 0 0 var(--hair) var(--rim); }
 .rules input { accent-color: var(--d-signal); cursor: pointer; }
 .thumb:has(+ input:focus-visible), label:has(:focus-visible) { outline: 2px solid var(--d-signal-text); outline-offset: -2px; }
 .lane {
@@ -221,7 +220,7 @@ function reset() {
     grid-template-columns: auto 1fr auto;
     grid-template-rows: 22px 32px;
     height: 62px;
-    border-top: 1px solid var(--d-line);
+    border-top: var(--hair) solid var(--d-line);
     column-gap: 8px;
     padding-inline: 12px;
     align-content: center;

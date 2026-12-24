@@ -35,12 +35,12 @@ const over = ref<string>()
   <DocsFigure class="@container" data-section="event-anatomy" still>
     <div class="flex h-11 items-center justify-between border-b border-(--d-line) px-2 text-[12.5px]">
       <div role="group" aria-label="Checkout view" class="relative grid grid-cols-2 items-center">
-        <span class="absolute h-7 w-1/2 rounded-(--d-r-md) bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': client }" />
+        <span aria-hidden="true" class="absolute h-7 w-1/2 d-pill motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': client }" />
         <button
           v-for="(label, i) in ['Server log', 'Client']"
           :key="label"
           type="button"
-          class="relative inline-flex h-8 items-center justify-center gap-2 rounded-(--d-r-md) px-2 text-dimmed transition-colors hover:text-default aria-pressed:text-highlighted"
+          class="relative inline-flex h-8 items-center justify-center gap-2 px-2 text-dimmed transition-colors hover:text-default aria-pressed:text-highlighted"
           :aria-pressed="client === Boolean(i)"
           @click="client = Boolean(i)"
         >
@@ -189,7 +189,7 @@ label.trace-line::before {
   margin-left: 10px;
   overflow: visible;
   pointer-events: none;
-  color: var(--d-line-strong);
+  color: var(--d-line);
   transition: color 180ms ease;
 }
 
@@ -217,7 +217,6 @@ label.trace-line::before {
 .trace-call {
   position: relative;
   padding: 0 10px;
-  border-radius: var(--d-r-md);
   cursor: pointer;
   color: var(--ui-text-muted);
   transition: color 160ms, background-color 160ms;

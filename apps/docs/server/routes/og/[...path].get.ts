@@ -14,9 +14,9 @@ import { createOgRenderer } from '../../og/render'
 import { collections } from '#nuxt-icon-server-bundle'
 import light from 'bytes:../../../public/landing/fonts/geist-300.woff'
 import regular from 'bytes:../../../public/landing/fonts/geist-400.woff'
-import medium from 'bytes:../../../public/landing/fonts/geist-500.woff'
+import wordmark from 'bytes:../../../app/assets/brand/evlog-dark.svg'
 
-const render = createOgRenderer({ light, regular, medium })
+const render = createOgRenderer({ light, regular, wordmark })
 
 const panels = { display, scan }
 

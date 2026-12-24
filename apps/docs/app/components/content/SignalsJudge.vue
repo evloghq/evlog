@@ -103,7 +103,7 @@ const promotedKept = computed(() => rows.slice(0, judged.value).filter(row => ro
             </td>
             <td class="font-sans text-[13px] whitespace-nowrap">
               <span class="d-step inline-flex items-center gap-2" :data-on="judged > i">
-                <span class="size-[5px] rounded-full" :class="row.promoted ? 'bg-(--d-signal)' : kept(row) ? 'bg-(--d-line-strong)' : 'bg-transparent ring-1 ring-(--d-line-strong) ring-inset'" />
+                <span class="size-[5px] rounded-full" :class="row.promoted ? 'bg-(--d-signal)' : kept(row) ? 'bg-(--d-line)' : 'bg-transparent ring-[length:var(--hair)] ring-(--d-line) ring-inset'" />
                 <span :class="row.promoted ? 'text-highlighted' : kept(row) ? 'text-default' : 'text-dimmed'">
                   {{ row.promoted ? 'Brought back' : kept(row) ? 'Kept' : 'Dropped' }}
                 </span>

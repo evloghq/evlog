@@ -43,7 +43,7 @@ export default defineAppConfig({
     },
     contentSearch: {
       slots: {
-        modal: 'd-float rounded-(--d-r-lg) divide-(--d-line) bg-[#101013] shadow-none ring-0 [--d-float-shadow:0_24px_60px_-16px_rgb(0_0_0/0.85)] will-change-transform',
+        modal: 'd-float divide-(--d-line) bg-(--d-menu) shadow-none ring-0 [--d-float-shadow:0_24px_60px_-16px_rgb(0_0_0/0.85)] will-change-transform',
       },
       variants: {
         fullscreen: { false: { modal: 'sm:max-w-2xl' } },
@@ -56,9 +56,9 @@ export default defineAppConfig({
         content: 'flex-1',
         empty: 'm-auto text-pretty text-[13px] text-dimmed',
         footer: 'shrink-0 bg-(--d-raised)/60',
-        close: 'rounded-(--d-r-md) text-dimmed hover:bg-(--d-raised-strong) hover:text-highlighted',
+        close: 'text-dimmed hover:bg-(--d-raised-strong) hover:text-highlighted',
         label: 'font-normal text-dimmed',
-        item: 'before:rounded-(--d-r-md) before:transition-colors before:duration-100 data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
+        item: 'before:transition-colors before:duration-100 data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
         itemLeadingIcon: 'text-dimmed transition-colors duration-100 group-data-highlighted:text-highlighted',
         itemLabelSuffix: 'text-dimmed',
       },
@@ -76,8 +76,8 @@ export default defineAppConfig({
     prose: {
       codeGroup: {
         slots: {
-          list: 'border-white/[0.075] bg-transparent rounded-t-[12px] px-2 py-1.5',
-          indicator: 'bg-white/[0.06] shadow-none rounded-[8px] inset-y-1.5',
+          list: 'border-(--d-line) bg-transparent px-2 py-1.5',
+          indicator: 'bg-white/[0.06] shadow-none inset-y-1.5',
           trigger: 'font-mono text-[12.5px] px-2.5 py-1 text-dimmed data-[state=active]:text-highlighted hover:bg-transparent hover:text-highlighted',
           triggerIcon: 'hidden',
         },
