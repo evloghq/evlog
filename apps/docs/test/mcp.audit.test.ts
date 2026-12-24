@@ -200,7 +200,7 @@ describe('evlog.dev MCP strict audit gate', () => {
     expect(textOf(docsIndex)).toContain('/start/installation')
 
     const adapters = JSON.parse(textOf(await rpc(handler, 'resources/read', { uri: 'evlog://catalog/adapters' })))
-    expect(adapters.destinations.some((d: { id: string }) => d.id === 'polylane')).toBe(true)
+    expect(adapters.destinations.some((d: { id: string }) => d.id === 'loglane')).toBe(true)
     expect(adapters.peerDependencies.effect).toBeTruthy()
 
     const pricing = JSON.parse(textOf(await rpc(handler, 'resources/read', { uri: 'evlog://catalog/pricing' })))
