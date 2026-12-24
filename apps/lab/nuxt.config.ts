@@ -43,11 +43,6 @@ const head = {
   link: [
     { rel: 'canonical', href: `${site.url}/` },
     // evlog's own mark, synced by `pnpm brand:assets`.
-    //
-    // Raster only, deliberately: `evlog.svg` exists but is a 36 kB mark with a
-    // gaussian blur and an embedded grain bitmap, drawn at 378px. Chrome prefers
-    // an SVG icon whenever one is declared, so declaring it would trade the
-    // hand-tuned 16px raster for a blurred downscale of that.
     { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
     { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
     // The docs site declares no icon at all and relies on browsers guessing

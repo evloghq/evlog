@@ -2,7 +2,8 @@ import { create, type Font } from 'fontkitten'
 import sharp from 'sharp'
 
 interface Card {
-  kind: 'landing' | 'docs' | 'blog'
+  kind: 'landing' | 'docs' | 'blog' | 'app'
+  label?: string
   artwork: Uint8Array
   display?: string
   title: string
@@ -96,6 +97,7 @@ export function rackDisplay(fonts: { mono: Uint8Array, medium: Uint8Array }) {
 export function createOgRenderer(assets: { light: Uint8Array, regular: Uint8Array, wordmark: Uint8Array }) {
   const light = readFont(assets.light)
   const regular = readFont(assets.regular)
+  const labels = { landing: '', docs: 'Docs', blog: 'Blog', app: '' }
   const wordmark = Buffer.from(assets.wordmark).toString().replace('<svg ', '<svg x="56" y="40" width="132" height="44" ')
 
   return (card: Card) => {
@@ -110,7 +112,7 @@ export function createOgRenderer(assets: { light: Uint8Array, regular: Uint8Arra
     const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
       ${card.display ?? ''}
       ${wordmark}
-      ${card.kind === 'landing' ? '' : text(regular, card.kind === 'blog' ? 'Blog' : 'Docs', [206, 75], { size: 27, tracking: -0.02, fill: '#bbb9b5' })}
+      ${text(regular, card.label ?? labels[card.kind], [206, 75], { size: 27, tracking: -0.02, fill: '#bbb9b5' })}
       ${title.lines.map((line, i) => text(light, line, [52, top + (1.06 * i + 0.8) * title.size], { size: title.size, tracking: titleTracking })).join('')}
       ${body.lines.map((line, i) => text(regular, line, [56, top + titleHeight + 14 + (i * 1.36 + 0.86) * body.size], { size: body.size, tracking: bodyTracking, fill: '#c8c7c4' })).join('')}
     </svg>`
