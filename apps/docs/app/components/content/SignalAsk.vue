@@ -99,7 +99,7 @@ const { root, finished, still, playing, duration, replay } = useFigure({
             <span class="h-px bg-(--d-line)">
               <span
                 class="block h-px origin-left transition-transform duration-700 ease-(--d-ease-move)"
-                :class="option.label === WINNER ? 'bg-(--d-signal)' : 'bg-(--d-line)'"
+                :class="option.label === WINNER ? 'bg-(--d-signal)' : 'bg-(--ui-text-dimmed)'"
                 :style="{ transform: `scaleX(${step >= 3 ? option.probability : 0})` }"
               />
             </span>

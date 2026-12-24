@@ -62,7 +62,7 @@ const items = [
     v-model:open="open"
     :items
     :modal="false"
-    :content="{ reference: link?.$el, align: 'start', sideOffset: 10 }"
+    :content="{ reference: link?.$el, align: 'start', sideOffset: 10, onEscapeKeyDown: () => link?.$el.focus() }"
     :ui="{
       content: 'logo-menu z-50 w-76 overflow-visible rounded-none bg-transparent shadow-none ring-0',
       viewport: 'divide-y-0',

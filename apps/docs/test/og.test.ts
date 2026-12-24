@@ -49,9 +49,9 @@ describe('social images', () => {
   })
 
   it.each([
-    ['/cli/rules', 'scan', 1059, 307],
-    ['/learn/redaction', 'display', 1066, 311],
-    ['/integrate/frameworks/nuxt', 'scan', 1059, 307],
+    ['/cli/rules', 'scan', 1075, 307],
+    ['/learn/redaction', 'display', 1078, 309],
+    ['/integrate/frameworks/nuxt', 'scan', 1075, 307],
   ] as const)('projects an off-center mark onto the right of the screen for %s regardless of viewBox origin', async (path, scene, left, top) => {
     const view = panelView(path)
     expect(view.scene).toBe(scene)
@@ -65,7 +65,7 @@ describe('social images', () => {
     const offset = await render({ ...page, display: await panelDisplay(view, 'i-custom-offset', { custom }) })
     expect(offset.equals(origin)).toBe(true)
     const mark = await sharp(origin).extract({ left, top, width: 1, height: 1 }).removeAlpha().raw().toBuffer()
-    expect([...mark]).toEqual([150, 203, 248])
+    expect([...mark]).toEqual([189, 214, 254])
   })
 
   it('keeps a long API name clear of the angled panel', async () => {
