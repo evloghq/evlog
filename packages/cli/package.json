@@ -59,12 +59,12 @@
     "@clack/prompts": "^1.9.0",
     "@evlog/telemetry": "workspace:*",
     "citty": "^0.2.2",
-    "oxc-parser": "^0.158.0"
+    "oxc-parser": "^0.164.0"
   },
   "peerDependencies": {
-    "@evlog/signals": ">=0.2.0",
+    "@evlog/signals": ">=0.3.0",
     "ai": ">=7.0.130 <8.0.0",
-    "evlog": ">=2.35.1"
+    "evlog": ">=2.41.0"
   },
   "peerDependenciesMeta": {
     "@evlog/signals": {
@@ -76,10 +76,10 @@
   },
   "devDependencies": {
     "@evlog/signals": "workspace:*",
-    "ai": "^7.0.173",
+    "ai": "^7.1.17",
     "evlog": "workspace:*",
-    "tsdown": "^0.23.7",
-    "tsx": "^4.23.15",
+    "tsdown": "^0.23.11",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
   },
