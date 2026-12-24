@@ -54,6 +54,7 @@ jobs:
             fs
             hono
             hyperdx
+            loglane
             loki
             nestjs
             next
@@ -63,7 +64,6 @@ jobs:
             otel
             otlp
             playground
-            polylane
             posthog
             react-router
             release

@@ -1174,6 +1174,25 @@ describe('runInit', () => {
     expect(formatInitReport(fakeContext(cwd), result)).toContain('service review')
   })
 
+  it('writes nothing when the installed evlog does not export the chosen drain', async () => {
+    const files = (exports: Record<string, string>) => ({
+      'package.json': '{"name":"api","dependencies":{"hono":"^4.0.0","evlog":"^2.41.0"}}',
+      'node_modules/evlog/package.json': JSON.stringify({ name: 'evlog', version: '2.41.0', exports: { './package.json': './package.json', './fs': './fs.mjs', ...exports } }),
+    })
+    const init = (cwd: string) => runInit(fakeContext(cwd), undefined, { agentGuide: false, prodDrains: ['axiom', 'loglane'], yes: true })
+
+    const older = await project(files({ './axiom': './axiom.mjs' }))
+    await expect(init(older)).rejects.toMatchObject({
+      code: 'cli.INIT_DRAIN_NOT_IN_EVLOG',
+      message: 'The installed evlog 2.41.0 does not export evlog/loglane',
+    })
+    expect(existsSync(join(older, 'evlog.config.ts'))).toBe(false)
+
+    const current = await project(files({ './axiom': './axiom.mjs', './loglane': './loglane.mjs' }))
+    await init(current)
+    expect(await readFile(join(current, 'evlog.config.ts'), 'utf8')).toContain(`from 'evlog/loglane'`)
+  })
+
   it('is safe to run twice — the second run changes nothing', async () => {
     const cwd = await project({
       'package.json': '{"name":"shop","dependencies":{"nuxt":"^4.0.0"}}',
@@ -1664,38 +1683,38 @@ describe('evlog.config.ts drains', () => {
     expect(contents).toContain('  drain: createSazabiDrain(),')
   })
 
-  it('wires Polylane from its catalog entry', async () => {
+  it('wires Loglane from its catalog entry', async () => {
     const root = await project({ 'package.json': '{"name":"api"}' })
 
     const plan = await planWiring({
       root,
       framework: 'nitro',
       service: 'api',
-      ...wiring({ devDrain: 'none', prodDrains: ['polylane'] }),
+      ...wiring({ devDrain: 'none', prodDrains: ['loglane'] }),
       nitroMajor: 3,
     })
     const { contents } = action(plan, 'evlog.config.ts')
 
-    expect(contents).toContain(`import { createPolylaneDrain } from 'evlog/polylane'`)
-    expect(contents).toContain('  drain: createPolylaneDrain(),')
+    expect(contents).toContain(`import { createLoglaneDrain } from 'evlog/loglane'`)
+    expect(contents).toContain('  drain: createLoglaneDrain(),')
   })
 
-  it('does not ask for optional POLYLANE_DATASET when POLYLANE_TELEMETRY_TOKEN is set', async () => {
-    vi.stubEnv('POLYLANE_DATASET', '')
+  it('does not ask for optional LOGLANE_DATASET when LOGLANE_INGEST_TOKEN is set', async () => {
+    vi.stubEnv('LOGLANE_DATASET', '')
     const root = await project({
       'package.json': '{"name":"api"}',
-      '.env': 'POLYLANE_TELEMETRY_TOKEN=pl_live_test\n',
+      '.env': 'LOGLANE_INGEST_TOKEN=lli_test\n',
     })
 
     const plan = await planWiring({
       root,
       framework: 'nitro',
       service: 'api',
-      ...wiring({ devDrain: 'none', prodDrains: ['polylane'] }),
+      ...wiring({ devDrain: 'none', prodDrains: ['loglane'] }),
       nitroMajor: 3,
     })
 
-    expect(plan.manual.map(step => step.title)).not.toContain('Set the Polylane environment variables')
+    expect(plan.manual.map(step => step.title)).not.toContain('Set the Loglane environment variables')
   })
 
   it('wires Loki from its catalog entry', async () => {

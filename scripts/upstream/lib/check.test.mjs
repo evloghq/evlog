@@ -110,9 +110,9 @@ describe('unmarkedRows', () => {
 
   it('lists an adapter without a client package until any marker sits in its files', () => {
     const dir = 'packages/evlog/src/adapters/'
-    const docOnly = [{ files: ['polylane.ts'], package: null, pin: null }]
-    const docMarker = { ...marker, kind: 'doc', package: undefined, file: `${dir}polylane.ts` }
-    expect(unmarkedRows(docOnly, [marker], [`${dir}polylane.ts`]).map(r => r.files[0])).toEqual(['polylane.ts'])
-    expect(unmarkedRows(docOnly, [docMarker], [`${dir}polylane.ts`])).toEqual([])
+    const docOnly = [{ files: ['sazabi.ts'], package: null, pin: null }]
+    const docMarker = { ...marker, kind: 'doc', package: undefined, file: `${dir}sazabi.ts` }
+    expect(unmarkedRows(docOnly, [marker], [`${dir}sazabi.ts`]).map(r => r.files[0])).toEqual(['sazabi.ts'])
+    expect(unmarkedRows(docOnly, [docMarker], [`${dir}sazabi.ts`])).toEqual([])
   })
 })

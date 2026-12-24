@@ -39,6 +39,7 @@
 /integrate/adapters/cloud/sentry
 /integrate/adapters/hybrid/clickhouse
 /integrate/adapters/hybrid/hyperdx
+/integrate/adapters/hybrid/loglane
 /integrate/adapters/hybrid/loki
 /integrate/adapters/hybrid/otlp
 /integrate/adapters/overview
