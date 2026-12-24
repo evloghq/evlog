@@ -64,8 +64,8 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
-    "tsdown": "^0.23.7",
-    "tsx": "^4.23.15",
+    "tsdown": "^0.23.11",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
   },
