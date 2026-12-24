@@ -82,7 +82,7 @@ const served = computed(() => request.value?.path === own ? request.value : unde
   align-items: baseline;
   gap: 0 10px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--d-line-strong);
+  border-bottom: var(--hair) solid var(--d-line);
   font: 12.5px/20px var(--font-mono);
 }
 
@@ -95,7 +95,7 @@ const served = computed(() => request.value?.path === own ? request.value : unde
 }
 
 .pe-rows {
-  --rail-base: var(--d-line-strong);
+  --rail-base: var(--d-line);
   margin: 0 0 0 7px;
   padding-top: 0;
 }

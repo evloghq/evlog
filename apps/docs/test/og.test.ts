@@ -17,7 +17,7 @@ const light = asset('fonts/geist-300.woff')
 const render = createOgRenderer({
   light,
   regular: asset('fonts/geist-400.woff'),
-  medium: asset('fonts/geist-500.woff'),
+  wordmark: readFileSync(resolve(import.meta.dirname, '../app/assets/brand/evlog-dark.svg')),
 })
 
 describe('social images', () => {

@@ -11,7 +11,7 @@ const name = useId()
     <label
       v-for="(item, i) in items"
       :key="i"
-      class="stage relative flex h-7 cursor-pointer items-center gap-2.5 rounded-(--d-r-md) px-2 text-muted has-disabled:cursor-default has-disabled:opacity-40 not-has-disabled:hover:bg-white/4 not-has-disabled:hover:text-highlighted motion-safe:transition-[opacity,color,background-color]"
+      class="stage relative flex h-7 cursor-pointer items-center gap-2.5 px-2 text-muted has-disabled:cursor-default has-disabled:opacity-40 not-has-disabled:hover:bg-white/4 not-has-disabled:hover:text-highlighted motion-safe:transition-[opacity,color,background-color]"
       :data-current="current === i || undefined"
     >
       <input
@@ -36,7 +36,7 @@ const name = useId()
   position: absolute;
   inset: 0.875rem auto 0.875rem calc(0.5rem + 2px);
   width: 1px;
-  background: var(--d-rail);
+  background: var(--d-line);
 }
 
 .stage-line {
@@ -51,7 +51,6 @@ const name = useId()
   z-index: 1;
   pointer-events: none;
   height: 1.75rem;
-  border-radius: var(--d-r-md);
   background: linear-gradient(90deg, color-mix(in srgb, var(--d-signal) 13%, transparent), transparent);
 }
 

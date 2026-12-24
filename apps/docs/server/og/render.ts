@@ -76,8 +76,8 @@ export function rackDisplay(fonts: { mono: Uint8Array, medium: Uint8Array }) {
   const medium = readFont(fonts.medium)
   const rows = ['Simple logging', 'Request context', 'Wide events', 'Structured errors', 'Redaction']
   const slots = rows.map((row, i) => {
-    if (i === 2) return text(medium, row, [30, -17], { size: 19, tracking: -0.02 })
-    const y = (i - 2) * 54.6 + Math.sign(i - 2) * 42 + 6
+    if (i === 2) return text(medium, row, [46, -21], { size: 19, tracking: -0.02 })
+    const y = (i - 2) * 55 + Math.sign(i - 2) * 49 - 10
     return `<g opacity="${i === 0 || i === 4 ? 0.35 : 0.74}">
       ${text(mono, `0${i + 1}`, [72, y], { size: 13, fill: '#b5b5b5' })}
       ${text(medium, row, [100, y], { size: 16 })}
@@ -85,20 +85,18 @@ export function rackDisplay(fonts: { mono: Uint8Array, medium: Uint8Array }) {
   })
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="630">
   <g transform="translate(128 343) skewY(-9.09)">
-    <circle r="3" fill="#dcf2ff"/>
     ${slots.join('')}
-    ${text(mono, 'POST /api/checkout', [30, 6], { size: 15, fill: '#b8d8ff' })}
-    ${text(mono, '1.20 s', [245, 6], { size: 15 })}
-    ${text(mono, 'usr_c7ee', [30, 27], { size: 15, fill: '#cccac6' })}
-    ${text(mono, '402 Card declined', [146, 27], { size: 15, fill: '#ffb39c' })}
+    ${text(mono, 'POST /api/checkout', [46, 2], { size: 15, fill: '#b8d8ff' })}
+    ${text(mono, '1.20 s', [261, 2], { size: 15 })}
+    ${text(mono, 'usr_c7ee', [46, 23], { size: 15, fill: '#cccac6' })}
+    ${text(mono, '402 Card declined', [162, 23], { size: 15, fill: '#ffb39c' })}
   </g></svg>`)
 }
 
-export function createOgRenderer(assets: { light: Uint8Array, regular: Uint8Array, medium: Uint8Array }) {
+export function createOgRenderer(assets: { light: Uint8Array, regular: Uint8Array, wordmark: Uint8Array }) {
   const light = readFont(assets.light)
   const regular = readFont(assets.regular)
-  const medium = readFont(assets.medium)
-  const wordmark = text(medium, 'evlog', [56, 76], { size: 38, tracking: -0.06 })
+  const wordmark = Buffer.from(assets.wordmark).toString().replace('<svg ', '<svg x="56" y="40" width="132" height="44" ')
 
   return (card: Card) => {
     const title = fitTitle(light, card.title, !!card.display)
@@ -112,7 +110,7 @@ export function createOgRenderer(assets: { light: Uint8Array, regular: Uint8Arra
     const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
       ${card.display ?? ''}
       ${wordmark}
-      ${card.kind === 'landing' ? '' : text(regular, card.kind === 'blog' ? 'Blog' : 'Docs', [163, 75], { size: 27, tracking: -0.02, fill: '#bbb9b5' })}
+      ${card.kind === 'landing' ? '' : text(regular, card.kind === 'blog' ? 'Blog' : 'Docs', [206, 75], { size: 27, tracking: -0.02, fill: '#bbb9b5' })}
       ${title.lines.map((line, i) => text(light, line, [52, top + (1.06 * i + 0.8) * title.size], { size: title.size, tracking: titleTracking })).join('')}
       ${body.lines.map((line, i) => text(regular, line, [56, top + titleHeight + 14 + (i * 1.36 + 0.86) * body.size], { size: body.size, tracking: bodyTracking, fill: '#c8c7c4' })).join('')}
     </svg>`

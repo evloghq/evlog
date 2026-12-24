@@ -81,7 +81,7 @@ const { root, finished, still, playing, duration, replay } = useFigure({
           >
             <span
               class="size-[5px] shrink-0 rounded-full transition-colors duration-300"
-              :class="posted === i + 1 ? 'bg-(--d-signal)' : 'bg-(--d-line-strong)'"
+              :class="posted === i + 1 ? 'bg-(--d-signal)' : 'bg-(--d-line)'"
             />
             <span class="shrink-0 text-dimmed">POST</span>
             <span class="truncate text-default">/api/_evlog/ingest</span>

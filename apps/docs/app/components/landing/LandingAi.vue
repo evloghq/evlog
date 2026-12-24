@@ -102,13 +102,13 @@ onBeforeUnmount(() => stop())
 
   /* ── the chat: its messages keep to the first track, so the card covers none of them ── */
   .chat { grid-column: 1 / 4; grid-row: 1; display: grid; grid-template-columns: subgrid; grid-template-rows: 48px 1fr auto auto; font: var(--t-ui); color: var(--fg-2); }
-  .ch { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 var(--sp24); box-shadow: inset 0 -1px var(--rule-2); }
+  .ch { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 var(--sp24); box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule-2); }
   .ch b { font-weight: 500; color: var(--fg); }
   .ms { grid-column: 1; grid-row: 3; display: flex; flex-direction: column; gap: var(--sp16); padding: var(--sp24) 0 var(--sp24) var(--sp24); }
   /* the bubble hugs its text, rounded up to a whole pixel so its fill lands on the device grid */
-  .me { align-self: flex-end; width: calc-size(fit-content, round(up, size, 1px)); max-width: round(down, 80%, 1px); padding: var(--sp12) var(--sp16); border-radius: var(--r2) var(--r2) 0 var(--r2); background: var(--wash); color: var(--fg); }
+  .me { align-self: flex-end; width: calc-size(fit-content, round(up, size, 1px)); max-width: round(down, 80%, 1px); padding: var(--sp12) var(--sp16); background: var(--wash); color: var(--fg); }
   .who { font: 400 12px/20px var(--sans); color: var(--fg-3); margin-bottom: var(--sp4); }
-  .cp { grid-column: 1; grid-row: 4; display: flex; align-items: center; height: 40px; margin: 0 0 var(--sp24) var(--sp24); padding: 0 var(--sp12); border-radius: var(--r2); box-shadow: inset 0 0 0 1px var(--edge); color: var(--fg-3); }
+  .cp { grid-column: 1; grid-row: 4; display: flex; align-items: center; height: 40px; margin: 0 0 var(--sp24) var(--sp24); padding: 0 var(--sp12); box-shadow: inset 0 0 0 var(--hair) var(--edge); color: var(--fg-3); }
 
   /* ── the request's wide event: over the chat's sixth column, down to the foot of the code ── */
   .card { grid-column: 3 / 5; grid-row: 1 / 3; align-self: end; z-index: 1; margin-top: var(--sp64); font: var(--t-code); color: var(--fg-2); --fg-3: var(--fg-3-lift); }
@@ -138,11 +138,11 @@ onBeforeUnmount(() => stop())
   .r.t.on .du { color: var(--fg); }
   .r.t.on .rl { position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
   .r.t .er { grid-column: 2 / -1; color: var(--diff-del-fg); line-height: 20px; }
-  .fs { display: grid; row-gap: var(--sp8); padding: var(--sp20) var(--pi) var(--sp24); box-shadow: inset 0 1px var(--rule-2); }
+  .fs { display: grid; row-gap: var(--sp8); padding: var(--sp20) var(--pi) var(--sp24); box-shadow: inset 0 var(--hair) var(--rule-2); }
   .fs > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp8); }
   .fs dt { font: var(--t-ui); }
   .fs dd { color: var(--fg); }
-  .fs .c { margin-top: var(--sp4); padding-top: var(--sp12); border-top: 1px solid var(--edge); }
+  .fs .c { margin-top: var(--sp4); padding-top: var(--sp12); border-top: var(--hair) solid var(--edge); }
   .fs .c dd { color: var(--ink-blue); font: var(--t-head); letter-spacing: var(--tr-head); }
 
   /* ── the code that wrote the event, under the chat ── */

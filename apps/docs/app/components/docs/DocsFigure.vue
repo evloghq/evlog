@@ -36,7 +36,7 @@ const canStep = computed(() => typeof props.step === 'number' && typeof props.to
 
 <template>
   <figure class="d-figure not-prose my-10">
-    <div ref="frame" class="d-figure-frame d-block relative overflow-hidden rounded-(--d-r-lg) bg-(--d-raised)">
+    <div ref="frame" class="d-figure-frame d-block relative overflow-hidden bg-(--d-raised)">
       <slot />
 
       <!-- Drawn on the frame's own bottom edge, like the reading progress on the top bar's hairline. -->
@@ -61,13 +61,13 @@ const canStep = computed(() => typeof props.step === 'number' && typeof props.to
       </span>
       <div
         v-if="hasTransport"
-        class="ml-auto flex shrink-0 items-center gap-0.5 rounded-(--d-r-md) transition-opacity duration-200"
+        class="ml-auto flex shrink-0 items-center gap-0.5 transition-opacity duration-200"
         :class="props.playing || props.finished || canStep ? 'opacity-100' : 'pointer-events-none opacity-0'"
       >
         <template v-if="canStep">
           <button
             type="button"
-            class="grid size-7 place-items-center rounded-(--d-r-md) text-dimmed transition-[color,background-color,transform] duration-150 enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted enabled:active:scale-[0.94] disabled:opacity-30"
+            class="grid size-7 place-items-center text-dimmed transition-[color,background-color,transform] duration-150 enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted enabled:active:scale-[0.94] disabled:opacity-30"
             :disabled="props.step! <= 0"
             aria-label="Previous step"
             title="Previous step"
@@ -82,7 +82,7 @@ const canStep = computed(() => typeof props.step === 'number' && typeof props.to
           </span>
           <button
             type="button"
-            class="grid size-7 place-items-center rounded-(--d-r-md) text-dimmed transition-[color,background-color,transform] duration-150 enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted enabled:active:scale-[0.94] disabled:opacity-30"
+            class="grid size-7 place-items-center text-dimmed transition-[color,background-color,transform] duration-150 enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted enabled:active:scale-[0.94] disabled:opacity-30"
             :disabled="props.step! >= props.totalSteps! - 1"
             aria-label="Next step"
             title="Next step"
@@ -97,7 +97,7 @@ const canStep = computed(() => typeof props.step === 'number' && typeof props.to
         <button
           v-if="props.playing"
           type="button"
-          class="grid size-7 place-items-center rounded-(--d-r-md) text-dimmed transition-[color,background-color,transform] duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted active:scale-[0.94]"
+          class="grid size-7 place-items-center text-dimmed transition-[color,background-color,transform] duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted active:scale-[0.94]"
           :aria-label="props.paused ? 'Resume' : 'Pause'"
           :title="props.paused ? 'Resume' : 'Pause'"
           @click="$emit('toggle')"
@@ -113,7 +113,7 @@ const canStep = computed(() => typeof props.step === 'number' && typeof props.to
 
         <button
           type="button"
-          class="group/replay grid size-7 shrink-0 place-items-center rounded-(--d-r-md) text-dimmed transition-[color,background-color,opacity,transform] duration-200 hover:bg-(--d-raised-strong) hover:text-highlighted active:scale-[0.94]"
+          class="group/replay grid size-7 shrink-0 place-items-center text-dimmed transition-[color,background-color,opacity,transform] duration-200 hover:bg-(--d-raised-strong) hover:text-highlighted active:scale-[0.94]"
           :class="props.finished || props.playing || canStep ? 'opacity-100' : 'pointer-events-none opacity-0'"
           :tabindex="props.finished || props.playing || canStep ? 0 : -1"
           aria-label="Play again"
@@ -136,7 +136,7 @@ const canStep = computed(() => typeof props.step === 'number' && typeof props.to
   bottom: 0;
   left: 0;
   height: 1px;
-  background: var(--ui-text-dimmed);
+  background: var(--d-signal-text);
   opacity: 0;
   transform: scaleX(0);
   transform-origin: left;

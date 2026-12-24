@@ -159,7 +159,7 @@ const stageSummary = computed(() => {
               />
               <span
                 v-else
-                class="absolute top-[16px] h-[11px] origin-left rounded-[4px]"
+                class="absolute top-[16px] h-[11px] origin-left"
                 :class="TONES[segment.tone]"
                 :style="{ left: pct(segment.from), width: pct(segment.to - segment.from), transform: `scaleX(${progress(segment)})` }"
               />

@@ -6,8 +6,8 @@
 @import "./theme.css";
 
 @theme static {
-  --color-blue-400: #2853ff;
-  --color-blue-500: #2853ff;
+  --color-blue-400: #6EA4FE;
+  --color-blue-500: #4087FD;
 }
 
 @theme {
@@ -15,7 +15,14 @@
   --font-mono: "Geist Mono", monospace;
   --font-pixel: "Geist Pixel Line", monospace;
   --font-pixel-square: "Geist Pixel Line", monospace;
+  --default-border-width: var(--hair);
 }
+
+/* The hairline: one device pixel up to 2x. The thinner it gets, the brighter it is drawn.
+   Every border and separator is --d-line; --rim is that line on hover or while open. */
+:root { --hair: 1px; --d-line: #2a2b2f; --rim: #3a3c41; }
+@media (min-resolution: 2dppx) { :root { --hair: .5px; --d-line: #36383d; --rim: #505359; } }
+@media (min-resolution: 3dppx) { :root { --hair: calc(2px / 3); --d-line: #323438; --rim: #4a4d53; } }
 
 :root,
 .dark {
@@ -93,32 +100,6 @@
   text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
 }
 
-/**
- * The blurred duplicate that gives a title its glow. Effect only — typography
- * stays in the markup, since the header logo glows at its own size.
- *
- * Its own compositing layer, so the blur rasterizes once and the pulse only
- * changes opacity. CSS animations do not stop off-screen, so on the main layer
- * every title on the page paid for its filter continuously.
- */
-.title-glow {
-  @apply absolute inset-0 blur-xs pointer-events-none;
-  will-change: opacity;
-  transform: translateZ(0);
-  animation: title-glow-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@keyframes title-glow-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .title-glow {
-    animation: none;
-  }
-}
-
 .landing-code pre[style] {
   background-color: var(--ui-bg-muted) !important;
 }
@@ -159,7 +140,7 @@
 
 /*
  * Docs tokens. Lines and surfaces are opaque, so a joint or a crossing never draws brighter.
- * Blue only means current or added. Radius steps by size: 4px inline, 6px controls and rows, 10px blocks.
+ * Blue only means current or added. Corners are square; blocks, menus and controls cut their first one at 45 degrees.
  * The landing page opens the floating search palette without mounting the docs shell.
  */
 :root:has(.docs-shell),
@@ -171,11 +152,13 @@
   --ui-text-default: #d4d4d9;
   --ui-text-highlighted: #f4f4f5;
 
-  --d-line: #1d1d21;
-  --d-line-strong: #2c2c32;
+  --ui-border: var(--d-line);
+  --ui-border-muted: var(--d-line);
+  --ui-border-accented: var(--d-line);
   --d-rail: #4a4a52;
-  --d-raised: #0e0e11;
-  --d-raised-strong: #18181c;
+  --d-raised: #0d0e0f;
+  --d-raised-strong: #17181b;
+  --d-menu: #111214;
   --d-signal: #2853ff;
   --d-signal-bright: #4d72ff;
   --d-signal-text: #6b8cff;
@@ -187,33 +170,84 @@
   --d-out-warn: #f5a623;
   --d-out-error: #ff5e63;
 
-  --d-r-sm: 4px;
-  --d-r-md: 6px;
-  --d-r-lg: 10px;
-
   --d-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --d-ease-move: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-/* Raised docs blocks (code, groups, figures): one crisp hairline frame that lifts while copied. */
+@property --d-edge {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #2a2b2f;
+}
+
+@layer components {
+  .d-block, .d-float, .d-preview-card, .d-control, .d-tab { position: relative; }
+}
+
+/*
+ * Blocks (code, groups, figures) and floating surfaces (menus, previews, search) share one frame: a hairline
+ * and a cut corner. The clip only takes that corner, so shadows stay.
+ */
+.d-block, .d-float, .d-preview-card {
+  --cut: 12px;
+  clip-path: polygon(calc(var(--cut) + 200px) -200px, calc(100% + 200px) -200px, calc(100% + 200px) calc(100% + 200px), -200px calc(100% + 200px), -200px calc(var(--cut) + 200px));
+}
+
+:is(.d-block, .d-float, .d-preview-card)::after {
+  --in: calc(var(--cut) * .7071);
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: calc(var(--cut) + 2 * var(--hair));
+  aspect-ratio: 1;
+  background: linear-gradient(135deg, var(--d-edge) calc(var(--in) + 1 * var(--hair) - .25px), transparent calc(var(--in) + 1 * var(--hair) + .25px));
+  pointer-events: none;
+}
+
 .d-block {
-  position: relative;
-  box-shadow: 0 0 0 1px var(--d-line);
-  transition: box-shadow 280ms var(--d-ease);
+  --d-edge: var(--d-line);
+  box-shadow: 0 0 0 var(--hair) var(--d-edge);
+  transition: --d-edge 280ms var(--d-ease), background-color 200ms;
 }
 
-.d-block:has([data-copied='true']) {
-  box-shadow: 0 0 0 1px var(--d-line-strong);
+.d-block:has([data-copied='true']), a.d-block:hover { --d-edge: var(--rim); }
+
+.d-float, .d-preview-card {
+  --d-edge: var(--d-line);
+  --d-raised-strong: #1e2023;
+  box-shadow:
+    0 0 0 var(--hair) var(--d-edge),
+    var(--d-float-shadow, 0 14px 36px -10px rgb(0 0 0 / 0.72), 0 4px 12px -4px rgb(0 0 0 / 0.48));
 }
 
-@media (min-resolution: 2dppx) {
-  .d-block {
-    box-shadow: 0 0 0 0.5px #26262b;
-  }
+/* The first row sits in the cut corner, so its highlight is cut parallel to it. */
+.d-float [role='group']:first-child > :is([role='option'], [role='menuitem']):first-child {
+  clip-path: polygon(11px 0, 100% 0, 100% 100%, 0 100%, 0 11px);
+}
 
-  .d-block:has([data-copied='true']) {
-    box-shadow: 0 0 0 0.5px #383840;
-  }
+/* Controls and the marker of a chosen tab: the frame above at their size. */
+.d-control, .d-pill, .d-tab[aria-pressed='true'] {
+  --cut: calc(8px * .7071);
+  --face: var(--d-raised-strong);
+  --d-edge: var(--d-line);
+  isolation: isolate;
+}
+
+.d-control { --cut: calc(6px * .7071); --face: var(--d-raised); transition: --d-edge 150ms, color 150ms; }
+.d-control:is(:hover, [data-state='open']) { --d-edge: var(--rim); --face: var(--d-raised-strong); }
+
+:is(.d-control, .d-pill, .d-tab[aria-pressed='true'])::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: var(--hair) solid transparent;
+  background:
+    linear-gradient(135deg, transparent calc(var(--cut) - 0.4142 * var(--hair) - .25px), var(--face) calc(var(--cut) - 0.4142 * var(--hair) + .25px)) padding-box,
+    linear-gradient(var(--d-edge), var(--d-edge)) border-box;
+  mask: linear-gradient(135deg, transparent calc(var(--cut) - .25px), black calc(var(--cut) + .25px)) 0 0 / calc(100% + 2px) calc(100% + 2px) border-box;
 }
 
 @keyframes d-modal-in {
@@ -237,25 +271,6 @@
   to {
     opacity: 0;
     transform: translateY(-3px) scale(0.99);
-  }
-}
-
-/* Floating surfaces (hover previews, menus, command palette): single hairline frame with dark separation halo. */
-.d-float,
-.d-preview-card {
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 0 0 2px rgb(0 0 0 / 0.4),
-    var(--d-float-shadow, 0 14px 36px -10px rgb(0 0 0 / 0.72), 0 4px 12px -4px rgb(0 0 0 / 0.48));
-}
-
-@media (min-resolution: 2dppx) {
-  .d-float,
-  .d-preview-card {
-    box-shadow:
-      0 0 0 0.5px rgb(255 255 255 / 0.13),
-      0 0 0 1px rgb(0 0 0 / 0.55),
-      var(--d-float-shadow, 0 14px 36px -10px rgb(0 0 0 / 0.72), 0 4px 12px -4px rgb(0 0 0 / 0.48));
   }
 }
 
@@ -348,7 +363,7 @@
     left: 0;
     display: block;
     height: 1px;
-    background: var(--ui-text-muted);
+    background: var(--d-signal-text);
     transform: scaleX(0);
     transform-origin: left;
     animation: docs-progress linear both;
@@ -400,7 +415,7 @@
 
 .d-stepmark {
   color: var(--ui-text-muted);
-  box-shadow: inset 0 0 0 1px var(--d-line-strong);
+  box-shadow: inset 0 0 0 var(--hair) var(--d-line);
   transition: color 180ms, background-color 180ms;
 }
 
@@ -455,10 +470,6 @@ a:is(:hover, :focus-visible) .d-stepmark {
   outline-offset: 2px;
 }
 
-.docs-shell a:focus-visible {
-  border-radius: var(--d-r-sm);
-}
-
 /* The ring appears at once: a colour transition on the control would fade it in from the text colour. */
 .docs-shell :focus-visible {
   transition-property: none;
@@ -476,7 +487,6 @@ a:is(:hover, :focus-visible) .d-stepmark {
 .docs-shell nav button:focus-visible,
 .docs-shell .d-controls :focus-visible {
   outline-offset: -2px;
-  border-radius: 6px;
 }
 
 /* Blue stays out of the navigation: its keyboard ring is the rail's grey. */
@@ -494,7 +504,7 @@ a:is(:hover, :focus-visible) .d-stepmark {
 .d-rail {
   --rail-mid: 14px;
   --rail-path: #a1a1aa;
-  --rail-base: var(--d-rail);
+  --rail-base: var(--d-line);
   margin-left: 3px;
   padding: 2px 0 4px;
 }
@@ -621,7 +631,7 @@ a:is(:hover, :focus-visible) .d-stepmark {
 
 /* A table is ruled, not boxed: one hairline under every row, the last one closing it. */
 .d-table tr {
-  border-bottom: 1px solid var(--d-line);
+  border-bottom: var(--hair) solid var(--d-line);
 }
 
 .d-table code[data-phrase] {
@@ -657,7 +667,7 @@ a:is(:hover, :focus-visible) .d-stepmark {
 }
 
 .d-scroll:hover {
-  scrollbar-color: var(--d-line-strong) transparent;
+  scrollbar-color: var(--d-line) transparent;
 }
 
 @supports (animation-timeline: scroll()) {
