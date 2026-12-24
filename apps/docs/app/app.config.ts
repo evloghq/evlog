@@ -55,7 +55,7 @@ export default defineAppConfig({
         input: '[&_input]:h-12 [&_input]:text-[14px]',
         content: 'flex-1',
         empty: 'm-auto text-pretty text-[13px] text-dimmed',
-        footer: 'shrink-0 bg-(--d-raised)/60',
+        footer: 'shrink-0 bg-(--d-raised)/60 p-0',
         close: 'text-dimmed hover:bg-(--d-raised-strong) hover:text-highlighted',
         label: 'font-normal text-dimmed',
         item: 'before:transition-colors before:duration-100 data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',

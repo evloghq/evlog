@@ -202,7 +202,7 @@
   left: 0;
   width: calc(var(--cut) + 2 * var(--hair));
   aspect-ratio: 1;
-  background: linear-gradient(135deg, var(--d-edge) calc(var(--in) + 1 * var(--hair) - .25px), transparent calc(var(--in) + 1 * var(--hair) + .25px));
+  background: linear-gradient(135deg, var(--d-edge) calc(var(--in) + 1.25 * var(--hair) - .25px), transparent calc(var(--in) + 1.25 * var(--hair) + .25px));
   pointer-events: none;
 }
 
