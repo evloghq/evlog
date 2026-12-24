@@ -1,5 +1,31 @@
 # @evlog/cli
 
+## 1.0.0-beta.6
+
+### Minor Changes
+
+- [#1277](https://github.com/evloghq/evlog/pull/1277) [`52ded92`](https://github.com/evloghq/evlog/commit/52ded9208441cfee6030f7e5982edc90e3463a03) Thanks [@mastermakrela](https://github.com/mastermakrela)! - `evlog map` now scans SvelteKit apps: `+server` handlers, `load` functions, form actions, remote functions, pages and `hooks.server`, crediting handlers that log through `event.locals.log` or `useLogger()`.
+
+- [#1426](https://github.com/evloghq/evlog/pull/1426) [`45a8ff4`](https://github.com/evloghq/evlog/commit/45a8ff4e4fc825325ac5f555f84181bb66ef74cb) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog map` scans Elysia apps. It reads routes registered with `app.get()`, `app.post()` and the other verb methods, route options after the handler included, and `app.route('METHOD', '/path', handler)`. A handler counts as instrumented when it uses `log` from the route context or `useLogger()` from `evlog/elysia`. A `prefix` on `new Elysia()` and `.group()` are not resolved, and `evlog init` does not wire Elysia yet.
+
+- [#1441](https://github.com/evloghq/evlog/pull/1441) [`8ea53d8`](https://github.com/evloghq/evlog/commit/8ea53d8c7ff57e56f929168b9f1213b821f5d254) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds the `evlog/loglane` drain adapter (`createLoglaneDrain`, `sendToLoglane`, `sendBatchToLoglane`, `toLoglaneEvent`, `resolveLoglaneUrl`) to send wide events to [Loglane](https://loglane.dev), on Loglane Cloud or your own Cloudflare account. Set `LOGLANE_INGEST_TOKEN`, and `LOGLANE_INGEST_URL=https://events.<domain>` when you self-host. `evlog init` offers it as `--prod-drain loglane`.
+
+  It replaces `evlog/polylane`, which is removed along with `--prod-drain polylane`. To move, import `createLoglaneDrain` from `evlog/loglane` instead of `createPolylaneDrain` from `evlog/polylane`, and replace `POLYLANE_TELEMETRY_TOKEN` with a Loglane ingest token in `LOGLANE_INGEST_TOKEN`.
+
+### Patch Changes
+
+- [#1277](https://github.com/evloghq/evlog/pull/1277) [`52ded92`](https://github.com/evloghq/evlog/commit/52ded9208441cfee6030f7e5982edc90e3463a03) Thanks [@mastermakrela](https://github.com/mastermakrela)! - `evlog map --all` lists a file that declares several entry points on a line of its own, with each entry point under it by method and path, so the file name and the method stay readable in an 80-column terminal.
+
+- [#1277](https://github.com/evloghq/evlog/pull/1277) [`52ded92`](https://github.com/evloghq/evlog/commit/52ded9208441cfee6030f7e5982edc90e3463a03) Thanks [@mastermakrela](https://github.com/mastermakrela)! - `evlog map` now credits Express and Fastify handlers that destructure the request logger, as in `({ log }, res) => …` or `const { log } = req`.
+
+- [#1277](https://github.com/evloghq/evlog/pull/1277) [`52ded92`](https://github.com/evloghq/evlog/commit/52ded9208441cfee6030f7e5982edc90e3463a03) Thanks [@mastermakrela](https://github.com/mastermakrela)! - `evlog map` no longer fails a Nuxt page without a `<script>` block as a file that did not parse; a template-only page now counts as a page that fetches nothing.
+
+- [#1277](https://github.com/evloghq/evlog/pull/1277) [`52ded92`](https://github.com/evloghq/evlog/commit/52ded9208441cfee6030f7e5982edc90e3463a03) Thanks [@mastermakrela](https://github.com/mastermakrela)! - `evlog map` gives server actions (Next.js server actions, SvelteKit form actions and remote functions) a coverage row of their own, which counts the actions with gaps, instead of listing them under middleware and jobs as running without any logging.
+
+- [#1441](https://github.com/evloghq/evlog/pull/1441) [`8ea53d8`](https://github.com/evloghq/evlog/commit/8ea53d8c7ff57e56f929168b9f1213b821f5d254) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog init` stops before writing anything in an app when the evlog installed there does not export a drain you picked, such as `evlog/loglane` on evlog 2.41.0. It exits 1 with `cli.INIT_DRAIN_NOT_IN_EVLOG` and asks you to update evlog first. Before, it wrote an import that could not be resolved.
+
+- [#1426](https://github.com/evloghq/evlog/pull/1426) [`45a8ff4`](https://github.com/evloghq/evlog/commit/45a8ff4e4fc825325ac5f555f84181bb66ef74cb) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog map <file>` suggests a Next.js middleware as `export async function middleware()` and a server action as the function it exports, where it used to suggest a `POST` route handler for both. An entry point the scan cannot name a method for no longer gets an invented `POST`: a Next.js route file without a method export and a TanStack Start server function get the suggested statements without a wrapper. On TanStack Start, the suggested logger is `useRequest().context.log`, the one evlog's TanStack Start setup provides.
+
 ## 1.0.0-beta.5
 
 ### Minor Changes
