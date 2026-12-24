@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { log as clackLog } from '@clack/prompts'
 import { EvlogError } from 'evlog'
 import { runDoctor } from '../../commands/doctor'
@@ -16,10 +17,11 @@ import { findVercelProject } from '../logs/vercel'
 import { findLogConnectors, runSetupVercel } from '../setup-vercel'
 import type { ConnectorChoice } from '../setup-vercel'
 import type { Framework } from '../map/types'
-import { evlogReached, resolveEvlog, resolveProject } from '../project'
+import { evlogReached, readJson, resolveEvlog, resolveProject } from '../project'
 import type { PackageJson, ProjectInfo } from '../project'
 import { getFramework, isInitFramework } from '../frameworks'
 import type { InitFramework } from '../frameworks'
+import { findDestination } from './catalog'
 import type { DrainId, EnricherId, ExtraId, OfferContext, SamplingProfile } from './catalog'
 import { configuredService, planWiring } from './wiring'
 import type { FileAction, ManualStep } from './wiring'
@@ -192,6 +194,16 @@ export function detectEvlogMajor(installedVersion: string | undefined): 2 | 3 {
   return installedVersion !== undefined && Number.parseInt(installedVersion, 10) === 2 ? 2 : 3
 }
 
+/** The entry points the chosen drains are imported from that the installed evlog does not export. */
+async function missingEntries(installPath: string, drains: DrainId[]): Promise<string[]> {
+  const manifest = await readJson<{ exports?: Record<string, unknown> }>(join(installPath, 'package.json'))
+  const entries = manifest?.exports
+  if (!entries) return []
+  return drains
+    .map(id => findDestination(id)?.specifier)
+    .filter((specifier): specifier is string => !!specifier && !(specifier.replace('evlog', '.') in entries))
+}
+
 function majorFromRange(range: string): number {
   const version = range.startsWith('npm:') ? range.slice(range.lastIndexOf('@') + 1) : range.replace(/^[^\d]*/, '')
   return Number.parseInt(version.split('.')[0] ?? '', 10)
@@ -357,6 +369,14 @@ export async function runInit(
     }
   } else {
     answers = resolveAnswers(base)
+  }
+
+  /* An installed evlog is left at its version, which may be older than a drain this CLI knows. */
+  if (resolved.install) {
+    const missing = await missingEntries(resolved.install.path, [answers.devDrain, ...answers.prodDrains])
+    if (missing.length > 0) {
+      throw cliErrors.INIT_DRAIN_NOT_IN_EVLOG({ version: resolved.install.version, entries: missing.join(', ') })
+    }
   }
 
   log.set({

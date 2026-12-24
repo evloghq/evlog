@@ -1174,6 +1174,25 @@ describe('runInit', () => {
     expect(formatInitReport(fakeContext(cwd), result)).toContain('service review')
   })
 
+  it('writes nothing when the installed evlog does not export the chosen drain', async () => {
+    const files = (exports: Record<string, string>) => ({
+      'package.json': '{"name":"api","dependencies":{"hono":"^4.0.0","evlog":"^2.41.0"}}',
+      'node_modules/evlog/package.json': JSON.stringify({ name: 'evlog', version: '2.41.0', exports: { './package.json': './package.json', './fs': './fs.mjs', ...exports } }),
+    })
+    const init = (cwd: string) => runInit(fakeContext(cwd), undefined, { agentGuide: false, prodDrains: ['axiom', 'loglane'], yes: true })
+
+    const older = await project(files({ './axiom': './axiom.mjs' }))
+    await expect(init(older)).rejects.toMatchObject({
+      code: 'cli.INIT_DRAIN_NOT_IN_EVLOG',
+      message: 'The installed evlog 2.41.0 does not export evlog/loglane',
+    })
+    expect(existsSync(join(older, 'evlog.config.ts'))).toBe(false)
+
+    const current = await project(files({ './axiom': './axiom.mjs', './loglane': './loglane.mjs' }))
+    await init(current)
+    expect(await readFile(join(current, 'evlog.config.ts'), 'utf8')).toContain(`from 'evlog/loglane'`)
+  })
+
   it('is safe to run twice — the second run changes nothing', async () => {
     const cwd = await project({
       'package.json': '{"name":"shop","dependencies":{"nuxt":"^4.0.0"}}',
