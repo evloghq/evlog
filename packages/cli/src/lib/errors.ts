@@ -160,7 +160,7 @@ export const cliErrors = defineErrorCatalog('cli', {
     status: 409,
     message: ({ version, entries }: { version: string, entries: string }) =>
       `The installed evlog ${version} does not export ${entries}`,
-    why: 'init would write an import this project cannot resolve, so it wrote nothing',
+    why: 'init would write an import this project cannot resolve, so it left this project as it was',
     fix: 'Update evlog, then run evlog init again',
     link: 'https://evlog.dev/cli/init',
     tags: ['init', 'evlog'],
