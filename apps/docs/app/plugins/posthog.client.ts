@@ -19,6 +19,12 @@ export default defineNuxtPlugin(() => {
     posthog.init(key, {
       // Ingestion through the site's own origin; blockers drop the PostHog one.
       api_host: '/_ph',
+      // PostHog's remote config moves events to `/i/v0/e/`, which EasyPrivacy
+      // blocks on every host. `/e/` is the SDK's own default for the same events.
+      rewriteRequestPath: (url) => {
+        url.pathname = url.pathname.replace('/i/v0/e/', '/e/')
+        return url
+      },
       ui_host: 'https://eu.posthog.com',
       // Carries `capture_pageview: 'history_change'`, so posthog-js already
       // captures every SPA navigation. A router hook on top of it counts each
