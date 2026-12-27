@@ -41,7 +41,7 @@ pnpm --filter evlog-docs dev
 
 ### Write an article
 
-Articles live in `content/now/` on `main` only. The feed, sitemap, search and `llms.txt` pick the file up on their own.
+Articles live in `content/now/` on `main` only. A site serving a prerelease or an archived version sends `/now` and everything under it to the released site. The feed, sitemap, search and `llms.txt` pick the file up on their own.
 
 ```md
 ---
