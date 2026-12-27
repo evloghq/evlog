@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
       urls.set(path, lastmod)
       return lastmod
     })
-    urls.set('/now', [...published, released ?? ''].sort().at(-1))
+    urls.set('/now', [...published, released ?? '', urls.get('/now') ?? ''].sort().at(-1))
   }
 
   return [...urls].map(([loc, lastmod]) => (lastmod ? { loc, lastmod } : { loc }))

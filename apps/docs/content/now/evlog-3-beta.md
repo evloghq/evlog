@@ -23,7 +23,7 @@ Not every change prints a warning. The [migration guide](/reference/migrate-v3) 
 
 ## Let the command do the renames
 
-`evlog upgrade` reads your code and your `package.json`, then prints what it would change. We ran it on a small project with an Axiom drain, a PostHog events drain and a browser logger:
+`npx @evlog/cli@beta upgrade` reads your code and your `package.json`, then prints what it would change. We ran it on a small project with an Axiom drain, a PostHog events drain and a browser logger:
 
 ```txt [npx @evlog/cli@beta upgrade]
 src/client.ts

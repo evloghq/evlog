@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseReleases } from '../app/utils/releases'
 import { nowPosts, formatDay, withoutNow } from '../app/utils/now'
 
@@ -33,11 +33,16 @@ describe('/now', () => {
 
 describe('releases', () => {
   const release = (tag: string, published: string, body = '### Bug Fixes 🐞\n* One by @a in https://github.com/evloghq/evlog/pull/1') =>
-    ({ tag_name: tag, published_at: published, body, prerelease: tag.includes('beta'), html_url: `https://github.com/evloghq/evlog/releases/${tag}` })
+    ({ tag_name: tag, draft: false, published_at: published, body, prerelease: tag.includes('beta'), html_url: `https://github.com/evloghq/evlog/releases/${tag}` })
 
   it('keeps evlog and its betas, newest first', () => {
     const versions = parseReleases([release('evlog@2.40.1', '2026-12-10T09:00:00Z'), release('@evlog/cli@0.14.0', '2026-12-18T09:00:00Z'), release('evlog@3.0.0-beta.6', '2026-12-18T09:00:00Z')])
     expect(versions.map(({ version, beta, date }) => [version, beta, date])).toEqual([['3.0.0-beta.6', true, '2026-12-18'], ['2.40.1', false, '2026-12-10']])
+  })
+
+  it('leaves out a draft, which has no date yet', () => {
+    const draft = { ...release('evlog@2.42.0', ''), draft: true, published_at: null as unknown as string }
+    expect(parseReleases([draft, release('evlog@2.41.0', '2026-12-18T09:00:00Z')]).map(({ version }) => version)).toEqual(['2.41.0'])
   })
 
   it('reads a change as prose, whatever its commit looked like', () => {
@@ -49,6 +54,7 @@ describe('releases', () => {
       '* `evlog/ai` follows up on [#1348](https://github.com/evloghq/evlog/issues/1348) by @HugoRCD in https://github.com/evloghq/evlog/pull/1350',
       '### Bug Fixes 🐞',
       '* - fix: keep `log.audit()` by @evlogai[bot] in https://github.com/evloghq/evlog/pull/9',
+      '* - fix(docs): correct the guide by @HugoRCD in https://github.com/evloghq/evlog/pull/10',
       '## New Contributors',
       '* @onmax made their first contribution in https://github.com/evloghq/evlog/pull/1375',
       '### Dependency Updates 📦',
@@ -62,6 +68,36 @@ describe('releases', () => {
       ] },
       { label: 'Fixed', changes: [{ text: 'Keep `log.audit()`', pr: 'https://github.com/evloghq/evlog/pull/9' }] },
     ])
+  })
+})
+
+describe('server handlers', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+
+  it('reads every page of releases, since other packages fill the first one', async () => {
+    const page = (tag: string, length: number) => Array.from({ length }, (_, i) => ({
+      tag_name: `${tag}${i}`, draft: false, published_at: '2026-05-01T09:00:00Z', prerelease: false, html_url: '', body: '### Bug Fixes\n* One',
+    }))
+    const pages = [page('@evlog/cli@0.0.', 100), page('evlog@2.0.', 3)]
+    vi.stubGlobal('defineCachedEventHandler', (handler: unknown) => handler)
+    vi.stubGlobal('githubToken', () => undefined)
+    vi.stubGlobal('$fetch', (_url: string, { query }: { query: { page?: number } }) => Promise.resolve(pages[(query.page ?? 1) - 1]))
+    const { default: handler } = await import('../server/api/releases.get') as unknown as { default: () => Promise<unknown[]> }
+    expect(await handler()).toHaveLength(3)
+  })
+
+  it('dates /now by its own page when that changed last', async () => {
+    vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    vi.stubGlobal('useRuntimeConfig', () => ({ contentCommitDates: { 'now/index': '2027-02-01' } }))
+    vi.stubGlobal('$fetch', () => Promise.resolve([{ date: '2027-01-20' }]))
+    vi.stubGlobal('getProdContent', () => ({
+      navigation: () => [{ path: '/now', title: 'Now', page: false, children: [{ path: '/now', title: 'Now', stem: 'now/index' }, post('newest', '2027-01-18')] }],
+    }))
+    const { default: handler } = await import('../server/api/__sitemap__/urls.get') as unknown as { default: (event: object) => Promise<{ loc: string, lastmod?: string }[]> }
+    expect((await handler({})).find(({ loc }) => loc === '/now')?.lastmod).toBe('2027-02-01')
   })
 })
 

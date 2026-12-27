@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useDocumentVisibility, useElementVisibility, useIntervalFn } from '@vueuse/core'
+import { useDocumentVisibility, useIntersectionObserver, useIntervalFn } from '@vueuse/core'
 import type { TocLink } from '~/composables/useDocsPage'
 
 const props = defineProps<{ path: string, sections: TocLink[] }>()
@@ -7,7 +7,6 @@ const props = defineProps<{ path: string, sections: TocLink[] }>()
 const reading = useDocsReading()
 const visibility = useDocumentVisibility()
 const card = useTemplateRef<HTMLElement>('card')
-const inView = useElementVisibility(card, { threshold: 0.6 })
 
 // Seconds spent in each section, counted while the tab is visible.
 const spent = reactive(new Map<string, number>())
@@ -20,11 +19,11 @@ const { pause } = useIntervalFn(() => {
   if (reading.value) spent.set(reading.value, (spent.get(reading.value) ?? 0) + 1)
 }, 1000)
 
-watch(inView, (visible) => {
-  if (!visible) return
+useIntersectionObserver(card, ([entry]) => {
+  if (entry!.intersectionRatio < 0.6) return
   emitted.value = true
   pause()
-})
+}, { threshold: 0.6 })
 
 const slowest = computed(() => {
   const [id, time] = [...spent].sort((a, b) => b[1] - a[1])[0] ?? []
