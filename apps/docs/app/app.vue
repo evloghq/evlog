@@ -13,7 +13,8 @@ const { data: navigation } = await useAsyncData('navigation', () => content.valu
 const navTree = computed<NavigationItem[]>(() => prefixNavigation(navigation.value ?? [], content.value.routeBase))
 const pages = computed(() => pageIndex(navTree.value))
 
-provide('navigation', navTree)
+provide('navigation', computed(() => withoutNow(navTree.value)))
+provide('now', computed(() => nowPosts(navTree.value)))
 provide('docs-pages', pages)
 
 if (import.meta.client && !import.meta.dev) {
@@ -57,7 +58,10 @@ if (import.meta.client && !import.meta.dev) {
 const locale = extendLocale(en, { messages: { commandPalette: { placeholder: 'Search the docs' } } })
 
 // Nuxt's useRoute updates after the new page mounts. The page needs DocsShell's providers during setup.
-const isLanding = computed(() => router.currentRoute.value.name === 'index')
+const surface = computed(() => {
+  const { name } = router.currentRoute.value
+  return name === 'index' ? 'landing' : /^now(-|$)/.test(String(name)) ? 'now' : 'docs'
+})
 const stopShortcut = useSearchShortcut()
 
 useHead({
@@ -80,14 +84,14 @@ useSeoMeta({
   <UApp :locale :scroll-body="false" :toaster="null">
     <NuxtLoadingIndicator :height="1" color="var(--ui-text-highlighted)" />
 
-    <NuxtPage v-if="isLanding" />
+    <NuxtPage v-if="surface !== 'docs'" />
 
     <DocsShell v-else>
       <NuxtPage />
     </DocsShell>
 
     <ClientOnly>
-      <LazyAppSearch :navigation="navTree" :landing="isLanding" @ready="stopShortcut" />
+      <LazyAppSearch :navigation="navTree" :surface @ready="stopShortcut" />
     </ClientOnly>
   </UApp>
 </template>

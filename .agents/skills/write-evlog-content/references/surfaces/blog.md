@@ -1,6 +1,6 @@
 # Surface: blog post
 
-Not live yet. This file defines the genre before the first post, so it is not defined by whatever the first post happens to look like.
+Posts live in `apps/docs/content/now/` on `main`, and `apps/docs/README.md` says how to add one.
 
 ## Who reads it
 

@@ -47,8 +47,9 @@ export default defineNitroPlugin((nitroApp) => {
     const order = new Map(sidebar?.flatMap(group => group.steps ?? group.sections).map((path, index) => [`/${path}`, index]))
 
     // Only apply the sidebar to versions it covers. A page lifted into a step has its own position.
-    if (navigation.every(item => order.has(item.path))) {
-      const rank = (path: string) => order.get(path) ?? order.get(`/${path.split('/')[1]}`)!
+    // `/now` has no place in the sidebar and comes after the docs.
+    if (navigation.every(item => order.has(item.path) || item.path === '/now')) {
+      const rank = (path: string) => order.get(path) ?? order.get(`/${path.split('/')[1]}`) ?? order.size
       links.sort((a, b) => rank(a.href) - rank(b.href))
     }
     options.sections = [{ title: 'Documentation', links }]

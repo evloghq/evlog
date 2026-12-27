@@ -92,13 +92,14 @@ export function readDocsPage(content: DocsActiveContent, path: string) {
   return cached ? cached(`${content.routeBase}:${path}`, load) : load()
 }
 
-export function useDocsPage() {
+export function useDocsPage(path?: string) {
   const content = useDocsContent().value
+  path ??= content.path
   if (cached && !useNuxtApp().isHydrating) {
-    return readDocsPage(content, content.path).then(page => ({ data: shallowRef(page) }))
+    return readDocsPage(content, path).then(page => ({ data: shallowRef(page) }))
   }
-  const key = `${content.routeBase}:${content.path}`
-  const page = useAsyncData(key, () => readDocsPage(content, content.path))
+  const key = `${content.routeBase}:${path}`
+  const page = useAsyncData(key, () => readDocsPage(content, path))
   const initial = page.data.value
   if (cached && initial) cached(key, () => Promise.resolve(initial))
   return page

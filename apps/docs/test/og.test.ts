@@ -7,18 +7,16 @@ import { icons as brands } from '@iconify-json/simple-icons'
 import { describe, expect, it } from 'vitest'
 import { create } from 'fontkitten'
 import sharp from 'sharp'
+import { createNowRenderer } from '../server/og/now'
 import { panelDisplay, panelView } from '../server/og/panel'
-import { createOgRenderer, fitTitle } from '../server/og/render'
+import { createOgRenderer, fitText, fitTitle } from '../server/og/render'
 
 const asset = (file: string) => readFileSync(resolve(import.meta.dirname, '../public/landing', file))
 const artDir = resolve(import.meta.dirname, '../server/og')
 const art = (file: string) => readFileSync(resolve(artDir, file))
 const light = asset('fonts/geist-300.woff')
-const render = createOgRenderer({
-  light,
-  regular: asset('fonts/geist-400.woff'),
-  wordmark: readFileSync(resolve(import.meta.dirname, '../app/assets/brand/evlog-dark.svg')),
-})
+const wordmark = readFileSync(resolve(import.meta.dirname, '../app/assets/brand/evlog-dark.svg'))
+const render = createOgRenderer({ light, regular: asset('fonts/geist-400.woff'), wordmark })
 
 describe('social images', () => {
   const scenes = readdirSync(artDir).filter(file => file.endsWith('.webp'))
@@ -95,25 +93,33 @@ describe('social images', () => {
     const page = { artwork: art('record.webp'), title: 'Recipes', description: 'Replay events from a local file.' }
     const docs = await render({ kind: 'docs', ...page })
     const other = await render({ kind: 'docs', ...page, description: 'Ask a model why checkout failed.' })
-    const post = await render({ kind: 'blog', ...page })
     const landing = await render({ ...page, kind: 'landing', artwork: art('rack.webp') })
-    for (const image of [docs, other, post, landing]) {
+    for (const image of [docs, other, landing]) {
       expect(image.toString('ascii', 1, 4)).toBe('PNG')
       expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([1200, 630])
     }
     expect(docs.equals(other)).toBe(false)
-    expect(docs.equals(post)).toBe(false)
   })
 
-  it('uses the requested scene and copy instead of the checkout sample for a new post', async ({ onTestFinished }) => {
+  it('keeps "evlog 3" together without a character the font lacks', () => {
+    const font = create(light)
+    if (font.isCollection) throw new Error('Expected a single Geist font')
+    const { lines } = fitText(font, 'Do most of the evlog\u00a03 upgrade on evlog\u00a02', { tracking: -0.04, maxSize: 78, maxHeight: 156, column: 720 })
+    expect(lines).toEqual(['Do most of the evlog 3', 'upgrade on evlog 2'])
+  })
+
+  it('draws the requested article card, with "evlog 3" on one line', async ({ onTestFinished }) => {
     const dir = mkdtempSync(resolve(tmpdir(), 'evlog-og-'))
     onTestFinished(() => rmSync(dir, { recursive: true }))
     const output = resolve(dir, 'post.png')
-    const title = 'Where the trace went missing'
-    const description = 'The worker started a new trace for every job.'
-    execFileSync(process.execPath, [resolve(import.meta.dirname, '../scripts/og.ts'), output, 'traces', title, description])
-    const expected = await render({ kind: 'blog', artwork: art('traces.webp'), title, description })
-    expect(readFileSync(output).equals(expected)).toBe(true)
+    const title = 'Do most of the evlog 3 upgrade'
+    const masked = resolve(import.meta.dirname, '../public/now/masked.webp')
+    execFileSync(process.execPath, [resolve(import.meta.dirname, '../scripts/og.ts'), output, masked, title])
+    const renderNow = createNowRenderer({ light, wordmark })
+    const card = await renderNow({ title: title.replace('evlog 3', 'evlog\u00a03'), figure: readFileSync(masked) })
+    expect(readFileSync(output).equals(card)).toBe(true)
+    expect(card.equals(await renderNow({ title, figure: readFileSync(resolve(import.meta.dirname, '../public/now/events.webp')) }))).toBe(false)
+    expect([card.readUInt32BE(16), card.readUInt32BE(20)]).toEqual([1200, 630])
   })
 
   it('illustrates events, connected traces and the sample post differently', async () => {
@@ -122,7 +128,7 @@ describe('social images', () => {
       render({ kind: 'landing', artwork: art('rack.webp'), ...copy }),
       render({ kind: 'docs', artwork: art('record.webp'), ...copy }),
       render({ kind: 'docs', artwork: art('traces.webp'), ...copy }),
-      render({ kind: 'blog', artwork: art('checkout.webp'), ...copy }),
+      render({ kind: 'docs', artwork: art('checkout.webp'), ...copy }),
     ])
     const crops = await Promise.all(images.map(image => sharp(image)
       .extract({ left: 820, top: 100, width: 380, height: 430 }).raw().toBuffer()))

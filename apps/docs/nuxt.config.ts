@@ -81,6 +81,16 @@ export default defineNuxtConfig({
     indexable: !unreleased,
   },
 
+  schemaOrg: {
+    identity: {
+      type: 'Organization',
+      name: 'evlog',
+      url: siteUrl,
+      logo: '/android-chrome-512x512.png',
+      sameAs: ['https://github.com/evloghq/evlog', 'https://www.npmjs.com/package/evlog'],
+    },
+  },
+
   llms: {
     // Built from the content navigation at request time (modules/config/runtime/server/plugins/llms.ts).
     prerender: false,

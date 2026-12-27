@@ -5,7 +5,7 @@ import { matchingSections } from '~/utils/toc'
 
 const props = defineProps<{
   navigation: NavigationItem[]
-  landing: boolean
+  surface: 'landing' | 'now' | 'docs'
 }>()
 const emit = defineEmits<{ ready: [] }>()
 
@@ -83,7 +83,7 @@ function selectResult(event: MouseEvent) {
 }
 
 watch(open, (visible, previous) => {
-  const surface = props.landing ? 'landing' : 'docs'
+  const { surface } = props
   if (visible) {
     selection = undefined
     trackEvent('docs_search_opened', { surface })
@@ -206,7 +206,7 @@ const groups = computed(() => {
   const recentGroup = recentItems.length
     ? [{ id: 'recent', label: 'Recently visited', items: recentItems, postFilter: browseOnly }]
     : []
-  const leadingGroups = props.landing ? recentGroup : [...recentGroup, actionGroup]
+  const leadingGroups = props.surface === 'docs' ? [...recentGroup, actionGroup] : recentGroup
 
   if (props.navigation.some((item) => item.children?.length)) {
     return [

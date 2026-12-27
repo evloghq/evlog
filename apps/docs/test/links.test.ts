@@ -66,7 +66,8 @@ describe('landing navigation', () => {
       if (path !== '/llms.txt') paths.push(path!)
     }
     paths.push(...Object.values(examples).map(example => example.to))
-    expect(paths.filter(path => !routes.has(path))).toEqual([])
+    // `/now/changelog` is rendered from GitHub's releases, not from `content/`.
+    expect(paths.filter(path => !routes.has(path) && path !== '/now/changelog')).toEqual([])
   })
 })
 

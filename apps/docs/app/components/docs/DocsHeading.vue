@@ -119,7 +119,7 @@ function copyLink() {
         class="d-xfade pointer-events-none absolute bottom-full left-0 mb-1 text-[12.5px]/5 font-normal tracking-normal whitespace-nowrap text-muted"
         :data-on="copied"
         role="status"
-      >Link copied</span>
+      >{{ copied ? 'Link copied' : '' }}</span>
     </component>
   </component>
 </template>
