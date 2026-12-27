@@ -41,7 +41,7 @@ app.use((req, res, next) => {
   res.on('close', () => {
     console.log(JSON.stringify({
       method: req.method,
-      path: req.originalUrl,
+      path: req.originalUrl.split('?')[0],
       status: res.writableFinished ? res.statusCode : 'aborted',
       ms: Math.round(performance.now() - start),
     }))
@@ -56,7 +56,7 @@ app.use(express.json())
 Three things changed:
 
 1. It comes **before** `express.json()`. The parser rejects broken JSON on its own, and middleware registered after it never runs for that request.
-2. It reads `req.originalUrl`. Inside a router, Express shortens `req.url` to the part the router handles.
+2. It reads `req.originalUrl`. Inside a router, Express shortens `req.url` to the part the router handles. The `split` drops the query string, because a link like `/reset?token=…` would put the token in your logs.
 3. It listens to `close`. `finish` only fires when the whole response was sent. `close` fires either way, and `writableFinished` says which one it was.
 
 The same requests, plus an address that does not exist:
@@ -70,7 +70,7 @@ The same requests, plus an address that does not exist:
 
 ## Or install Morgan
 
-[Morgan](https://expressjs.com/en/resources/middleware/morgan.html) has done this for years and gets all three right, as long as you register it first. An aborted request shows a `-` where the status would be:
+[Morgan](https://expressjs.com/en/resources/middleware/morgan.html) has done this for years and gets all three right, as long as you register it first. An aborted request shows a `-` where the status would be. It prints query strings, so keep secrets out of your URLs or write your own format:
 
 ```js
 import morgan from 'morgan'
@@ -114,7 +114,7 @@ import { randomUUID } from 'node:crypto'
 
 const requestId = new AsyncLocalStorage()
 
-app.use((req, res, next) => requestId.run(randomUUID().slice(0, 8), next))
+app.use((req, res, next) => requestId.run(randomUUID(), next))
 
 function line(msg, fields) {
   console.log(JSON.stringify({ requestId: requestId.getStore(), msg, ...fields }))
@@ -123,7 +123,7 @@ function line(msg, fields) {
 
 Now one search gives you one customer, in order:
 
-```txt [grep 7e08f0c3 shop.log]
+```txt [grep ae64dbef-a037-4151-9572-522fba961593 shop.log]
 user loaded       user.id=usr_52 user.plan=free user.currency=eur
 cart loaded       cart.id=cart_52 cart.total=17158 cart.coupon=WELCOME10
 coupon found      coupon.currency=usd
