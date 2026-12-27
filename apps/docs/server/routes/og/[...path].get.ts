@@ -16,9 +16,10 @@ import { panelDisplay, panelView } from '../../og/panel'
 import { createOgRenderer } from '../../og/render'
 import { collections } from '#nuxt-icon-server-bundle'
 import releases from 'bytes:../../../public/now/changelog.webp'
-import events from 'bytes:../../../public/now/events.webp'
-import masked from 'bytes:../../../public/now/masked.webp'
+import doors from 'bytes:../../../public/now/doors.webp'
 import clock from 'bytes:../../../public/now/now.webp'
+import places from 'bytes:../../../public/now/places.webp'
+import threads from 'bytes:../../../public/now/threads.webp'
 import light from 'bytes:../../../public/landing/fonts/geist-300.woff'
 import regular from 'bytes:../../../public/landing/fonts/geist-400.woff'
 import wordmark from 'bytes:../../../app/assets/brand/evlog-dark.svg'
@@ -32,7 +33,7 @@ const panels = { display, scan }
 const covers: Record<string, typeof dock> = { dock }
 
 // The relief a post names in `figure`.
-const figures: Record<string, typeof dock> = { events, masked }
+const figures: Record<string, typeof dock> = { doors, places, threads }
 
 const featured = new Map([
   ['/learn/wide-events', record],

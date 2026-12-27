@@ -49,7 +49,7 @@ title: The claim, not the topic
 description: One or two sentences. They show under the title, in the feed and in search results.
 navigation:
   date: 2026-12-27
-  figure: masked
+  figure: threads
   alt: 'What the image shows, in one sentence.'
 seo:
   title: 'The words someone would search for'
@@ -58,15 +58,45 @@ seo:
 
 Only the fields under `navigation` reach the index and the feed. `seo.title` is the page title in search results, 60 characters at most with the ` · evlog` suffix. The headline and the social card keep `title`. The modified date comes from the file's last commit.
 
-`figure` names a relief in `public/now`: a black surface seen from the front, dark shapes pressed into it, and one cut-out lit from behind. The article, its card and its social card all use that file. Give it one idea that reads at the size of a thumbnail, and light only the exception: the asterisk that is missing, the one log that matters. No text, screen, color or 3D prop.
+`figure` names an image in `public/now`. [Make the image](#make-the-image) says how to add one. `test/now.test.ts` fails when an article misses its date, its search title, its image or the description of that image.
 
-To make one, give an image model `public/now/masked.webp` as the reference for material and light, and describe the new shapes. Ask for a 1731 × 909 image with the subject centered in the middle 66%, falling to pure black before every edge: the page and the card drop the black, so nothing else hides a border. Save it as `public/now/<name>.webp`, then import it in the image route and add it to `figures`.
+### Make the image
 
-The social card of `/now` shows the image and the title, without the description. Preview one before the article exists:
+Every article, `/now` and the changelog share one look: a black surface seen from the front, dark shapes in low relief, and one opening lit from behind. The article header, the card and the social card all use the same file.
+
+**Find the idea first.** Write the article's point in one sentence, then draw the sentence, not the topic. The light marks the exception the article is about, and everything else stays dark.
+
+| Article | Sentence | Image |
+| --- | --- | --- |
+| Log every request in Express | One request, whole, among broken pieces | Rows of short bars, one unbroken lit slot |
+| Next.js logging in production | The same line runs in three places, one is your log | Three equal panels, the middle bar is lit |
+| Vercel logs not showing | The door closes before the log is out | Two panels, a thin gap, bars waiting |
+
+Two or three kinds of shape are enough. Drop an idea that needs a caption, or that looks like something else: a disc sliding over a round opening made a good shutter and a better eclipse. These were tried and rejected: 3D objects such as a computer or a ticket, blue glow, flat white shapes, hairline patterns, and tables or fields with text.
+
+**Generate it.** Give an image model `public/now/threads.webp` as the reference and this prompt. Replace the part in brackets and keep the rest.
+
+```txt
+Use the reference image only for its look: near-black matte surface with very fine grain, shapes in low relief shaped by one soft raking light, and a cut-out with calm cool white light behind it. New subject, about [the sentence]: [the shapes, how many, how they are arranged], seen exactly front-on, dark and unlit. [The one shape that is different] is cut through and lit from behind with cool white light. The group is centered in the frame both ways, spans about 60% of the width and 56% of the height, with generous empty dark space on all four sides. The surface falls smoothly to pure black well before every edge. No bright patch or light beam in any corner. Crisp and readable at small size. Monochrome cool silver. No text, no logo, no frame. 1731x909.
+```
+
+Give counts and positions ("seven rows, the fifth is lit"), because the model invents what you leave out. If a shape reads wrong, change the subject instead of adding "not a moon" to the prompt.
+
+**Finish it.** Save the image under the name the article uses, then run:
 
 ```bash
-pnpm --filter evlog-docs og /tmp/post.png public/now/masked.webp "The title of the article"
+pnpm --filter evlog-docs now:art /tmp/threads.png
 ```
+
+[now-art.ts](./scripts/now-art.ts) turns the near-black into black, fades the four edges and writes `public/now/threads.webp`. The page blends the image with its background, so an edge that is not black shows as a rectangle. Import the file in the [image route](./server/routes/og/[...path].get.ts) and add it to `figures`.
+
+**Look at it in the three places it appears:** the header of the article, its card on `/now` at phone width, and its social card. The social card shows the image and the title, without the description:
+
+```bash
+pnpm --filter evlog-docs og /tmp/post.png public/now/threads.webp "The title of the article"
+```
+
+Keep it if you can still name the shapes on the phone card, the lit one is the first thing you see, and no edge of the file is visible.
 
 An article about a major release can have a `cover` instead: a film of a scene in `assets/og`, as the closing connector for evlog 3. It needs four files, made from the transparent PNG that [the custom illustration steps](#give-one-page-a-custom-illustration) render:
 
@@ -74,8 +104,6 @@ An article about a major release can have a `cover` instead: a film of a scene i
 2. `public/now/<name>.mp4`, a film on black, 900 × 1134.
 3. `public/now/<name>.webp`, the full 1000 × 1260 render of its last frame, shown on cards and to readers who reduce motion.
 4. `public/now/<name>-start.webp`, the first frame of the film, shown while it loads.
-
-`test/now.test.ts` fails when an article misses its date, its search title, its image or the description of that image.
 
 ### Changelog
 

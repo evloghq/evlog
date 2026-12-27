@@ -10,7 +10,7 @@ if (!posts.value.length) {
 <template>
   <NowLead :post="posts[0]!" />
   <ul class="grid gap-x-10 gap-y-16 md:grid-cols-2">
-    <li v-for="post in posts.slice(1)" :key="post.path">
+    <li v-for="post in posts.slice(1)" :key="post.path" class="group/item md:last:odd:col-span-2">
       <NowCard :post />
     </li>
   </ul>

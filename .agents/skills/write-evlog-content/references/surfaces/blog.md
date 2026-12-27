@@ -1,6 +1,6 @@
 # Surface: blog post
 
-Posts live in `apps/docs/content/now/` on `main`, and `apps/docs/README.md` says how to add one.
+Posts live in `apps/docs/content/now/` on `main`, and `apps/docs/README.md` says how to add one and how to make its image.
 
 ## Who reads it
 

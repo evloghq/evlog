@@ -5,7 +5,7 @@ defineProps<{ post: NowPost }>()
 </script>
 
 <template>
-  <NuxtLink :to="post.path" class="group/card block" data-section="now-card">
+  <NuxtLink :to="post.path" class="group/card block items-center gap-x-10 md:group-last/item:group-odd/item:grid md:group-last/item:group-odd/item:grid-cols-2" data-section="now-card">
     <NowFigure v-if="post.figure" :name="post.figure" framed />
     <div v-else class="film d-block">
       <img
@@ -16,13 +16,15 @@ defineProps<{ post: NowPost }>()
         loading="lazy"
       >
     </div>
-    <h2 class="mt-6 text-[22px]/[1.3] font-[450] tracking-[-0.025em] text-balance text-highlighted">
-      {{ headline(post.title) }}
-    </h2>
-    <p class="mt-2 max-w-[33rem] text-[15.5px]/[1.65] text-pretty text-muted">
-      {{ post.description }}
-    </p>
-    <time :datetime="post.date" class="mt-4 block text-[13.5px] text-dimmed">{{ formatDay(post.date) }}</time>
+    <div class="mt-6 md:group-last/item:group-odd/item:mt-0">
+      <h2 class="text-[22px]/[1.3] font-[450] tracking-[-0.025em] text-balance text-highlighted">
+        {{ headline(post.title) }}
+      </h2>
+      <p class="mt-2 max-w-[33rem] text-[15.5px]/[1.65] text-pretty text-muted">
+        {{ post.description }}
+      </p>
+      <time :datetime="post.date" class="mt-4 block text-[13.5px] text-dimmed">{{ formatDay(post.date) }}</time>
+    </div>
   </NuxtLink>
 </template>
 
