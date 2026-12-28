@@ -4,7 +4,10 @@ import '~/assets/css/landing.css'
 
 // The landing belongs to the site, not to a version: its title and description are read from the version served at
 // the root.
-const { data: page } = await useAsyncData('landing', () => prodContent.get('/'), { pick: ['data'] })
+const { data: page, error } = await useAsyncData('landing', () => prodContent.get('/'), { pick: ['data'] })
+if (error.value) {
+  throw createError({ statusCode: error.value.statusCode, statusMessage: error.value.statusMessage, fatal: true })
+}
 if (!page.value) {
   throw createError({ statusCode: 404, statusMessage: 'Landing page not found', fatal: true })
 }
