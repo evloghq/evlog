@@ -1,5 +1,8 @@
 <script setup lang="ts">
-const { data: page } = await useDocsPage('/now')
+const { data: page, error } = await useDocsPage('/now')
+if (error.value) {
+  throw createError({ statusCode: error.value.statusCode, statusMessage: error.value.statusMessage, fatal: true })
+}
 const fm = computed<Record<string, any>>(() => page.value?.data ?? {})
 
 useSeoMeta({

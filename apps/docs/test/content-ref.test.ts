@@ -20,3 +20,21 @@ it('reuses a branch lookup within a deployment but reads fresh content on rollou
     vi.unstubAllEnvs()
   }
 })
+
+it.each([403, 404, 500])('reports a lookup GitHub answers with %i as a 503, which the page cache does not store', async (status) => {
+  vi.stubGlobal('refCacheDriver', memoryDriver)
+  vi.stubGlobal('useRuntimeConfig', () => ({ docs: { github: { owner: 'evloghq', repo: 'evlog' } } }))
+  vi.stubGlobal('createError', (input: object) => Object.assign(new Error('lookup failed'), input))
+  vi.stubEnv('VERCEL_DEPLOYMENT_ID', `refused-${status}`)
+  vi.mocked(fetchLastContentCommit).mockReset()
+    .mockRejectedValueOnce(Object.assign(new Error(`GitHub commits query failed with ${status}`), { statusCode: status }))
+    .mockResolvedValueOnce('recovered')
+  try {
+    const { resolveContentSha } = await import('../server/utils/github')
+    await expect(resolveContentSha('main', 'apps/docs/content')).rejects.toMatchObject({ statusCode: 503 })
+    expect(await resolveContentSha('main', 'apps/docs/content')).toBe('recovered')
+  } finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})

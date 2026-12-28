@@ -3,6 +3,7 @@ import { onScopeDispose, ref, shallowReactive, type InjectionKey, type Ref } fro
 import { createPageIntent, pageComponents, pageParts } from '../utils/pageCache'
 import { takeFacts } from '../utils/pageHeader'
 import type { DocsActiveContent } from './useDocsContent'
+import type { NuxtError } from '#app'
 
 // Nuxt mounts the next page before disposing of the previous page's examples.
 export const DOCS_PAGE: InjectionKey<{ scenario: ComputedRef<string | undefined>, complete: Ref<boolean> }> = Symbol('docs-page')
@@ -96,7 +97,7 @@ export function useDocsPage(path?: string) {
   const content = useDocsContent().value
   path ??= content.path
   if (cached && !useNuxtApp().isHydrating) {
-    return readDocsPage(content, path).then(page => ({ data: shallowRef(page) }))
+    return readDocsPage(content, path).then(page => ({ data: shallowRef(page), error: shallowRef<NuxtError>() }))
   }
   const key = `${content.routeBase}:${path}`
   const page = useAsyncData(key, () => readDocsPage(content, path))

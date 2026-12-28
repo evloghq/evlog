@@ -6,7 +6,10 @@ const route = useRoute('now-post')
 const path = `/now/${route.params.post}`
 const posts = inject<ComputedRef<NowPost[]>>('now')!
 const post = posts.value.find(item => item.path === path)
-const { data: page } = await useDocsPage(path)
+const { data: page, error } = await useDocsPage(path)
+if (error.value) {
+  throw createError({ statusCode: error.value.statusCode, statusMessage: error.value.statusMessage, fatal: true })
+}
 if (!post || !page.value) {
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 }
