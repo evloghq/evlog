@@ -1077,20 +1077,38 @@ describe('createDrainPipeline', () => {
       expect(hook.pending).toBe(1)
     })
 
-    it('counts a request\'s own sends and the full batch it waits for against one budget', async () => {
+    it('retries a full batch after another request spent its own budget', async () => {
       const { handle } = createWorkersRuntime(5)
       const send = vi.fn()
         .mockImplementationOnce(() => new Promise<void>((_, reject) => setTimeout(() => reject(new Error('down')), 50)))
         .mockResolvedValue(undefined)
       const hook = createDrainPipeline<DrainContext>({ batch: { size: 2 }, retry: { initialDelayMs: 10 }, requestBudget: 1, onDropped: vi.fn() })(send)
 
+      const first = handle(() => {
+        hook(createTestContext(1))
+        hook(createTestContext(2))
+      })
+      await vi.advanceTimersByTimeAsync(20)
+      const second = handle(() => hook(createTestContext(3)))
+      await vi.advanceTimersByTimeAsync(200)
+      await Promise.all([first, second])
+
+      expect(send.mock.calls.map(([batch]) => (batch as DrainContext[]).map(ctx => ctx.event.id))).toEqual([[1, 2], [3], [1, 2]])
+      expect(hook.stats().delivered).toBe(3)
+    })
+
+    it('drops a full batch as deferred once its own budget is spent after a request ended', async () => {
+      const { handle } = createWorkersRuntime(5)
+      const send = vi.fn((batch: DrainContext[]) => batch.length === 2 ? Promise.reject(new Error('down')) : Promise.resolve())
+      const hook = createDrainPipeline<DrainContext>({ batch: { size: 2 }, retry: { initialDelayMs: 10, maxAttempts: 5 }, requestBudget: 2, onDropped: vi.fn() })(send)
+
       const ended = handle(() => {
         for (let id = 1; id <= 3; id++) hook(createTestContext(id))
       })
-      await vi.advanceTimersByTimeAsync(200)
+      await vi.advanceTimersByTimeAsync(500)
       await ended
 
-      expect(send.mock.calls.map(([batch]) => (batch as DrainContext[]).map(ctx => ctx.event.id))).toEqual([[1, 2], [3]])
+      expect(send.mock.calls.map(([batch]) => batch.map(ctx => ctx.event.id))).toEqual([[1, 2], [3], [1, 2], [1, 2]])
       expect(hook.stats().dropped.deferred).toBe(2)
     })
 

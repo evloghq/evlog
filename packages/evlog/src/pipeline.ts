@@ -203,6 +203,11 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
     /** Request-end sends running on Workers, each in its own request. */
     const requestSends: Set<Promise<void>> = new Set()
     let flushTail: Promise<void> | null = null
+    /**
+     * Sends the running `drainBuffer()` made since a request ended. On Workers it has this budget to
+     * itself: nothing says which request filled the batch, so no request's own sends may count against it.
+     */
+    let activeFlushSends = 0
     let pausedUntil = 0
     let pauseError: Error | undefined
     let delivered = 0
@@ -381,7 +386,7 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
         return
       }
       const deadlineBelow = heldBelow(waiter => waiter.deadline <= cutoff)
-      const deferredBelow = sender === 'flush' ? Number.NEGATIVE_INFINITY : heldBelow(waiter => waiter.deadline > cutoff && waiter.sends >= requestBudget)
+      const deferredBelow = sender === 'flush' ? Number.NEGATIVE_INFINITY : heldBelow(waiter => waiter.deadline > cutoff && (isRequestBoundIo() ? activeFlushSends : waiter.sends) >= requestBudget)
       if (deadlineBelow === Number.NEGATIVE_INFINITY && deferredBelow === Number.NEGATIVE_INFINITY) return
       const pastDeadline = batch.filter(event => isHeld(event, deadlineBelow))
       const deferred = batch.filter(event => !isHeld(event, deadlineBelow) && isHeld(event, deferredBelow))
@@ -419,6 +424,8 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
           if (batch.length === 0) return 'done'
           if (typeof sender === 'object') {
             sender.sends++
+          } else if (sender !== 'flush' && isRequestBoundIo()) {
+            activeFlushSends++
           } else if (sender !== 'flush') {
             let first = Number.POSITIVE_INFINITY
             for (const entry of batch) first = Math.min(first, entry.seq)
@@ -492,6 +499,7 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
     async function drainBuffer(): Promise<void> {
       // Later events belong to requests that may outlive the one this flush runs in.
       const until = isRequestBoundIo() ? nextSeq : Number.POSITIVE_INFINITY
+      activeFlushSends = 0
       while (buffered() > 0 && pauseRemainingMs() === 0 && buffer[head]!.seq < until) {
         compact()
         const batch = buffer.splice(0, buffer.slice(0, batchSize).filter(entry => entry.seq < until).length)
