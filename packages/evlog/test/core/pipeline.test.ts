@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import type { DrainContext } from '../../src/types'
 import { createDrainPipeline } from '../../src/pipeline'
@@ -987,6 +988,111 @@ describe('createDrainPipeline', () => {
       expect(hook.stats().dropped['rate-limited']).toBe(2)
       expect(hook.pending).toBe(0)
       expect(onDropped.mock.calls.map(([events, , reason]) => [events.map((ctx: DrainContext) => ctx.event.id), reason])).toEqual([[[1], 'rate-limited'], [[2], 'rate-limited']])
+    })
+  })
+
+  describe('request-end flush on Workers', () => {
+    interface WorkersRequest { open: boolean }
+
+    /** Workers stop a request's I/O once its response and `waitUntil` work are done: a send still running for it never settles. */
+    function createWorkersRuntime(latencyMs: number) {
+      vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' })
+      onTestFinished(() => vi.unstubAllGlobals())
+      const requests = new AsyncLocalStorage<WorkersRequest>()
+      const arrived: unknown[] = []
+      const send = vi.fn((batch: DrainContext[]) => {
+        const request = requests.getStore()
+        return new Promise<void>((resolve) => {
+          setTimeout(() => {
+            if (!request?.open) return
+            arrived.push(...batch.map(ctx => ctx.event.id))
+            resolve()
+          }, latencyMs)
+        })
+      })
+      const handle = (handler: () => void | Promise<void>) => {
+        const request: WorkersRequest = { open: true }
+        return requests.run(request, async () => {
+          await handler()
+          await deliverPendingDrains()
+          request.open = false
+        })
+      }
+      return { arrived, send, handle }
+    }
+
+    it('delivers every event when requests overlap a send', async () => {
+      const { arrived, send, handle } = createWorkersRuntime(50)
+      const hook = createDrainPipeline<DrainContext>()(send)
+      const ended: Promise<void>[] = []
+
+      for (let id = 1; id <= 40; id++) {
+        ended.push(handle(() => hook(createTestContext(id))))
+        await vi.advanceTimersByTimeAsync(20)
+      }
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(arrived).toEqual(Array.from({ length: 40 }, (_, i) => i + 1))
+      await Promise.all(ended)
+      expect(hook.pending).toBe(0)
+      expect(hook.stats().delivered).toBe(40)
+    })
+
+    it('leaves events pushed during a full-batch send to the request that pushed them', async () => {
+      const { arrived, send, handle } = createWorkersRuntime(50)
+      const hook = createDrainPipeline<DrainContext>({ batch: { size: 2 } })(send)
+
+      void handle(() => {
+        hook(createTestContext(1))
+        hook(createTestContext(2))
+      })
+      await vi.advanceTimersByTimeAsync(20)
+      void handle(async () => {
+        hook(createTestContext(3))
+        hook(createTestContext(4))
+        await new Promise(resolve => setTimeout(resolve, 200))
+      })
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(arrived).toEqual([1, 2, 3, 4])
+      expect(hook.pending).toBe(0)
+    })
+
+    it('charges each overlapping request for its own sends only', async () => {
+      const { arrived, send, handle } = createWorkersRuntime(5)
+      let failures = 12
+      const hook = createDrainPipeline<DrainContext>({ retry: { initialDelayMs: 100, backoff: 'fixed' }, requestBudget: 2, onDropped: vi.fn() })((batch) => {
+        if (failures-- > 0) throw new DrainDeliveryError('unavailable', { status: 503, retryable: true })
+        return send(batch)
+      })
+
+      for (let id = 1; id <= 12; id++) {
+        void handle(() => hook(createTestContext(id)))
+        await vi.advanceTimersByTimeAsync(1)
+      }
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect([...arrived].sort((a, b) => Number(a) - Number(b))).toEqual(Array.from({ length: 12 }, (_, i) => i + 1))
+      expect(hook.stats().dropped.deferred).toBe(0)
+    })
+
+    it('drops what a paused request-end send leaves as rate-limited', async () => {
+      const { handle } = createWorkersRuntime(5)
+      const send = vi.fn().mockRejectedValue(new DrainDeliveryError('quota', { status: 429, retryable: true, retryAfterMs: 60_000 }))
+      const hook = createDrainPipeline<DrainContext>({ batch: { size: 2 }, onDropped: vi.fn() })(send)
+      let ended = false
+
+      hook(createTestContext(1))
+      void handle(() => {
+        for (let id = 2; id <= 5; id++) hook(createTestContext(id))
+      }).then(() => {
+        ended = true
+      })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(ended).toBe(true)
+      expect(hook.stats().dropped['rate-limited']).toBe(5)
+      expect(hook.pending).toBe(0)
     })
   })
 
