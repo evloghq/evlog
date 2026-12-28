@@ -1112,6 +1112,26 @@ describe('createDrainPipeline', () => {
       expect(hook.stats().delivered).toBe(1)
     })
 
+    it('resolves flush() only after buffered events another request took are delivered', async () => {
+      const { arrived, send, handle } = createWorkersRuntime(50)
+      const hook = createDrainPipeline<DrainContext>()(send)
+      let arrivedAtFlush: unknown[] | undefined
+
+      void handle(() => hook(createTestContext(1)))
+      await vi.advanceTimersByTimeAsync(10)
+      void handle(async () => {
+        hook(createTestContext(2))
+        await hook.flush()
+        arrivedAtFlush = [...arrived]
+      })
+      await vi.advanceTimersByTimeAsync(10)
+      void handle(() => hook(createTestContext(3)))
+      await vi.advanceTimersByTimeAsync(200)
+
+      expect(arrivedAtFlush).toEqual([1, 2])
+      expect(hook.stats().delivered).toBe(3)
+    })
+
     it('charges each overlapping request for its own sends only', async () => {
       const { arrived, send, handle } = createWorkersRuntime(5)
       let failures = 12
@@ -1128,6 +1148,25 @@ describe('createDrainPipeline', () => {
 
       expect([...arrived].sort((a, b) => Number(a) - Number(b))).toEqual(Array.from({ length: 12 }, (_, i) => i + 1))
       expect(hook.stats().dropped.deferred).toBe(0)
+    })
+
+    it('ends a request whose events a pause drops right after a flush()', async () => {
+      const { handle } = createWorkersRuntime(5)
+      const send = vi.fn().mockRejectedValue(new DrainDeliveryError('quota', { status: 429, retryable: true, retryAfterMs: 60_000 }))
+      const hook = createDrainPipeline<DrainContext>({ onDropped: vi.fn() })(send)
+      let ended = false
+
+      void handle(async () => {
+        hook(createTestContext(1))
+        await hook.flush()
+        hook(createTestContext(2))
+        await deliverPendingDrains()
+        ended = true
+      })
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(hook.stats().dropped['rate-limited']).toBe(2)
+      expect(ended).toBe(true)
     })
 
     it('drops what a paused request-end send leaves as rate-limited', async () => {

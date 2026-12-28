@@ -334,6 +334,10 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
       console.warn(`[evlog/pipeline] stale-buffer: ${buffered()} event(s) left by an earlier invocation waited longer than batch.intervalMs on ${platform}, because the runtime was frozen before their batch was sent. A request without waitUntil buffered them; pass waitUntil on every route that logs.`)
     }
 
+    function lowestUnsettled(): number {
+      return unsettled.size === 0 ? nextSeq : unsettled.values().next().value!
+    }
+
     /** Resolves request-end waiters whose events are all delivered or dropped. */
     function release(entries: Entry<T>[]): void {
       for (const entry of entries) {
@@ -341,9 +345,9 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
         unsettled.delete(entry.seq)
       }
       if (heldWaiters.size === 0) return
-      const lowestUnsettled = unsettled.size === 0 ? nextSeq : unsettled.values().next().value!
+      const lowest = lowestUnsettled()
       for (const waiter of heldWaiters) {
-        if (waiter.until > lowestUnsettled) break
+        if (waiter.until > lowest) break
         heldWaiters.delete(waiter)
         if (waiter.sending) sendingWaiters--
         waiter.resolve()
@@ -572,12 +576,10 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
       if (activeFlush) {
         await activeFlush
       }
-      if (requestSends.size > 0) await Promise.all(requestSends)
-      // Snapshot the buffer length to avoid infinite loop if push() is called during flush
+      // Taken before this flush sends, so a request that ends meanwhile cannot move these events out of its sight.
+      const sending = [...requestSends]
       compact()
-      const snapshot = buffered()
-      if (snapshot === 0) return
-      const toFlush = buffer.splice(0, snapshot)
+      const toFlush = buffer.splice(0)
       while (toFlush.length > 0) {
         const batch = toFlush.splice(0, batchSize)
         // flush() delivers now or gives up: a pause left by the provider drops the batch instead of holding shutdown.
@@ -585,6 +587,7 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
           drop(batch, 'rate-limited', pauseError)
         }
       }
+      await Promise.all(sending)
     }
 
     function flush(): Promise<void> {
@@ -616,7 +619,8 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
         })
         requestSends.add(sent)
         // Workers cancel a request that only waits for another one's I/O. A full batch or a flush() may be this request's.
-        if (!activeFlush && !flushTail) return sent
+        // The send may also have dropped every event already, and nothing would release a waiter added after that.
+        if ((!activeFlush && !flushTail) || lowestUnsettled() >= waiter.until) return sent
       }
       const done = new Promise<void>((resolve) => {
         waiter.resolve = resolve
