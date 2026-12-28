@@ -88,7 +88,7 @@ useSchemaOrg([
     </header>
 
     <div class="flex justify-between gap-14">
-      <article class="post-body w-full max-w-[44rem] min-w-0 text-[16.5px]/[1.75] text-default/90">
+      <article class="post-body min-w-0 flex-1 text-[16.5px]/[1.75] text-default/90">
         <DocsMarkdown :parts complete />
         <NowVisit :path :sections="toc" />
       </article>
@@ -135,7 +135,12 @@ useSchemaOrg([
   translate: 0 -46%;
 }
 
-.post-body > :deep(p:first-child) {
+/* Text keeps its measure. A figure the reader operates takes the rest of the row, up to the table of contents. */
+.post-body > section,
+.post-body :deep(.comark-content > *) { max-width: 44rem; }
+.post-body :deep(.comark-content > .d-figure) { max-width: 57rem; margin-block: 3.25rem; }
+
+.post-body :deep(.comark-content > p:first-child) {
   margin-top: 0;
   color: var(--ui-text-highlighted);
   font-size: 19px;

@@ -27,11 +27,13 @@ const code = await import(resolve(dir, step.file))
 
 const request = step.request ?? scenario.request
 if (request) {
-  await code.app.request(request.path, {
+  const init = {
     method: request.method,
     headers: { 'content-type': 'application/json', 'x-request-id': '4a8ff3a8-1c2e-4f6b-9d0a-7e5b3c1f2a90' },
     body: request.body === undefined ? undefined : JSON.stringify(request.body),
-  })
+  }
+  if (code.app) await code.app.request(request.path, init)
+  else await code[request.method](new Request(new URL(request.path, 'http://localhost'), init))
 }
 if (scenario.invoke) await code.handler(scenario.invoke)
 

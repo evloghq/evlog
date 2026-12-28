@@ -39,7 +39,7 @@ function pin(text: string) {
     .replace(/in \d+ms/, `in ${DURATION_MS}ms`)
 }
 
-const foreign = ['/scripts/play.ts', 'node:internal', '/node_modules/', '/packages/evlog/dist/']
+const foreign = ['/play.ts', 'node:internal', '/node_modules/', '/packages/evlog/dist/']
 
 /**
  * Drops the stack frames of this harness, of Node and of dependencies, which the reader's app would

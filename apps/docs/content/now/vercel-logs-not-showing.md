@@ -1,6 +1,6 @@
 ---
 title: Vercel logs not showing? Find out where the line went
-description: A missing log on Vercel usually ran somewhere else, at another time, or was cut off. Seven causes, the check for each one, and what we measured.
+description: A missing log on Vercel ran somewhere else, at another time, or was cut off. Pick what you see, find the cause, and stop losing the next one.
 navigation:
   date: 2026-12-27
   figure: doors
@@ -9,7 +9,12 @@ seo:
   title: 'Vercel logs not showing: 7 causes and fixes'
 ---
 
-The page loads, the function answers, and the Logs tab says there are no logs for this request. Before you add more `console.log` calls, add one route:
+The page loads, the function answers, and Vercel says there are no logs for this request. Your line is almost always somewhere. Start with what you see:
+
+::log-whereabouts
+::
+
+Not sure which one it is? Deploy this route, call it, and search the logs for the id it returns:
 
 ```ts [app/api/log-check/route.ts]
 export async function POST() {
@@ -19,23 +24,19 @@ export async function POST() {
 }
 ```
 
-Deploy it, call it with `curl -X POST https://your-app.vercel.app/api/log-check`, and search the logs for the id you get back.
-
-If the id is there, logging works and your missing line has a reason of its own. Causes 2 to 7 cover those. If the id is not there, you are looking in the wrong place or at the wrong time, so start with the first one.
+If the id is there, logging works and the cause is one of 2 to 7. If it is not, start with the first one.
 
 ## 1. The window is too short
 
-The Logs tab opens on the last 30 minutes. Past that, it depends on your plan. [Vercel keeps runtime logs](https://vercel.com/docs/logs/runtime#limits) for one hour on Hobby, one day on Pro and three days on Enterprise.
+The Logs tab opens on the last 30 minutes. After that it depends on your plan: [one hour on Hobby, one day on Pro, three days on Enterprise](https://vercel.com/docs/logs/runtime#limits).
 
-An error from last night is gone on Hobby, whatever you search for. Widen the time range first, and check that the environment filter shows the deployment you called. If you need last week, the logs have to be [sent somewhere else](/integrate/adapters/overview).
+Widen the time range, and check that the environment filter shows the deployment you called. To keep last week's logs, send them to a place you choose. evlog has [adapters](/integrate/adapters/overview) for Axiom, Datadog, Sentry and others.
 
 ## 2. The line ran during the build
 
-This is the one that surprises people with Next.js. A page that reads nothing from the request is rendered once, by `next build`, and served as a file afterwards. Its `console.log` runs then, and only then.
+Next.js renders a static page once, in `next build`, and serves the file afterwards. Its `console.log` is in the deployment's **build logs**. We visited ours three times and got nothing in the runtime logs.
 
-We built an app with Next.js 16.5 to check. The static page printed its line in the build output, and three visits printed nothing. On Vercel, that output is in the deployment's **build logs**, not in the Logs tab.
-
-Look at the route list at the end of your build. A `○` means static and a `ƒ` means the server runs for each request:
+The end of the build output tells you which pages these are. `○` is static, `ƒ` runs for each request:
 
 ```txt [next build]
 ├ ƒ /api/order
@@ -44,23 +45,21 @@ Look at the route list at the end of your build. A `○` means static and a `ƒ`
 └ ○ /static
 ```
 
-If the page has to run on each visit, `await connection()` from `next/server` makes it dynamic. Do not do that only to get a log. You would give up a fast page for a line that [the proxy can write](/now/nextjs-logging-in-production#one-line-for-every-visit).
+Do not make a page dynamic only to get a log. [A proxy can write one line per visit](/now/nextjs-logging-in-production#one-line-for-every-visit) and the page stays fast.
 
 ## 3. A cache answered
 
-The `/isr` page above is rendered again at most every five seconds. Our three visits produced one line. The other two got the cached copy, and your code did not run for them.
+A page with `revalidate` logs when it is rendered again, and stays quiet for everyone who gets the copy. Ours logged once for three visits.
 
-Open the request in the Logs tab and read the **Vercel Cache** field. `HIT` means the page was not rendered for that visit. The same goes for any response your code sends with a `Cache-Control` header that lets the CDN keep it.
+Open the request in the Logs tab and read **Vercel Cache**. `HIT` means your code did not run.
 
 ## 4. It is in the browser
 
-A component with `'use client'` runs on the server for the first render and in the browser after that. A `console.log` in a click handler or in `useEffect` runs only in the browser, so it is in the visitor's console and never reaches Vercel.
-
-To keep those lines, the browser has to [send them to your server](/use-cases/client-logging).
+Click handlers and `useEffect` run in the visitor's browser, so their `console.log` is in the visitor's console. evlog can [send those lines to your server](/use-cases/client-logging), next to the rest.
 
 ## 5. The build deleted it
 
-Search `next.config` for `removeConsole`. Some projects turn it on to keep the browser console clean:
+Search `next.config` for `removeConsole`. Many projects turn it on to clean the browser console, and it cleans the server too:
 
 ```js [next.config.mjs]
 export default {
@@ -68,19 +67,32 @@ export default {
 }
 ```
 
-It cleans the server too. With this setting, every `console.log` in our pages and route handlers disappeared from the production build. Errors printed by Next.js itself still came through, which makes it look as if logging half works.
-
-That is why the check route at the top uses `console.error`. If your config says `removeConsole: true`, even that line is removed.
+With this setting, every `console.log` in our pages and API routes disappeared. Errors from Next.js still came through, so logging looks half broken. With `removeConsole: true`, even the check route above goes silent.
 
 ## 6. There was too much of it
 
-A request can write 256 lines, and 1 MB in total. Past that, Vercel [keeps only the most recent ones](https://vercel.com/docs/logs/runtime#limits), so the first lines are the ones you lose. A loop that logs every item gets there quickly.
+A request can write [256 lines and 1 MB](https://vercel.com/docs/logs/runtime#limits). Past that, Vercel keeps the most recent lines and you lose the first ones. One loop that logs every item is enough.
 
-Write one line with the count, the failures and the duration. It is easier to read as well.
+This is where one event per request helps. With evlog, the loop adds to the event instead of printing:
+
+```ts [app/api/import/route.ts]
+import { withEvlog, useLogger } from '@/lib/evlog'
+
+export const POST = withEvlog(async (request: Request) => {
+  const log = useLogger()
+  const rows = await request.json()
+  const failed = await importRows(rows)
+
+  log.set({ import: { rows: rows.length, failed: failed.length } })
+  return Response.json({ ok: true })
+})
+```
+
+Ten rows or ten thousand, the request leaves one line, with its status and duration.
 
 ## 7. The function stopped before the log left
 
-The first six are about `console.log`. This one is about loggers that send events to another service, such as Axiom, Datadog or your own endpoint:
+The first six are about `console.log`. This one is about logs you send to another service:
 
 ```js
 export async function POST() {
@@ -89,38 +101,35 @@ export async function POST() {
 }
 ```
 
-Nobody waits for that `fetch`. When the response goes out, the function can be [frozen with the request still pending](https://vercel.com/kb/guide/troubleshooting-inconsistent-logs-in-vercel-functions), and the log leaves later or never.
+Nobody waits for that `fetch`. Once the response is out, Vercel can [freeze the function with the request still pending](https://vercel.com/kb/guide/troubleshooting-inconsistent-logs-in-vercel-functions). We simulated that freeze on our machine, a hundred times for each way of sending:
 
-We wanted to know how often. A script started a Node.js process, sent it one request, and froze it as soon as the response was out and any promise given to `waitUntil` had finished. We did that a hundred times for each way of sending:
+::freeze-test
+::
 
-| How the log is sent | Arrived | Median response |
-| --- | --- | --- |
-| `fetch` that nobody waits for | 0 of 100 | 35 ms |
-| Collected and sent by a 5 second timer | 0 of 100 | 12 ms |
-| `await fetch` before answering | 100 of 100 | 175 ms |
-| `waitUntil(fetch)` | 100 of 100 | 22 ms |
+On a quiet route, the forgotten `fetch` delivered 0 logs out of 100, and so did a batch on a 5 second timer. On a busy route the same `fetch` delivered all 100, because the connection was already open. That is how this bug hides: the routes you look at are fine, and the logs you lose come from the quiet ones.
 
-This is a simulation on one machine and not a measurement of Vercel. It is also the worst case, because each process got a single visit. With ten requests per process, five seconds apart, the forgotten `fetch` arrived 100 times out of 100: the connection was already open, so the log left before the freeze.
+Waiting for the `fetch` saves the log and slows the answer from 41 to 182 ms. The way out is to answer first and tell the platform you are not done. evlog's [drain pipeline](/extend/drain-pipeline#serverless) does it for you since version 2.37:
 
-That is how this bug hides. Your busy routes look fine, and the logs you lose come from the quiet ones.
+```ts [lib/evlog.ts]
+import type { DrainContext } from 'evlog'
+import { createAxiomDrain } from 'evlog/axiom'
+import { createEvlog } from 'evlog/next'
+import { createDrainPipeline } from 'evlog/pipeline'
 
-The fix is to tell the platform you are not done. In Next.js 15.1 and later, that is `after`:
+const pipeline = createDrainPipeline<DrainContext>()
 
-```js
-import { after } from 'next/server'
-
-export async function POST() {
-  after(() => fetch(LOG_URL, { method: 'POST', body: JSON.stringify(event) }))
-  return Response.json({ ok: true })
-}
+export const { withEvlog, useLogger, createError } = createEvlog({
+  service: 'shop',
+  drain: pipeline(createAxiomDrain()),
+})
 ```
 
-In other frameworks, use [`waitUntil` from `@vercel/functions`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil). If you use a logging library, look for a `flush()` and pass it to the same function.
+It delivered 100 out of 100 in the same test, with a median response of 42 ms, and it also retries when the service is down.
 
-evlog had this problem too. Since 2.37, its [drain pipeline](/extend/drain-pipeline#serverless) sends what it holds when the request ends, as long as it knows the platform's `waitUntil`. In the same test, 100 events out of 100 arrived.
+Without a library, wrap the call in [`after`](https://nextjs.org/docs/app/api-reference/functions/after) in Next.js 15.1 and later, or in [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) elsewhere.
 
-## Still nothing
+## Lose fewer logs from now on
 
-If the check route prints and your own route does not, the code above your `console.log` is the suspect. Move the line to the top of the handler. When it appears there, something between the two returned early or threw.
+If the check route prints and yours does not, move your `console.log` to the first line of the handler. When it shows up there, something below it returned early or threw.
 
-And if you keep needing five lines to understand one request, write one line that says it all. That is a [wide event](/learn/wide-events), and it stays far from the 256 line limit.
+Then make the next search shorter. Wrap the route with evlog, and it leaves one line for every request it handles, also when it throws. The [Next.js guide](/integrate/frameworks/nextjs) takes you through it, and [these 30 requests](/now/nextjs-logging-in-production) show what changes.
