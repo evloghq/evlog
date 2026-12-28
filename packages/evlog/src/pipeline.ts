@@ -200,6 +200,8 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
     let activeFlush: Promise<void> | null = null
     let settleWaiters: Array<() => void> = []
     let activeFlushCalls = 0
+    /** Request-end sends running on Workers, each in its own request. */
+    const requestSends: Set<Promise<void>> = new Set()
     let flushTail: Promise<void> | null = null
     let pausedUntil = 0
     let pauseError: Error | undefined
@@ -247,7 +249,7 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
     }
 
     function isIdle(): boolean {
-      return buffered() === 0 && !activeFlush && activeFlushCalls === 0
+      return buffered() === 0 && !activeFlush && activeFlushCalls === 0 && requestSends.size === 0
     }
 
     function notifySettled(): void {
@@ -488,7 +490,7 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
       const until = isRequestBoundIo() ? nextSeq : Number.POSITIVE_INFINITY
       while (buffered() > 0 && pauseRemainingMs() === 0 && buffer[head]!.seq < until) {
         compact()
-        const batch = buffer.splice(0, batchSize)
+        const batch = buffer.splice(0, buffer.slice(0, batchSize).filter(entry => entry.seq < until).length)
         if (await sendWithRetry(batch) === 'paused') {
           // Pushes during the send may have dropped from the front: the batch goes back ahead of live events only.
           compact()
@@ -570,6 +572,7 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
       if (activeFlush) {
         await activeFlush
       }
+      if (requestSends.size > 0) await Promise.all(requestSends)
       // Snapshot the buffer length to avoid infinite loop if push() is called during flush
       compact()
       const snapshot = buffered()
@@ -605,17 +608,19 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
 
     function waitHeld(sending: boolean, deadline = Number.POSITIVE_INFINITY): Promise<void> {
       if (unsettled.size === 0) return Promise.resolve()
+      const waiter = { until: nextSeq, resolve: () => {}, sending, sends: 0, deadline }
       if (sending && isRequestBoundIo()) {
-        activeFlushCalls++
-        const sent = sendFromRequest({ sends: 0, deadline }).finally(() => {
-          activeFlushCalls--
+        const sent = sendFromRequest(waiter).finally(() => {
+          requestSends.delete(sent)
           notifySettled()
         })
+        requestSends.add(sent)
         // Workers cancel a request that only waits for another one's I/O. A full batch or a flush() may be this request's.
         if (!activeFlush && !flushTail) return sent
       }
       const done = new Promise<void>((resolve) => {
-        heldWaiters.add({ until: nextSeq, resolve, sending, sends: 0, deadline })
+        waiter.resolve = resolve
+        heldWaiters.add(waiter)
       })
       if (!sending) return done
       sendingWaiters++
