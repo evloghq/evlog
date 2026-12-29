@@ -1,11 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
 import { mergeEvlogConfig } from 'evlog'
 import type { EvlogConfig } from 'evlog'
 import { DOCS_URL } from '../../core/output'
 import { readConfig as readEvlogConfig } from '../config/read'
 import { getFramework } from '../frameworks'
 import type { InitFramework } from '../frameworks'
+import { findAppEntry } from './app-entry'
 import { findDestination, findEnricher, findSamplingPreset } from './catalog'
 import type { DrainId, EnricherId, ExtraId, SamplingProfile } from './catalog'
 import { auditActionName } from './insight'
@@ -127,7 +128,7 @@ interface FactoryParts {
   options: string[]
 }
 
-export function factoryParts(input: WiringInput, settings: readonly ConfigSetting[] = chosenSettings(input)): FactoryParts {
+export function factoryParts(input: WiringInput, settings: readonly ConfigSetting[] = chosenSettings(input), typescript = true): FactoryParts {
   const wired = settings.includes('drain')
   const dev = wired && input.devDrain !== 'none' ? findDestination(input.devDrain) ?? null : null
   const prod = wired
@@ -136,7 +137,7 @@ export function factoryParts(input: WiringInput, settings: readonly ConfigSettin
   const batched = input.extras.includes('pipeline') && prod.length > 0
 
   const imports: string[] = []
-  if (batched) imports.push(`import type { DrainContext } from 'evlog'`)
+  if (batched && typescript) imports.push(`import type { DrainContext } from 'evlog'`)
   /* Deduped by id: nothing stops the same destination being the local sink and
      a production one, and importing its factory twice is a file that does not
      compile. */
@@ -155,7 +156,7 @@ export function factoryParts(input: WiringInput, settings: readonly ConfigSettin
 
   const blocks: string[] = []
   if (batched) {
-    blocks.push(`const pipeline = createDrainPipeline<DrainContext>({\n  batch: { size: 50, intervalMs: 5000 },\n  retry: { maxAttempts: 3 },\n})`)
+    blocks.push(`const pipeline = createDrainPipeline${typescript ? '<DrainContext>' : ''}({\n  batch: { size: 50, intervalMs: 5000 },\n  retry: { maxAttempts: 3 },\n})`)
   }
 
   // Batching wraps the network sends only, never the local write.
@@ -205,11 +206,14 @@ export function factoryParts(input: WiringInput, settings: readonly ConfigSettin
   return { imports, preamble: blocks.length > 0 ? `\n${blocks.join('\n\n')}\n` : '', options }
 }
 
-/** The specifier that imports `file` from a module in `fromDir`. */
-function importSpecifier(fromDir: string, file: string): string {
-  const path = relative(fromDir, file).split(sep).join('/')
-    .replace(/\.(?:ts|js)$/, '')
-    .replace(/\.mts$/, '.mjs')
+function isTypeScript(file: string): boolean {
+  return /\.m?ts$/.test(file)
+}
+
+/** The specifier that imports `file` from a module in `fromDir`. A JavaScript module names the file as it is on disk, the only spelling Node resolves. */
+function importSpecifier(fromDir: string, file: string, typescript = true): string {
+  const exact = relative(fromDir, file).split(sep).join('/')
+  const path = typescript ? exact.replace(/\.(?:ts|js)$/, '').replace(/\.mts$/, '.mjs') : exact
   return path.startsWith('.') ? path : `./${path}`
 }
 
@@ -225,13 +229,20 @@ type ConfigTarget =
   | { kind: 'create', file: string, parent: string | null }
   | { kind: 'parent', file: string, reason: string }
 
-type ConfigLocation = Pick<WiringInput, 'root' | 'workspaceRoot'>
+type ConfigLocation = Pick<WiringInput, 'root' | 'workspaceRoot'> & Partial<Pick<WiringInput, 'framework'>>
+
+/** The extension of the modules this run writes. */
+function moduleExtension({ root, framework }: ConfigLocation): 'ts' | 'js' | 'mjs' {
+  return framework === 'hono' || framework === 'express' || framework === 'fastify'
+    ? findAppEntry(root, framework).extension
+    : 'ts'
+}
 
 function configTarget(input: ConfigLocation): ConfigTarget {
   const own = firstExisting(input.root, configCandidates('evlog.config'))
   if (own) return { kind: 'own', file: own }
 
-  const file = join(input.root, 'evlog.config.ts')
+  const file = join(input.root, `evlog.config.${moduleExtension(input)}`)
   const parent = parentConfig(input)
   if (!parent) return { kind: 'create', file, parent: null }
 
@@ -295,14 +306,15 @@ export function configuredService(input: ConfigLocation): string | null {
 }
 
 /** How a module at `relativePath` (from the package root) imports the config that applies to it. */
-export function evlogConfigImport(input: WiringInput, relativePath: string): string {
-  return importSpecifier(dirname(join(input.root, relativePath)), configTarget(input).file)
+export function evlogConfigImport(input: WiringInput, relativePath: string, typescript = true): string {
+  return importSpecifier(dirname(join(input.root, relativePath)), configTarget(input).file, typescript)
 }
 
-function evlogConfigTemplate(input: WiringInput, parent: string | null, settings: readonly ConfigSetting[]): string {
-  const { imports, preamble, options } = factoryParts(input, settings)
+function evlogConfigTemplate(input: WiringInput, file: string, parent: string | null, settings: readonly ConfigSetting[]): string {
+  const typescript = isTypeScript(file)
+  const { imports, preamble, options } = factoryParts(input, settings, typescript)
   const head = [`import { defineEvlog } from 'evlog'`, ...imports]
-  if (parent) head.push(`import base from '${importSpecifier(input.root, parent)}'`)
+  if (parent) head.push(`import base from '${importSpecifier(input.root, parent, typescript)}'`)
 
   const prod = settings.includes('drain') ? input.prodDrains.map(id => findDestination(id)).filter(Boolean) : []
   const variables = [...new Set(prod.flatMap(destination => destination!.env.map(variable => variable.name)))]
@@ -325,8 +337,8 @@ ${body.join('\n')}
 }
 
 /** A config to paste, for the cases init does not write the file itself. */
-function configSnippet(input: WiringInput, settings: readonly ConfigSetting[], service: boolean): string {
-  const { imports, preamble, options } = factoryParts(input, settings)
+function configSnippet(input: WiringInput, settings: readonly ConfigSetting[], service: boolean, typescript = true): string {
+  const { imports, preamble, options } = factoryParts(input, settings, typescript)
   const body = [...(service ? [`  service: ${quote(input.service)},`] : []), ...options]
   return [imports.join('\n'), preamble.trim(), `defineEvlog({\n${body.join('\n')}\n})`].filter(Boolean).join('\n\n')
 }
@@ -385,11 +397,11 @@ function withEvlogConfig(plan: WiringPlan, input: WiringInput): WiringPlan {
       const inherited = configKeys(target.parent) ?? new Set()
       const parentLabel = relative(input.root, target.parent)
       for (const setting of settings.filter(setting => inherited.has(setting))) {
-        plan.already.push(`${parentLabel} sets ${setting}, so evlog.config.ts inherits it`)
+        plan.already.push(`${parentLabel} sets ${setting}, so ${label} inherits it`)
       }
       settings = settings.filter(setting => !inherited.has(setting))
     }
-    plan.actions.unshift({ path: target.file, relative: label, kind: 'create', contents: evlogConfigTemplate(input, target.parent, settings) })
+    plan.actions.unshift({ path: target.file, relative: label, kind: 'create', contents: evlogConfigTemplate(input, target.file, target.parent, settings) })
     return plan
   }
 
@@ -397,7 +409,7 @@ function withEvlogConfig(plan: WiringPlan, input: WiringInput): WiringPlan {
     plan.manual.push({
       title: `Add the settings for ${input.service}`,
       file: label,
-      snippet: configSnippet(input, settings, true),
+      snippet: configSnippet(input, settings, true, isTypeScript(target.file)),
       reason: `${label} applies to this package and ${target.reason}, so init did not write a config here that would replace it`,
     })
     return plan
@@ -410,7 +422,7 @@ function withEvlogConfig(plan: WiringPlan, input: WiringInput): WiringPlan {
     plan.manual.push({
       title: `Add ${missing.join(', ')} to ${label}`,
       file: label,
-      snippet: configSnippet(input, missing, false),
+      snippet: configSnippet(input, missing, false, isTypeScript(target.file)),
       reason: keys
         ? `init does not rewrite a config you wrote`
         : `${label} is not a plain defineEvlog({ … }) init can read, so it cannot tell what it sets`,
@@ -420,7 +432,7 @@ function withEvlogConfig(plan: WiringPlan, input: WiringInput): WiringPlan {
 }
 
 /** An error catalog built from the project's own repeated errors. */
-function errorCatalogTemplate(input: WiringInput): string {
+function errorCatalogTemplate(input: WiringInput, typescript: boolean): string {
   /* Keep the dashes in the wire prefix — `shop-api.CARD_DECLINED` reads, where
      stripping them gives `shopapi`. The variable gets the camelCase spelling
      because that is what an identifier has to be. */
@@ -451,13 +463,15 @@ function errorCatalogTemplate(input: WiringInput): string {
 export const ${identifier} = defineErrorCatalog('${prefix}', {
 ${entries.join('\n')}
 })
-
+${typescript
+    ? `
 declare module 'evlog' {
   interface RegisteredErrorCatalogs {
     '${prefix}': typeof ${identifier}
   }
 }
 `
+    : ''}`
 }
 
 /** Audit actions named after the sensitive routes the scan found without a trail. */
@@ -532,12 +546,13 @@ function catalogDir(input: WiringInput): string {
 
 function withCatalogs(plan: WiringPlan, input: WiringInput): WiringPlan {
   const dir = catalogDir(input)
+  const extension = moduleExtension(input)
 
   if (input.extras.includes('error-catalog') && input.repeatedErrors.length > 0) {
-    addFile(plan, input, join(dir, 'errors.ts'), errorCatalogTemplate(input))
+    addFile(plan, input, join(dir, `errors.${extension}`), errorCatalogTemplate(input, extension === 'ts'))
   }
   if (input.extras.includes('audit-catalog') && input.auditGaps.length > 0) {
-    addFile(plan, input, join(dir, 'audit.ts'), auditCatalogTemplate(input))
+    addFile(plan, input, join(dir, `audit.${extension}`), auditCatalogTemplate(input))
   }
 
   return plan
@@ -627,30 +642,59 @@ function middlewareModuleTemplate(
   relativePath: string,
   integration: MiddlewareIntegration,
 ): string {
+  const typescript = isTypeScript(relativePath)
   const head = [
     `import { initLogger, toLoggerConfig, toMiddlewareOptions } from 'evlog'`,
     `import { evlog } from '${integration.source}'`,
-    ...(integration.imports ?? []),
-    `import config from '${evlogConfigImport(input, relativePath)}'`,
+    ...(typescript ? integration.typeImports ?? [] : []),
+    `import config from '${evlogConfigImport(input, relativePath, typescript)}'`,
   ]
 
   return `${head.join('\n')}
 
 initLogger(toLoggerConfig(config))
 
-${integration.declare('toMiddlewareOptions(config)')}
+${integration.declare('toMiddlewareOptions(config)', typescript)}
 `
 }
 
 export interface MiddlewareIntegration {
   source: string
-  imports?: readonly string[]
+  /** Left out of a JavaScript module. */
+  typeImports?: readonly string[]
   /** The export, given the expression for the middleware options. */
-  declare: (options: string) => string
+  declare: (options: string, typescript: boolean) => string
+  kind: 'middleware' | 'plugin'
+  /** The code to paste in the app file. `load` imports from a package, or from the generated module by default. */
+  register: (app: { load: (binding: string, from?: string) => string, typescript: boolean, commonjs: boolean }) => string
+}
+
+/** Wire a framework that is set up in the app's own code: a module to import, and where to register it. */
+export function planMiddlewareApp(input: WiringInput, integration: MiddlewareIntegration): WiringPlan {
+  const plan: WiringPlan = { actions: [], manual: [], already: [] }
+  const entry = findAppEntry(input.root, input.framework)
+  const dir = existsSync(join(input.root, 'src')) ? 'src' : ''
+  const existing = firstExisting(join(input.root, dir), configCandidates('evlog'))
+  const relativePath = existing ? relative(input.root, existing) : join(dir, `evlog.${entry.extension}`)
+  addMiddlewareModule(plan, input, relativePath, integration)
+
+  const typescript = entry.extension === 'ts'
+  const own = importSpecifier(dirname(entry.file), relativePath, typescript)
+  plan.manual.push({
+    title: `Register the ${integration.kind} on your app`,
+    file: entry.file,
+    snippet: integration.register({
+      load: (binding, from = own) => entry.commonjs ? `const ${binding} = require('${from}')` : `import ${binding} from '${from}'`,
+      typescript,
+      commonjs: entry.commonjs,
+    }),
+    reason: `${entry.file} is your application file, and splicing a ${integration.kind} into it is guesswork`,
+  })
+  return plan
 }
 
 /** Write the middleware module, or say how an existing one reads the config. Never overwrites. */
-export function addMiddlewareModule(plan: WiringPlan, input: WiringInput, relativePath: string, integration: MiddlewareIntegration): void {
+function addMiddlewareModule(plan: WiringPlan, input: WiringInput, relativePath: string, integration: MiddlewareIntegration): void {
   const path = join(input.root, relativePath)
   if (!existsSync(path)) {
     plan.actions.push({ path, relative: relativePath, kind: 'create', contents: middlewareModuleTemplate(input, relativePath, integration) })
@@ -660,10 +704,10 @@ export function addMiddlewareModule(plan: WiringPlan, input: WiringInput, relati
   plan.already.push(`${relativePath} already exists`)
   if (readFileSync(path, 'utf8').includes('evlog.config')) return
   plan.manual.push({
-    title: `Read evlog.config.ts in ${relativePath}`,
+    title: `Read ${basename(configTarget(input).file)} in ${relativePath}`,
     file: relativePath,
     snippet: `import { initLogger, toLoggerConfig, toMiddlewareOptions } from 'evlog'
-import config from '${evlogConfigImport(input, relativePath)}'
+import config from '${evlogConfigImport(input, relativePath, isTypeScript(relativePath))}'
 
 initLogger(toLoggerConfig(config))
 // and pass toMiddlewareOptions(config) to evlog()`,
