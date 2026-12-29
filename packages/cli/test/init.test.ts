@@ -2383,6 +2383,30 @@ describe('planWiring — plain JavaScript apps', () => {
     expect(plan.manual[0]?.file).toBe(join('src', 'app.js'))
   })
 
+  it('does not take a preload that imports the framework for the app', async () => {
+    const root = await project({
+      'package.json': JSON.stringify({ type: 'module', scripts: { dev: 'tsx --import ./instrument.ts -r ./hook.ts src/index.ts' } }),
+      'instrument.ts': `import express from 'express'\n`,
+      'hook.ts': `import express from 'express'\n`,
+      'src/index.ts': `import express from 'express'\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'express', service: 'shop', ...wiring(), nitroMajor: 3 })
+
+    expect(plan.manual[0]?.file).toBe(join('src', 'index.ts'))
+  })
+
+  it('prints require for a CommonJS app that also calls import()', async () => {
+    const root = await project({
+      'package.json': JSON.stringify({ main: 'server.cjs' }),
+      'server.cjs': `const express = require('express')\nimport('node:fs').then(() => {})\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'express', service: 'shop', ...wiring(), nitroMajor: 3 })
+
+    expect(plan.manual[0]?.snippet).toContain(`const { evlogMiddleware } = require('./evlog.mjs')`)
+  })
+
   it('names the TypeScript file the project has, and keeps writing TypeScript', async () => {
     const root = await project({
       'package.json': JSON.stringify({ type: 'module', scripts: { dev: 'tsx watch src/server.ts' } }),

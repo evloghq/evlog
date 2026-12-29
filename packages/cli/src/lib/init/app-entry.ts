@@ -12,6 +12,8 @@ export interface AppEntry {
 }
 
 const SOURCE_FILE = /[^\s'"=]+\.[cm]?[jt]sx?(?=$|[\s'";&|])/g
+/** A file Node or a runner loads before the app. */
+const PRELOAD = /(?:^|\s)(?:-r|--(?:import|require|loader|experimental-loader))[=\s]+\S+/g
 const BUILD_OUTPUT = /^(?:dist|build|out|node_modules|\.[^/\\]+)[/\\]/
 const EXTENSIONS = ['ts', 'mts', 'tsx', 'js', 'mjs', 'cjs', 'jsx']
 const CONVENTIONAL = ['src', ''].flatMap(dir =>
@@ -26,7 +28,7 @@ function manifest(root: string): { type?: string, main?: string, scripts?: Recor
 export function findAppEntry(root: string, framework: string): AppEntry {
   const { type, main, scripts } = manifest(root)
   const declared = [scripts?.dev, scripts?.start, main]
-    .flatMap(command => command?.match(SOURCE_FILE) ?? [])
+    .flatMap(command => command?.replace(PRELOAD, '').match(SOURCE_FILE) ?? [])
     .map(file => normalize(file))
   const files = [...declared, ...CONVENTIONAL]
     .filter(file => !file.startsWith('..') && !BUILD_OUTPUT.test(file) && existsSync(join(root, file)))
@@ -41,6 +43,6 @@ export function findAppEntry(root: string, framework: string): AppEntry {
   return {
     file,
     extension: type === 'module' ? 'js' : 'mjs',
-    commonjs: !esm && !/^\s*(?:import|export)\b/m.test(readFileSync(join(root, file), 'utf8')),
+    commonjs: !esm && !/^\s*(?:import\b(?!\s*\()|export\b)/m.test(readFileSync(join(root, file), 'utf8')),
   }
 }
