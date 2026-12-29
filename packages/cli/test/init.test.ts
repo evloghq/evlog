@@ -2408,6 +2408,20 @@ describe('planWiring — plain JavaScript apps', () => {
     expect(plan.manual[0]?.reason).toContain('needs Node 22.12 or later')
   })
 
+  it.each([
+    { kept: ['evlog.config.ts'], named: 'evlog.config.ts' },
+    { kept: ['evlog.ts', 'evlog.config.ts'], named: 'evlog.ts and evlog.config.ts' },
+  ])('says Node may not load the TypeScript files a JavaScript app keeps: $named', async ({ kept, named }) => {
+    const files = Object.fromEntries(kept.map(file => [file, `import config from './evlog.config'\n`]))
+    const app = { ...files, 'server.js': `import express from 'express'\n` }
+    const root = await project({ ...app, 'package.json': JSON.stringify({ type: 'module', scripts: { start: 'node server.js' } }) })
+
+    const plan = await planWiring({ root, framework: 'express', service: 'shop', ...wiring(), nitroMajor: 3 })
+
+    const step = plan.manual.find(candidate => candidate.title.startsWith('Register the'))
+    expect(step?.reason).toContain(`Node may not load the TypeScript in ${named}. Run the app with tsx`)
+  })
+
   it('names the TypeScript file the project has, and keeps writing TypeScript', async () => {
     const root = await project({
       'package.json': JSON.stringify({ type: 'module', scripts: { dev: 'tsx watch src/server.ts' } }),

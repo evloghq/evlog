@@ -680,6 +680,14 @@ export function planMiddlewareApp(input: WiringInput, integration: MiddlewareInt
 
   const typescript = entry.extension === 'ts'
   const own = importSpecifier(dirname(entry.file), relativePath, typescript)
+  const config = configTarget(input)
+  const kept = [existing, config.kind === 'create' ? config.parent : config.file]
+    .flatMap(file => file && isTypeScript(file) ? [relative(input.root, file)] : [])
+  const notes = [
+    `${entry.file} is your application file, and splicing a ${integration.kind} into it is guesswork`,
+    ...(entry.commonjs ? [`Loading ${own} with require needs Node 22.12 or later`] : []),
+    ...(!typescript && kept.length > 0 ? [`Node may not load the TypeScript in ${kept.join(' and ')}. Run the app with tsx, or convert to JavaScript`] : []),
+  ]
   plan.manual.push({
     title: `Register the ${integration.kind} on your app`,
     file: entry.file,
@@ -688,7 +696,7 @@ export function planMiddlewareApp(input: WiringInput, integration: MiddlewareInt
       typescript,
       commonjs: entry.commonjs,
     }),
-    reason: `${entry.file} is your application file, and splicing a ${integration.kind} into it is guesswork${entry.commonjs ? `. Loading ${own} with require needs Node 22.12 or later` : ''}`,
+    reason: notes.join('. '),
   })
   return plan
 }
