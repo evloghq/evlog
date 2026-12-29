@@ -6,7 +6,7 @@ import { useEventListener, useNetwork } from '@vueuse/core'
 const content = useDocsContent()
 const router = useRouter()
 
-const { data: navigation } = await useAsyncData('navigation', () => content.value.client.navigation(), {
+const { data: navigation, error: navigationError } = await useAsyncData('navigation', () => content.value.client.navigation(), {
   watch: [() => content.value.routeBase],
 })
 
@@ -14,7 +14,7 @@ const navTree = computed<NavigationItem[]>(() => prefixNavigation(navigation.val
 const pages = computed(() => pageIndex(navTree.value))
 
 provide('navigation', computed(() => withoutNow(navTree.value)))
-provide('now', computed(() => nowPosts(navTree.value)))
+provide('now', { posts: computed(() => nowPosts(navTree.value)), error: navigationError })
 provide('docs-pages', pages)
 
 if (import.meta.client && !import.meta.dev) {

@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import type { NowPost } from '~/utils/now'
-
-const posts = inject<ComputedRef<NowPost[]>>('now')!
+const posts = useNowPosts()
 if (!posts.value.length) {
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 }

@@ -31,6 +31,17 @@ describe('/now', () => {
   })
 })
 
+describe('a list of articles that failed to load', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('answers with its own error, since a 404 would replace the cached page', async () => {
+    const { useNowPosts } = await import('../app/composables/useNowPosts')
+    vi.stubGlobal('createError', (error: object) => error)
+    vi.stubGlobal('inject', () => ({ posts: { value: [] }, error: { value: { statusCode: 503, statusMessage: 'Content lookup failed' } } }))
+    expect(() => useNowPosts()).toThrow(expect.objectContaining({ statusCode: 503 }))
+  })
+})
+
 describe('releases', () => {
   const release = (tag: string, published: string, body = '### Bug Fixes 🐞\n* One by @a in https://github.com/evloghq/evlog/pull/1') =>
     ({ tag_name: tag, draft: false, published_at: published, body, prerelease: tag.includes('beta'), html_url: `https://github.com/evloghq/evlog/releases/${tag}` })

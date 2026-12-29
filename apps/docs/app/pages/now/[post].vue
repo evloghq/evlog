@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import type { NowPost } from '~/utils/now'
-
 // Not `slug`: that parameter names a docs page.
 const route = useRoute('now-post')
 const path = `/now/${route.params.post}`
-const posts = inject<ComputedRef<NowPost[]>>('now')!
+const posts = useNowPosts()
 const post = posts.value.find(item => item.path === path)
 const { data: page, error } = await useDocsPage(path)
 if (error.value) {
