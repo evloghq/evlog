@@ -29,6 +29,7 @@ const image = `${useSiteConfig().url}/og${path}.png`
 const author = { name: 'Hugo Richard', url: 'https://hugorcd.com/', sameAs: ['https://github.com/HugoRCD', 'https://x.com/hugorcd'] }
 // Dates come from Git, on the server only. A draft committed before its date was not modified after it.
 const modified = useState(`modified:${path}`, () => {
+  if (import.meta.client) return post.date
   const { contentCommitDates } = useRuntimeConfig() as unknown as { contentCommitDates: Record<string, string | undefined> }
   const commit = contentCommitDates[path.slice(1)]
   return commit && commit > post.date ? commit : post.date
