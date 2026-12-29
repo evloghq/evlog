@@ -2405,6 +2405,7 @@ describe('planWiring — plain JavaScript apps', () => {
     const plan = await planWiring({ root, framework: 'express', service: 'shop', ...wiring(), nitroMajor: 3 })
 
     expect(plan.manual[0]?.snippet).toContain(`const { evlogMiddleware } = require('./evlog.mjs')`)
+    expect(plan.manual[0]?.reason).toContain('needs Node 22.12 or later')
   })
 
   it('names the TypeScript file the project has, and keeps writing TypeScript', async () => {

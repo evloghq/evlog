@@ -688,7 +688,7 @@ export function planMiddlewareApp(input: WiringInput, integration: MiddlewareInt
       typescript,
       commonjs: entry.commonjs,
     }),
-    reason: `${entry.file} is your application file, and splicing a ${integration.kind} into it is guesswork`,
+    reason: `${entry.file} is your application file, and splicing a ${integration.kind} into it is guesswork${entry.commonjs ? `. Loading ${own} with require needs Node 22.12 or later` : ''}`,
   })
   return plan
 }
