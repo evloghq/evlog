@@ -135,6 +135,24 @@ describe('withEvlog', () => {
     expect(body).not.toHaveProperty('status')
   })
 
+  it('keeps the cause of a thrown EvlogError in the event and out of the response', async () => {
+    const drainMock = vi.fn()
+    const withEvlog = createWithEvlog({ pretty: false, drain: drainMock })
+
+    const handler = withEvlog((_: Request) => {
+      throw createError({
+        message: 'Could not save your photo',
+        status: 503,
+        cause: new Error('connect ECONNREFUSED 10.0.0.12:5432'),
+      })
+    })
+
+    const response = await handler(new Request('http://localhost/api/photo', { method: 'POST' }))
+
+    expect(await response.json()).toEqual({ name: 'EvlogError', message: 'Could not save your photo', status: 503 })
+    expect(drainMock.mock.calls[0]?.[0].event.error.cause).toMatchObject({ message: 'connect ECONNREFUSED 10.0.0.12:5432' })
+  })
+
   it('captures errors and re-throws them', async () => {
     const withEvlog = createWithEvlog({ pretty: false })
 
