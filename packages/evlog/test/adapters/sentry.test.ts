@@ -1,3 +1,5 @@
+import { Hono } from 'hono'
+import { routePath } from 'hono/route'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WideEvent } from '../../src/types'
 import { defined } from '../helpers/defined'
@@ -5,6 +7,7 @@ import { enableDeprecationWarnings } from '../helpers/deprecations'
 import { getFetchCall } from '../helpers/fetch'
 import { makeWideEvent } from '../helpers/events'
 import { DrainDeliveryError, EVLOG_VERSION } from '../../src/shared/http'
+import { evlog, type EvlogVariables } from '../../src/hono/index'
 import { createDrainPipeline } from '../../src/pipeline'
 import { sendBatchToSentry, sendToSentry, toSentryErrorEvent, toSentryLog, toSentryMetrics, createSentryDrain } from '../../src/adapters/sentry'
 
@@ -622,6 +625,114 @@ describe('sentry adapter', () => {
 
       expect(result.exception.values[0]?.stacktrace).toBeUndefined()
       expect(result.fingerprint).toEqual(['NotFoundError', 'GET /api/users/8231'])
+    })
+
+    describe('routeField', () => {
+      const requestError = (overrides: Partial<WideEvent> = {}) => makeWideEvent({
+        level: 'error',
+        method: 'GET',
+        path: '/users/1',
+        route: '/users/:id',
+        status: 500,
+        traceId,
+        error: { name: 'DatabaseError', message: 'Lookup failed' },
+        ...overrides,
+      })
+      const config = { dsn, routeField: 'route' }
+
+      it('groups stackless errors of one route across paths', () => {
+        const issues = ['/users/1', '/users/2'].map(path => toSentryErrorEvent(requestError({ path }), config))
+
+        expect(issues.map(issue => issue.transaction)).toEqual(['GET /users/:id', 'GET /users/:id'])
+        expect(issues.map(issue => issue.fingerprint)).toEqual([
+          ['DatabaseError', 'GET /users/:id'],
+          ['DatabaseError', 'GET /users/:id'],
+        ])
+      })
+
+      it('ignores a route field on the event when unset', () => {
+        const result = toSentryErrorEvent(requestError(), { dsn })
+
+        expect(result.transaction).toBe('GET /users/1')
+        expect(result.fingerprint).toEqual(['DatabaseError', 'GET /users/1'])
+      })
+
+      it.each([
+        ['another route', { route: '/users/:id/orders' }, ['DatabaseError', 'GET /users/:id/orders']],
+        ['another method', { method: 'DELETE' }, ['DatabaseError', 'DELETE /users/:id']],
+        ['another error type', { error: { name: 'TimeoutError', message: 'Lookup failed' } }, ['TimeoutError', 'GET /users/:id']],
+      ])('keeps %s in its own group', (_, overrides, fingerprint) => {
+        expect(toSentryErrorEvent(requestError(overrides), config).fingerprint).toEqual(fingerprint)
+      })
+
+      it.each([
+        ['missing', undefined],
+        ['empty', ''],
+        ['not a string', 42],
+      ])('falls back to the path when the field is %s', (_, route) => {
+        const result = toSentryErrorEvent(requestError({ route }), config)
+
+        expect(result.transaction).toBe('GET /users/1')
+        expect(result.fingerprint).toEqual(['DatabaseError', 'GET /users/1'])
+      })
+
+      it('reads a nested field by its dotted path', () => {
+        const result = toSentryErrorEvent(requestError({ route: undefined, http: { route: '/users/:id' } }), { dsn, routeField: 'http.route' })
+
+        expect(result.transaction).toBe('GET /users/:id')
+      })
+
+      it('names the transaction of an error with frames and leaves its grouping to the stack', () => {
+        const stack = 'DatabaseError: Lookup failed\n    at getUser (/app/src/users.ts:12:5)'
+        const result = toSentryErrorEvent(requestError({ error: { name: 'DatabaseError', message: 'Lookup failed', stack } }), config)
+
+        expect(result.transaction).toBe('GET /users/:id')
+        expect(result.fingerprint).toBeUndefined()
+        expect(result.exception.values[0]?.stacktrace?.frames).toHaveLength(1)
+      })
+
+      it('keeps the action of an event without a method', () => {
+        const result = toSentryErrorEvent(requestError({ method: undefined, path: undefined, action: 'sync-users' }), config)
+
+        expect(result.transaction).toBe('sync-users')
+        expect(result.fingerprint).toEqual(['DatabaseError', 'sync-users'])
+      })
+
+      it('leaves the log, the metrics, the issue context and the event as they are', async () => {
+        const event = requestError({ durationMs: 42 })
+        const before = structuredClone(event)
+        const issues = true
+        const metrics = true
+        await createSentryDrain({ dsn, issues, metrics })({ event })
+        await createSentryDrain({ ...config, issues, metrics })({ event })
+
+        const [log, metric, issue, routedLog, routedMetric, routedIssue] = envelopes().map(e => e.payload)
+        expect(routedLog).toEqual(log)
+        expect(routedMetric).toEqual(metric)
+        expect(routedIssue).toEqual({ ...issue, transaction: 'GET /users/:id', fingerprint: ['DatabaseError', 'GET /users/:id'] })
+        expect(routedIssue.contexts.evlog.path).toBe('/users/1')
+        expect(event).toEqual(before)
+      })
+
+      it('groups by the route Hono matched', async () => {
+        const app = new Hono<EvlogVariables>()
+        app.use(evlog({ drain: createSentryDrain({ ...config, issues: true, metrics: false }) }))
+        app.use(async (c, next) => {
+          await next()
+          c.get('log').set({ route: routePath(c) })
+        })
+        app.get('/users/:id', c => c.json({ error: 'Lookup failed' }, 500))
+
+        await app.request('/users/1')
+        await app.request('/users/2')
+        await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(4))
+
+        const sent = envelopes()
+        const issues = sent.filter(e => e.item.type === 'event').map(e => e.payload)
+        const logs = sent.filter(e => e.item.type === 'log').map(e => e.payload.items[0])
+        expect(issues.map(issue => issue.fingerprint)).toEqual([['Error', 'GET /users/:id'], ['Error', 'GET /users/:id']])
+        expect(logs.map(log => log.attributes.path.value).sort()).toEqual(['/users/1', '/users/2'])
+      })
     })
 
     it('attaches the user id', () => {
