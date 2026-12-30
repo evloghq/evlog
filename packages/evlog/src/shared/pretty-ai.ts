@@ -150,9 +150,14 @@ export function buildAIEntries(ai: Record<string, unknown>): TreeEntry[] {
     entries.push({ key: 'gen_ai.response', value: streamLine })
   }
 
-  const cost = asNumber(usage.cost) ?? asNumber(usage.estimated_cost)
-  if (cost !== undefined) {
-    entries.push({ key: 'gen_ai.usage.cost', value: asNumber(usage.cost) === undefined ? `~${formatCost(cost)}` : formatCost(cost) })
+  const cost = asNumber(usage.cost)
+  const estimatedCost = asNumber(usage.estimated_cost)
+  if (cost !== undefined && estimatedCost !== undefined) {
+    entries.push({ key: 'gen_ai.usage.cost', value: `${formatCost(cost)} charged · ~${formatCost(estimatedCost)} estimated` })
+  } else if (cost !== undefined) {
+    entries.push({ key: 'gen_ai.usage.cost', value: formatCost(cost) })
+  } else if (estimatedCost !== undefined) {
+    entries.push({ key: 'gen_ai.usage.cost', value: `~${formatCost(estimatedCost)}` })
   }
 
   const totalDurationMs = asNumber(ai.duration_ms)
