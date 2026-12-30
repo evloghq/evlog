@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 
 /**
@@ -32,6 +33,17 @@ export interface CliContext {
   truecolor: boolean
   /** Terminal width in columns (80 when unknown). */
   columns: number
+  /**
+   * Whether stderr is a terminal, the one place OSC status and resume reports
+   * are written. Off when stderr is redirected, even with a terminal on stdout.
+   */
+  stderrTty: boolean
+  /** This process's id, the owner a resume report names. */
+  pid: number
+  /** Absolute path of the script running this CLI, so a command can start it again: a resume command, a new pane. */
+  entry: string
+  /** Absolute path of the Node.js binary running this CLI. */
+  execPath: string
 }
 
 /** The part of `process.stdout` and `process.stderr` the context reads. */
@@ -83,5 +95,9 @@ export function createContext(overrides: Partial<CliContext> = {}, stream: Outpu
     color,
     truecolor: overrides.truecolor ?? (color && depth === 24),
     columns: overrides.columns ?? process.stdout.columns ?? process.stderr.columns ?? 80,
+    stderrTty: overrides.stderrTty ?? process.stderr.isTTY === true,
+    pid: overrides.pid ?? process.pid,
+    entry: overrides.entry ?? (process.argv[1] ? realpathSync(process.argv[1]) : process.execPath),
+    execPath: overrides.execPath ?? process.execPath,
   }
 }

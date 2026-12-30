@@ -46,7 +46,7 @@ function isDimmed(field: string) {
     <div
       v-for="{ field, before, after } in changes"
       :key="field"
-      class="change-row col-span-2 rounded-(--d-r-sm) py-1 min-[380px]:grid min-[380px]:grid-cols-subgrid min-[380px]:py-0.5"
+      class="change-row col-span-2 py-1 min-[380px]:grid min-[380px]:grid-cols-subgrid min-[380px]:py-0.5"
       :data-focused="isFocused(topField(field)) || undefined"
       :data-dimmed="isDimmed(topField(field)) || undefined"
       @pointerenter="emit('focus-field', topField(field))"
@@ -57,7 +57,7 @@ function isDimmed(field: string) {
         <span class="sr-only">{{ before === undefined ? 'Added' : after === undefined ? 'Removed' : 'Changed' }}</span>
         <button
           type="button"
-          class="field-path flex items-start gap-1.5 rounded-(--d-r-sm) text-left text-(--d-out-key)"
+          class="field-path flex items-start gap-1.5 text-left text-(--d-out-key)"
           :aria-label="copiedPath === field ? `Copied ${field}` : `Copy field path: ${field}`"
           :data-copied="copiedPath === field || undefined"
           title="Copy field path"

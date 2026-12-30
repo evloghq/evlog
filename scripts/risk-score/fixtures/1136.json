@@ -1,0 +1,96 @@
+{
+ "number": 1136,
+ "title": "docs: align the beta changelog, AI SDK pages and migration guide with gen_ai and @evlog/eve",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": ".changeset/eve-v27-events.md",
+   "status": "removed",
+   "additions": 0,
+   "deletions": 7,
+   "patch": "@@ -1,7 +0,0 @@\n----\n-'evlog': patch\n----\n-\n-`defineEvlogHook()` from `evlog/eve` now reads the v27 session events of eve 0.84 and later, eve 1.0 included. Before, it listened for the v26 names, which those versions refuse, so `eve build` failed with `Hook \"hooks/evlog.ts\" handles \"message.received\" was removed in session stream version 27`. The hook now registers the v26 names only on eve 0.83 and earlier. A turn now ends on `turn.settled` and a session on `session.ended`. Token usage comes from `usage.recorded`, tool calls from `call.requested` and `call.settled`, approvals and sign-ins from `interaction.opened` and `interaction.settled`, and the user message from `delivery.consumed`. The v26 events of eve 0.72 to 0.83 keep working.\n-\n-eve 0.84 moved AI SDK runtime context from the `step.started` instrumentation event to OTel integrations, so `defineEvlogInstrumentation()` only applies before 0.84. On 0.84 and later, add `agent/instrumentation/evlog.ts` exporting `otelIntegration({ runtimeContext: evlogRuntimeContext })`, with `otelIntegration` from `eve/instrumentation/otel`. `evlogRuntimeContext` accepts that input, and returns nothing for a model attempt outside a turn instead of throwing."
+  },
+  {
+   "filename": ".changeset/gen-ai-fields.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1,
+   "patch": "@@ -2,6 +2,6 @@\n \"evlog\": major\n ---\n \n-The AI block on wide events moves from `ai` to `gen_ai`, for `evlog/ai` and `evlog/eve`. Fields take the OpenTelemetry GenAI semantic convention names where the conventions define one (`gen_ai.request.model`, `gen_ai.provider.name`, `gen_ai.usage.input_tokens`, `gen_ai.usage.cache_read.input_tokens`, `gen_ai.response.finish_reasons`), and evlog's own fields sit under the same key in snake_case (`gen_ai.calls`, `gen_ai.usage.cost`, `gen_ai.usage.estimated_cost`, `gen_ai.tools[].duration_ms`). `AILogger.getMetadata()` and `onUpdate` return the same shape. eve turn events also carry `gen_ai.conversation.id`, `gen_ai.agent.name` and `gen_ai.operation.name`.\n+The AI block on wide events moves from `ai` to `gen_ai`, for `evlog/ai` and `@evlog/eve`. Fields take the OpenTelemetry GenAI semantic convention names where the conventions define one (`gen_ai.request.model`, `gen_ai.provider.name`, `gen_ai.usage.input_tokens`, `gen_ai.usage.cache_read.input_tokens`, `gen_ai.response.finish_reasons`), and evlog's own fields sit under the same key in snake_case (`gen_ai.calls`, `gen_ai.usage.cost`, `gen_ai.usage.estimated_cost`, `gen_ai.tools[].duration_ms`). `AILogger.getMetadata()` and `onUpdate` return the same shape. eve turn events also carry `gen_ai.conversation.id`, `gen_ai.agent.name` and `gen_ai.operation.name`.\n \n Migrate queries, dashboards and alerts: `ai.model` becomes `gen_ai.request.model`, `ai.inputTokens` becomes `gen_ai.usage.input_tokens`, `ai.costUsd` becomes `gen_ai.usage.cost`, `ai.estimatedCost` becomes `gen_ai.usage.estimated_cost`, and `ai.finishReason` becomes the array `gen_ai.response.finish_reasons`. The full table is on the AI SDK metadata page. The OTLP drain now sends `gen_ai.usage.cache_write.input_tokens` instead of `gen_ai.usage.cache_creation.input_tokens`."
+  },
+  {
+   "filename": ".changeset/lazy-pretty-ai.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1,
+   "patch": "@@ -2,4 +2,4 @@\n \"evlog\": patch\n ---\n \n-The AI section of pretty output (`ai.tokens`, `ai.tools`, `ai.steps`, ...) now loads on demand with the pretty-error formatter, so production bundles no longer contain it: about 3.6 kB minified and 1 kB gzipped less for an app that calls `initLogger()` and `log`. Pretty output is unchanged once it has loaded. An event with `ai` logged in the same tick as `initLogger()` prints as soon as it has, and if the process exits before that, `ai` prints as a plain field.\n+The AI section of pretty output (`gen_ai.usage`, `gen_ai.tools`, `gen_ai.response`, ...) now loads on demand with the pretty-error formatter, so production bundles no longer contain it: about 3.6 kB minified and 1 kB gzipped less for an app that calls `initLogger()` and `log`. Pretty output is unchanged once it has loaded. An event with `gen_ai` logged in the same tick as `initLogger()` prints as soon as it has, and if the process exits before that, `gen_ai` prints as a plain field."
+  },
+  {
+   "filename": "apps/docs/app/components/content/AiSdkWideEvent.vue",
+   "status": "modified",
+   "additions": 17,
+   "deletions": 17,
+   "patch": "@@ -11,12 +11,12 @@ interface TimelineStep {\n \n const steps: TimelineStep[] = [\n   { id: 'call', label: 'streamText()', hint: 'model wrapped, request sent', icon: 'i-lucide-play', color: 'text-violet-400' },\n-  { id: 'first', label: 'first chunk', hint: 'msToFirstChunk: 234', icon: 'i-lucide-radio', color: 'text-sky-400' },\n+  { id: 'first', label: 'first chunk', hint: 'time_to_first_chunk: 0.234', icon: 'i-lucide-radio', color: 'text-sky-400' },\n   { id: 'stream-1', label: 'streaming…', hint: 'output tokens flowing', icon: 'i-lucide-activity', color: 'text-emerald-400' },\n   { id: 'tool-call', label: 'tool: getWeather', hint: 'paris', icon: 'i-lucide-wrench', color: 'text-amber-400' },\n   { id: 'tool-result', label: 'tool result', hint: '22°C, sunny', icon: 'i-lucide-check', color: 'text-emerald-400' },\n   { id: 'stream-2', label: 'streaming…', hint: 'final answer being generated', icon: 'i-lucide-activity', color: 'text-emerald-400' },\n-  { id: 'finish', label: 'stream finish', hint: 'finishReason: stop · msToFinish: 4500', icon: 'i-lucide-flag', color: 'text-primary' },\n+  { id: 'finish', label: 'stream finish', hint: 'finish_reasons: [stop] · duration_ms: 4500', icon: 'i-lucide-flag', color: 'text-primary' },\n ]\n \n const FINAL_INPUT = 3312\n@@ -237,7 +237,7 @@ const estimatedCost = computed(() => {\n         <div class=\"border-t border-default/30 lg:border-t-0 lg:border-l\">\n           <div class=\"flex items-center gap-2 border-b border-default/30 px-4 py-2.5\">\n             <UIcon name=\"i-lucide-package\" class=\"size-3 text-primary\" />\n-            <span class=\"font-mono text-[10px] tracking-widest text-dimmed uppercase\">wide event · ai field</span>\n+            <span class=\"font-mono text-[10px] tracking-widest text-dimmed uppercase\">wide event · gen_ai field</span>\n             <span\n               v-if=\"finished\"\n               class=\"ml-auto font-mono text-[9px] tracking-widest text-primary\"\n@@ -252,19 +252,19 @@ const estimatedCost = computed(() => {\n             </div>\n             <div class=\"pl-4 space-y-1 text-muted\">\n               <div class=\"flex items-baseline gap-2\">\n-                <span class=\"text-sky-400\">model</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">request.model</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-emerald-400\">\"claude-sonnet-4.6\"</span>\n               </div>\n               <div class=\"flex items-baseline gap-2\">\n-                <span class=\"text-sky-400\">provider</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">provider.name</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-emerald-400\">\"anthropic\"</span>\n               </div>\n               <div class=\"flex items-baseline gap-2\">\n-                <span class=\"text-sky-400\">inputTokens</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">usage.input_tokens</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-pink-400 tabular-nums\">{{ inputTokens.toLocaleString('en-US') }}</span>\n               </div>\n               <div class=\"flex items-baseline gap-2\">\n-                <span class=\"text-sky-400\">outputTokens</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">usage.output_tokens</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-pink-400 tabular-nums\">{{ outputTokens.toLocaleString('en-US') }}</span>\n                 <span\n                   v-if=\"phase >= 2 && !finished\"\n@@ -273,35 +273,35 @@ const estimatedCost = computed(() => {\n                 />\n               </div>\n               <div class=\"flex items-baseline gap-2\">\n-                <span class=\"text-sky-400\">totalTokens</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">usage.total_tokens</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-pink-400 tabular-nums\">{{ totalTokens.toLocaleString('en-US') }}</span>\n               </div>\n               <div class=\"flex items-baseline gap-2 transition-opacity duration-500\" :class=\"phase >= 1 ? 'opacity-100' : 'opacity-0'\">\n-                <span class=\"text-sky-400\">reasoningTokens</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">usage.reasoning.output_tokens</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-pink-400 tabular-nums\">{{ FINAL_REASONING }}</span>\n               </div>\n               <div class=\"flex items-baseline gap-2 transition-opacity duration-500\" :class=\"toolName ? 'opacity-100' : 'opacity-0'\">\n-                <span class=\"text-sky-400\">tools</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">tool_calls</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-emerald-400\">[{{ toolName ? `\"${toolName}\"` : '' }}]</span>\n               </div>\n               <div class=\"flex items-baseline gap-2 transition-opacity duration-500\" :class=\"phase >= 1 ? 'opacity-100' : 'opacity-0'\">\n-                <span class=\"text-sky-400\">msToFirstChunk</span><span class=\"text-dimmed\">:</span>\n-                <span class=\"text-pink-400\">234</span>\n+                <span class=\"text-sky-400\">response.time_to_first_chunk</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-pink-400\">0.234</span>\n               </div>\n               <div class=\"flex items-baseline gap-2 transition-opacity duration-500\" :class=\"finished ? 'opacity-100' : 'opacity-0'\">\n-                <span class=\"text-sky-400\">msToFinish</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">response.duration_ms</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-pink-400\">{{ FINAL_DURATION }}</span>\n               </div>\n               <div class=\"flex items-baseline gap-2 transition-opacity duration-500\" :class=\"finished ? 'opacity-100' : 'opacity-0'\">\n-                <span class=\"text-sky-400\">tokensPerSecond</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">response.tokens_per_second</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-pink-400 tabular-nums\">{{ tokensPerSecond }}</span>\n               </div>\n               <div class=\"flex items-baseline gap-2 transition-opacity duration-500\" :class=\"finished ? 'opacity-100' : 'opacity-0'\">\n-                <span class=\"text-sky-400\">finishReason</span><span class=\"text-dimmed\">:</span>\n-                <span class=\"text-emerald-400\">\"stop\"</span>\n+                <span class=\"text-sky-400\">response.finish_reasons</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-emerald-400\">[\"stop\"]</span>\n               </div>\n               <div class=\"flex items-baseline gap-2 transition-opacity duration-500\" :class=\"finished ? 'opacity-100' : 'opacity-0'\">\n-                <span class=\"text-sky-400\">estimatedCost</span><span class=\"text-dimmed\">:</span>\n+                <span class=\"text-sky-400\">usage.estimated_cost</span><span class=\"text-dimmed\">:</span>\n                 <span class=\"text-amber-400 tabular-nums\">${{ estimatedCost }}</span>\n               </div>\n             </div>"
+  },
+  {
+   "filename": "apps/docs/app/components/features/FeatureAiSdk.vue",
+   "status": "modified",
+   "additions": 11,
+   "deletions": 11,
+   "patch": "@@ -238,39 +238,39 @@ function setView(view: 'without' | 'with') {\n               </div>\n               <div class=\"space-y-1 border-l-2 border-sky-500/20 pl-4\">\n                 <div>\n-                  <span class=\"text-sky-400\">ai.model</span><span class=\"text-dimmed\">:</span>\n+                  <span class=\"text-sky-400\">gen_ai.request.model</span><span class=\"text-dimmed\">:</span>\n                   <span class=\"text-muted\"> \"claude-sonnet-4.6\"</span>\n                 </div>\n                 <div>\n-                  <span class=\"text-sky-400\">ai.inputTokens</span><span class=\"text-dimmed\">:</span>\n+                  <span class=\"text-sky-400\">gen_ai.usage.input_tokens</span><span class=\"text-dimmed\">:</span>\n                   <span class=\"text-pink-400\"> 3312</span>\n                 </div>\n                 <div>\n-                  <span class=\"text-sky-400\">ai.outputTokens</span><span class=\"text-dimmed\">:</span>\n+                  <span class=\"text-sky-400\">gen_ai.usage.output_tokens</span><span class=\"text-dimmed\">:</span>\n                   <span class=\"text-pink-400\"> 814</span>\n                 </div>\n                 <div>\n-                  <span class=\"text-sky-400\">ai.reasoningTokens</span><span class=\"text-dimmed\">:</span>\n+                  <span class=\"text-sky-400\">gen_ai.usage.reasoning.output_tokens</span><span class=\"text-dimmed\">:</span>\n                   <span class=\"text-pink-400\"> 225</span>\n                 </div>\n                 <div>\n-                  <span class=\"text-sky-400\">ai.toolCalls</span><span class=\"text-dimmed\">:</span>\n+                  <span class=\"text-sky-400\">gen_ai.tool_calls</span><span class=\"text-dimmed\">:</span>\n                   <span class=\"text-amber-400\"> [\"searchWeb\", \"queryDB\"]</span>\n                 </div>\n                 <div>\n-                  <span class=\"text-sky-400\">ai.tools</span><span class=\"text-dimmed\">:</span>\n-                  <span class=\"text-amber-400\"> [{name: \"searchWeb\", durationMs: 150, ...}]</span>\n+                  <span class=\"text-sky-400\">gen_ai.tools</span><span class=\"text-dimmed\">:</span>\n+                  <span class=\"text-amber-400\"> [{name: \"searchWeb\", duration_ms: 150, ...}]</span>\n                 </div>\n                 <div>\n-                  <span class=\"text-sky-400\">ai.estimatedCost</span><span class=\"text-dimmed\">:</span>\n+                  <span class=\"text-sky-400\">gen_ai.usage.estimated_cost</span><span class=\"text-dimmed\">:</span>\n                   <span class=\"text-emerald-400\"> 0.022</span>\n                 </div>\n                 <div>\n-                  <span class=\"text-sky-400\">ai.msToFirstChunk</span><span class=\"text-dimmed\">:</span>\n-                  <span class=\"text-emerald-400\"> 234</span>\n+                  <span class=\"text-sky-400\">gen_ai.response.time_to_first_chunk</span><span class=\"text-dimmed\">:</span>\n+                  <span class=\"text-emerald-400\"> 0.234</span>\n                 </div>\n                 <div>\n-                  <span class=\"text-sky-400\">ai.tokensPerSecond</span><span class=\"text-dimmed\">:</span>\n+                  <span class=\"text-sky-400\">gen_ai.response.tokens_per_second</span><span class=\"text-dimmed\">:</span>\n                   <span class=\"text-emerald-400\"> 180</span>\n                 </div>\n               </div>"
+  },
+  {
+   "filename": "apps/docs/content/5.use-cases/2.ai-sdk/01.overview.md",
+   "status": "modified",
+   "additions": 15,
+   "deletions": 11
+  },
+  {
+   "filename": "apps/docs/content/5.use-cases/2.ai-sdk/02.usage.md",
+   "status": "modified",
+   "additions": 24,
+   "deletions": 24
+  },
+  {
+   "filename": "apps/docs/content/5.use-cases/2.ai-sdk/03.options.md",
+   "status": "modified",
+   "additions": 4,
+   "deletions": 4
+  },
+  {
+   "filename": "apps/docs/content/5.use-cases/2.ai-sdk/05.telemetry.md",
+   "status": "modified",
+   "additions": 14,
+   "deletions": 14
+  },
+  {
+   "filename": "apps/docs/content/5.use-cases/3.better-auth/05.performance.md",
+   "status": "modified",
+   "additions": 9,
+   "deletions": 9
+  },
+  {
+   "filename": "apps/docs/content/6.extend/3.consumer-recipes.md",
+   "status": "modified",
+   "additions": 3,
+   "deletions": 3
+  },
+  {
+   "filename": "apps/docs/content/7.reference/9.migrate-v3.md",
+   "status": "modified",
+   "additions": 19,
+   "deletions": 5
+  },
+  {
+   "filename": "examples/eve/app/_components/evlog-events-panel.tsx",
+   "status": "modified",
+   "additions": 6,
+   "deletions": 6,
+   "patch": "@@ -42,9 +42,9 @@ type WideEventView = {\n     requiresApproval?: boolean;\n   };\n   audit?: { action?: string; outcome?: string };\n-  ai?: {\n+  gen_ai?: {\n     calls?: number;\n-    tools?: Array<{ name?: string; success?: boolean; durationMs?: number }>;\n+    tools?: Array<{ name?: string; success?: boolean; duration_ms?: number }>;\n   };\n };\n \n@@ -259,7 +259,7 @@ function isInterestingEvent(event: WideEventView): boolean {\n   if (event.refund?.amount != null) return true;\n   if (event.approval?.status) return true;\n   if (event.customer?.name || event.customer?.slug) return true;\n-  if ((event.ai?.tools?.length ?? 0) > 0) return true;\n+  if ((event.gen_ai?.tools?.length ?? 0) > 0) return true;\n   if (event.eve?.phase) return true;\n   return false;\n }\n@@ -355,7 +355,7 @@ function buildSummary(event: WideEventView): EventSummary {\n     };\n   }\n \n-  const tools = event.ai?.tools?.map((tool) => tool.name).filter(Boolean) ?? [];\n+  const tools = event.gen_ai?.tools?.map((tool) => tool.name).filter(Boolean) ?? [];\n   if (tools.length > 0) {\n     return {\n       turnLabel,\n@@ -393,9 +393,9 @@ function buildTags(event: WideEventView): EventTag[] {\n     tags.push({ label: \"rejected\", tone: \"error\" });\n   }\n \n-  const toolCount = event.ai?.tools?.length ?? 0;\n+  const toolCount = event.gen_ai?.tools?.length ?? 0;\n   if (toolCount > 0) {\n-    const failed = event.ai?.tools?.filter((tool) => tool.success === false).length ?? 0;\n+    const failed = event.gen_ai?.tools?.filter((tool) => tool.success === false).length ?? 0;\n     tags.push({\n       label: failed > 0 ? `${toolCount} tools · ${failed} failed` : `${toolCount} tools`,\n       tone: failed > 0 ? \"error\" : \"neutral\","
+  }
+ ],
+ "manifests": {}
+}

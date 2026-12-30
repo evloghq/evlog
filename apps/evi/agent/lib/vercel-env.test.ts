@@ -15,7 +15,7 @@ describe('writableProjects', () => {
 
 describe('decideEnvVarWrite', () => {
   it('auto-approves an allowlisted key on a writable project', () => {
-    const decision = decideEnvVarWrite({ projectId: 'prj_evi', key: 'EVI_VERCEL_MCP_ROUTE' }, PROJECT)
+    const decision = decideEnvVarWrite({ projectId: 'prj_evi', key: 'EVI_VERCEL_DOCS_PROJECT_ID' }, PROJECT)
     expect(decision).toEqual({ type: 'approved', reason: expect.stringContaining('allowlisted') })
   })
 
@@ -31,11 +31,11 @@ describe('decideEnvVarWrite', () => {
   })
 
   it('pauses for a human on an unlisted project, even for an allowlisted key', () => {
-    expect(decideEnvVarWrite({ projectId: 'prj_other', key: 'EVI_VERCEL_MCP_ROUTE' }, PROJECT)).toBe('user-approval')
+    expect(decideEnvVarWrite({ projectId: 'prj_other', key: 'EVI_VERCEL_DOCS_PROJECT_ID' }, PROJECT)).toBe('user-approval')
   })
 
   it('pauses for a human when the project list is unset', () => {
-    expect(decideEnvVarWrite({ projectId: 'prj_evi', key: 'EVI_VERCEL_MCP_ROUTE' }, {})).toBe('user-approval')
+    expect(decideEnvVarWrite({ projectId: 'prj_evi', key: 'EVI_VERCEL_DOCS_PROJECT_ID' }, {})).toBe('user-approval')
   })
 
   it('denies secret-shaped keys outright, everywhere', () => {

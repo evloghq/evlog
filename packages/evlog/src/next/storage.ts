@@ -35,3 +35,23 @@ export function useLogger(): AuditableLogger {
   }
   return logger
 }
+
+/**
+ * Get the current request-scoped logger, or `undefined` when called outside a
+ * `withEvlog()` context. Non-throwing twin of {@link useLogger}, and safe to
+ * call inside plain helpers under React `rules-of-hooks` linters.
+ *
+ * @example
+ * ```ts
+ * import { getLogger } from '@/lib/evlog'
+ *
+ * export function recordCacheHit(key: string) {
+ *   getLogger()?.set({ cache: { hit: true, key } })
+ * }
+ * ```
+ */
+export function getLogger<T extends object = Record<string, unknown>>(): AuditableLogger<T> | undefined
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation.
+export function getLogger(): AuditableLogger | undefined {
+  return evlogStorage.getStore()
+}

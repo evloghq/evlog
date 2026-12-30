@@ -1,6 +1,6 @@
 {
   "name": "@evlog/signals",
-  "version": "1.0.0-beta.0",
+  "version": "1.0.0-beta.1",
   "description": "Typed model judgments on evlog wide events, built on the AI SDK evaluate contract",
   "author": "HugoRCD <contact@evlog.dev>",
   "homepage": "https://evlog.dev",
@@ -57,10 +57,10 @@
     "demo": "tsx scripts/demo.ts"
   },
   "devDependencies": {
-    "ai": "^7.0.173",
+    "ai": "^7.1.17",
     "evlog": "workspace:*",
-    "tsdown": "^0.23.7",
-    "tsx": "^4.23.15",
+    "tsdown": "^0.23.11",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
   },

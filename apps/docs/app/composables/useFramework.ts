@@ -11,7 +11,7 @@ export function useFramework() {
 }
 
 /** The choice as the page sees it after mount, shared by the sidebar picker and every tab group. */
-export function useFrameworkChoice() {
+export function useFrameworkChoice(source: 'sidebar' | 'hint' | 'example') {
   const cookie = useFramework()
   const choice = useState<string | undefined>('framework-choice', () => undefined)
 
@@ -20,6 +20,7 @@ export function useFrameworkChoice() {
   })
 
   function choose(id: string | undefined) {
+    if (choice.value !== id) trackEvent('framework_changed', { source, framework: id ?? 'all' })
     cookie.value = id
     choice.value = id
     if (id) document.documentElement.dataset.framework = id

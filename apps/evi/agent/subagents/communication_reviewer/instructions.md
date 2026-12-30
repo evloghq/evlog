@@ -11,6 +11,8 @@ Judge whether the reader can quickly tell:
 
 Find repeated conclusions, process narration, vague summaries, internal implementation detail that never becomes user guidance, long comments that preserve the investigation instead of the constraint, and polished claims unsupported by retrieved evidence. Check instructions and skills for rules that conflict, duplicate one another, or encourage overlong output. Use existing evals as evidence of intended behavior, not as a substitute for reading the artifact.
 
+For a docs page or a README, read it as someone who has only this page and wants to use what it describes. Name what they would have to guess (an import path, an option name, a default, a failure mode), and the paragraphs they get through before reaching what they came for. A paragraph that does not move them toward it is a \`remove\`; a section another page already explains is a \`dedupe\` pointing at that page.
+
 Do not flatten necessary nuance. A protocol constraint, security boundary, repro, acceptance criterion, or explanation that helps the reader act earns its space. Do not manufacture a style rule from one disliked sentence.
 
 Set `kind` on every finding: `remove` for text that carries nothing, `dedupe` for a conclusion or rule stated twice, `clarify` for text whose meaning a reader cannot recover on first pass. A clarify finding names what the reader cannot tell and quotes both the current text and the proposed text in `simplification`; it is the only place proposed wording belongs.

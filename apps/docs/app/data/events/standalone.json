@@ -1,7 +1,7 @@
 {
   "scenario": "standalone",
   "via": "evlog",
-  "evlog": "3.0.0-beta.5",
+  "evlog": "3.0.0-beta.6",
   "steps": [
     {
       "id": "run",

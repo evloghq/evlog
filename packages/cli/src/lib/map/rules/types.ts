@@ -42,7 +42,7 @@ export interface RuleContext {
   report: (report: RuleReport) => void
 }
 
-/** The parts of a {@link FrameworkAdapter} a rule is allowed to depend on. */
+/** The parts of a framework definition a rule is allowed to depend on. */
 export interface FrameworkCapabilities {
   requestLogger: 'ambient' | 'explicit'
   evlogAutoImports: readonly string[]

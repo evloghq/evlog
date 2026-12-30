@@ -1,0 +1,69 @@
+{
+ "number": 1250,
+ "title": "fix(core): match the base path of a trailing /** route glob",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": ".changeset/glob-base-path.md",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,5 @@\n+---\n+\"evlog\": patch\n+---\n+\n+A route glob ending in `/**` now also matches its base path: `/mcp/**` matches `/mcp` and `/mcp/` as well as every path below them, and still not `/mcpx`. This applies to `routes`, `include`, `exclude`, `sampling.keep` path conditions and the Better Auth `include`/`exclude`. A request to `/mcp` under `routes: { '/mcp/**': { service: 'mcp' } }` now gets the `mcp` service instead of the default, and an `exclude` such as `/api/_content/**` now skips `/api/_content` too."
+  },
+  {
+   "filename": "apps/docs/content/1.start/4.quick-start.md",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "apps/docs/content/4.integrate/frameworks/01.nuxt.md",
+   "status": "modified",
+   "additions": 4,
+   "deletions": 0
+  },
+  {
+   "filename": "apps/docs/content/4.integrate/frameworks/04.nitro.md",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 0
+  },
+  {
+   "filename": "apps/docs/content/7.reference/1.configuration.md",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 2
+  },
+  {
+   "filename": "packages/evlog/bench/baseline/size-budget.json",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1
+  },
+  {
+   "filename": "packages/evlog/src/nuxt/module.ts",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 1,
+   "patch": "@@ -127,7 +127,8 @@ export interface ModuleOptions {\n   /**\n    * Route-specific service configuration.\n    * Allows setting different service names for different routes.\n-   * Patterns are matched using glob syntax.\n+   * Patterns are matched using glob syntax; a trailing `/**` also matches\n+   * the base path. The first matching pattern wins.\n    *\n    * @example\n    * ```ts"
+  },
+  {
+   "filename": "packages/evlog/src/utils.ts",
+   "status": "modified",
+   "additions": 3,
+   "deletions": 1,
+   "patch": "@@ -261,6 +261,7 @@ const patternCache = new Map<string, RegExp>()\n  * - `*` matches any characters except the separator\n  * - `**` matches any characters including the separator\n  * - `?` matches one character except the separator\n+ * - with the `/` separator, a trailing `/**` also matches the base path: `/api/**` matches `/api`\n  */\n export function globToRegExp(pattern: string, separator: '/' | '.' = '/'): RegExp {\n   const cacheKey = `${separator}:${pattern}`\n@@ -274,7 +275,7 @@ export function globToRegExp(pattern: string, separator: '/' | '.' = '/'): RegEx\n       .replace(/\\*/g, segment)\n       .replace(/{{GLOBSTAR}}/g, '.*')\n       .replace(/\\?/g, char)\n-    regex = new RegExp(`^${regexPattern}$`)\n+    regex = new RegExp(`^${separator === '/' ? regexPattern.replace(/\\/\\.\\*$/, '(?:/.*)?') : regexPattern}$`)\n     patternCache.set(cacheKey, regex)\n   }\n   return regex\n@@ -283,6 +284,7 @@ export function globToRegExp(pattern: string, separator: '/' | '.' = '/'): RegEx\n /**\n  * Match a path against a glob pattern.\n  * Supports * (any chars except /) and ** (any chars including /).\n+ * A trailing `/**` also matches the base path, so `/api/**` matches `/api`.\n  */\n export function matchesPattern(path: string, pattern: string): boolean {\n   return globToRegExp(pattern, '/').test(path)"
+  },
+  {
+   "filename": "packages/evlog/test/core/utils.test.ts",
+   "status": "modified",
+   "additions": 38,
+   "deletions": 1
+  }
+ ],
+ "manifests": {}
+}

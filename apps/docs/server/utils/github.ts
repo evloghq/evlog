@@ -33,11 +33,11 @@ export function targetBranch(): string {
 /** How long a branch keeps resolving to the same content commit before GitHub is asked again. */
 const REF_TTL = 600
 
-// Branch + content directory → content commit SHA pointer, shared across every instance.
+// A fresh deployment must not inherit the previous build's branch pointer from the regional cache.
 const refStorage = createStorage({ driver: refCacheDriver(REF_TTL) })
 const normalizeContentDir = (contentDir: string) => contentDir.replace(/^\/+|\/+$/g, '')
 const refKey = (branch: string, contentDir: string) =>
-  `branch:${encodeURIComponent(branch)}:path:${encodeURIComponent(normalizeContentDir(contentDir))}`
+  `deployment:${process.env.VERCEL_DEPLOYMENT_ID}:branch:${encodeURIComponent(branch)}:path:${encodeURIComponent(normalizeContentDir(contentDir))}`
 
 /**
  * Resolve a branch to the latest commit that touched `contentDir`.

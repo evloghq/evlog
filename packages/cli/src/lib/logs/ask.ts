@@ -21,6 +21,8 @@ export interface AskOptions {
   evaluate?: EvaluateFn
   /** An AI Gateway id. Unset, `@evlog/signals` picks its default. */
   model?: string
+  /** Called before each model call and once at the end, with the calls made so far and the calls the run needs. */
+  onProgress?: (calls: number, total: number) => void
 }
 
 /** What a run would cost before it makes a call: `--ask` with `--dry-run`. */
@@ -169,7 +171,8 @@ export async function askEvents<T extends WideEvent>(events: T[], question: stri
 
   const answered: Answered<T>[] = []
   const groups = groupByFingerprint(events)
-  for (const group of groups) {
+  for (const [index, group] of groups.entries()) {
+    options.onProgress?.(index, groups.length)
     const event = group[0]!
     const copy = { ...event } as WideEvent
     delete copy.signals
@@ -190,6 +193,7 @@ export async function askEvents<T extends WideEvent>(events: T[], question: stri
     const rounded = Math.round(probability * 10_000) / 10_000
     for (const member of group) answered.push({ event: member, probability: rounded })
   }
+  options.onProgress?.(groups.length, groups.length)
   answered.sort((a, b) => b.probability - a.probability)
   return { answered, shared: events.length - groups.length, stats: plugin.stats() }
 }

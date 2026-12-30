@@ -32,7 +32,7 @@ export function readConfig(path: string): ConfigFile | null {
     return null
   }
   const parsed = parseSource(path, source)
-  if (!parsed || parsed.errors.length > 0) return null
+  if (parsed.errors.length > 0) return null
   return { path, source, program: parsed.program }
 }
 
@@ -98,16 +98,18 @@ function indentAt(source: string, offset: number): string {
 }
 
 /** One unit of indentation, as this file spells it (tabs vs. spaces). */
-function indentUnit(source: string): string {
+export function indentUnit(source: string): string {
   const match = source.match(/\n([\t ]+)\S/)
   const found = match?.[1] ?? '  '
   return found.startsWith('\t') ? '\t' : ' '.repeat(Math.min(found.length, 4))
 }
 
-/** Text to insert at a byte offset — the only edit this module ever makes. */
+/** Text to insert at a byte offset, or to put in place of the range up to `end`. Nothing outside it is reprinted. */
 export interface Splice {
   /** Byte offset in the original source. */
   at: number
+  /** End of the replaced range; a splice without one only inserts. */
+  end?: number
   text: string
 }
 
@@ -131,7 +133,7 @@ export function applySplices(source: string, splices: Splice[]): string {
   return splices
     .map((splice, index) => ({ splice, index }))
     .sort((a, b) => b.splice.at - a.splice.at || b.index - a.index)
-    .reduce((text, { splice }) => text.slice(0, splice.at) + splice.text + text.slice(splice.at), source)
+    .reduce((text, { splice }) => text.slice(0, splice.at) + splice.text + text.slice(splice.end ?? splice.at), source)
 }
 
 /** Splice that appends `entry` as the last element of `array`. */

@@ -6,7 +6,7 @@ import type { BaseEvlogOptions } from '../shared/middleware'
 import { flushPendingDrains } from '../shared/shutdown'
 import { createLoggerStorage } from '../shared/storage'
 
-const { storage, useLogger } = createLoggerStorage(
+const { storage, useLogger, getLogger } = createLoggerStorage(
   'plugin context. Make sure app.register(evlog) is called before your routes.',
   'evlog:fastify',
 )
@@ -15,7 +15,7 @@ void registerDiskPrettyErrorSnippetReader()
 
 export type EvlogFastifyOptions = BaseEvlogOptions
 
-export { useLogger }
+export { getLogger, useLogger }
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -108,6 +108,7 @@ const evlogPlugin: FastifyPluginCallback<EvlogFastifyOptions> = (fastify, option
  *   },
  * })
  * ```
+ * @upstream npm:fastify-plugin index.js#plugin
  */
 export const evlog = Object.assign(evlogPlugin, {
   [Symbol.for('skip-override')]: true,

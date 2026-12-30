@@ -1,0 +1,19 @@
+{
+ "number": 1133,
+ "title": "fix: drop em dash from the docs connection description",
+ "author": {
+  "login": "evlogai[bot]",
+  "fork": false,
+  "association": "CONTRIBUTOR"
+ },
+ "files": [
+  {
+   "filename": "apps/evi/agent/connections/docs.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1,
+   "patch": "@@ -3,7 +3,7 @@ import { defineMcpClientConnection } from 'eve/connections'\n export default defineMcpClientConnection({\n   url: 'https://www.evlog.dev/mcp',\n   description:\n-    'The published evlog documentation — the authority on what evlog does today: API surface, wide events, structured errors, sampling, redaction, the CLI, framework integrations, drain adapters, and extension points. `list-pages` returns every page with its title, path and description; `get-page` returns one page\\'s full markdown plus the canonical URL to cite. Use it for any question about how evlog behaves or how to configure it. It does not cover unreleased work, source-level implementation detail, or anything specific to a user\\'s own project.',\n+    'The published evlog documentation, the authority on what evlog does today: API surface, wide events, structured errors, sampling, redaction, the CLI, framework integrations, drain adapters, and extension points. `list-pages` returns every page with its title, path and description; `get-page` returns one page\\'s full markdown plus the canonical URL to cite. Use it for any question about how evlog behaves or how to configure it. It does not cover unreleased work, source-level implementation detail, or anything specific to a user\\'s own project.',\n   tools: {\n     allow: [\n       'list-pages',"
+  }
+ ],
+ "manifests": {}
+}

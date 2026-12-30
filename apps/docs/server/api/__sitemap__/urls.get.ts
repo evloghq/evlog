@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   const content = await getProdContent()
   const navigation = await content.navigation()
 
-  const urls = new Map<string, string | undefined>([['/', contentCommitDates.index], ['/logos', undefined]])
+  const urls = new Map<string, string | undefined>([['/', contentCommitDates.index]])
   const collect = (items: NavigationItem[]) => {
     for (const item of items) {
       if (item.page !== false && item.path && !urls.has(item.path)) urls.set(item.path, item.stem && contentCommitDates[item.stem])

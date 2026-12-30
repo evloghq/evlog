@@ -23,3 +23,14 @@ Not a competitor, and the page that treats it as one loses the reader who runs a
 - That OpenTelemetry is heavy, complicated, or overkill. That is a positioning line, not a claim, and the reader running a collector reads it as ignorance.
 - That evlog replaces it. It exports to it.
 - That attribute naming is arbitrary. Semantic conventions exist and a page inventing field names next to them is teaching the reader a habit their vendor will punish.
+
+## Security
+
+Checked: 2026-12-18 · @opentelemetry/api 1.10.0, @opentelemetry/api-logs 0.223.0, @opentelemetry/sdk-logs 3.2.0, @opentelemetry/exporter-logs-otlp-http 0.303.0, method in [README.md](./README.md#security)
+Sources: https://registry.npmjs.org/@opentelemetry/sdk-logs/3.2.0 and the registry entry of every package in the tree, https://github.com/advisories, https://github.com/open-telemetry/.github/blob/main/SECURITY.md, https://scorecard.dev/viewer/?uri=github.com/open-telemetry/opentelemetry-js, https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/redactionprocessor
+
+- Measured as the four packages a Node app installs to export logs over OTLP HTTP: 11 packages that 6 npm accounts can publish into, all 11 with provenance, each top-level version published from GitHub Actions.
+- No install scripts in the tree. `npm audit` reports nothing for these versions.
+- No redaction in the SDK packages. Redaction lives in the Collector, as the `redaction` processor in opentelemetry-collector-contrib.
+- opentelemetry-js has private vulnerability reporting and takes its policy from the `open-telemetry` organization. OpenSSF Scorecard: 7.2.
+- evlog exports to this stack rather than replacing it, so a security sentence compares evlog's own install with the SDK's, never with the Collector.

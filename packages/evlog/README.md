@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/evloghq/evlog/main/assets/evlog-banner.gif" width="100%" alt="evlog — Digging through logs is not observability. It's hope" />
+  <img src="https://raw.githubusercontent.com/evloghq/evlog/main/assets/evlog-banner.gif" width="100%" alt="evlog. Digging through logs is not observability. It's hope" />
 </p>
 
 # evlog
@@ -552,12 +552,12 @@ FIX FIRST
 | `evlog map` | Score every entry point and list the three worth fixing first |
 | `evlog map <route-or-file>` | Explain one entry point in full, with the shape it could take |
 | `evlog map --all` | Every entry point as a check matrix |
-| `evlog map --min-score <n>` | Exit 1 below the threshold — a CI gate |
+| `evlog map --min-score <n>` | Exit 1 below the threshold, for a CI gate |
 | `evlog doctor` | Diagnose the install: Node, workspace, evlog version, local logs |
 
 Same code in, same verdict out, with the file and line for every finding, which also makes it something you can hand to an agent: run it, fix the list, run it again.
 
-> **Early days:** the CLI is tested and safe to run on any project, but it is young: seven framework adapters today, rules still being refined. Expect verdicts and scores to move between releases. The executable runs [`@evlog/cli`](https://npmjs.com/package/@evlog/cli) when it is installed and fetches it with your package manager otherwise, so `evlog` itself adds no dependency; add `@evlog/cli` as a dev dependency for a pinned, instant run when you gate CI on the number.
+> **Early days:** the CLI is tested and safe to run on any project, but it is young: eight framework adapters today, rules still being refined. Expect verdicts and scores to move between releases. The executable runs [`@evlog/cli`](https://npmjs.com/package/@evlog/cli) when it is installed and fetches it with your package manager otherwise, so `evlog` itself adds no dependency; add `@evlog/cli` as a dev dependency for a pinned, instant run when you gate CI on the number.
 
 Docs: [CLI](https://www.evlog.dev/cli/overview) · [`evlog map`](https://www.evlog.dev/cli/map) · [Rules](https://www.evlog.dev/cli/rules) · [Score](https://www.evlog.dev/cli/scoring) · [CI](https://www.evlog.dev/cli/ci)
 

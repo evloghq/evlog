@@ -1,0 +1,9 @@
+{
+  "name": "nitro-basic-fixture",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "evlog": "workspace:*",
+    "nitro": "^3.0.0"
+  }
+}

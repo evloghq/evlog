@@ -1,0 +1,55 @@
+{
+ "number": 1187,
+ "title": "ci(eve): test @evlog/eve against eve 1.0.0 and latest",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": ".github/workflows/ci.yml",
+   "status": "modified",
+   "additions": 45,
+   "deletions": 1,
+   "patch": "@@ -289,6 +289,50 @@ jobs:\n       - name: Build affected examples\n         run: pnpm exec turbo run build --affected --continue --filter='./examples/*'\n \n+  # @evlog/eve peers `eve >=1.0.0` but develops against one pinned eve. This\n+  # runs it and examples/eve against the floor and against npm `latest`, so an\n+  # eve release that breaks them fails here (eve is exempt from\n+  # minimumReleaseAge, so `latest` is the release npm serves today). The latest\n+  # leg is allowed to fail: an upstream release must not block unrelated pull\n+  # requests, and the Renovate PR that bumps the pinned eve is where a break\n+  # becomes blocking.\n+  eve-compat:\n+    name: eve compatibility (${{ matrix.eve }})\n+    if: github.event_name == 'pull_request'\n+    runs-on: ubuntu-latest\n+    timeout-minutes: 30\n+    continue-on-error: ${{ matrix.eve == 'latest' }}\n+    strategy:\n+      fail-fast: false\n+      matrix:\n+        eve: ['1.0.0', 'latest']\n+    env:\n+      # The dependency graph differs from the lockfile, so nothing is shared with the remote cache\n+      TURBO_CACHE: local:rw\n+    permissions:\n+      contents: read\n+    steps:\n+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n+        with:\n+          persist-credentials: false\n+\n+      - name: Set up pnpm and Node\n+        uses: ./.github/actions/setup\n+\n+      - name: Install eve ${{ matrix.eve }}\n+        env:\n+          EVE: ${{ matrix.eve }}\n+        run: |\n+          (cd packages/eve && npm pkg set \"devDependencies.eve=$EVE\")\n+          (cd examples/eve && npm pkg set \"dependencies.eve=$EVE\")\n+          pnpm install --no-frozen-lockfile\n+          for dir in packages/eve examples/eve; do\n+            echo \"$dir: eve $(node -p \"require('./$dir/node_modules/eve/package.json').version\")\" | tee -a \"$GITHUB_STEP_SUMMARY\"\n+          done\n+\n+      - name: Build, typecheck and test\n+        run: pnpm exec turbo run build typecheck test --continue --filter=@evlog/eve --filter=evlog-eve-example\n+\n   # Report-only (no fail threshold in 3.0). Base and head run on this same\n   # runner, so the comparison measures the change, not the machine. The job is\n   # left out of the `ci` aggregate below on purpose: it can never block a merge.\n@@ -400,7 +444,7 @@ jobs:\n   ci:\n     name: ci\n     runs-on: ubuntu-slim\n-    needs: [quality, test, cli-compat, examples]\n+    needs: [quality, test, cli-compat, examples, eve-compat]\n     if: always()\n     steps:\n       # v3 publishes prereleases until 3.0 GA; drop this step on v3 when GA is cut"
+  },
+  {
+   "filename": "packages/eve/test/fixture/agent/agent.ts",
+   "status": "modified",
+   "additions": 13,
+   "deletions": 1
+  },
+  {
+   "filename": "packages/eve/test/fixture/agent/skills/triage.md",
+   "status": "added",
+   "additions": 1,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/eve/test/fixture/agent/subagents/researcher/agent.ts",
+   "status": "added",
+   "additions": 7,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/eve/test/fixture/agent/tools/deploy.ts",
+   "status": "added",
+   "additions": 21,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/eve/test/fixture/evals/background-tasks.eval.ts",
+   "status": "added",
+   "additions": 8,
+   "deletions": 0
+  },
+  {
+   "filename": "packages/eve/test/turn-event.test.ts",
+   "status": "modified",
+   "additions": 21,
+   "deletions": 3
+  }
+ ],
+ "manifests": {}
+}

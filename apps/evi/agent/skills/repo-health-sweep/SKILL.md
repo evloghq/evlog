@@ -1,13 +1,13 @@
 ---
 name: repo-health-sweep
-description: Twice-weekly simplification audit of the evlog repository and Evi's own communication, run in bounded cohorts. Removes, dedupes and clarifies, opens one ready PR per batch of same-kind fixes (at most three per run), and records rejected findings so later runs go deeper. Load this when the repo-health-sweep schedule fires, or when a maintainer asks for repository simplification, an unslop pass, or a clarity audit.
+description: Simplification audit, every third week in the maintenance rotation, of the evlog repository and Evi's own communication, run in bounded cohorts. Removes, dedupes and clarifies, opens one ready PR per batch of same-kind fixes (at most three per run), and records rejected findings so later runs go deeper. Load this when the maintenance schedule runs the sweep, or when a maintainer asks for repository simplification, an unslop pass, or a clarity audit.
 ---
 
 # Repo health sweep
 
 This pass makes the repository easier to understand without changing what it means. It is not a search for short code at any cost. A smaller implementation that hides a protocol constraint, changes public behavior, or moves complexity elsewhere is worse. A comment that is shorter but no clearer is not a win either; the goal is that a reader stops re-reading.
 
-The pass runs twice a week. Each run reviews bounded cohorts, not the whole tree. Coverage is kept in a compact ledger, `apps/evi/agent/ledgers/repo-health-sweep.md`, so the next run reaches code the previous one did not. The ledger stays small however many runs happen: past runs go to an archive and rejected findings go to a searchable file, and neither is read by default.
+The pass runs every third week, in turn with the content pass and the self-review. Each run reviews bounded cohorts, not the whole tree. Coverage is kept in a compact ledger, `apps/evi/agent/ledgers/repo-health-sweep.md`, so the next run reaches code the previous one did not. The ledger stays small however many runs happen: past runs go to an archive and rejected findings go to a searchable file, and neither is read by default.
 
 ## What counts
 
@@ -65,9 +65,10 @@ A different design is not evidence. Trace callers, exports, tests, configuration
 
 Review both authored rules and recent output:
 
-- `apps/evi/agent/instructions.md`, skills, schedules, subagent prompts, evals, and repository templates.
-- Recent Evi-authored issue replies, review comments, and pull request titles and bodies.
-- Docs, READMEs, examples, and AGENTS.md files when they fall in the selected cohort.
+- Docs pages, package READMEs, examples, and public JSDoc in the selected cohort.
+- AGENTS.md files and repository templates.
+
+Evi's own instructions, skills, schedules, subagent prompts and output are the self-review's lens, not this one.
 
 Look for answers that bury the conclusion, repeat it, narrate retrieval, expose internal detail without a user action, or sound certain beyond the evidence. Check whether instructions conflict or duplicate one another. Preserve repros, acceptance criteria, constraints, uncertainty, and explanations that help the reader act.
 
@@ -104,15 +105,26 @@ Once the cohorts are chosen, search the rejected file for each exact path and ea
 
 ## 3. Choose bounded cohorts
 
+Start from the candidates, not from a directory. At the recorded revision, run `pnpm health --json` and keep its output with the run's records. Each finding names a file, a line and a kind (see `scripts/health/README.md`). The code and test cohorts are the areas with the most candidates that the ledger has not reviewed since they appeared; pass each reviewer the candidates in its scope, with the paths.
+
+For the test cohort, also mutate the cohort's source module with every killing test recorded, and keep only its own test file:
+
+```bash
+pnpm --filter evlog exec stryker run --mutate <src/module.ts> --disableBail
+pnpm health --kind mutation --mutation packages/evlog/reports/mutation/mutation.json --tests <test/area/module.test.ts> --json
+```
+
+A module most integrations run through, such as `src/utils.ts`, takes about 20 minutes; pick a narrower one when the run cannot afford it, and say which.
+
 Choose one cohort for each reviewer. Prefer the least recently reviewed eligible area. Make the four scopes non-overlapping where possible.
 
-**Code cohort:** one package directory or a similarly sized part of `apps/evi/agent/lib/`. Name exact paths. A directory whose files are a third comment lines (`packages/evlog/src/adapters/` is one) is a natural clarify cohort.
+**Code cohort:** one package directory. Name exact paths. Its `jsdoc-internal` candidates are clarify or remove findings to judge: a block that states a constraint the code cannot say stays. A directory whose files are a third comment lines (`packages/evlog/src/adapters/` is one) is a natural clarify cohort.
 
 **Test cohort:** one bounded test directory or one source area and its matching tests. Include both source and test paths so the reviewer can trace behavior rather than compare test names.
 
 **Architecture cohort:** one relationship, such as runtime to adapters, CLI rules to package exports, or Eve wiring to `agent/lib/`. Name both sides and the invariant being examined.
 
-**Communication cohort:** one authored surface plus a small sample of recent real output. Use GitHub search and context tools to collect Evi-authored issue replies or pull requests. Include each exact URL and its complete excerpt in the workflow input. Exclude an artifact when its body is missing, JavaScript-only, or truncated, and record the retrieval limitation. Do not ask the reviewer to recover external content from a link.
+**Communication cohort:** one docs section or one package README, with the source it documents.
 
 Do not choose a cohort inside its cooldown when another eligible area exists. A recent change may override the cooldown when the diff itself is the reason for review.
 
@@ -226,4 +238,4 @@ Useful eval coverage includes:
 
 ## When nothing survives
 
-Record the cohorts in the compact ledger and the run in the archive, add any rejected candidates to the rejected file, then say the lenses ran and nothing warranted a change. A clean cohort advances coverage. Never invent a finding to fill the run.
+Record the cohorts in the compact ledger and the run in the archive, add any rejected candidates to the rejected file, then finish the board task as `done` with the links to the report and the ledger pull request, and post those links in the thread in one line each. A clean cohort advances coverage. Never invent a finding to fill the run.

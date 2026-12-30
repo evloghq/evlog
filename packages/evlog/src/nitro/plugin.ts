@@ -4,7 +4,7 @@
 // (nitropack dev loads plugins outside the bundle via Worker threads).
 import { defineNitroPlugin } from 'nitropack/runtime/internal/plugin'
 import { nitroAsyncContext } from 'nitropack/runtime/internal/context'
-import type { NitroApp } from 'nitropack/types'
+import type { NitroApp, NitroRuntimeHooks } from 'nitropack/types'
 import { createRequestLogger, getGlobalDrain, getGlobalPluginRunner, initLogger, isEnabled } from '../logger'
 import { registerPrettyErrorSnippetReader } from '../shared/stack-frames'
 import { readCodeSnippetFromDisk } from '../shared/pretty-error-snippet.node'
@@ -91,7 +91,12 @@ async function emitWithTailSampling(
   const runner = getGlobalPluginRunner()
   if (runner.hasKeep) await runner.runKeep(tailCtx)
 
-  const emittedEvent = requestLog.emit({ _forceKeep: tailCtx.shouldKeep, _durationMs: durationMs })
+  const defaultLevel = status >= 500 ? 'error' as const : undefined
+  const emittedEvent = requestLog.emit({
+    _forceKeep: tailCtx.shouldKeep,
+    _durationMs: durationMs,
+    ...(defaultLevel ? { _defaultLevel: defaultLevel } : {}),
+  })
   if (runner.hasRequestLifecycle) {
     runner.runOnRequestFinish({
       logger: requestLog,
@@ -118,8 +123,10 @@ function getTransportEndpoint(config: NitroPluginEvlogConfig | undefined): strin
   return config.transport.endpoint ?? DEFAULT_TRANSPORT_ENDPOINT
 }
 
-export default defineNitroPlugin(async (nitroApp) => {
-  setActiveNitroRuntime('v2')
+type RequestHook = NitroRuntimeHooks['request']
+
+/** Resolves the config, registers every hook but `request`, and returns the `request` hook. */
+async function setupEvlog(nitroApp: NitroApp): Promise<RequestHook> {
   const evlogConfig = withEvlogFileConfig(await resolveEvlogConfigForNitroPlugin())
 
   const redact = evlogConfig?.redact
@@ -167,14 +174,13 @@ export default defineNitroPlugin(async (nitroApp) => {
   // When globally disabled, createRequestLogger returns a no-op logger — still
   // attach it so handlers can call useLogger(event) without throwing.
   if (!isEnabled()) {
-    nitroApp.hooks.hook('request', (event) => {
+    return (event) => {
       const e = event as ServerEvent
       e.context.log = attachNitroFork(createDeferredRequestLogger(nitroApp, e), () => forkOptions(nitroApp, e), false)
-    })
-    return
+    }
   }
 
-  nitroApp.hooks.hook('request', (event) => {
+  const onRequest: RequestHook = (event) => {
     const e = event as ServerEvent
 
     // Evaluate route filtering but always create the logger so that server
@@ -201,7 +207,7 @@ export default defineNitroPlugin(async (nitroApp) => {
     }
 
     e.context.log = attachNitroFork(requestLog, () => forkOptions(nitroApp, e), e.context._evlogShouldEmit as boolean)
-  })
+  }
 
   nitroApp.hooks.hook('error', async (error, { event }) => {
     const e = event as ServerEvent | undefined
@@ -265,4 +271,16 @@ export default defineNitroPlugin(async (nitroApp) => {
     const audits = (event as ServerEvent).context._evlogAudits
     if (audits) await Promise.all(audits)
   })
+  return onRequest
+}
+
+export default defineNitroPlugin((nitroApp) => {
+  setActiveNitroRuntime('v2')
+  // Nitro does not await plugins. Registering `request` before resolving the config puts it ahead of
+  // every hook a later plugin adds, and Nitro awaits `request` hooks in order before routing.
+  let onRequest: RequestHook | undefined
+  const ready = setupEvlog(nitroApp).then((hook) => {
+    onRequest = hook
+  })
+  nitroApp.hooks.hook('request', event => onRequest ? onRequest(event) : ready.then(() => onRequest?.(event)))
 })

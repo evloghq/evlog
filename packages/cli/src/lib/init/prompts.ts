@@ -16,11 +16,13 @@ import {
   text,
 } from '@clack/prompts'
 import type { CliContext } from '../../core/context'
+import type { ProgramStatus } from '../command'
 import { DOCS_URL, createStyle } from '../../core/output'
 import type { Framework } from '../map/types'
 import { INIT_FRAMEWORK_IDS, getFramework } from '../frameworks'
 import { connectorNameProblem } from '../setup-vercel'
 import type { ConnectorChoice, ListedConnector } from '../setup-vercel'
+import type { InitFramework } from '../frameworks'
 import {
   availableExtras,
   DEFAULT_ENRICHERS,
@@ -37,7 +39,7 @@ import { previewLines } from './report'
 
 /** Every answer `init` needs, however it was obtained. */
 export interface InitAnswers {
-  framework: Framework
+  framework: InitFramework
   service: string
   /** Local sink: `fs` or `none`. */
   devDrain: DrainId
@@ -62,15 +64,21 @@ export class InitCancelled extends Error {
   }
 }
 
-/** Unwrap a clack answer, turning a cancel into a throw. */
-function required<T>(value: T | typeof CANCEL_SYMBOL): T {
-  if (isCancel(value)) throw new InitCancelled()
+/** Wait for a clack answer, with the tab saying so when `status` is given, turning a cancel into a throw. */
+async function answer<T>(status: ProgramStatus | undefined, pending: Promise<T | typeof CANCEL_SYMBOL>): Promise<T> {
+  status?.report({ state: 'blocked', kind: 'question', msg: 'evlog init is waiting on an answer' })
+  const value = await pending
+  if (isCancel(value)) {
+    status?.report({ state: 'idle' })
+    throw new InitCancelled()
+  }
+  status?.report({ state: 'working', msg: 'Setting up evlog' })
   return value
 }
 
 export interface PromptContext {
   ctx: CliContext
-  detected: Framework
+  detected: InitFramework
   /** The app an eve agent ships inside, set up beside it. */
   host?: Framework
   /** Detection was a guess rather than a match — ask instead of announcing. */
@@ -85,6 +93,7 @@ export interface PromptContext {
   agentLogs?: boolean
   /** Builds the offer list once the destinations are known. */
   offers: (prodDrains: DrainId[], framework: Framework) => OfferContext
+  status?: ProgramStatus
 }
 
 export function openInteractive(ctx: CliContext, command: string, projectLabel: string): void {
@@ -98,7 +107,7 @@ export function openInteractive(ctx: CliContext, command: string, projectLabel: 
  */
 export async function askAnswers(input: PromptContext): Promise<InitAnswers> {
   const framework = input.uncertain
-    ? required(await select<Framework>({
+    ? await answer(input.status, select<InitFramework>({
       message: 'Which framework is this?',
       /* Only the frameworks init can wire — map-only ones would crash the planner. */
       options: INIT_FRAMEWORK_IDS.map(id => ({
@@ -115,7 +124,7 @@ export async function askAnswers(input: PromptContext): Promise<InitAnswers> {
       : `Detected ${getFramework(framework).label}`)
   }
 
-  const service = required(await text({
+  const service = await answer(input.status, text({
     message: 'Service name on every wide event',
     placeholder: input.defaultService,
     defaultValue: input.defaultService,
@@ -130,7 +139,7 @@ export async function askAnswers(input: PromptContext): Promise<InitAnswers> {
 
   /* Two questions: nobody sends local traffic to Axiom, and nobody reads
      production logs off the box's filesystem. */
-  const devDrain = required(await select<DrainId>({
+  const devDrain = await answer(input.status, select<DrainId>({
     message: 'In development, where should events go?',
     options: DEV_DESTINATIONS.map(destination => ({
       value: destination.id,
@@ -140,7 +149,7 @@ export async function askAnswers(input: PromptContext): Promise<InitAnswers> {
     initialValue: 'fs' as DrainId,
   }))
 
-  const prodDrains = required(await autocompleteMultiselect<DrainId>({
+  const prodDrains = await answer(input.status, autocompleteMultiselect<DrainId>({
     message: 'And in production?',
     placeholder: 'Type to search — leave empty to decide later',
     options: PROD_DESTINATIONS.map(destination => ({
@@ -171,7 +180,7 @@ export async function askAnswers(input: PromptContext): Promise<InitAnswers> {
       })
     }
 
-    extras = required(await groupMultiselect<ExtraId>({
+    extras = await answer(input.status, groupMultiselect<ExtraId>({
       message: 'Anything else?',
       options: groups,
       initialValues: [],
@@ -181,7 +190,7 @@ export async function askAnswers(input: PromptContext): Promise<InitAnswers> {
   }
 
   const enrichers = extras.includes('enrichers')
-    ? required(await multiselect<EnricherId>({
+    ? await answer(input.status, multiselect<EnricherId>({
       message: 'Which enrichers?',
       options: ENRICHERS.map(enricher => ({
         value: enricher.id,
@@ -194,7 +203,7 @@ export async function askAnswers(input: PromptContext): Promise<InitAnswers> {
     : []
 
   const sampling = extras.includes('sampling')
-    ? required(await select<SamplingProfile>({
+    ? await answer(input.status, select<SamplingProfile>({
       message: 'How much healthy traffic should reach the drain?',
       options: SAMPLING_PRESETS.map(preset => ({
         value: preset.id,
@@ -208,14 +217,14 @@ export async function askAnswers(input: PromptContext): Promise<InitAnswers> {
   /* Wiring evlog in and leaving the agent that writes the handlers unaware of
      it is most of the way to nothing. */
   const agentGuide = input.agentGuideRequested
-    ? required(await confirm({
+    ? await answer(input.status, confirm({
       message: 'Teach AI agents the evlog conventions? (AGENTS.md + skills)',
       initialValue: true,
     }))
     : false
 
   const agentLogs = framework === 'eve' && input.agentLogs === undefined
-    ? required(await confirm({
+    ? await answer(input.status, confirm({
       message: 'Let the agent read its own logs? (an evlog__logs tool: signed-in callers read their session, schedules every turn)',
       initialValue: true,
     }))
@@ -280,7 +289,7 @@ export function noteStep(ctx: CliContext, step: string): void {
  */
 export async function askVercelConnector(projectId: string, reusable: readonly ListedConnector[], attached: ReadonlySet<string>, suggested: string): Promise<ConnectorChoice | null> {
   const ordered = [...reusable].sort((a, b) => Number(attached.has(b.uid)) - Number(attached.has(a.uid)))
-  const answer = required(await select<string>({
+  const choice = await answer(undefined, select<string>({
     message: `On Vercel, the agent reads its runtime logs through a connector of ${projectId}'s team. Which one? A connector gives the project's deployments the whole authority of the key it stores`,
     options: [
       ...ordered.map(connector => ({ value: connector.uid, label: `Use ${connector.uid}`, hint: attached.has(connector.uid) ? 'already attached to this project' : `attaches it to ${projectId}` })),
@@ -289,10 +298,10 @@ export async function askVercelConnector(projectId: string, reusable: readonly L
     ],
     initialValue: ordered[0]?.uid ?? '\0skip',
   }))
-  if (answer === '\0skip') return null
-  if (answer !== '\0create') return { connector: answer, create: false }
+  if (choice === '\0skip') return null
+  if (choice !== '\0create') return { connector: choice, create: false }
   const taken = new Set(reusable.map(connector => connector.uid))
-  const name = required(await text({
+  const name = await answer(undefined, text({
     message: 'Name of the new Vercel connector',
     initialValue: suggested.replace(/^vercel\//, ''),
     validate: value => connectorNameProblem(value?.trim() ?? '', taken),
@@ -311,10 +320,11 @@ export async function confirmPlan(
   actions: FileAction[],
   already: string[],
   runs: string[] = [],
+  status?: ProgramStatus,
 ): Promise<boolean> {
   if (!showPlan(actions, already, runs)) return false
 
-  return required(await confirm({ message: 'Apply?', initialValue: true }))
+  return await answer(status, confirm({ message: 'Apply?', initialValue: true }))
 }
 
 /** How the agent skills ended up, for a run that is drawing its own frame. */
@@ -426,8 +436,9 @@ export function closeCancelled(): void {
 /** Ask which workspace packages to set up. */
 export async function askWorkspaceTargets(
   candidates: { name: string, dir: string, framework: Framework }[],
+  status: ProgramStatus,
 ): Promise<string[]> {
-  return required(await multiselect<string>({
+  return await answer(status, multiselect<string>({
     message: 'Which apps should be set up?',
     options: candidates.map(candidate => ({
       value: candidate.dir,

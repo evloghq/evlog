@@ -1,0 +1,38 @@
+{
+ "number": 1296,
+ "title": "fix: stop reading the undocumented x-vercel-ip-country-region-code header",
+ "author": {
+  "login": "HugoRCD",
+  "fork": false,
+  "association": "MEMBER"
+ },
+ "files": [
+  {
+   "filename": ".changeset/geo-drop-vercel-region-code.md",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0,
+   "patch": "@@ -0,0 +1,5 @@\n+---\n+\"evlog\": patch\n+---\n+\n+The geo enricher no longer reads `x-vercel-ip-country-region-code` into `geo.regionCode`. Vercel does not document that header. On Vercel, `geo.region` already holds the region code: the documented `x-vercel-ip-country-region` header is the region part of the ISO 3166-2 code, such as `CA`. `geo.regionCode` is now set only from a `cf-region-code` header your own middleware adds."
+  },
+  {
+   "filename": "apps/docs/content/5.use-cases/5.enrichers.md",
+   "status": "modified",
+   "additions": 3,
+   "deletions": 3
+  },
+  {
+   "filename": "packages/evlog/src/enrichers/index.ts",
+   "status": "modified",
+   "additions": 1,
+   "deletions": 1,
+   "patch": "@@ -133,7 +133,7 @@ export function createGeoEnricher(options: EnricherOptions = {}): (ctx: EnrichCo\n       const geo: GeoInfo = {\n         country: getHeader(headers, 'x-vercel-ip-country') ?? getHeader(headers, 'cf-ipcountry'),\n         region: getHeader(headers, 'x-vercel-ip-country-region') ?? getHeader(headers, 'cf-region'),\n-        regionCode: getHeader(headers, 'x-vercel-ip-country-region-code') ?? getHeader(headers, 'cf-region-code'),\n+        regionCode: getHeader(headers, 'cf-region-code'),\n         city: getHeader(headers, 'x-vercel-ip-city') ?? getHeader(headers, 'cf-city'),\n         latitude: normalizeNumber(getHeader(headers, 'x-vercel-ip-latitude') ?? getHeader(headers, 'cf-latitude')),\n         longitude: normalizeNumber(getHeader(headers, 'x-vercel-ip-longitude') ?? getHeader(headers, 'cf-longitude')),"
+  },
+  {
+   "filename": "packages/evlog/test/toolkit/enrichers.test.ts",
+   "status": "modified",
+   "additions": 14,
+   "deletions": 5
+  }
+ ],
+ "manifests": {}
+}

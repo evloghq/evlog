@@ -8,7 +8,7 @@
   },
   "author": "HugoRCD",
   "license": "MIT",
-  "packageManager": "pnpm@11.28.12",
+  "packageManager": "pnpm@11.29.1",
   "scripts": {
     "dev": "turbo run dev --filter=evlog-playground",
     "dev:prepare": "turbo run dev:prepare",
@@ -35,6 +35,10 @@
     "content:lint:test": "vitest run --root scripts/content-lint",
     "release-notes:test": "vitest run --root scripts/release-notes",
     "risk-score:test": "vitest run --root scripts/risk-score",
+    "health": "node scripts/health/index.mjs",
+    "health:test": "vitest run --root scripts/health",
+    "upstream": "node scripts/upstream/index.mjs",
+    "upstream:test": "vitest run --root scripts/upstream",
     "risk-score:record": "node scripts/risk-score/record.mjs",
     "cli:sandbox": "node scripts/cli-sandbox.mjs",
     "test:coverage": "pnpm --filter evlog --filter @evlog/cli run test:coverage",
@@ -46,24 +50,25 @@
     "typecheck": "turbo run typecheck",
     "automd": "npx automd --config .github/automd.json",
     "changeset": "changeset",
-    "version": "changeset version",
+    "version": "for attempt in 1 2 3; do changeset version && exec node scripts/sync-cli-version.mjs; sleep 30; done; exit 1",
     "release": "turbo run build --filter='./packages/*' && changeset publish"
   },
   "devDependencies": {
-    "@ai-sdk/provider": "^4.0.38",
+    "@ai-sdk/provider": "^4.0.43",
     "@changesets/changelog-github": "^0.7.0",
     "@changesets/cli": "^2.31.1",
     "@hrcd/eslint-config": "^3.0.3",
-    "@types/node": "^25.9.9",
-    "ai": "^7.0.173",
+    "@types/node": "^25.9.13",
+    "ai": "^7.1.17",
     "automd": "^0.4.3",
     "dotenv-cli": "^11.1.0",
     "eslint": "^9.39.5",
     "h3": "^1.15.11",
-    "turbo": "^2.11.11",
+    "turbo": "^2.11.17",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.4.4",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": "24.x"

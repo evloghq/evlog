@@ -9,7 +9,9 @@ import { siteUrl } from '../versions'
 import { guidedContent } from './content-version'
 
 type Generate = (event: object, options: { sections: LLMsSection[] }, contents: string[]) => Promise<void>
-const hooks = { hook: vi.fn<(name: string, generate: Generate) => void>() }
+type Sitemap = (event: object, sections: Map<string, { title: string, href: string }[]>) => void
+type Hook = ['llms:generate' | 'llms:generate:full', Generate] | ['agent-discovery:sitemap', Sitemap]
+const hooks = { hook: vi.fn<(...args: Hook) => void>() }
 const content = createRuntimeContentInstance({ source: fs(resolve(import.meta.dirname, '../content')) }, highlighter)
 
 beforeAll(async () => {
@@ -17,7 +19,7 @@ beforeAll(async () => {
   vi.stubGlobal('defineAppConfig', (config: object) => config)
   const { default: appConfig } = await import('../app/app.config')
   vi.stubGlobal('useAppConfig', () => appConfig)
-  vi.stubGlobal('getSiteConfig', () => ({ name: 'evlog' }))
+  vi.stubGlobal('getSiteConfig', () => ({ name: 'evlog', url: siteUrl }))
   vi.stubGlobal('getProdContent', () => content)
   vi.stubGlobal('defineNitroPlugin', (register: (app: { hooks: typeof hooks }) => void) => register({ hooks }))
   await import('../modules/config/runtime/server/plugins/llms')
@@ -28,7 +30,7 @@ afterAll(async () => {
   await content.dispose()
 })
 
-async function generate(name: string) {
+async function generate(name: 'llms:generate' | 'llms:generate:full') {
   const sections: LLMsSection[] = [
     { title: 'Documentation Sets', links: [{ title: 'Full docs', href: `${siteUrl}/llms-full.txt` }] },
     { title: 'Developer resources', links: [{ title: 'Docs MCP server', href: `${siteUrl}/reference/mcp` }] },
@@ -60,4 +62,13 @@ it.runIf(guidedContent)('orders the full document like the sidebar, including ca
 it('keeps the landing, resource links and page links in the index', async () => {
   const links = await generate('llms:generate')
   expect(links).toEqual(expect.arrayContaining(['/', `${siteUrl}/llms-full.txt`, `${siteUrl}/reference/mcp`, '/start/introduction']))
+})
+
+it('includes the landing alongside other top-level pages in sitemap.md', () => {
+  const page = { title: 'Guide', href: `${siteUrl}/raw/guide.md` }
+  const sections = new Map([['pages', [page]]])
+  for (const [hook, run] of hooks.hook.mock.calls) {
+    if (hook === 'agent-discovery:sitemap') run({}, sections)
+  }
+  expect(sections.get('pages')?.map(link => link.href)).toEqual([`${siteUrl}/raw/index.md`, page.href])
 })

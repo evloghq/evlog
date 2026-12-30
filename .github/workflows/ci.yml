@@ -104,7 +104,7 @@ jobs:
       - name: Set up Bun for import regressions
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       # The coverage step bypasses turbo, so it inherits no dist/ from the
       # affected graph — on a docs-only change nothing is affected and the
@@ -270,6 +270,10 @@ jobs:
       # Same reason: the risk score runs its script from the default branch, not from the PR.
       - name: Test risk-score
         run: pnpm run risk-score:test
+
+      # Same reason: nothing in the workspace imports scripts/health.
+      - name: Test health
+        run: pnpm run health:test
 
       # A ratchet, not a floor: every file this pull request touched has to score
       # at least as well as the same file on the base branch, and introduce no
@@ -534,8 +538,16 @@ jobs:
       - name: Publish
         env:
           # renovate: datasource=npm depName=pkg-pr-new
-          PKG_PR_NEW_VERSION: 0.0.93
-        run: pnpx "pkg-pr-new@${PKG_PR_NEW_VERSION}" publish --compact --no-template --pnpm './packages/evlog' './packages/nuxthub' './packages/telemetry' './packages/cli' './packages/signals' './packages/eve'
+          PKG_PR_NEW_VERSION: 0.0.96
+          # On a pull request, previews are stored under the head commit, not the merge commit in GITHUB_SHA.
+          PREVIEW_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        # Previews are immutable per commit, and a fast-forward pushes the commit its PR already published.
+        run: |
+          if curl -sf --max-time 30 -o /dev/null "https://pkg.pr.new/${GITHUB_REPOSITORY}/evlog@${PREVIEW_SHA}"; then
+            echo "::notice::Previews for ${PREVIEW_SHA} are already published"
+            exit 0
+          fi
+          pnpx "pkg-pr-new@${PKG_PR_NEW_VERSION}" publish --compact --no-template --pnpm './packages/evlog' './packages/nuxthub' './packages/telemetry' './packages/cli' './packages/signals' './packages/eve'
 
   # Single required check, so branch protection survives job renames
   ci:

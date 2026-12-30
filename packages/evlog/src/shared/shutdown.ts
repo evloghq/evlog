@@ -24,8 +24,10 @@ export interface PendingDrain {
 const WORKERS_DEADLINE_MS = 25_000
 
 /** Set by the Vercel Functions runtime; read by `getDeadline()` from `@vercel/functions`. */
+// @upstream npm:@vercel/functions package/get-context.js#SYMBOL_FOR_REQ_CONTEXT
 const VERCEL_REQUEST_CONTEXT = Symbol.for('@vercel/request-context')
 
+// @upstream npm:@vercel/functions package/get-context.d.ts#Context
 interface VercelRequestContext {
   waitUntil?: (promise: Promise<unknown>) => void
   deadline?: unknown

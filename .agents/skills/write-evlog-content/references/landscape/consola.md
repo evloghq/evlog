@@ -26,3 +26,13 @@ consola is the logger evlog's own audience already has installed. Nuxt users mee
 - That consola always writes immediately. `pauseLogs()` queues, repeats are throttled, and a custom reporter owns delivery entirely. Name the mechanism or leave delivery out of the sentence.
 - That it is only for CLIs. It runs in Nitro and in the browser, and plenty of apps ship it in production.
 - Anything that reads as a criticism of consola for not being a telemetry pipeline. It is not trying to be one, and the honest sentence is about where the reader's needs moved, not about what consola lacks.
+
+## Security
+
+Checked: 2026-12-18 · consola 3.4.2, method in [README.md](./README.md#security)
+Sources: https://registry.npmjs.org/consola/3.4.2, https://github.com/advisories, https://github.com/unjs/consola
+
+- `consola` installs 1 package, with no dependencies, that 2 npm accounts can publish. It carries no provenance and was published by the `pi0` account.
+- No install script. `npm audit` reports nothing for this version.
+- No redaction: nothing in the package redacts fields. A custom reporter can.
+- No security policy and no private vulnerability reporting, in the repository or the `unjs` organization. Scorecard has not scanned it.

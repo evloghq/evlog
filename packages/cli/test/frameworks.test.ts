@@ -51,6 +51,36 @@ describe('framework registry', () => {
     for (const id of INIT_FRAMEWORK_IDS) expect(fix).toContain(id)
   })
 
+  it.each([
+    ['/todos?/enter', 'src/routes/todos/+page.server.ts', 'enter: async (event) => {'],
+    ['/todos?/mark-done', 'src/routes/todos/+page.server.ts', '"mark-done": async (event) => {'],
+    ['/todos?/can\'t', 'src/routes/todos/+page.server.ts', '"can\'t": async (event) => {'],
+    ['/:lang?/about?/cancel', 'src/routes/[[lang]]/about/+page.server.ts', 'cancel: async (event) => {'],
+    ['/:lang?/about', 'src/routes/[[lang]]/about/+page.server.ts', 'default: async (event) => {'],
+    ['/:lang?/about', 'src/routes/[lang]/+page.server.ts', 'about: async (event) => {'],
+    ['/?/login', 'src/routes/(auth)/+page.server.ts', 'login: async (event) => {'],
+  ])('names the SvelteKit form action in %s from %s as an object key', (path, file, opening) => {
+    const route = { framework: 'sveltekit', kind: 'server-action', method: 'POST', path, file, handler: null } as const
+    expect(getFramework('sveltekit').shape.handler(route, ['log.set({})'])[0]).toBe(opening)
+  })
+
+  it.each(FRAMEWORK_IDS)('suggests no HTTP verb for a %s route that has no method', (id) => {
+    const route = { framework: id, kind: id === 'eve' ? 'tool' : 'api', method: null, path: '/orders', file: 'src/routes/orders/+server.ts', handler: null } as const
+    const lines = getFramework(id).shape.handler(route, ['log.set({})'])
+    expect(lines.join('\n')).not.toMatch(/\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/)
+    expect(lines.some(line => line.trim() === 'log.set({})')).toBe(true)
+  })
+
+  it.each([
+    ['middleware', null, '*', 'export async function middleware(request: NextRequest) {'],
+    ['server-action', 'POST', 'action:createOrder', 'export async function createOrder() {'],
+    ['server-action', 'POST', 'action:default', 'export default async function () {'],
+    ['api', 'GET', '/orders', 'export async function GET(request: Request) {'],
+  ] as const)('writes a Next %s %s %s in its own shape', (kind, method, path, opening) => {
+    const route = { framework: 'next', kind, method, path, file: 'app/actions/orders.ts', handler: null } as const
+    expect(getFramework('next').shape.handler(route, ['log.set({})'])[0]).toBe(opening)
+  })
+
   it('writes the registry accessor into the AGENTS.md block', () => {
     expect(renderBlock({ framework: 'hono', hasSkills: false })).toContain(getFramework('hono').accessor)
   })

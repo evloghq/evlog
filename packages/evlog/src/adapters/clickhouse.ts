@@ -148,6 +148,7 @@ export function resolveClickHouseUrl(config: ClickHouseConfig): string {
   return `${base}/?${params.toString()}`
 }
 
+// @upstream npm:@clickhouse/client packages/client-node/src/connection/node_base_connection.ts#NodeBaseConnection.buildRequestHeaders
 function buildHeaders(config: ClickHouseConfig): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/x-ndjson' }
   const username = config.username ?? DEFAULT_USERNAME
@@ -160,6 +161,7 @@ function buildHeaders(config: ClickHouseConfig): Record<string, string> {
   return headers
 }
 
+// @upstream npm:@clickhouse/client packages/client-common/src/client.ts#ClickHouseClient.insert
 function encodeClickHouseRequest(events: WideEvent[], config: ClickHouseConfig): HttpDrainRequest {
   return {
     url: resolveClickHouseUrl(config),

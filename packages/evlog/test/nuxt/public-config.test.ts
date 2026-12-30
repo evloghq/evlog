@@ -11,7 +11,7 @@ vi.mock('nitropack/runtime', () => ({
   useRuntimeConfig: (event: { config: RuntimeConfig }) => event.config,
 }))
 
-const { default: publicConfigPlugin } = await import('../../src/runtime/server/public-config') as unknown as {
+const { default: publicConfigPlugin } = await import('../../src/runtime/server/v2/public-config') as unknown as {
   default: (nitroApp: { hooks: { hook: (name: string, handler: (event: unknown) => void) => void } }) => void
 }
 

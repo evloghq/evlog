@@ -53,6 +53,12 @@ export interface HttpPostOptions {
    */
   source?: string
   /**
+   * Fetch redirect policy. Defaults to `'error'` so auth headers on drain
+   * requests are never forwarded to a redirected target.
+   * @default 'error'
+   */
+  redirect?: RequestRedirect
+  /**
    * Inspect a successful response before the request resolves. Lets an adapter
    * surface partial failures a 2xx can still carry (e.g. Axiom's `failed` and
    * `messages` fields).
@@ -194,7 +200,7 @@ function isErrorBodyIncluded(): boolean {
  * characters, is added only when `EVLOG_DRAIN_ERROR_BODY=1`, because it can
  * echo a rejected credential. Safe to call from any drain `send()`.
  */
-export async function httpPost({ url, headers, body, compression, timeout, label, retries = 2, retryStatuses, userAgent, source, onResponse, onErrorResponse, beforeRetry }: HttpPostOptions): Promise<void> {
+export async function httpPost({ url, headers, body, compression, timeout, label, retries = 2, retryStatuses, userAgent, source, redirect = 'error', onResponse, onErrorResponse, beforeRetry }: HttpPostOptions): Promise<void> {
   const normalizedRetries = Number.isFinite(retries) && retries >= 0 ? Math.floor(retries) : 2
   const finalHeaders = withEvlogIdentityHeaders(headers, { userAgent, source })
   const payload = compression === 'gzip' ? await gzip(body) : body
@@ -211,6 +217,7 @@ export async function httpPost({ url, headers, body, compression, timeout, label
         method: 'POST',
         headers: finalHeaders,
         body: payload,
+        redirect,
         signal: controller.signal,
       })
 

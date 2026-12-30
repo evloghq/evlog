@@ -35,7 +35,7 @@ function inspect(event: PointerEvent) {
           :key="name"
           type="button"
           :aria-pressed="level === name"
-          class="h-7 rounded-(--d-r-md) px-2 transition-colors hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted sm:px-3"
+          class="d-tab h-7 px-2 transition-colors hover:text-highlighted aria-pressed:text-highlighted sm:px-3"
           @click="level = name"
         >
           {{ name }}
@@ -43,7 +43,7 @@ function inspect(event: PointerEvent) {
       </div>
       <button
         type="button"
-        class="group inline-flex h-8 items-center gap-1.5 rounded-(--d-r-md) px-2 transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
+        class="group inline-flex h-8 items-center gap-1.5 px-2 transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
         aria-label="New batch"
         @click="draws = roll()"
       >
@@ -98,7 +98,7 @@ function inspect(event: PointerEvent) {
 <style scoped>
 .plot {
   background: repeating-linear-gradient(to top, var(--d-line) 0 1px, transparent 1px 25%);
-  border-top: 1px solid var(--d-line);
+  border-top: var(--hair) solid var(--d-line);
 }
 
 .plot::before {

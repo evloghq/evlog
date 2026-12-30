@@ -74,7 +74,7 @@ const LOGS_KEYS = ['dir', 'limit', 'source', 'vercel']
 const LOGS_VERCEL_KEYS = ['connector']
 
 /** Lists `mergeEvlogConfig` appends the child's items to instead of replacing. */
-const APPENDED_LISTS: readonly (readonly string[])[] = [['redact', 'paths'], ['redact', 'patterns'], ['sampling', 'keep']]
+const APPENDED_LISTS: readonly (readonly string[])[] = [['include'], ['exclude'], ['redact', 'paths'], ['redact', 'patterns'], ['sampling', 'keep']]
 
 /** True for a list whose items can come from both files of an `extends`. */
 export function isAppendedList(path: readonly (string | number)[]): boolean {

@@ -9,7 +9,7 @@
   "vitest": {
     "configFile": "vitest.config.ts"
   },
-  "reporters": ["html", "clear-text", "progress"],
+  "reporters": ["html", "json", "clear-text", "progress"],
   "concurrency": 4,
   "timeoutMS": 30000,
   "thresholds": {

@@ -25,7 +25,7 @@ useResizeObserver(list, () => {
   <div ref="list" role="radiogroup" aria-label="Package manager" class="relative flex items-center">
     <span
       aria-hidden="true"
-      class="absolute top-0 left-0 h-7 rounded-(--d-r-md) bg-(--d-raised-strong) ring-1 ring-(--d-line) ring-inset"
+      class="absolute top-0 left-0 h-7 d-pill"
       :class="pill.travels ? 'transition-[transform,width] duration-[260ms] ease-(--d-ease)' : ''"
       :style="{ transform: `translateX(${pill.x}px)`, width: `${pill.w}px` }"
     />
@@ -36,7 +36,7 @@ useResizeObserver(list, () => {
       role="radio"
       :aria-checked="pm === name"
       :data-pm="name"
-      class="relative h-7 rounded-(--d-r-md) px-2.5 font-mono text-[12.5px] transition-colors duration-150"
+      class="relative h-7 px-2.5 font-mono text-[12.5px] transition-colors duration-150"
       :class="pm === name ? 'text-highlighted' : 'text-dimmed hover:text-default'"
       @click="pm = name"
     >

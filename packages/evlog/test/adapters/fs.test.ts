@@ -200,6 +200,31 @@ describe('fs adapter', () => {
       expect(await writtenPath()).toBe(join('.evlog/logs', '2026-03-14.1.jsonl'))
     })
 
+    it('rotates when the batch would push the file past the size limit', async () => {
+      mockReaddirNames(['2026-03-14.jsonl'])
+      mockFileSizes({ [join('.evlog/logs', '2026-03-14.jsonl')]: 1000 })
+
+      expect(await writtenPath()).toBe(join('.evlog/logs', '2026-03-14.1.jsonl'))
+    })
+
+    it('appends when the batch fills the file exactly to the size limit', async () => {
+      const event = createTestEvent()
+      const bytes = Buffer.byteLength(`${JSON.stringify(event)}\n`)
+      mockReaddirNames(['2026-03-14.jsonl'])
+      mockFileSizes({ [join('.evlog/logs', '2026-03-14.jsonl')]: 1024 - bytes })
+
+      await writeToFs(event, config)
+      expect(String(defined(mockedAppendFile.mock.calls[0], 'appendFile call')[0])).toBe(join('.evlog/logs', '2026-03-14.jsonl'))
+    })
+
+    it('writes a batch larger than the size limit to an empty file', async () => {
+      mockReaddirNames(['2026-03-14.jsonl'])
+      mockFileSizes({ [join('.evlog/logs', '2026-03-14.jsonl')]: 0 })
+
+      await writeToFs(createTestEvent({ payload: 'x'.repeat(2048) }), config)
+      expect(String(defined(mockedAppendFile.mock.calls[0], 'appendFile call')[0])).toBe(join('.evlog/logs', '2026-03-14.jsonl'))
+    })
+
     it('appends to the newest file of the day while it has room', async () => {
       mockReaddirNames(['2026-03-13.7.jsonl', '2026-03-14.jsonl', '2026-03-14.1.jsonl', '2026-03-14.2.jsonl'])
       mockFileSizes({ [join('.evlog/logs', '2026-03-14.jsonl')]: 2048, [join('.evlog/logs', '2026-03-14.2.jsonl')]: 100 })

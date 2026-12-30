@@ -78,7 +78,7 @@ export function resolveVersionSha(id: string): Promise<string> {
 
 const pinned = new Map<string, { sha: string, content: DocsContent }>()
 
-async function versionContent(id: string): Promise<DocsContent> {
+export async function versionContent(id: string): Promise<DocsContent> {
   const sha = await resolveVersionSha(id)
   const current = pinned.get(id)
   if (current?.sha === sha) return current.content

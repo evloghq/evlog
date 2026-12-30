@@ -20,8 +20,6 @@ import type { MiddlewareLoggerResult } from './middleware'
  * {@link RequestLogger.fork | `req.log.fork(label, fn)`} instead of mutating
  * the request logger after the response has closed — once `finish()` has run,
  * the request logger is sealed.
- *
- * @internal Used by the Express and NestJS integrations.
  */
 export function bindNodeResponseLifecycle(
   res: ServerResponse,

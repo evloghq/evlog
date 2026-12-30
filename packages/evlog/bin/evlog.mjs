@@ -42,18 +42,25 @@ function runner() {
   return ['npx', ['--yes']]
 }
 
+/* The fetch runs outside the project's lockfile, so it names the CLI released
+   with this evlog instead of whatever is latest. */
+function pinned() {
+  const { cliVersion } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  return `${PACKAGE}@${cliVersion}`
+}
+
 const root = locate()
 
 if (root) {
   const { bin } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   await import(pathToFileURL(join(root, bin.evlog)).href)
 } else if (process.env[GUARD]) {
-  process.stderr.write(`${PACKAGE} could not be loaded from the fetch that was just started. Run it with npx instead: npx --yes ${PACKAGE} <command>\n`)
+  process.stderr.write(`${PACKAGE} could not be loaded from the fetch that was just started. Run it with npx instead: npx --yes ${pinned()} <command>\n`)
   process.exitCode = 1
 } else {
   const [command, prefix] = runner()
   process.stderr.write(`${PACKAGE} is not installed, fetching it with ${command}. Add it as a dev dependency for a pinned, instant run.\n`)
-  const result = spawnSync(command, [...prefix, PACKAGE, ...process.argv.slice(2)], {
+  const result = spawnSync(command, [...prefix, pinned(), ...process.argv.slice(2)], {
     stdio: 'inherit',
     shell: process.platform === 'win32',
     env: { ...process.env, [GUARD]: '1' },

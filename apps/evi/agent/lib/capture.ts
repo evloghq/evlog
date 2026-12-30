@@ -236,6 +236,19 @@ export async function captureFrame(
   return { path, how: probe.how }
 }
 
+/** Marks Evi's own browser sessions, so analytics can leave them out. */
+export const BROWSER_UA_TOKEN = 'evlogai'
+
+/**
+ * Writes agent-browser's user config. Headless Chromium names itself in its
+ * user agent and sets `navigator.webdriver`, and posthog-js drops both as bot
+ * traffic, so a page's tracking could not be tested from the sandbox.
+ */
+export const browserConfigCommand = `mkdir -p ~/.agent-browser && printf '%s' '${JSON.stringify({
+  userAgent: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 ${BROWSER_UA_TOKEN}`,
+  args: '--disable-blink-features=AutomationControlled',
+})}' > ~/.agent-browser/config.json`
+
 /** agent-browser passes `abortSignal`; eve's sandbox calls it `signal`. */
 export function browserSandbox(sandbox: Pick<SandboxSession, 'run'>): EveSandboxSession {
   return { run: ({ command, abortSignal }) => sandbox.run({ command, signal: abortSignal }) }

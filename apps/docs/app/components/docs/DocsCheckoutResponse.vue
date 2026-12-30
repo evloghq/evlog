@@ -20,7 +20,7 @@ const over = ref<string>()
       ><span class="text-(--d-out-key)">"{{ key }}"</span>: <span class="text-default">{{ JSON.stringify(value) }}</span>{{ i < fields.length - 1 ? ',' : '' }}</span>}</code></pre>
     </div>
 
-    <div class="notice rounded-(--d-r-lg) bg-(--d-raised-strong) p-4 text-[13px]/5 text-muted ring-1 ring-(--d-line-strong) ring-inset" aria-label="Example checkout message">
+    <div class="notice bg-(--d-raised-strong) p-4 text-[13px]/5 text-muted ring-1 ring-(--d-line) ring-inset" aria-label="Example checkout message">
       <svg
         width="42"
         height="32"
@@ -74,7 +74,6 @@ const over = ref<string>()
 .response-line[data-lit='true'] {
   background: color-mix(in srgb, var(--d-signal) 13%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-signal) 13%, transparent);
-  border-radius: 2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

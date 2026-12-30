@@ -1,20 +1,20 @@
 ---
 name: daily-digest
-description: Build and deliver the daily activity digest, covering GitHub activity, AI Gateway spend, visitor counts, CLI usage, and a short news section. Load this when the morning digest schedule fires, or when someone asks for a digest, a daily recap, or "what happened" over a recent period, on any channel.
+description: Build and deliver the daily activity digest, covering GitHub activity, AI Gateway spend, visitor counts, CLI usage, and a short news section. Load this when someone asks for a digest, a daily recap, or "what happened" over a recent period, on any channel.
 ---
 
 # Daily digest
 
 A summary of the last 24 hours, most attention-worthy first. Gathering is read-only; the only write is the Linear document below.
 
-**Delivery: a Linear document, not a chat wall.** Chat renders a multi-section report badly; Linear renders it well and keeps the history browsable. On the scheduled run (and whenever a maintainer asks for "the digest"):
+There is no scheduled run: Alfred's briefs cover the routine morning read. **Delivery: a Linear document, not a chat wall.** Chat renders a multi-section report badly; Linear renders it well and keeps the history browsable. When a maintainer asks for "the digest":
 
 1. Write the full digest as a Linear document via `linear__save_document`, on the evlog team, titled `Daily digest: YYYY-MM-DD`, with real markdown headings per section.
 2. Post to the thread only: one or two lines with the single most attention-worthy item, then the document link.
 
 If `linear__save_document` is unavailable or fails, fall back to posting the full digest in the thread and say why. An ad-hoc question in conversation ("what happened this week?") is answered in the thread directly, at conversational length; the document is for the recurring report.
 
-When the request names a different window ("this week", "since Monday"), keep the structure and widen the window; the 24-hour default is for the scheduled morning run.
+When the request names a different window ("this week", "since Monday"), keep the structure and widen the window; the 24-hour default is for a bare "the digest".
 
 ## Sections, in order
 

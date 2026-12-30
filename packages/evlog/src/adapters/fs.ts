@@ -12,7 +12,10 @@ export interface FsConfig {
   dir: string
   /** Max number of log files to keep (auto-deletes oldest when exceeded) */
   maxFiles?: number
-  /** Max bytes per file before rotating to a new suffixed file */
+  /**
+   * Max bytes per file. A batch that would push the current file past it goes
+   * to a new suffixed file; only a single batch larger than the cap exceeds it.
+   */
   maxSizePerFile?: number
   /** Pretty-print JSON instead of compact NDJSON */
   pretty: boolean
@@ -82,7 +85,7 @@ function logFilePath(dir: string, date: string, index: number): string {
   return join(dir, index === 0 ? `${date}.jsonl` : `${date}.${index}.jsonl`)
 }
 
-async function resolveFilePath(dir: string, maxSizePerFile?: number): Promise<string> {
+async function resolveFilePath(dir: string, batchBytes: number, maxSizePerFile?: number): Promise<string> {
   const date = getDateString()
   if (!maxSizePerFile) return logFilePath(dir, date, 0)
 
@@ -104,7 +107,8 @@ async function resolveFilePath(dir: string, maxSizePerFile?: number): Promise<st
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return latestPath
     throw error
   }
-  return size < maxSizePerFile ? latestPath : logFilePath(dir, date, latest + 1)
+  // An empty file takes any batch, so a batch larger than the cap still lands somewhere.
+  return size === 0 || size + batchBytes <= maxSizePerFile ? latestPath : logFilePath(dir, date, latest + 1)
 }
 
 function parseLogFilename(filename: string): { date: string; index: number } {
@@ -133,10 +137,10 @@ export async function writeBatchToFs(events: WideEvent[], config: FsConfig): Pro
   await mkdir(config.dir, { recursive: true, mode: 0o700 })
   await ensureGitignore(config.dir)
 
-  const filePath = await resolveFilePath(config.dir, config.maxSizePerFile)
   const lines = `${events
     .map(e => config.pretty ? JSON.stringify(e, null, 2) : JSON.stringify(e))
     .join('\n') }\n`
+  const filePath = await resolveFilePath(config.dir, Buffer.byteLength(lines, 'utf-8'), config.maxSizePerFile)
 
   await appendFile(filePath, lines, { encoding: 'utf-8', mode: 0o600 })
 

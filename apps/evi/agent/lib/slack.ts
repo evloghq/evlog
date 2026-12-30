@@ -1,6 +1,6 @@
 import { getToken } from '@vercel/connect'
-import type { SlackApiResponse, SlackInitialMessage, SlackReceiveTarget } from 'eve/channels/slack'
-import { callSlackApi, Card, CardText } from 'eve/channels/slack'
+import type { SlackApiResponse, SlackReceiveTarget } from 'eve/channels/slack'
+import { callSlackApi } from 'eve/channels/slack'
 import { eviErrors } from './errors'
 import { EVI_SLACK_TEAM_ID } from './trust'
 
@@ -111,28 +111,15 @@ export async function canReachSlackChannel(request: SlackRequest, channelId: str
 }
 
 /**
- * The message a scheduled run posts before the agent starts. It becomes the
- * thread root, so every run gets its own thread and its own session, and the
- * channel view reads as one card per run.
+ * Where a scheduled run lands: a new thread whose root is the run's first post,
+ * so a run that ends with `no_reply` leaves nothing in the channel. Throws when
+ * the channel is not configured, so a misconfigured deploy fails at cron time
+ * rather than posting nowhere.
  */
-export function scheduleAnchor(label: string, now = new Date()) {
-  const stamp = `${now.toISOString().slice(0, 16).replace('T', ' ')} UTC`
-  return {
-    card: Card({
-      title: label,
-      subtitle: `Scheduled run, ${stamp}`,
-      children: [CardText('Running now. The result follows in this thread.', { style: 'muted' })],
-    }),
-    fallbackText: `${label}: scheduled run, ${stamp}`,
-  } satisfies SlackInitialMessage
-}
-
-/** Where a scheduled run lands. Throws when the channel is not configured, so a misconfigured deploy fails at cron time rather than posting nowhere. */
-export function scheduleTarget(label: string): SlackReceiveTarget {
+export function scheduleTarget(): SlackReceiveTarget {
   if (!EVI_SLACK_CHANNEL_ID) throw eviErrors.SLACK_CHANNEL_NOT_CONFIGURED()
   return {
     channelId: EVI_SLACK_CHANNEL_ID,
     ...(EVI_SLACK_TEAM_ID ? { installationTeamId: EVI_SLACK_TEAM_ID } : {}),
-    initialMessage: scheduleAnchor(label),
   }
 }

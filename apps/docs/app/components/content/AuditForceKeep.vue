@@ -74,12 +74,12 @@ const othersKept = computed(() => rows.slice(0, decided.value).filter(row => !ro
           <span class="truncate text-default">{{ row.path }}</span>
           <span
             v-if="row.audit"
-            class="hidden shrink-0 rounded-(--d-r-sm) px-1.5 text-[11.5px] text-(--d-signal-text) ring-1 ring-[color-mix(in_srgb,var(--d-signal)_40%,transparent)] ring-inset sm:inline"
+            class="hidden shrink-0 px-1.5 text-[11.5px] text-(--d-signal-text) ring-1 ring-[color-mix(in_srgb,var(--d-signal)_40%,transparent)] ring-inset sm:inline"
           >audit {{ row.audit }}</span>
         </span>
 
         <span class="d-step inline-flex items-center gap-2 text-[13px]" :data-on="decided > i">
-          <span class="size-[5px] rounded-full" :class="kept(row) ? 'bg-(--d-signal)' : 'bg-(--d-line-strong)'" />
+          <span class="size-[5px] rounded-full" :class="kept(row) ? 'bg-(--d-signal)' : 'bg-(--d-line)'" />
           <span :class="kept(row) ? 'text-highlighted' : 'text-dimmed'">
             {{ row.audit ? 'Kept, audit' : row.drawn ? 'Kept by the draw' : 'Dropped' }}
           </span>

@@ -57,4 +57,13 @@ describe('detectFramework', () => {
     const project = await resolveProject(dir)
     expect(detectFramework(project).framework).toBe('nuxt')
   })
+
+  it('leaves a Svelte project without @sveltejs/kit to the framework it depends on', async () => {
+    const dir = await makeProject({
+      'package.json': JSON.stringify({ name: 'app', dependencies: { hono: '^4.0.0', svelte: '^5.0.0' } }),
+      'svelte.config.js': 'export default {}',
+    })
+    const project = await resolveProject(dir)
+    expect(detectFramework(project).framework).toBe('hono')
+  })
 })

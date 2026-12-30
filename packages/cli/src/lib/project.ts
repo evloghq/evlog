@@ -155,7 +155,7 @@ export interface EvlogResolution {
    * `createEvlog`), keyed by package name. An app that imports only such a wrapper
    * still has evlog; `map`, `doctor` and `init` all read `hasEvlog` from here.
    */
-  wrappers: ReadonlyMap<string, ReadonlySet<string>>
+  wrappers: ReadonlyMap<string, ReadonlyMap<string, string>>
 }
 
 /**

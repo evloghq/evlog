@@ -76,8 +76,8 @@ const money = computed(() => {
   return { style: 'currency' as const, currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits }
 })
 
-const slider = { track: 'h-[3px] bg-(--d-line-strong)', range: 'bg-(--d-signal)', thumb: 'size-3 bg-(--ui-text-highlighted) ring-0 outline-(--d-signal)/40' }
-const rate = { base: 'w-28 rounded-(--d-r-md) bg-(--d-raised-strong) font-mono text-[12.5px] tabular-nums ring-(--d-line)' }
+const slider = { track: 'h-[3px] bg-(--d-line)', range: 'bg-(--d-signal)', thumb: 'size-3 bg-(--ui-text-highlighted) ring-0 outline-(--d-signal)/40' }
+const rate = { base: 'w-28 bg-(--d-raised-strong) font-mono text-[12.5px] tabular-nums ring-(--d-line)' }
 </script>
 
 <template>
@@ -92,7 +92,7 @@ const rate = { base: 'w-28 rounded-(--d-r-md) bg-(--d-raised-strong) font-mono t
         </p>
         <button
           type="button"
-          class="-mr-1.5 ml-auto grid size-7 place-items-center rounded-(--d-r-md) text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
+          class="-mr-1.5 ml-auto grid size-7 place-items-center text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
           :aria-pressed="sound"
           :aria-label="sound ? 'Mute interaction sound' : 'Unmute interaction sound'"
           @click="sound = !sound; tick()"
@@ -106,8 +106,8 @@ const rate = { base: 'w-28 rounded-(--d-r-md) bg-(--d-raised-strong) font-mono t
           v-for="p in LOG_COST_PROVIDERS"
           :key="p.id"
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-(--d-r-md) px-2 py-1 text-[13.5px] transition-[color,background-color,transform] duration-150 active:scale-[0.97]"
-          :class="provider.id === p.id ? 'bg-(--d-raised-strong) text-highlighted ring-1 ring-(--d-line) ring-inset' : 'text-dimmed hover:text-default'"
+          class="inline-flex items-center gap-1.5 px-2 py-1 text-[13.5px] transition-[color,background-color,transform] duration-150 active:scale-[0.97]"
+          :class="provider.id === p.id ? 'bg-(--d-raised-strong) text-highlighted ring-[length:var(--hair)] ring-(--d-line) ring-inset' : 'text-dimmed hover:text-default'"
           :aria-pressed="provider.id === p.id"
           @click="selectProvider(p)"
         >

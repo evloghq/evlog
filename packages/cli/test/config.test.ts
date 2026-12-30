@@ -67,6 +67,7 @@ export default defineEvlog({
   sampling: { rates: { info: 10, debug: 0 } },
   redact: { paths: ['user.password'] },
   map: { rules: { 'audit': 'off', 'error-catalog': 'off' }, minScore: 90 },
+  exclude: ['/metrics'],
 })
 `,
   'evlog.config.ts': `import { defineEvlog } from 'evlog'
@@ -77,6 +78,7 @@ export default defineEvlog({
   sampling: { rates: { info: 50 } },
   redact: { paths: ['card.number'] },
   map: { rules: { audit: 'on' } },
+  exclude: ['/health'],
 })
 `,
 }
@@ -88,6 +90,7 @@ const NUXT_OVERRIDES = {
   service: 'review',
   sampling: { rates: { warn: 50 } },
   redact: { paths: ['user.password'] },
+  exclude: ['/metrics'],
 }
 `,
   'nuxt.config.ts': `export default defineNuxtConfig({
@@ -96,6 +99,7 @@ const NUXT_OVERRIDES = {
     env: { service: 'nuxt-wins' },
     sampling: { rates: { warn: 10 } },
     redact: { paths: ['card.number'] },
+    exclude: ['/health'],
   },
 })
 `,
@@ -546,6 +550,8 @@ describe('evlog config', () => {
 
     expect(result.app).toContainEqual({ path: ['redact', 'paths', 0], value: 'user.password', source: 'evlog.preset.ts:5' })
     expect(result.app).toContainEqual({ path: ['redact', 'paths', 1], value: 'card.number', source: 'evlog.config.ts:7' })
+    expect(result.app).toContainEqual({ path: ['exclude', 0], value: '/metrics', source: 'evlog.preset.ts:7' })
+    expect(result.app).toContainEqual({ path: ['exclude', 1], value: '/health', source: 'evlog.config.ts:9' })
   })
 
   it('lays the settings out by what they do, each with where it is written', async () => {
@@ -675,6 +681,8 @@ export default {
     expect(result.app).toContainEqual({ path: ['sampling', 'rates', 'warn'], value: 10, source: 'nuxt.config.ts:5', overrides: { value: 50, source: 'evlog.config.ts:3' } })
     expect(result.app).toContainEqual({ path: ['redact', 'paths', 0], value: 'user.password', source: 'evlog.config.ts:4' })
     expect(result.app).toContainEqual({ path: ['redact', 'paths', 1], value: 'card.number', source: 'nuxt.config.ts:6' })
+    expect(result.app).toContainEqual({ path: ['exclude', 0], value: '/metrics', source: 'evlog.config.ts:5' })
+    expect(result.app).toContainEqual({ path: ['exclude', 1], value: '/health', source: 'nuxt.config.ts:7' })
     expect(result.app.map(entry => entry.path)).not.toContainEqual(['service'])
   })
 

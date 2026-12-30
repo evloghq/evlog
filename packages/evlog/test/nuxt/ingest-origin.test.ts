@@ -6,7 +6,7 @@ vi.mock('nitropack/runtime', () => ({
   useNitroApp: () => ({ hooks: { callHook: vi.fn().mockResolvedValue(undefined) } }),
 }))
 
-const { default: ingest } = await import('../../src/runtime/server/routes/_evlog/ingest.post')
+const { default: ingest } = await import('../../src/runtime/server/v2/ingest.post')
 
 const app = createApp()
 app.use('/api/_evlog/ingest', ingest)

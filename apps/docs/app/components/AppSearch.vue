@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import type { NavigationItem } from 'comark-content'
+import { pageIndex } from '~/utils/navigation'
 import { matchingSections } from '~/utils/toc'
 
 const props = defineProps<{
   navigation: NavigationItem[]
+  landing: boolean
 }>()
+const emit = defineEmits<{ ready: [] }>()
 
-// UContentSearch preloads the command palette on mount. Hand it the shortcut on first
-// intent and keep it mounted for the close animation and focus restoration.
+// Keep the palette mounted after first intent for the close animation and focus restoration.
 const { open } = useContentSearch()
 const intent = useSearchIntent()
 const activated = computed<boolean>(previous => previous || intent.value || open.value)
-const stopShortcut = defineShortcuts({
-  meta_k: { usingInput: true, handler: () => open.value = !open.value },
-})
 
 // Preload the command palette chunks once the browser is idle after first paint,
 // so the very first Cmd+K or click opens with zero async-chunk wait.
@@ -35,7 +34,7 @@ onBeforeUnmount(() => {
   else clearTimeout(idleWarm)
 })
 
-const { search, status } = useSearch()
+const { search: searchDocs, status } = useSearch()
 const sections = useDocsSections()
 const reading = useDocsReading()
 const history = useReadingHistory()
@@ -44,6 +43,64 @@ const shortcutsOpen = useShortcutsModal()
 const query = ref('')
 const local = computed(() => sections.value.length > 0 && query.value.startsWith('#'))
 let destination: HTMLElement | null = null
+
+const pages = computed(() => pageIndex(props.navigation))
+const headings = computed(() => matchingSections(sections.value, query.value))
+let selection: { outcome: 'page' | 'heading' | 'action', destination?: string } | undefined
+let result: number | 'error' | undefined
+let request = 0
+
+watch(query, () => {
+  request++
+  result = undefined
+}, { flush: 'sync' })
+
+async function search(...[term, options]: Parameters<typeof searchDocs>) {
+  const id = ++request
+  const ready = status.value === 'ready'
+  try {
+    const results = await searchDocs(term, options)
+    if (ready && id === request && term === query.value) {
+      // The palette drops hits outside the current navigation tree.
+      result = results.filter(hit => !props.navigation.length || pages.value.has(hit.id.split('#')[0]!)).length
+    }
+    return results
+  } catch (error) {
+    if (id === request && term === query.value) result = 'error'
+    throw error
+  }
+}
+
+// Nuxt UI activates the same option for Enter and click, then closes and clears the term.
+function selectResult(event: MouseEvent) {
+  const option = (event.target as Element).closest('[role="option"]')
+  if (!option) return
+  const link = option.closest('a')
+  selection = {
+    outcome: local.value ? 'heading' : link ? 'page' : 'action',
+    destination: link && pages.value.has(link.pathname) ? link.pathname : undefined,
+  }
+}
+
+watch(open, (visible, previous) => {
+  const surface = props.landing ? 'landing' : 'docs'
+  if (visible) {
+    selection = undefined
+    trackEvent('docs_search_opened', { surface })
+  } else if (previous) {
+    const scope = local.value ? 'page' : query.value ? 'docs' : 'browse'
+    const count = local.value ? headings.value.length : result
+    let outcome = 'dismissed'
+    if (scope === 'docs' && (status.value === 'error' || count === 'error')) outcome = 'error'
+    else if (count === 0) outcome = 'no_results'
+    else if (scope === 'docs' && count === undefined) outcome = 'pending'
+    trackEvent('docs_search_closed', {
+      surface, scope, outcome: selection?.outcome ?? outcome,
+      result_count: typeof count === 'number' ? count : undefined,
+      destination: selection?.destination,
+    })
+  }
+}, { immediate: true, flush: 'sync' })
 
 function changeScope(event: MouseEvent, onPage: boolean) {
   if (onPage !== local.value) query.value = onPage ? `#${query.value}` : query.value.slice(1).trimStart()
@@ -86,6 +143,12 @@ function pageItems(items: NavigationItem[], ancestors: string[] = []): PageItem[
   })
 }
 
+/** The palette never measures its rows: `min-h-12` for a search result, one line otherwise. */
+function rowHeight() {
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+  return (query.value && !local.value ? 3 : 2) * rem
+}
+
 function browseOnly(query: string, items?: PageItem[]): PageItem[] {
   return query ? [] : (items ?? [])
 }
@@ -98,7 +161,7 @@ const groups = computed(() => {
         id: 'sections',
         label: 'On this page',
         ignoreFilter: true,
-        items: matchingSections(sections.value, query.value).map(({ id, text, position }) => ({
+        items: headings.value.map(({ id, text, position }) => ({
           label: text,
           prefix: String(position).padStart(2, '0'),
           suffix: id === reading.value ? 'Reading' : undefined,
@@ -143,11 +206,11 @@ const groups = computed(() => {
   const recentGroup = recentItems.length
     ? [{ id: 'recent', label: 'Recently visited', items: recentItems, postFilter: browseOnly }]
     : []
+  const leadingGroups = props.landing ? recentGroup : [...recentGroup, actionGroup]
 
   if (props.navigation.some((item) => item.children?.length)) {
     return [
-      ...recentGroup,
-      actionGroup,
+      ...leadingGroups,
       ...props.navigation
         .filter((section) => section.children?.length)
         .map((section) => ({
@@ -159,7 +222,7 @@ const groups = computed(() => {
         .filter((group) => group.items.length > 0),
     ]
   }
-  return [...recentGroup, actionGroup, { id: 'docs', items: pageItems(props.navigation), postFilter: browseOnly }]
+  return [...leadingGroups, { id: 'docs', items: pageItems(props.navigation), postFilter: browseOnly }]
 })
 </script>
 
@@ -172,14 +235,15 @@ const groups = computed(() => {
     :search-status="status"
     :navigation="local ? [] : navigation"
     :fuse="local ? { resultLimit: sections.length } : { resultLimit: 14 }"
-    :content="{ onCloseAutoFocus: afterClose }"
-    :virtualize="{ estimateSize: 34, overscan: 6 }"
+    :content="{ onCloseAutoFocus: afterClose, onClickCapture: selectResult }"
+    :virtualize="{ estimateSize: rowHeight, overscan: 6 }"
+    :ui="query && !local ? { item: 'min-h-12', itemWrapper: 'leading-4.5' } : undefined"
     :unmount-on-hide="false"
     :icon="local ? 'i-lucide-list-tree' : 'i-lucide-search'"
     :groups
     :loading="!local && status === 'loading' && Boolean(query)"
-    :class="{ 'd-section-search': local }"
-    @vue:mounted="stopShortcut"
+    :class="{ 'ph-no-capture': true, 'd-section-search': local }"
+    @vue:mounted="emit('ready')"
   >
     <template #empty>
       <span v-if="local">No matching headings on this page.</span>
@@ -188,27 +252,26 @@ const groups = computed(() => {
       <span v-else>No matching pages.</span>
     </template>
     <template v-if="sections.length" #footer>
-      <div class="flex items-center justify-between gap-2 px-1 py-0.5 text-xs text-dimmed">
-        <div role="group" aria-label="Search scope" class="relative grid grid-cols-2 rounded-(--d-r-md) bg-(--ui-bg)/60 p-0.5 shadow-[inset_0_0_0_1px_var(--d-line)]">
-          <span aria-hidden="true" class="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-[4px] bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)" :class="{ 'translate-x-full': local }" />
-          <button type="button" :aria-pressed="!local" class="relative h-7 px-2.5 transition-colors duration-150 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, false)">
+      <div class="flex items-center justify-between gap-2 text-xs text-dimmed">
+        <div role="group" aria-label="Search scope" class="flex">
+          <button type="button" :aria-pressed="!local" class="h-10 px-3 transition-colors duration-150 hover:text-default focus-visible:-outline-offset-2 aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted" @click="changeScope($event, false)">
             All docs
           </button>
-          <button type="button" :aria-pressed="local" class="relative h-7 px-2.5 transition-colors duration-150 hover:text-default aria-pressed:text-highlighted" @click="changeScope($event, true)">
+          <button type="button" :aria-pressed="local" class="h-10 px-3 transition-colors duration-150 hover:text-default focus-visible:-outline-offset-2 aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted" @click="changeScope($event, true)">
             <kbd class="mr-1 font-mono" :class="{ 'text-(--d-signal-text)': local }">#</kbd>This page
           </button>
         </div>
-        <div class="hidden items-center gap-3 pr-1.5 text-[11.5px] sm:flex" aria-hidden="true">
+        <div class="hidden items-center gap-3 pr-3 text-[11.5px] sm:flex" aria-hidden="true">
           <span class="inline-flex items-center gap-1">
-            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_1px_var(--d-line)]">↑↓</kbd>
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_var(--hair)_var(--d-line)]">↑↓</kbd>
             <span>Navigate</span>
           </span>
           <span class="inline-flex items-center gap-1">
-            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_1px_var(--d-line)]">↵</kbd>
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_var(--hair)_var(--d-line)]">↵</kbd>
             <span>{{ local ? 'Jump' : 'Open' }}</span>
           </span>
           <span class="inline-flex items-center gap-1">
-            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_1px_var(--d-line)]">Esc</kbd>
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center bg-(--d-raised) px-1 font-mono text-[10px] shadow-[inset_0_0_0_var(--hair)_var(--d-line)]">Esc</kbd>
             <span>Close</span>
           </span>
         </div>
@@ -218,6 +281,12 @@ const groups = computed(() => {
 </template>
 
 <style>
+/* The font leaves more room above its letters than below, so a full-height highlight reaches the line above. */
+[data-slot='itemLabelBase'] > mark,
+[data-slot='itemDescription'] > mark {
+  background: linear-gradient(color-mix(in srgb, var(--ui-primary) 15%, transparent) 0 0) 0 100% / 100% calc(100% - 2px) no-repeat;
+}
+
 .d-section-search [data-slot='itemLabelPrefix'] {
   margin-right: 0.625rem;
   font: 12px var(--font-mono);

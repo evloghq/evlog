@@ -159,6 +159,7 @@ interface WorkersRequestContext {
 /**
  * Cloudflare-specific context every wide event carries: `cf-ray`, the
  * `traceparent` header, and the safe subset of `request.cf`.
+ * @upstream https://developers.cloudflare.com/fundamentals/reference/http-headers/ "Cf-Ray"
  */
 function applyCloudflareContext(request: Request, logger: AuditableLogger): void {
   logger.set({

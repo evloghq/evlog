@@ -18,7 +18,7 @@ export type DrainId =
   | 'datadog'
   | 'hyperdx'
   | 'sazabi'
-  | 'polylane'
+  | 'loglane'
   | 'loki'
   | 'clickhouse'
   | 'none'
@@ -143,13 +143,13 @@ export const DESTINATIONS: readonly Destination[] = [
     productionSafe: true,
   },
   {
-    id: 'polylane',
-    label: 'Polylane',
-    hint: 'Wide events into Polylane Telemetry and AI investigations',
-    specifier: 'evlog/polylane',
-    factory: 'createPolylaneDrain()',
-    env: [{ name: 'POLYLANE_TELEMETRY_TOKEN', hint: 'telemetry token from Settings -> Telemetry Tokens' }],
-    docs: '/integrate/adapters/cloud/polylane',
+    id: 'loglane',
+    label: 'Loglane',
+    hint: 'Open source, on your Cloudflare account or hosted',
+    specifier: 'evlog/loglane',
+    factory: 'createLoglaneDrain()',
+    env: [{ name: 'LOGLANE_INGEST_TOKEN', hint: 'ingest token; self-hosted also needs LOGLANE_INGEST_URL' }],
+    docs: '/integrate/adapters/hybrid/loglane',
     productionSafe: true,
   },
   {
@@ -368,7 +368,7 @@ export const EXTRAS: readonly Extra[] = [
     label: 'Vite plugin',
     hint: 'Strip log.debug() from production builds, inject source locations',
     docs: '/reference/vite-plugin',
-    frameworks: ['tanstack-start'],
+    frameworks: ['tanstack-start', 'sveltekit'],
   },
   {
     id: 'ai',

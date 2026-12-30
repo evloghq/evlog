@@ -57,6 +57,19 @@ export const eviErrors = defineErrorCatalog('evi', {
     message: ({ responseStatus }: { responseStatus: number }) => `AI Gateway API error (${responseStatus})`,
   },
 
+  DOCS_ANALYTICS_NOT_CONFIGURED: {
+    message: 'Docs analytics needs EVI_DOCS_POSTHOG_PROJECT_ID and EVI_DOCS_POSTHOG_PERSONAL_API_KEY.',
+  },
+  DOCS_ANALYTICS_FAILED: {
+    status: 502,
+    message: ({ responseStatus }: { responseStatus: number }) => `PostHog did not return the requested docs counts (HTTP ${responseStatus}).`,
+  },
+
+  OSS_BOARD_NOT_CONFIGURED: {
+    message: 'OSS_BOARD_TOKEN is not set.',
+    fix: 'Set OSS_BOARD_TOKEN on the deployment.',
+  },
+
   CAPTURE_ORIGIN_REFUSED: { status: 403, message: 'The URL is outside the allowed capture origins.' },
   CAPTURE_PROBE_MISSING: {
     message: 'The browser returned no target probe. The page did not load, or the expression failed.',

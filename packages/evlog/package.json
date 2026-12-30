@@ -1,6 +1,7 @@
 {
   "name": "evlog",
-  "version": "3.0.0-beta.5",
+  "version": "3.0.0-beta.6",
+  "cliVersion": "1.0.0-beta.5",
   "description": "Modern TypeScript logger — simple logs, wide events, structured errors. Built for scripts, libraries, jobs, edge, and HTTP. One drain pipeline everywhere.",
   "author": "HugoRCD <contact@evlog.dev>",
   "homepage": "https://evlog.dev",
@@ -130,10 +131,10 @@
       "import": "./dist/adapters/sazabi.mjs",
       "default": "./dist/adapters/sazabi.mjs"
     },
-    "./polylane": {
-      "types": "./dist/adapters/polylane.d.mts",
-      "import": "./dist/adapters/polylane.mjs",
-      "default": "./dist/adapters/polylane.mjs"
+    "./loglane": {
+      "types": "./dist/adapters/loglane.d.mts",
+      "import": "./dist/adapters/loglane.mjs",
+      "default": "./dist/adapters/loglane.mjs"
     },
     "./fs": {
       "types": "./dist/adapters/fs.d.mts",
@@ -336,8 +337,8 @@
       "sazabi": [
         "./dist/adapters/sazabi.d.mts"
       ],
-      "polylane": [
-        "./dist/adapters/polylane.d.mts"
+      "loglane": [
+        "./dist/adapters/loglane.d.mts"
       ],
       "fs": [
         "./dist/adapters/fs.d.mts"
@@ -439,21 +440,23 @@
     "dev:prepare": "tsdown",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "bench": "vitest bench bench/core/ --project evlog && cp bench/results.json bench/baseline/bench.json && tsx bench/scripts/machine.ts && tsx bench/scripts/report.ts",
+    "bench": "vitest bench --run bench/core/ --project evlog && cp bench/results.json bench/baseline/bench.json && tsx bench/scripts/record.ts core && tsx bench/scripts/report.ts && tsx bench/scripts/pages.ts",
     "bench:compare": "vitest bench bench/comparison/ --project evlog && cp bench/results.json bench/baseline/comparison.json && tsx bench/scripts/report.ts",
     "bench:report": "tsx bench/scripts/report.ts",
+    "bench:pages": "tsx bench/scripts/pages.ts",
     "bench:events": "tsx bench/scripts/event-count.ts",
     "bench:load": "tsx bench/load/load.ts",
     "size": "tsx bench/scripts/size.ts",
     "size:json": "tsx bench/scripts/size.ts --json",
+    "size:record": "tsx bench/scripts/size.ts --json > bench/baseline/size.json && tsx bench/scripts/record.ts package-size && tsx bench/scripts/report.ts && tsx bench/scripts/pages.ts",
     "size:budget": "tsx bench/scripts/size-budget.ts",
-    "size:alternatives": "tsx bench/scripts/bundled-size.ts --write && tsx bench/scripts/report.ts",
+    "size:alternatives": "tsx bench/scripts/bundled-size.ts --write && tsx bench/scripts/record.ts bundled-size && tsx bench/scripts/report.ts && tsx bench/scripts/pages.ts",
     "test": "vitest run",
     "test:watch": "vitest watch",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "mutate": "stryker run",
-    "typecheck": "tsc --noEmit -p tsconfig.tsdown.json"
+    "typecheck": "tsc --noEmit -p tsconfig.src.json"
   },
   "devDependencies": {
     "@codspeed/vitest-plugin": "^5.7.1",
@@ -467,66 +470,67 @@
     "@nestjs/testing": "^12.2.0",
     "@nuxt/devtools": "^3.4.4",
     "@nuxt/schema": "^4.6.4",
-    "@nuxt/test-utils": "^4.4.0",
+    "@nuxt/test-utils": "^4.5.0",
     "@opentelemetry/api": "^1.10.0",
-    "@orpc/client": "^1.16.2",
-    "@orpc/server": "^1.16.2",
+    "@orpc/client": "^1.17.4",
+    "@orpc/server": "^1.17.4",
     "@stryker-mutator/core": "^9.6.1",
     "@stryker-mutator/vitest-runner": "^9.6.1",
-    "@sveltejs/kit": "^3.2.0",
-    "@swc/core": "^1.16.22",
-    "@tanstack/start-client-core": "^1.170.39",
+    "@sveltejs/kit": "^3.6.0",
+    "@swc/core": "^1.16.32",
+    "@tanstack/start-client-core": "^1.170.40",
     "@types/express": "^5.0.6",
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "^4.1.12",
-    "acorn": "^8.19.0",
-    "ai": "^7.0.173",
+    "acorn": "^8.19.2",
+    "ai": "^7.1.17",
     "changelogen": "^0.6.2",
     "consola": "^3.4.2",
-    "effect": "^4.1.4",
-    "elysia": "^1.4.32",
+    "effect": "^4.2.1",
+    "elysia": "^1.4.34",
+    "elysia-v2": "npm:elysia@2.0.0-rc.11",
     "esbuild": "^0.28.2",
     "express": "^5.3.0",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "h3": "^1.15.11",
     "happy-dom": "^21.0.4",
     "hono-5": "npm:hono@5.0.0-rc.1",
     "loglayer": "^9.4.0",
     "magic-string": "^0.30.21",
-    "nitro": "^3.0.260903-beta",
-    "nitropack": "^2.13.6",
+    "nitro": "^3.0.261029-rc",
+    "nitropack": "^2.14.0",
     "nuxt": "^4.6.4",
+    "ofetch": "^1.5.1",
     "otel-api-1-9": "npm:@opentelemetry/api@1.9.0",
     "pino": "^10.4.0",
     "react-router": "^8.5.0",
     "supertest": "^7.3.2",
     "tinyglobby": "^0.2.17",
-    "tsdown": "^0.23.7",
-    "tsx": "^4.23.15",
+    "tsdown": "^0.23.11",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "ufo": "^1.6.4",
     "unplugin-swc": "^1.6.0",
-    "vite": "^8.3.8",
+    "vite": "^8.4.5",
     "winston": "^3.19.0"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.2.8 || ^12.0.0",
     "@nestjs/core": "^11.2.8 || ^12.0.0",
-    "@nuxt/kit": "^4.6.4",
+    "@nuxt/kit": "^4.6.4 || ^5.0.0-0",
     "@opentelemetry/api": ">=1.9.0 <2",
     "@orpc/server": ">=1.16.2",
     "@tanstack/start-client-core": "^1.170.39",
     "ai": ">=6.0.168 <8.0.0",
     "effect": "^4.1.2",
-    "elysia": ">=1.4.31",
+    "elysia": ">=1.4.31 || ^2.0.0-0",
     "express": ">=5.3.0",
     "fastify": ">=5.12.8",
-    "h3": "^1.15.11",
+    "h3": "^1.15.11 || ^2.0.0",
     "hono": "^4.13.12 || ^5.0.0-rc.1",
     "next": ">=16.4.5",
     "nitro": ">=3.0.0-0 <4.0.0-0 || >=3.0.260311-beta <4.0.0-0 || >=3.0.261029-rc <4.0.0-0 || >=3.0.261103-rc <4.0.0-0",
     "nitropack": "^2.13.6",
-    "ofetch": "^1.5.1",
     "react": ">=19.3.1",
     "react-router": "^7.18.5 || ^8.0.0",
     "vite": "^7.0.0 || ^8.0.0"
@@ -542,9 +546,6 @@
       "optional": true
     },
     "nitropack": {
-      "optional": true
-    },
-    "ofetch": {
       "optional": true
     },
     "nitro": {

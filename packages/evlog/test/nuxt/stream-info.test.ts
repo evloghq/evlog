@@ -1,6 +1,6 @@
 import { createApp, toWebHandler } from 'h3'
 import { describe, expect, it } from 'vitest'
-import streamInfo from '../../src/runtime/server/routes/_evlog/stream-info.get'
+import streamInfo from '../../src/runtime/server/v2/stream-info.get'
 
 const app = createApp()
 app.use('/api/_evlog/stream-info', streamInfo)

@@ -108,8 +108,7 @@ describe('enrichers - Vercel geo headers (T1)', () => {
   it('adds geo info from Vercel headers', () => {
     const ctx = createContext({
       'x-vercel-ip-country': 'US',
-      'x-vercel-ip-country-region': 'California',
-      'x-vercel-ip-country-region-code': 'CA',
+      'x-vercel-ip-country-region': 'CA',
       'x-vercel-ip-city': 'San Francisco',
       'x-vercel-ip-latitude': '37.7749',
       'x-vercel-ip-longitude': '-122.4194',
@@ -117,14 +116,24 @@ describe('enrichers - Vercel geo headers (T1)', () => {
 
     createGeoEnricher()(ctx)
 
-    expect(ctx.event.geo).toMatchObject({
+    expect(ctx.event.geo).toEqual({
       country: 'US',
-      region: 'California',
-      regionCode: 'CA',
+      region: 'CA',
       city: 'San Francisco',
       latitude: 37.7749,
       longitude: -122.4194,
     })
+  })
+
+  it('ignores x-vercel-ip-country-region-code, which Vercel does not document', () => {
+    const ctx = createContext({
+      'x-vercel-ip-country': 'US',
+      'x-vercel-ip-country-region-code': 'CA',
+    })
+
+    createGeoEnricher()(ctx)
+
+    expect(ctx.event.geo).toEqual({ country: 'US' })
   })
 
   it('prefers Vercel headers over Cloudflare when both present', () => {

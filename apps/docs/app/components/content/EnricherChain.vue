@@ -64,7 +64,7 @@ function loadExample(example: typeof headers) {
           :key="name"
           type="button"
           :aria-pressed="headerEnrichers.every(({ header }) => headers[header] === example[header])"
-          class="h-7 rounded-(--d-r-md) px-2 hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted motion-safe:transition-colors @sm:px-3"
+          class="d-tab h-7 px-2 hover:text-highlighted aria-pressed:text-highlighted motion-safe:transition-colors @sm:px-3"
           @click="loadExample(example)"
         >
           {{ name }}
@@ -78,7 +78,7 @@ function loadExample(example: typeof headers) {
           <span class="text-default">Request header</span>
           <button
             type="button"
-            class="-mr-2 inline-flex h-7 items-center gap-1 rounded-(--d-r-md) px-2 hover:bg-(--d-raised-strong) hover:text-highlighted"
+            class="-mr-2 inline-flex h-7 items-center gap-1 px-2 hover:bg-(--d-raised-strong) hover:text-highlighted"
             :aria-label="`${action} ${header} header`"
             @click="input = input ? '' : saved[header] || headerExamples.Desktop[header]"
           >
@@ -97,7 +97,7 @@ function loadExample(example: typeof headers) {
             maxlength="512"
             placeholder="No header"
             :title="input"
-            class="ph-no-capture mt-1 block h-8 w-full truncate rounded-(--d-r-md) bg-(--ui-bg) px-2 text-highlighted ring-1 ring-(--d-line-strong) ring-inset placeholder:text-muted hover:ring-(--d-rail) focus:text-clip"
+            class="ph-no-capture mt-1 block h-8 w-full truncate bg-(--ui-bg) px-2 text-highlighted ring-[length:var(--hair)] ring-(--d-line) ring-inset placeholder:text-muted hover:ring-(--rim) focus:text-clip"
           >
         </label>
         <label class="mt-2 flex h-8 cursor-pointer items-center gap-2 font-mono text-xs hover:text-highlighted has-checked:text-default">
@@ -119,7 +119,7 @@ function loadExample(example: typeof headers) {
             v-for="label in ['Event fields', 'JSON']"
             :key="label"
             type="button"
-            class="h-7 rounded-(--d-r-md) px-2 hover:text-highlighted aria-pressed:bg-(--d-raised-strong) aria-pressed:text-highlighted"
+            class="d-tab h-7 px-2 hover:text-highlighted aria-pressed:text-highlighted"
             :aria-pressed="view === label"
             @click="view = label"
           >
@@ -160,7 +160,7 @@ function loadExample(example: typeof headers) {
 </template>
 
 <style scoped>
-.event { border-top: 1px solid var(--d-line); }
+.event { border-top: var(--hair) solid var(--d-line); }
 .field:has(:checked) { background: var(--d-raised-strong); }
 .field:has(:focus-visible), label:has(:focus-visible) .switch {
   outline: 2px solid var(--d-signal-text);
@@ -185,7 +185,7 @@ function loadExample(example: typeof headers) {
 :not(:checked) + .switch::before { transform: none; }
 @container (width >= 38rem) {
   .inspector { grid-template-columns: 43% 57%; }
-  .event { border: 0; border-left: 1px solid var(--d-line); }
+  .event { border: 0; border-left: var(--hair) solid var(--d-line); }
 }
 @container (width < 21rem) {
   .field { padding-inline: 4px; gap: 4px; font-size: 11px; }

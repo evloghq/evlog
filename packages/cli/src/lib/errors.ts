@@ -148,6 +148,15 @@ export const cliErrors = defineErrorCatalog('cli', {
     link: 'https://evlog.dev/integrate/adapters/overview',
     tags: ['init'],
   },
+  INIT_DRAIN_NOT_IN_EVLOG: {
+    status: 409,
+    message: ({ version, entries }: { version: string, entries: string }) =>
+      `The installed evlog ${version} does not export ${entries}`,
+    why: 'init would write an import this project cannot resolve, so it left this project as it was',
+    fix: 'Update evlog, then run evlog init again',
+    link: 'https://evlog.dev/cli/init',
+    tags: ['init', 'evlog'],
+  },
   INIT_INVALID_EXTRA: {
     status: 400,
     message: ({ value, known }: { value: string, known: string }) =>
@@ -369,6 +378,30 @@ export const cliErrors = defineErrorCatalog('cli', {
     fix: 'Drop --follow or the stats view, and narrow the events with --since, --where or --limit instead',
     link: 'https://evlog.dev/cli/logs',
     tags: ['logs'],
+  },
+  REX_NOT_IN_REX: {
+    status: 400,
+    message: 'Not running in a Rex terminal',
+    why: 'evlog rex panes splits the Rex window it runs in, and REX_BLOCK, which names that terminal, is not set',
+    fix: 'Run it from a terminal in Rex',
+    link: 'https://www.superlogical.com/rex/docs/automate/cli',
+    tags: ['rex'],
+  },
+  REX_CONFIG_NOT_OURS: {
+    status: 409,
+    message: ({ path }: { path: string }) => `${path} was not written by evlog rex setup`,
+    why: 'evlog rex setup owns evlog.lua beside Rex\'s init.lua and overwrites it, so it leaves a file it did not write alone',
+    fix: 'Move or rename that file, or set REX_CONFIG to another init.lua, then run evlog rex setup again',
+    link: 'https://evlog.dev/cli/terminal',
+    tags: ['rex'],
+  },
+  REX_CALL_FAILED: {
+    status: 502,
+    message: ({ reason }: { reason: string }) => `The rex CLI failed: ${reason}`,
+    why: 'evlog asks Rex to open the panes through the rex CLI, and the call did not succeed',
+    fix: 'Check that rex is on your PATH (rex whoami) and that its server is running',
+    link: 'https://www.superlogical.com/rex/docs/automate/cli',
+    tags: ['rex'],
   },
   LOGS_INVALID_LIMIT: {
     status: 400,

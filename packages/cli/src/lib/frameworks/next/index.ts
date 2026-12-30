@@ -12,7 +12,15 @@ export const next = defineFramework({
   shape: {
     loggerCall: 'const log = useLogger()',
     handler(route, body) {
-      return [`export async function ${route.method ?? 'POST'}(request: Request) {`, ...body.map(line => indent(1, line)), '}']
+      const inner = body.map(line => indent(1, line))
+      if (route.kind === 'middleware') return ['export async function middleware(request: NextRequest) {', ...inner, '}']
+      if (route.kind === 'server-action') {
+        const name = route.path.replace(/^action:/, '')
+        return [name === 'default' ? 'export default async function () {' : `export async function ${name}() {`, ...inner, '}']
+      }
+      /* A route file has no catch-all export: one with no method export has no handler to wrap. */
+      if (route.method === null) return [...body]
+      return [`export async function ${route.method}(request: Request) {`, ...inner, '}']
     },
   },
   map: (): Promise<MapAdapter> => import('./map').then(module => module.nextAdapter),

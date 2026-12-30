@@ -8,7 +8,8 @@ import type { FieldContext, ServerEvent } from '../../types'
  * Without `event`, it reads the request from Nitro's async context, which needs
  * `experimental: { asyncContext: true }` in the Nitro config (`nitro.experimental`
  * in `nuxt.config.ts`) and runs on Node and runtimes with `AsyncLocalStorage`.
- * Passing `event` works everywhere.
+ * Passing `event` (an h3 event, or a Nuxt `nuxt/server` event from `defineHandler`) works
+ * everywhere. Only `event.context` is read.
  *
  * @param service - Optional service name to override the default service.
  * @throws Error if no logger is attached to the request, or if `event` is omitted
@@ -38,7 +39,7 @@ import type { FieldContext, ServerEvent } from '../../types'
  * log.set({ user: { id: '123', plan: 'pro' } }) // OK
  * log.set({ foo: 'bar' })                        // TS error
  */
-export function useLogger<T extends object = Record<string, unknown>>(event?: ServerEvent, service?: string): NitroRequestLogger<T> {
+export function useLogger<T extends object = Record<string, unknown>>(event?: Pick<ServerEvent, 'context'>, service?: string): NitroRequestLogger<T> {
   const log = getLogger<T>(event)
 
   if (!log) {
@@ -67,6 +68,6 @@ export function useLogger<T extends object = Record<string, unknown>>(event?: Se
  * const log = getLogger(event)
  * log?.set({ cache: { hit: true } })
  */
-export function getLogger<T extends object = Record<string, unknown>>(event?: ServerEvent): NitroRequestLogger<T> | undefined {
+export function getLogger<T extends object = Record<string, unknown>>(event?: Pick<ServerEvent, 'context'>): NitroRequestLogger<T> | undefined {
   return (event ? event.context.log : resolveNitroRequestLogger()) as NitroRequestLogger<T> | undefined
 }

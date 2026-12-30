@@ -112,8 +112,8 @@ const EXTENDED = Symbol.for('evlog.config.extended')
  *
  * The child wins on scalars and functions (`drain`, `enrich`, `keep`); plain
  * objects (`sampling.rates`, `routes`, `env`, `map.rules`) merge key by key;
- * arrays are replaced, except `redact.paths`, `redact.patterns` and
- * `sampling.keep`, which are concatenated. `plugins` merge by `name`.
+ * arrays are replaced, except `include`, `exclude`, `redact.paths`,
+ * `redact.patterns` and `sampling.keep`, which are concatenated. `plugins` merge by `name`.
  * `redact: false` turns redaction off; `redact: true` keeps the parent's
  * redact object.
  *

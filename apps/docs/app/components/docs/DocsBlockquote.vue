@@ -1,5 +1,5 @@
 <template>
-  <blockquote class="my-6 border-l border-white/15 pl-4 text-muted">
+  <blockquote class="my-6 border-l border-(--d-line) pl-4 text-muted">
     <slot />
   </blockquote>
 </template>

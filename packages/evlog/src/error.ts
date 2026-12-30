@@ -1,5 +1,5 @@
 import type { ErrorOptions, EvlogErrorData } from './types'
-import { colors, isServer } from './utils'
+import { colors, shouldUseAnsiColors } from './utils'
 import { evlogErrorBrand, evlogErrorDataKey, isEvlogError as hasEvlogErrorBrand } from './shared/error-brand'
 import { notifyErrorCreated } from './shared/error-created'
 
@@ -116,7 +116,7 @@ export class EvlogError extends Error {
   }
 
   override toString(): string {
-    const useColors = isServer()
+    const useColors = shouldUseAnsiColors()
 
     const red = useColors ? colors.red : ''
     const yellow = useColors ? colors.yellow : ''

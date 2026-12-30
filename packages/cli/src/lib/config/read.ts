@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { Expression, ModuleExportName, Node, ObjectExpression, ObjectProperty, Program } from 'oxc-parser'
+import type { Expression, ModuleExportName, Node, ObjectExpression, ObjectMethodProperty, ObjectProperty, Program } from 'oxc-parser'
 import { cliErrors } from '../errors'
 import { parseSource } from '../map/parse'
 import type { LineIndex } from '../map/parse'
@@ -103,7 +103,7 @@ function exportName(node: ModuleExportName): string {
   return node.type === 'Literal' ? node.value : node.name
 }
 
-function propertyName(prop: ObjectProperty): string | null {
+function propertyName(prop: ObjectProperty | ObjectMethodProperty): string | null {
   const { key } = prop
   if (!prop.computed && key.type === 'Identifier') return key.name
   if (key.type === 'Literal' && (typeof key.value === 'string' || typeof key.value === 'number')) return String(key.value)
@@ -144,7 +144,6 @@ class Reader {
     if (cached) return cached
     const source = readFileSync(file, 'utf8')
     const parsed = parseSource(file, source)
-    if (!parsed) throw cliErrors.CONFIG_NO_EXPORT({ file: this.label(file), name: 'default' })
     if (parsed.errors.length > 0) throw cliErrors.CONFIG_PARSE_FAILED({ file: this.label(file), reason: parsed.errors[0] ?? 'unknown error' })
     const module: Module = { file, source, program: parsed.program, lines: parsed.lines, ...indexModule(parsed.program) }
     this.modules.set(file, module)

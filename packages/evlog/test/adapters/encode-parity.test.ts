@@ -5,7 +5,7 @@ import { createAxiomDrain, sendBatchToAxiom } from '../../src/adapters/axiom'
 import { createBetterStackDrain, sendBatchToBetterStack } from '../../src/adapters/better-stack'
 import { createDatadogDrain, sendBatchToDatadog } from '../../src/adapters/datadog'
 import { createOTLPDrain, sendBatchToOTLP } from '../../src/adapters/otlp'
-import { createPolylaneDrain, sendBatchToPolylane } from '../../src/adapters/polylane'
+import { createLoglaneDrain, sendBatchToLoglane } from '../../src/adapters/loglane'
 import { createSazabiDrain, sendBatchToSazabi } from '../../src/adapters/sazabi'
 import { createSentryDrain, sendBatchToSentry } from '../../src/adapters/sentry'
 import { createWebhookDrain, sendAuditWebhook } from '../../src/adapters/webhook'
@@ -60,8 +60,9 @@ const ADAPTERS: ParityCase[] = [
   {
     name: 'datadog',
     label: 'Datadog',
-    drain: () => createDatadogDrain({ apiKey: 'key' }),
-    send: () => sendBatchToDatadog([event], { apiKey: 'key' }),
+    // An explicit repositoryUrl keeps the factory's git.repository_url detection out of the comparison.
+    drain: () => createDatadogDrain({ apiKey: 'key', repositoryUrl: 'github.com/acme/shop' }),
+    send: () => sendBatchToDatadog([event], { apiKey: 'key', repositoryUrl: 'github.com/acme/shop' }),
   },
   {
     name: 'otlp',
@@ -70,10 +71,10 @@ const ADAPTERS: ParityCase[] = [
     send: () => sendBatchToOTLP([event], { endpoint: 'http://localhost:4318' }),
   },
   {
-    name: 'polylane',
-    label: 'Polylane',
-    drain: () => createPolylaneDrain({ apiKey: 'key', dataset: 'ds' }),
-    send: () => sendBatchToPolylane([event], { apiKey: 'key', dataset: 'ds' }),
+    name: 'loglane',
+    label: 'Loglane',
+    drain: () => createLoglaneDrain({ apiKey: 'key', dataset: 'ds' }),
+    send: () => sendBatchToLoglane([event], { apiKey: 'key', dataset: 'ds' }),
   },
   {
     name: 'sazabi',

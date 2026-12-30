@@ -1,19 +1,19 @@
 ---
 name: cost-watchdog
-description: Weekly review of evlog's model cost and performance. Load this when the cost-watchdog schedule fires, or when a maintainer asks for a cost check, a model review, a per-surface model analysis, or a spend/drift report for the gateway.
+description: Monthly review of evlog's model cost and performance. Load this when the cost-watchdog schedule fires, or when a maintainer asks for a cost check, a model review, a per-surface model analysis, or a spend/drift report for the gateway.
 ---
 
 # Cost and model watchdog
 
-A recurring read of how evlog spends its model budget and whether the models in use are still the right ones. Run it weekly, on the last full week. Grounded in the AI Gateway report and the current model landscape, never in your memory of prices.
+A recurring read of how evlog spends its model budget and whether the models in use are still the right ones. Run it monthly, on the last full calendar month. Grounded in the AI Gateway report and the current model landscape, never in your memory of prices.
 
-The core question: for every surface, is the model it runs still a sensible buy? The honest answer is often "yes, no change." A quiet week is a real result.
+The core question: for every surface, is the model it runs still a sensible buy? The honest answer is often "yes, no change." A quiet month is a real result.
 
 ## What the report gives you
 
 `ai_gateway__report` with `groupBy: 'tag'` returns one row per tag value scoped to the current environment: the `evi:env:*` row (the total), one `evi:surface:*` row per surface, and one `evi:agent:*` row per agent (`evi` for the root, the directory name for each subagent). Each row carries `total_cost`, `market_cost`, `input_tokens`, `output_tokens`, `cached_input_tokens`, `reasoning_tokens` and `request_count`. `groupBy: 'model'` returns one row per model.
 
-The surface and agent lists are whatever `evi:surface:*` and `evi:agent:*` rows the report actually returns. Do not assume either set; read them from the data. The dimensions overlap, so sum within one prefix and never across: the `evi:surface:*` rows add up to the total, and so do the `evi:agent:*` rows. Weeks before the agent tag existed have no `evi:agent:*` rows; say so instead of reporting a drift.
+The surface and agent lists are whatever `evi:surface:*` and `evi:agent:*` rows the report actually returns. Do not assume either set; read them from the data. The dimensions overlap, so sum within one prefix and never across: the `evi:surface:*` rows add up to the total, and so do the `evi:agent:*` rows. Periods before the agent tag existed have no `evi:agent:*` rows; say so instead of reporting a drift.
 
 ## Resources
 
@@ -31,7 +31,7 @@ Use `web_search`/`web_fetch` only for what these do not cover, such as a candida
 
 ### 1. Define the window
 
-Run Monday morning. Cover the last 7 full days ending yesterday, and pull the 7 days before that as the comparison window, so every drift figure is period-over-period.
+Run on the first of the month. Cover the last full calendar month, and pull the month before it as the comparison window, so every drift figure is period-over-period.
 
 ### 2. Pull the numbers
 
@@ -53,7 +53,7 @@ Score the current model and every surviving candidate on the same four axes, in 
 - **Agentic quality.** Terminal-Bench, AutomationBench, tau-bench and the hallucination rate, the benchmarks closest to what Evi's surfaces do. The headline Intelligence Index is context, not the verdict.
 - **Cost per task.** Artificial Analysis cost per task and output tokens per task. Two models at the same per-token price can differ tenfold per task, and a model that spends fewer tokens is cheaper even when it is less capable.
 - **Speed.** Time per task and output tokens per second. This matters most on interactive surfaces (slack, photon), where a person is waiting.
-- **Projected cost on Evi's real traffic.** Reprice last week's token mix from the report (uncached input, cached input, output, reasoning) at the candidate's catalog rates, including cache-write pricing when the candidate has one. The advertised price is a floor: `gatewayRouting` sends `zeroDataRetention`, which can drop the cheapest deployments, so the price Evi pays for the current model comes from a call's `provider_metadata.gateway`, not from the catalog.
+- **Projected cost on Evi's real traffic.** Reprice last month's token mix from the report (uncached input, cached input, output, reasoning) at the candidate's catalog rates, including cache-write pricing when the candidate has one. The advertised price is a floor: `gatewayRouting` sends `zeroDataRetention`, which can drop the cheapest deployments, so the price Evi pays for the current model comes from a call's `provider_metadata.gateway`, not from the catalog.
 
 Where quality and cost disagree, also compute cost per solved task (cost per task divided by score) on the benchmark closest to the surface.
 
@@ -70,7 +70,7 @@ Compare the two windows and call out what moved, with a reason where one is visi
 
 ### 6. Propose per-surface model adjustments
 
-For each surface with nontrivial spend, give each candidate one of three verdicts, with the projected weekly cost and speed effect:
+For each surface with nontrivial spend, give each candidate one of three verdicts, with the projected monthly cost and speed effect:
 
 - **Swap.** It wins on cost or speed and does not trail on agentic quality, or it wins on quality at a cost the spend justifies.
 - **Run evals.** It wins clearly on cost or speed but trails on quality, or the published numbers disagree. Benchmarks cannot settle this; Evi's own suite can. Recommend a manual run of the `evi-evals` workflow with the `model` input set to the candidate's gateway id, then a comparison of cost, latency and pass rate in PostHog (`evi_eval_run`, broken down by `model`).
@@ -92,7 +92,7 @@ If `linear__save_document` is unavailable or fails, fall back to posting the ful
 
 ## When nothing is warranted
 
-One line. Spend flat, no drift, and the models in use still the sane choice means the report says so and stops. Never invent a drift or a swap to make the week look busy.
+Spend flat, no drift, and the models in use still the sane choice: write no document. On a scheduled run, finish the board task as `abandoned` saying so, and post nothing in the thread. Asked directly, reply with that result. Never invent a drift or a swap to make the month look busy.
 
 ## Settled decisions
 

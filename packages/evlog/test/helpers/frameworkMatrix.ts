@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { AuditableLogger } from '../../src/audit'
 import type { BaseEvlogOptions } from '../../src/shared/middleware'
 import type { WideEvent } from '../../src/types'
 import { createPipelineSpies, findEventViaDrain, waitForDrainCalls } from './framework'

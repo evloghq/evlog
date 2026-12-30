@@ -33,6 +33,18 @@ const CASES = [
   [1063, 'npm publish workflow', 4, 'CI and release'],
   [1069, 'pinned action bump in every workflow', 2, 'CI and release'],
   [1028, 'docs only', 1, 'Docs and sites'],
+  [1312, 'new Polylane drain adapter with telemetry key added', 3, 'evlog adapters'],
+  [1196, 'evlog map support for eve agents with telemetry keys added', 2, '@evlog/cli'],
+  [1133, 'Evi: em dash removed from docs connection description', 2, 'Evi agent'],
+  [1180, 'Evi: Vercel connector swapped in connection and env tool', 4, 'Evi agent'],
+  [1286, 'Evi: new admin-gated OSS board connection', 4, 'Evi agent'],
+  [1136, 'docs and wording tweak inside an existing major changeset', 1, 'Docs and sites'],
+  [1353, 'Next handler fix plus one-line CLI agents block tweak', 2, 'evlog integrations'],
+  [1314, 'Polylane optional env removed from CLI init catalog', 2, '@evlog/cli'],
+  [1296, 'one-line undocumented header removal in geo enricher', 2, 'evlog core'],
+  [1250, 'route glob fix with 50-byte size-budget adjustment', 2, 'evlog core'],
+  [1187, 'new read-only CI compatibility job', 2, 'CI and release'],
+  [1189, '@evlog/eve: cap recorded tool inputs and outputs', 2, '@evlog/eve'],
 ]
 
 describe('calibration on recorded pull requests', () => {

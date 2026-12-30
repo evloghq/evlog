@@ -3,6 +3,15 @@ import type { LLMsSection } from 'nuxt-llms'
 
 // Registered before nuxt-agent-discovery, which rewrites index links to raw URLs and renders the full document.
 export default defineNitroPlugin((nitroApp) => {
+  // The sitemap follows the sidebar, which omits the landing page.
+  nitroApp.hooks.hook('agent-discovery:sitemap', (event, sections) => {
+    const { href } = new URL('/raw/index.md', getSiteConfig(event).url)
+    const pages = sections.get('pages') ?? []
+    if (!pages.some(page => page.href === href)) {
+      sections.set('pages', [{ title: 'Landing page', href }, ...pages])
+    }
+  })
+
   nitroApp.hooks.hook('llms:generate', async (event, options) => {
     const site = getSiteConfig(event)
     const appConfig = useAppConfig(event)

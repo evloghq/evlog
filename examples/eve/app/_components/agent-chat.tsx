@@ -19,7 +19,7 @@ import { AgentMessage } from "./agent-message";
 import { EveLogo } from "./eve-logo";
 
 const AGENT_NAME = "Clearbill Support";
-const DEMO_TAGLINE = "Each turn → one evlog wide event (customer, order, refund, audit).";
+const DEMO_TAGLINE = "Each turn → one evlog wide event (customer, order, refund) + one audit event per refund.";
 const BETA_TERMS_HREF = "https://vercel.com/docs/release-phases/public-beta-agreement";
 
 const STARTER_PROMPTS = [

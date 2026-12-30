@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bindStreamingResponseLifecycle, isStreamingResponse, shouldDeferEmitForResponse } from '../../src/shared/streamResponse'
+import { bindStreamingResponseLifecycle, isStreamingResponse, shouldDeferDisposeForResponse, shouldDeferEmitForResponse } from '../../src/shared/streamResponse'
 import { defined } from '../helpers/defined'
 import { createDeferredStream } from '../helpers/stream'
 
@@ -22,14 +22,52 @@ describe('streamResponse', () => {
     expect(isStreamingResponse(new Response(null, { status: 204 }))).toBe(false)
   })
 
-  it('shouldDeferEmitForResponse excludes static string bodies', () => {
+  it('shouldDeferEmitForResponse excludes static string bodies, chunked HTML, and content-encoded responses', () => {
     expect(shouldDeferEmitForResponse(new Response('ok'))).toBe(false)
     expect(shouldDeferEmitForResponse(new Response(createImmediateStream(['a']), {
       headers: { 'content-type': 'text/event-stream' },
     }))).toBe(true)
     expect(shouldDeferEmitForResponse(new Response(createImmediateStream(['a']), {
+      headers: { 'content-type': 'application/x-ndjson' },
+    }))).toBe(true)
+    expect(shouldDeferEmitForResponse(new Response(createImmediateStream(['a']), {
       headers: { 'content-type': 'text/plain; charset=utf-8', 'x-vercel-ai-ui-message-stream': 'v1' },
     }))).toBe(true)
+    expect(shouldDeferEmitForResponse(new Response(createImmediateStream(['<html></html>']), {
+      headers: { 'content-type': 'text/html; charset=utf-8', 'transfer-encoding': 'chunked' },
+    }))).toBe(false)
+    expect(shouldDeferEmitForResponse(new Response(createImmediateStream(['a']), {
+      headers: { 'content-type': 'text/event-stream', 'content-encoding': 'gzip' },
+    }))).toBe(false)
+  })
+
+  it('shouldDeferDisposeForResponse keeps deferring encoded SSE streams while excluding chunked HTML', () => {
+    expect(shouldDeferDisposeForResponse(new Response(createImmediateStream(['a']), {
+      headers: { 'content-type': 'text/event-stream', 'content-encoding': 'gzip' },
+    }))).toBe(true)
+    expect(shouldDeferDisposeForResponse(new Response(createImmediateStream(['<html></html>']), {
+      headers: { 'content-type': 'text/html; charset=utf-8', 'transfer-encoding': 'chunked' },
+    }))).toBe(false)
+    expect(shouldDeferDisposeForResponse(new Response(null, { status: 204 }))).toBe(false)
+  })
+
+  it('strips hop-by-hop transfer-encoding header when wrapping a response', async () => {
+    const onComplete = vi.fn()
+    const response = bindStreamingResponseLifecycle(
+      new Response(createImmediateStream(['a']), {
+        status: 200,
+        headers: {
+          'content-type': 'text/event-stream',
+          'transfer-encoding': 'chunked',
+          'x-stream': 'yes',
+        },
+      }),
+      onComplete,
+    )
+
+    expect(response.headers.get('transfer-encoding')).toBeNull()
+    expect(response.headers.get('x-stream')).toBe('yes')
+    await expect(response.text()).resolves.toBe('a')
   })
 
   it('invokes onComplete when the body finishes', async () => {

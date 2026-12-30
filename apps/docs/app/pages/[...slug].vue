@@ -39,6 +39,8 @@ const parts = computed(() => {
   return pageParts({ ...page.value, nodes }, fromTop)
 })
 const complete = prepared?.complete ?? ref(!parts.value?.rest)
+const article = useTemplateRef<HTMLElement>('article')
+const followLink = usePageEngagement('docs', () => complete.value ? article.value : null)
 const opening = useTemplateRef<HTMLElement>('opening')
 let frame = 0
 
@@ -194,11 +196,13 @@ if (import.meta.client) {
     }
     if (event.key === '[' && surround.value[0]) {
       event.preventDefault()
+      trackEvent('docs_link_clicked', { source: 'previous', destination: surround.value[0].path, shortcut: true })
       router.push(surround.value[0].path)
       return
     }
     if (event.key === ']' && surround.value[1]) {
       event.preventDefault()
+      trackEvent('docs_link_clicked', { source: 'next', destination: surround.value[1].path, shortcut: true })
       router.push(surround.value[1].path)
       return
     }
@@ -217,18 +221,36 @@ if (import.meta.client) {
   })
 }
 
-useRobotsRule(computed(() => (current.value?.prerelease ? 'noindex, follow' : 'index, follow')))
+useRobotsRule(computed(() => (current.value?.prerelease || current.value?.archived ? 'noindex, follow' : 'index, follow')))
 useSeoMeta({
   title: () => fm.value.seo?.title || fm.value.title,
   description: () => fm.value.seo?.description || fm.value.description,
   ogTitle: () => fm.value.seo?.title || fm.value.title,
   ogDescription: () => fm.value.seo?.description || fm.value.description,
   ogUrl: canonicalUrl,
-  ogImage: joinURL(site.url, '/og.png'),
-  ogImageWidth: 1200,
-  ogImageHeight: 630,
 })
+useShareImage(() => selfPath.value, () => `evlog Docs: ${fm.value.title}`)
 useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
+
+// Author and publisher come from the site identity. The FAQ is read back from the accordions the page renders.
+const faq = computed(() => faqQuestions(page.value?.nodes))
+useSchemaOrg(computed(() => [
+  defineArticle({
+    '@type': 'TechArticle',
+    'headline': fm.value.seo?.title || fm.value.title,
+    'description': fm.value.seo?.description || fm.value.description,
+  }),
+  defineBreadcrumb({
+    itemListElement: [
+      { name: 'Home', item: '/' },
+      ...(place.value ? [{ name: place.value.label, item: place.value.to }] : []),
+      { name: fm.value.title, item: canonicalUrl.value },
+    ],
+  }),
+  // Questions only attach to the page as `mainEntity` once it is a FAQPage.
+  ...(faq.value.length ? [defineWebPage({ '@type': 'FAQPage' })] : []),
+  ...faq.value.map(({ question, answer }) => defineQuestion({ name: question, acceptedAnswer: answer })),
+]))
 </script>
 
 <template>
@@ -245,12 +267,12 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         </NuxtLink>
         <span v-else-if="place" class="text-dimmed">{{ place.label }}</span>
         <span v-if="complete" class="d-xfade d-dock flex min-w-0 items-center gap-2" :data-on="titleGone" :aria-hidden="!titleGone">
-          <span v-if="place" aria-hidden="true" class="text-(--d-line-strong)">/</span>
+          <span v-if="place" aria-hidden="true" class="text-(--d-line)">/</span>
           <span class="truncate text-default">{{ fm.title }}</span>
         </span>
         <!-- The path grows with the reader: the section they are in follows the page. -->
         <span v-if="complete" class="d-xfade flex min-w-0 shrink-[99] items-center gap-2" :data-on="titleGone && Boolean(section)" aria-hidden="true">
-          <span class="text-(--d-line-strong)">/</span>
+          <span class="text-(--d-line)">/</span>
           <span class="d-stack min-w-0">
             <Transition name="d-swap">
               <span :key="section?.id" class="min-w-0 truncate text-muted">{{ section?.text }}</span>
@@ -265,7 +287,7 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         </ClientOnly>
         <button
           type="button"
-          class="inline-flex h-7 items-center gap-1.5 rounded-(--d-r-md) px-2 text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
+          class="inline-flex h-7 items-center gap-1.5 px-2 text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
           :class="{ 'bg-(--d-raised-strong) text-highlighted': focus }"
           :aria-pressed="focus"
           :title="focus ? 'Exit focus mode (F)' : 'Focus reading mode (F)'"
@@ -287,12 +309,12 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
           </svg>
           <span>{{ focus ? 'Exit focus' : 'Focus' }}</span>
         </button>
-        <DocsCopyButton v-if="content.mode === 'prod'" label="Copy page" :source="copyPage" />
+        <DocsCopyButton v-if="content.mode === 'prod'" label="Copy page" :source="copyPage" @copied="trackEvent('docs_page_copied')" />
         <NuxtLink
           v-if="editUrl"
           :to="editUrl"
           target="_blank"
-          class="inline-flex h-7 items-center rounded-(--d-r-md) px-2 text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
+          class="inline-flex h-7 items-center px-2 text-dimmed transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted"
         >
           Edit
         </NuxtLink>
@@ -305,7 +327,7 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
       class="mx-auto flex w-full max-w-[74rem] justify-center gap-14 px-5 sm:px-8"
       :class="focus ? 'xl:justify-center' : 'xl:justify-between'"
     >
-      <article class="w-full max-w-[44rem] min-w-0 pt-10 pb-32 text-[15px]/[1.72] text-muted lg:pt-14">
+      <article ref="article" class="w-full max-w-[44rem] min-w-0 pt-10 pb-32 text-[15px]/[1.72] text-muted lg:pt-14" @click.capture="followLink">
         <!-- Below lg the top bar is gone, so the page says where it sits itself. -->
         <p v-if="place" class="mb-3 text-[13px] text-dimmed lg:hidden">
           <NuxtLink v-if="place.to" :to="place.to">
@@ -333,15 +355,16 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
         <DocsMarkdown v-else-if="parts" :parts :complete />
 
         <footer v-if="complete" class="mt-20 border-t border-(--d-line) pt-8">
-          <nav aria-label="Pages" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <nav aria-label="Pages" data-section="docs-next-steps" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <NuxtLink
               v-if="surroundMeta[0]"
+              data-direction="previous"
               :to="surroundMeta[0].path"
-              class="group/prev flex flex-col rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
+              class="group/prev flex flex-col d-block px-4 pt-3 pb-3.5 hover:bg-(--d-raised)"
             >
               <span class="flex items-center justify-between text-[12px] text-dimmed">
                 <span>Previous</span>
-                <kbd class="hidden rounded-(--d-r-sm) px-1 font-mono text-[10.5px] ring-1 ring-(--d-line) ring-inset sm:inline">[</kbd>
+                <kbd class="hidden px-1 font-mono text-[10.5px] ring-[length:var(--hair)] ring-(--d-line) ring-inset sm:inline">[</kbd>
               </span>
               <span class="mt-1 flex items-center gap-1.5 text-[14.5px] font-medium text-highlighted">
                 <svg viewBox="0 0 12 12" class="size-3 shrink-0 text-dimmed transition-transform duration-300 ease-(--d-ease) group-hover/prev:-translate-x-0.5 group-hover/prev:text-highlighted" fill="none" aria-hidden="true">
@@ -356,12 +379,13 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
             <span v-else class="hidden sm:block" />
             <NuxtLink
               v-if="surroundMeta[1]"
+              data-direction="next"
               :to="surroundMeta[1].path"
               prefetch-on="visibility"
-              class="group/next flex flex-col rounded-(--d-r-lg) border border-(--d-line) px-4 pt-3 pb-3.5 text-right transition-colors duration-200 hover:border-(--d-line-strong) hover:bg-(--d-raised)"
+              class="group/next flex flex-col d-block px-4 pt-3 pb-3.5 text-right hover:bg-(--d-raised)"
             >
               <span class="flex items-center justify-between text-[12px] text-dimmed">
-                <kbd class="hidden rounded-(--d-r-sm) px-1 font-mono text-[10.5px] ring-1 ring-(--d-line) ring-inset sm:inline">]</kbd>
+                <kbd class="hidden px-1 font-mono text-[10.5px] ring-[length:var(--hair)] ring-(--d-line) ring-inset sm:inline">]</kbd>
                 <span>Next</span>
               </span>
               <span class="mt-1 flex items-center justify-end gap-1.5 text-[14.5px] font-medium text-highlighted">
@@ -393,7 +417,7 @@ useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
               @click="shortcutsOpen = true"
             >
               <span>Press</span>
-              <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) px-1 font-mono text-[11px] ring-1 ring-(--d-line-strong) ring-inset">?</kbd>
+              <kbd class="grid h-[18px] min-w-[18px] place-items-center px-1 font-mono text-[11px] ring-[length:var(--hair)] ring-(--d-line) ring-inset">?</kbd>
               <span>for shortcuts</span>
             </button>
           </div>

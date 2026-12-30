@@ -95,6 +95,14 @@ describe('mounted versions', () => {
     expect(releasedVersion([stableRoot, { ...beta, url: 'https://v3.evlog.dev' }], stableRoot)).toBeUndefined()
   })
 
+  it('points an archived site to the current release, never to itself', () => {
+    const archived: DocsVersion = { id: 'v2', label: 'v2', archived: true }
+    const current: DocsVersion = { id: 'v3', label: 'v3', url: 'https://www.evlog.dev' }
+
+    expect(releasedVersion([archived, current], archived)).toBe(current)
+    expect(releasedVersion([current, archived], current)).toBeUndefined()
+  })
+
   it('starts a version without a landing on the first page of its first section', () => {
     expect(firstPage([section('/start', ['introduction', 'installation']), section('/learn', ['overview'])]))
       .toBe('/start/introduction')

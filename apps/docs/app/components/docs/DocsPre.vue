@@ -50,7 +50,7 @@ const source = () => {
 <template>
   <div
     class="relative"
-    :class="grouped ? '' : 'd-block my-7 overflow-hidden rounded-(--d-r-lg) bg-(--d-raised)'"
+    :class="grouped ? '' : 'd-block my-7 overflow-hidden bg-(--d-raised)'"
   >
     <div v-if="!grouped && !props.hideHeader" class="flex h-10 items-center justify-between gap-2 border-b border-(--d-line) pr-1.5" :class="commands ? 'pl-1.5' : 'pl-3.5'">
       <DocsPmSwitch v-if="commands" />
@@ -59,7 +59,7 @@ const source = () => {
         <UIcon :name="props.language === 'bash' || props.language === 'sh' || props.language === 'shell' ? 'i-lucide-terminal' : 'i-lucide-code-2'" mode="svg" class="size-3.5 shrink-0" aria-hidden="true" />
         {{ props.language }}
       </span>
-      <DocsCodeActions :key="commands && pm" :target="base" :source />
+      <DocsCodeActions :key="commands && pm" :target="base" :source :language="props.language" />
     </div>
 
     <pre

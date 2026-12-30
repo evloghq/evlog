@@ -41,7 +41,6 @@ type WideEventView = {
     status?: string;
     requiresApproval?: boolean;
   };
-  audit?: { action?: string; outcome?: string };
   gen_ai?: {
     calls?: number;
     tools?: Array<{ name?: string; success?: boolean; duration_ms?: number }>;
@@ -255,7 +254,6 @@ function prepareEvents(events: WideEventView[]): WideEventView[] {
 }
 
 function isInterestingEvent(event: WideEventView): boolean {
-  if (event.audit?.action) return true;
   if (event.refund?.amount != null) return true;
   if (event.approval?.status) return true;
   if (event.customer?.name || event.customer?.slug) return true;
@@ -306,7 +304,7 @@ function buildSummary(event: WideEventView): EventSummary {
 
   const tags = buildTags(event);
 
-  if (event.audit?.action === "refund.issued") {
+  if (event.refund?.status === "refunded") {
     return {
       turnLabel,
       headline: "Refund issued",

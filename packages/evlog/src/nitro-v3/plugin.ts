@@ -1,7 +1,7 @@
 import { definePlugin } from 'nitro'
 import { useRequest } from 'nitro/context'
 import type { CaptureError } from 'nitro/types'
-import type { HTTPEvent } from 'nitro/h3'
+import type { H3Event, HTTPEvent } from 'nitro/h3'
 import * as h3 from 'nitro/h3'
 import { parseURL } from 'ufo'
 import { createRequestLogger, getGlobalDrain, getGlobalPluginRunner, initLogger, isEnabled, outputWideEvent } from '../logger'
@@ -12,7 +12,7 @@ import { enrichErrorStackForDev } from '../shared/enrich-error-stack.node'
 import { shouldLog, getServiceForPath, extractErrorStatus } from '../nitro'
 import { extendDeferredDrain } from '../nitro/deferred-drain'
 import { normalizeRedactConfig } from '../redact'
-import { shouldDeferEmitForResponse } from '../shared/streamResponse'
+import { shouldDeferDisposeForResponse } from '../shared/streamResponse'
 import { evlogFileConfigPlugins, flushEvlogFileConfigDrain, withEvlogFileConfig } from '../shared/fileConfig'
 import { deliverBeforeFreeze, deliverPendingDrains, detectServerlessPlatform, flushPendingDrains, getVercelWaitUntil, hasPendingDrains } from '../shared/shutdown'
 import { resolveEvlogConfigForNitroPlugin, setActiveNitroRuntime } from '../shared/nitroConfigBridge'
@@ -29,7 +29,7 @@ interface NitroV3Hooks {
   close: () => void
   error: CaptureError
   request: (event: HTTPEvent) => void | Promise<void>
-  response: (res: Response, event: HTTPEvent) => void | Promise<void>
+  response: (res: Response, event: H3Event) => void | Promise<void>
   'evlog:emit:keep': (ctx: TailSamplingContext) => void | Promise<void>
   'evlog:enrich': (ctx: EnrichContext) => void | Promise<void>
   'evlog:drain': (ctx: DrainContext) => void | Promise<void>
@@ -143,7 +143,12 @@ async function emitWithTailSampling(
   const runner = getGlobalPluginRunner()
   if (runner.hasKeep) await runner.runKeep(tailCtx)
 
-  const emittedEvent = log.emit({ _forceKeep: tailCtx.shouldKeep, _durationMs: durationMs })
+  const defaultLevel = status >= 500 ? 'error' as const : undefined
+  const emittedEvent = log.emit({
+    _forceKeep: tailCtx.shouldKeep,
+    _durationMs: durationMs,
+    ...(defaultLevel ? { _defaultLevel: defaultLevel } : {}),
+  })
   ctx._evlogEmitted = true
   if (runner.hasRequestLifecycle) {
     runner.runOnRequestFinish({
@@ -177,6 +182,11 @@ function getSafeResponseHeaders(res: SentResponse): Record<string, string> | und
   })
   if (Object.keys(headers).length === 0) return undefined
   return filterSafeHeaders(headers)
+}
+
+// srvx types the request context as unknown, so Nitro's captured errors need a local shape.
+function nitroErrors(ctx: object): { error?: Error }[] | undefined {
+  return (ctx as { nitro?: { errors?: { error?: Error }[] } }).nitro?.errors
 }
 
 function buildHookContext(
@@ -284,17 +294,10 @@ async function callEnrichAndDrain(
   await callDrainHook(hooks, emittedEvent, event, hookContext, options)
 }
 
-/**
- * Nitro v3 plugin entry point.
- *
- * Usage in Nitro v3:
- * ```ts
- * // plugins/evlog.ts
- * export { default } from 'evlog/nitro'
- * ```
- */
-export default definePlugin(async (nitroApp) => {
-  setActiveNitroRuntime('v3')
+type RequestHook = NitroV3Hooks['request']
+
+/** Resolves the config, registers every hook but `request`, and returns the `request` hook. */
+async function setupEvlog(hooks: Hooks): Promise<RequestHook> {
   const evlogConfig = withEvlogFileConfig(await resolveEvlogConfigForNitroPlugin())
 
   const redact = evlogConfig?.redact
@@ -318,7 +321,6 @@ export default definePlugin(async (nitroApp) => {
     _suppressDrainWarning: true,
   })
 
-  const hooks = nitroApp.hooks as unknown as Hooks
   hooks.hook('close', flushEvlogFileConfigDrain)
   hooks.hook('close', () => flushPendingDrains())
   // Only reaches a request when the app sets `experimental.asyncContext`.
@@ -328,7 +330,7 @@ export default definePlugin(async (nitroApp) => {
   // When globally disabled, createRequestLogger returns a no-op logger — still
   // attach it so handlers can call useLogger without throwing.
   if (!isEnabled()) {
-    hooks.hook('request', (event) => {
+    return (event) => {
       const { pathname } = parseURL(event.req.url)
       const ctx = getContext(event)
       ctx.log = attachNitroFork(createRequestLogger({
@@ -336,11 +338,10 @@ export default definePlugin(async (nitroApp) => {
         path: pathname,
         requestId: resolveRequestId(event, ctx),
       }, { _deferDrain: true }), () => forkOptions(hooks, event), false)
-    })
-    return
+    }
   }
 
-  hooks.hook('request', (event) => {
+  const onRequest: RequestHook = (event) => {
     const { pathname } = parseURL(event.req.url)
     const ctx = getContext(event)
 
@@ -377,7 +378,7 @@ export default definePlugin(async (nitroApp) => {
     }
 
     ctx.log = attachNitroFork(log, () => forkOptions(hooks, event), ctx._evlogShouldEmit as boolean)
-  })
+  }
 
   const recordError = (log: RequestLogger, error: Error): Error => {
     const actualError = (error.cause as Error)?.name === 'EvlogError'
@@ -402,7 +403,7 @@ export default definePlugin(async (nitroApp) => {
     const log = ctx.log as RequestLogger | undefined
     if (!log) return
 
-    const captured = ctx.nitro?.errors?.at(-1)?.error
+    const captured = nitroErrors(ctx)?.at(-1)?.error
     const recorded = captured ? recordError(log, captured) : undefined
 
     // Nitro does not await error hooks, so an earlier async hook can delay ours.
@@ -419,9 +420,10 @@ export default definePlugin(async (nitroApp) => {
 
     // A streamed body emits once it ends or the client leaves; `_evlogEmitting` stays set so a
     // mid-stream error is recorded, not emitted. h3 before 2.0.1 has no `onDispose`: header-time emit.
-    if ('onDispose' in h3 && shouldDeferEmitForResponse(res)) {
+    if ('onDispose' in h3 && shouldDeferDisposeForResponse(res)) {
       // srvx's Node response drops its status and headers once sent: copy them now.
       const sent = { status: res.status, headers: new Headers(res.headers) }
+      // Nitro passes the H3Event h3 created for this request, the instance onDispose reads from.
       h3.onDispose(event, () => emit(sent))
       return
     }
@@ -439,7 +441,7 @@ export default definePlugin(async (nitroApp) => {
     if (!log || ctx._evlogEmitted) return
 
     // A delayed hook must not replace a newer error already captured for this request.
-    const errors = ctx.nitro?.errors
+    const errors = nitroErrors(ctx)
     if (ctx._evlogEmitting && errors?.some(entry => entry.error === error) && errors.at(-1)?.error !== error) return
 
     const actualError = recordError(log, error)
@@ -460,4 +462,26 @@ export default definePlugin(async (nitroApp) => {
       delete ctx._evlogEmitting
     }
   })
+  return onRequest
+}
+
+/**
+ * Nitro v3 plugin entry point.
+ *
+ * Usage in Nitro v3:
+ * ```ts
+ * // plugins/evlog.ts
+ * export { default } from 'evlog/nitro'
+ * ```
+ */
+export default definePlugin((nitroApp) => {
+  setActiveNitroRuntime('v3')
+  const hooks = nitroApp.hooks as unknown as Hooks
+  // Nitro does not await plugins. Registering `request` before resolving the config puts it ahead of
+  // every hook a later plugin adds, and Nitro awaits `request` hooks in order before routing.
+  let onRequest: RequestHook | undefined
+  const ready = setupEvlog(hooks).then((hook) => {
+    onRequest = hook
+  })
+  hooks.hook('request', event => onRequest ? onRequest(event) : ready.then(() => onRequest?.(event)))
 })

@@ -28,7 +28,7 @@ watch([() => props.highlight, () => props.option], () => {
     <div class="actions flex shrink-0 gap-1">
       <button
         type="button"
-        class="group/reset grid size-7 place-items-center rounded-(--d-r-md) text-dimmed transition-colors enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted disabled:opacity-30"
+        class="group/reset grid size-7 place-items-center text-dimmed transition-colors enabled:hover:bg-(--d-raised-strong) enabled:hover:text-highlighted disabled:opacity-30"
         :disabled="!changed"
         aria-label="Reset option"
         title="Reset option"

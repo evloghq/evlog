@@ -12,8 +12,10 @@ describe.runIf(evlogMajor >= 3)('captured events', () => {
   })
 
   // Fails when evlog's output or a scenario changed and `pnpm capture` was not run again.
+  // The recorded version is left out: every release bumps it without changing what evlog prints.
   it.each(Object.keys(scenarios))('%s is what evlog prints today', (name) => {
     const committed = readFileSync(resolve(import.meta.dirname, `../app/data/events/${name}.json`), 'utf8')
-    expect(serialize(captureScenario(name))).toBe(committed)
+    const { evlog } = JSON.parse(committed) as { evlog: string }
+    expect(serialize({ ...captureScenario(name), evlog })).toBe(committed)
   }, 30_000)
 })

@@ -1,5 +1,15 @@
 # @evlog/signals
 
+## 1.0.0-beta.1
+
+### Minor Changes
+
+- [#1255](https://github.com/evloghq/evlog/pull/1255) [`91eae97`](https://github.com/evloghq/evlog/commit/91eae976dd8de33da0c108b8102f4b34ce079440) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `knownError()` called without an argument offers every error catalog and `defineError` factory registered when it runs, including those defined by libraries. Passing catalogs explicitly works as before. It needs evlog `3.0.0-beta.6` or later.
+
+### Patch Changes
+
+- [#1351](https://github.com/evloghq/evlog/pull/1351) [`9a37c01`](https://github.com/evloghq/evlog/commit/9a37c01896f4b878bb615fca504d42a9a11a06cf) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `defineSignal()` rejects `keep: 0` without a `when` predicate. Set `when` to select which events the signal can evaluate before sampling and redaction.
+
 ## 1.0.0-beta.0
 
 ### Major Changes
@@ -14,6 +24,7 @@
 
 - Updated dependencies [[`24ca3e3`](https://github.com/evloghq/evlog/commit/24ca3e3c1fde0e16582abc125019f8995d0a48e4), [`32ded2c`](https://github.com/evloghq/evlog/commit/32ded2cb572f8184f24a938539eff30f24a1d455), [`a0187db`](https://github.com/evloghq/evlog/commit/a0187db7a500e5a51bcaa98e5f32ca1fe6df42e5), [`0baa9e8`](https://github.com/evloghq/evlog/commit/0baa9e8d009e8216ea7d935eec7aca36983c8a21)]:
   - evlog@3.0.0-beta.0
+
 ## 0.3.0
 
 ### Minor Changes

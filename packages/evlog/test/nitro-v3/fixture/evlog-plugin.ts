@@ -6,6 +6,7 @@ import { useLogger } from '../../../src/nitro-v3/useLogger'
 import { EVLOG_FILE_CONFIG_KEY } from '../../../src/shared/fileConfig'
 import type { RequestLogger } from '../../../src/types'
 import { results } from './delayed-error-hook'
+import { captureDrains } from './drain-capture'
 
 type StartMarker = { markStarted: (path: string) => void }
 type FinishRecord = { path: string; status?: number; emitted: boolean; error?: string; startedFor?: unknown }
@@ -30,6 +31,7 @@ export default definePlugin(async (nitroApp) => {
     ],
   }
   await evlogPlugin(nitroApp)
+  captureDrains(nitroApp)
 
   const requests = new Map<unknown, HTTPEvent>()
   nitroApp.hooks.hook('request', (event) => {

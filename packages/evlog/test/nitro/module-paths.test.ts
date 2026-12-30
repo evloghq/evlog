@@ -58,6 +58,27 @@ describe('nitro modules avoid backslash paths', () => {
   })
 })
 
+describe('nitro modules place the evlog plugin before scanned app plugins', () => {
+  // Nitro scans `plugins/` before it installs modules, so the app's plugins are already listed.
+  it.each([
+    ['v2', nitroV2Module, /\/nitro\/plugin$/],
+    ['v3', nitroV3Module, /\/nitro-v3\/plugin$/],
+  ] as const)('nitro %s', (_version, module, pluginPath) => {
+    const nitro = {
+      options: {
+        rootDir: mkdtempSync(join(tmpdir(), 'evlog-module-order-')),
+        virtual: {} as Record<string, string>,
+        plugins: ['/app/plugins/auth.ts'],
+        runtimeConfig: {} as Record<string, unknown>,
+        replace: {} as Record<string, string>,
+      },
+    }
+    module().setup(nitro as never)
+
+    expect(nitro.options.plugins).toEqual([EVLOG_CONFIG_PLUGIN_ID, expect.stringMatching(pluginPath), '/app/plugins/auth.ts'])
+  })
+})
+
 describe('nitro modules with errorHandler: false', () => {
   function makeNitroStub(errorHandler: string | string[]) {
     return {

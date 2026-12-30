@@ -60,7 +60,7 @@ describe('nuxt module and evlog.config.ts', () => {
   it('registers the server plugin that hands the browser settings of the file to the client', async () => {
     await registeredHook('nitro:init', appWithConfig())
 
-    expect(vi.mocked(addServerPlugin)).toHaveBeenCalledWith('../runtime/server/public-config')
+    expect(vi.mocked(addServerPlugin)).toHaveBeenCalledWith('../runtime/server/v2/public-config')
   })
 
   it('leaves the browser settings nuxt.config.ts does not set for the file to fill', async () => {

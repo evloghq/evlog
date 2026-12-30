@@ -180,11 +180,18 @@ export function factoryParts(input: WiringInput, settings: readonly ConfigSettin
      exists once `nuxi prepare` has run, so a fresh Nuxt project flags it, while
      `process.env` is typed by @types/node. Nitro inlines `NODE_ENV` as a literal
      in its production build, so a bare `node .output/server/index.mjs` still
-     picks the production drain. */
+     picks the production drain.
+     SvelteKit is the exception: it ships no @types/node, so `process` fails
+     `svelte-check`, and its server build keeps `NODE_ENV` as a runtime lookup.
+     Vite types and inlines `import.meta.env.DEV`, which drops the local drain from
+     the production bundle; `?.` keeps the file loadable outside Vite. */
+  const byMode = (devValue: string, prodValue: string, separator = ' '): string => input.framework === 'sveltekit'
+    ? `import.meta.env?.DEV${separator}? ${devValue}${separator}: ${prodValue}`
+    : `process.env.NODE_ENV === 'production'${separator}? ${prodValue}${separator}: ${devValue}`
   if (dev && prod.length === 1) {
-    options.push(`  drain: process.env.NODE_ENV === 'production' ? ${prodList} : ${dev.factory},`)
+    options.push(`  drain: ${byMode(dev.factory!, prodList)},`)
   } else if (dev && prod.length > 1) {
-    blocks.push(`const drains = process.env.NODE_ENV === 'production'\n  ? [${prodList}]\n  : [${dev.factory}]`)
+    blocks.push(`const drains = ${byMode(`[${dev.factory}]`, `[${prodList}]`, '\n  ')}`)
     options.push('  drain: async ctx => void await Promise.all(drains.map(drain => drain(ctx))),')
   } else if (prod.length === 1) {
     options.push(`  drain: ${prodList},`)
@@ -193,7 +200,7 @@ export function factoryParts(input: WiringInput, settings: readonly ConfigSettin
     options.push('  drain: async ctx => void await Promise.all(drains.map(drain => drain(ctx))),')
   } else if (dev) {
     options.push('  // Local NDJSON under .evlog/logs, in development only.')
-    options.push(`  drain: process.env.NODE_ENV === 'production' ? undefined : ${dev.factory},`)
+    options.push(`  drain: ${byMode(dev.factory!, 'undefined')},`)
   }
 
   if (enrichers.length > 0) {
@@ -535,7 +542,7 @@ function catalogDir(input: WiringInput): string {
     const useSrc = existsSync(join(input.root, 'src', 'app')) || existsSync(join(input.root, 'src', 'pages'))
     return useSrc ? join('src', 'lib') : 'lib'
   }
-  if (input.framework === 'tanstack-start') return join('src', 'lib')
+  if (input.framework === 'tanstack-start' || input.framework === 'sveltekit') return join('src', 'lib')
   if (input.framework === 'eve') return join('agent', 'lib')
   if (input.framework === 'hono' || input.framework === 'effect') {
     return existsSync(join(input.root, 'src')) ? join('src', 'lib') : 'lib'
@@ -681,6 +688,27 @@ import config from '${evlogConfigImport(input, relativePath)}'
 initLogger(toLoggerConfig(config))
 // and pass toMiddlewareOptions(config) to evlog()`,
     reason: `${relativePath} does not import the config, so the settings in it do not reach the app`,
+  })
+}
+
+/** The files Vite looks for, in the order it tries them. */
+const VITE_CONFIGS = ['vite.config.js', 'vite.config.mjs', 'vite.config.ts', 'vite.config.cjs', 'vite.config.mts', 'vite.config.cts']
+
+/** The plugin order in vite.config.ts varies per template, so this is pasted rather than spliced. */
+export function addVitePluginStep(plan: WiringPlan, input: WiringInput): void {
+  const viteConfig = firstExisting(input.root, VITE_CONFIGS)
+  plan.manual.push({
+    title: 'Add the evlog Vite plugin',
+    file: viteConfig ? relative(input.root, viteConfig) : 'vite.config.ts',
+    snippet: `${viteConfig ? '' : `import { defineConfig } from 'vite'\n`}import evlog from 'evlog/vite'
+
+export default defineConfig({
+  plugins: [
+    evlog(),
+    // …your existing plugins
+  ],
+})`,
+    reason: 'strips log.debug() from production builds and injects source locations',
   })
 }
 

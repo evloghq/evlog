@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { describe, expect, it } from 'vitest'
 import type { RequestLogger } from '../../src/types'
 import { defined } from '../helpers/defined'
-import { evlogStorage, useLogger } from '../../src/next/storage'
+import { evlogStorage, getLogger, useLogger } from '../../src/next/storage'
 
 function createMockLogger(overrides: Partial<RequestLogger & { id?: number }> = {}): RequestLogger {
   return {
@@ -65,6 +65,14 @@ describe('evlogStorage', () => {
 describe('useLogger', () => {
   it('throws when called outside of withEvlog context', () => {
     expect(() => useLogger()).toThrow('[evlog] useLogger() was called outside of a withEvlog() context')
+  })
+
+  it('getLogger() returns undefined outside context and the active logger inside', () => {
+    expect(getLogger()).toBeUndefined()
+    const mockLogger = createMockLogger()
+    evlogStorage.run(mockLogger, () => {
+      expect(getLogger()).toBe(mockLogger)
+    })
   })
 
   it('returns the logger from the current AsyncLocalStorage context', () => {

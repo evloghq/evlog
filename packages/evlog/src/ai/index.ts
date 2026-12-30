@@ -282,6 +282,15 @@ export type AIMetadata = GenAIEventData
  */
 export type AIMetadataListener = (metadata: AIMetadata) => void
 
+/**
+ * Either a concrete {@link RequestLogger} or a resolver function called at
+ * runtime to look up the active logger (for example `() => useLogger()`).
+ * Passing a resolver lets a singleton wrapped model or telemetry integration
+ * isolate concurrent requests automatically. Returning `undefined` or throwing
+ * outside a request context turns capture into a no-op.
+ */
+export type AILoggerSource = RequestLogger | (() => RequestLogger | undefined)
+
 export interface AILogger {
   /**
    * Wrap a language model with evlog middleware.
@@ -402,6 +411,9 @@ export interface AILogger {
    * Each invocation receives a fresh snapshot (same shape as `getMetadata`).
    * Returns an unsubscribe function.
    *
+   * With a resolver, the callback only receives updates for the request
+   * active when `onUpdate` is called. Outside a request it is a no-op.
+   *
    * @example Stream incremental usage updates to the client
    * ```ts
    * const ai = createAILogger(log)
@@ -426,7 +438,13 @@ export interface AILogger {
    * Internal accumulator state exposed for `createEvlogIntegration` to share.
    * @internal
    */
-  _state: AccumulatorState
+  _state?: AccumulatorState
+
+  /**
+   * Internal per-request context resolver exposed for `createEvlogIntegration`.
+   * @internal
+   */
+  _resolveContext?: () => { log: RequestLogger, state: AccumulatorState } | undefined
 }
 
 interface UsageAccumulator {
@@ -455,6 +473,7 @@ function addUsage(
  * When using `gateway('google/gemini-3-flash')`, the model object has
  * `provider: 'gateway'` and `modelId: 'google/gemini-3-flash'`.
  * This extracts the real provider and model name from the modelId.
+ * @upstream npm:@ai-sdk/gateway packages/gateway/src/gateway-language-model.ts#GatewayLanguageModel.provider
  */
 function resolveProviderAndModel(provider: string, modelId: string): { provider: string, model: string } {
   if (provider !== 'gateway' || !modelId.includes('/')) {
@@ -491,8 +510,85 @@ function resolveProviderAndModel(provider: string, modelId: string): { provider:
  * })
  * ```
  */
-export function createAIMiddleware(log: RequestLogger, options?: AILoggerOptions): LanguageModelMiddleware {
-  return buildMiddleware(log, options)
+function resolveLogger(source: AILoggerSource): RequestLogger | undefined {
+  if (typeof source !== 'function') return source
+  try {
+    return source()
+  } catch {
+    return undefined
+  }
+}
+
+function createContextResolver(
+  source: AILoggerSource,
+  options?: AILoggerOptions,
+  subscribers?: Set<AIMetadataListener>,
+): {
+  staticState?: AccumulatorState
+  resolve: () => { log: RequestLogger, state: AccumulatorState } | undefined
+} {
+  if (typeof source !== 'function') {
+    const state = createAccumulatorState(options)
+    if (subscribers) state.subscribers = subscribers
+    state._log = source
+    return {
+      staticState: state,
+      resolve: () => ({ log: source, state }),
+    }
+  }
+
+  const perRequest = new WeakMap<RequestLogger, AccumulatorState>()
+  return {
+    resolve: () => {
+      const log = resolveLogger(source)
+      if (!log) return undefined
+      let state = perRequest.get(log)
+      if (!state) {
+        state = createAccumulatorState(options)
+        state._log = log
+        perRequest.set(log, state)
+      }
+      return { log, state }
+    },
+  }
+}
+
+/**
+ * Create a standalone AI SDK LanguageModelMiddleware.
+ *
+ * Accepts either a request logger or a resolver function (such as
+ * `() => useLogger()`) for singleton models shared across concurrent requests.
+ *
+ * @example Nuxt API route with supermemory
+ * ```ts
+ * import { createAIMiddleware } from 'evlog/ai'
+ * import { wrapLanguageModel } from 'ai'
+ *
+ * export default defineEventHandler(async (event) => {
+ *   const log = useLogger(event)
+ *
+ *   const model = wrapLanguageModel({
+ *     model: withSupermemory(base, orgId),
+ *     middleware: [createAIMiddleware(log, { toolInputs: true })],
+ *   })
+ * })
+ * ```
+ *
+ * @example Singleton model with dynamic logger resolution
+ * ```ts
+ * import { createAIMiddleware } from 'evlog/ai'
+ * import { useLogger } from '@/lib/evlog'
+ * import { wrapLanguageModel } from 'ai'
+ *
+ * export const model = wrapLanguageModel({
+ *   model: baseModel,
+ *   middleware: [createAIMiddleware(() => useLogger())],
+ * })
+ * ```
+ */
+export function createAIMiddleware(log: AILoggerSource, options?: AILoggerOptions): LanguageModelMiddleware {
+  const { resolve } = createContextResolver(log, options)
+  return buildMiddlewareFromResolver(resolve)
 }
 
 /**
@@ -501,7 +597,11 @@ export function createAIMiddleware(log: RequestLogger, options?: AILoggerOptions
  * Uses model middleware (`wrapLanguageModel`) to transparently intercept
  * all LLM calls. `onFinish` and `onStepFinish` remain free for user code.
  *
- * @example
+ * Pass a resolver function (`() => useLogger()`) when wrapping a module-level
+ * singleton model or agent shared across concurrent requests; each request
+ * gets its own isolated accumulator keyed by its `RequestLogger`.
+ *
+ * @example Per-request logger
  * ```ts
  * import { createAILogger } from 'evlog/ai'
  *
@@ -516,15 +616,19 @@ export function createAIMiddleware(log: RequestLogger, options?: AILoggerOptions
  * })
  * ```
  *
- * @example Capture tool call inputs
+ * @example Singleton model with dynamic logger resolution
  * ```ts
- * const ai = createAILogger(log, { toolInputs: true })
+ * import { createAILogger } from 'evlog/ai'
+ * import { useLogger } from '@/lib/evlog'
+ *
+ * const ai = createAILogger(() => useLogger())
+ * export const model = ai.wrap('anthropic/claude-sonnet-4.6')
  * ```
  */
-export function createAILogger(log: RequestLogger, options?: AILoggerOptions): AILogger {
-  const state = createAccumulatorState(options)
-  state._log = log
-  const middleware = buildMiddlewareFromState(log, state)
+export function createAILogger(log: AILoggerSource, options?: AILoggerOptions): AILogger {
+  const subscribers = new Set<AIMetadataListener>()
+  const { staticState, resolve } = createContextResolver(log, options, subscribers)
+  const middleware = buildMiddlewareFromResolver(resolve)
 
   return {
     wrap: (model: LanguageModel) => {
@@ -538,6 +642,9 @@ export function createAILogger(log: RequestLogger, options?: AILoggerOptions): A
       dimensions?: number
       count?: number
     }) => {
+      const ctx = resolve()
+      if (!ctx) return
+      const { log: activeLog, state } = ctx
       state.calls++
       state.usage.inputTokens += result.usage.tokens
       state.embedding = {
@@ -546,21 +653,30 @@ export function createAILogger(log: RequestLogger, options?: AILoggerOptions): A
         ...(result.dimensions ? { dimensions: result.dimensions } : state.embedding?.dimensions ? { dimensions: state.embedding.dimensions } : {}),
         ...(result.count ? { count: (state.embedding?.count ?? 0) + result.count } : state.embedding?.count ? { count: state.embedding.count } : {}),
       }
-      flushState(log, state)
+      flushState(activeLog, state)
     },
 
-    getMetadata: () => toGenAIField(buildMetadata(state)),
+    getMetadata: () => {
+      const state = staticState ?? resolve()?.state
+      return toGenAIField(buildMetadata(state ?? createAccumulatorState(options)))
+    },
 
-    getEstimatedCost: () => computeEstimatedCost(state),
+    getEstimatedCost: () => {
+      const state = staticState ?? resolve()?.state
+      return state ? computeEstimatedCost(state) : undefined
+    },
 
     onUpdate: (callback: AIMetadataListener) => {
-      state.subscribers.add(callback)
+      const targetSubscribers = staticState ? subscribers : resolve()?.state.subscribers
+      if (!targetSubscribers) return () => {}
+      targetSubscribers.add(callback)
       return () => {
-        state.subscribers.delete(callback)
+        targetSubscribers.delete(callback)
       }
     },
 
-    _state: state,
+    _state: staticState,
+    _resolveContext: resolve,
   }
 }
 
@@ -856,18 +972,18 @@ function recordError(log: RequestLogger, state: AccumulatorState, model: { provi
   flushState(log, state)
 }
 
-function buildMiddleware(log: RequestLogger, options?: AILoggerOptions): LanguageModelMiddleware {
-  const state = createAccumulatorState(options)
-  state._log = log
-  return buildMiddlewareFromState(log, state)
-}
-
-function buildMiddlewareFromState(log: RequestLogger, state: AccumulatorState): LanguageModelMiddleware {
+function buildMiddlewareFromResolver(
+  resolveContext: () => { log: RequestLogger, state: AccumulatorState } | undefined,
+): LanguageModelMiddleware {
   return {
     // AI SDK v7 middleware is V4-native; `LanguageModelMiddleware` also
     // accepts this on v6-compatible installs that relax the version field.
     specificationVersion: 'v4',
     wrapGenerate: async ({ doGenerate, params, model }) => {
+      const ctx = resolveContext()
+      if (!ctx) return doGenerate()
+      const { log, state } = ctx
+
       try {
         if (state.prompt && state.promptValue === undefined) {
           state.promptValue = processCapture(formatPrompt(params.prompt), state.promptOptions)
@@ -925,6 +1041,10 @@ function buildMiddlewareFromState(log: RequestLogger, state: AccumulatorState): 
     },
 
     wrapStream: async ({ doStream, params, model }) => {
+      const ctx = resolveContext()
+      if (!ctx) return doStream()
+      const { log, state } = ctx
+
       if (state.prompt && state.promptValue === undefined) {
         state.promptValue = processCapture(formatPrompt(params.prompt), state.promptOptions)
       }
@@ -1182,59 +1302,75 @@ function finalizeIntegration(integration: EvlogTelemetryIntegration): EvlogTelem
  * ```
  */
 export function createEvlogIntegration(
-  logOrAi: RequestLogger | AILogger,
+  logOrAi: AILoggerSource | AILogger,
   options?: AILoggerOptions,
 ): EvlogTelemetry {
-  let log: RequestLogger
-  let state: AccumulatorState
+  let resolveContext: () => { log: RequestLogger, state: AccumulatorState } | undefined
 
-  if ('_state' in logOrAi && logOrAi._state) {
-    state = logOrAi._state
-    log = state._log!
+  if (typeof logOrAi === 'object' && logOrAi !== null && '_resolveContext' in logOrAi && logOrAi._resolveContext) {
+    resolveContext = logOrAi._resolveContext
+  } else if (typeof logOrAi === 'object' && logOrAi !== null && '_state' in logOrAi && logOrAi._state) {
+    const state = logOrAi._state
+    const log = state._log!
+    resolveContext = () => ({ log, state })
   } else {
-    log = logOrAi as RequestLogger
-    state = createAccumulatorState(options)
-    state._log = log
+    resolveContext = createContextResolver(logOrAi as AILoggerSource, options).resolve
   }
 
   class EvlogIntegration implements EvlogTelemetryIntegration {
 
     onStart(_event: unknown) {
-      state.generationStartTime = Date.now()
+      const ctx = resolveContext()
+      if (!ctx) return
+      ctx.state.generationStartTime = Date.now()
     }
 
     onToolCallFinish(event: unknown) {
-      recordToolExecution(state, adaptV6ToolEvent(event as V6ToolCallFinishEvent))
+      const ctx = resolveContext()
+      if (!ctx) return
+      recordToolExecution(ctx.state, adaptV6ToolEvent(event as V6ToolCallFinishEvent))
     }
 
     onToolExecutionEnd(event: unknown) {
-      recordToolExecution(state, adaptV7ToolEvent(event as V7ToolExecutionEndEvent))
+      const ctx = resolveContext()
+      if (!ctx) return
+      recordToolExecution(ctx.state, adaptV7ToolEvent(event as V7ToolExecutionEndEvent))
     }
 
     onFinish(_event: unknown) {
-      recordGenerationEnd(state, log)
+      const ctx = resolveContext()
+      if (!ctx) return
+      recordGenerationEnd(ctx.state, ctx.log)
     }
 
     onEnd(_event: unknown) {
-      recordGenerationEnd(state, log)
+      const ctx = resolveContext()
+      if (!ctx) return
+      recordGenerationEnd(ctx.state, ctx.log)
     }
 
     onEmbedEnd(event: unknown) {
-      recordEmbedEnd(state, log, event as V7EmbedEndEvent)
+      const ctx = resolveContext()
+      if (!ctx) return
+      recordEmbedEnd(ctx.state, ctx.log, event as V7EmbedEndEvent)
     }
 
     onAbort(event: unknown) {
-      state.finishReasons.push('abort')
+      const ctx = resolveContext()
+      if (!ctx) return
+      ctx.state.finishReasons.push('abort')
       const { reason } = event as { reason?: unknown }
       if (reason !== undefined) {
-        state.lastError = formatTelemetryError(reason)
+        ctx.state.lastError = formatTelemetryError(reason)
       }
-      recordGenerationEnd(state, log)
+      recordGenerationEnd(ctx.state, ctx.log)
     }
 
     onError(error: unknown) {
-      state.lastError = formatTelemetryError(error)
-      flushState(log, state)
+      const ctx = resolveContext()
+      if (!ctx) return
+      ctx.state.lastError = formatTelemetryError(error)
+      flushState(ctx.log, ctx.state)
     }
 
   }

@@ -1,12 +1,17 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { EventEmitter } from 'node:events'
+import type { ServerResponse } from 'node:http'
 import { gunzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initLogger } from '../../src/logger'
+import { createDrainPipeline } from '../../src/pipeline'
 import {
+  bindNodeResponseLifecycle,
   composeDrains,
   composeEnrichers,
   composeKeep,
   composePlugins,
+  createMiddlewareLogger,
   createPluginRunner,
   defineEnricher,
   defineEvlog,
@@ -15,6 +20,7 @@ import {
   definePlugin,
   drainPlugin,
   enricherPlugin,
+  flushPendingDrains,
   getEmptyPluginRunner,
   getHeader,
   mergeEventField,
@@ -721,5 +727,43 @@ describe('defineFrameworkIntegration', () => {
     await finish({ status: 200 })
     expect(optionsWaitUntil).toHaveBeenCalledOnce()
     expect(ctxWaitUntil).not.toHaveBeenCalled()
+  })
+})
+
+describe('flushPendingDrains from evlog/toolkit', () => {
+  it('flushes buffered events held by a drain pipeline on programmatic shutdown', async () => {
+    const send = vi.fn()
+    const drain = createDrainPipeline<DrainContext>({ batch: { size: 100, intervalMs: 600_000 } })(send)
+
+    const { finish } = createMiddlewareLogger({ method: 'POST', path: '/api/buffered', drain })
+    await finish({ status: 200 })
+    expect(send).not.toHaveBeenCalled()
+
+    await flushPendingDrains()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send.mock.calls[0]?.[0]).toHaveLength(1)
+  })
+})
+
+describe('bindNodeResponseLifecycle from evlog/toolkit', () => {
+  it('finishes with status on finish and marks connectionClosed on premature close', async () => {
+    const finishedDrain = vi.fn()
+    const normal = createMiddlewareLogger({ method: 'GET', path: '/api/ok', drain: finishedDrain })
+    const res1 = Object.assign(new EventEmitter(), { statusCode: 201 })
+    bindNodeResponseLifecycle(res1 as unknown as ServerResponse, normal.logger, normal.finish)
+    res1.emit('finish')
+    res1.emit('close')
+    await vi.waitFor(() => expect(finishedDrain).toHaveBeenCalledTimes(1))
+    expect(finishedDrain.mock.calls[0]?.[0].event).toMatchObject({ status: 201 })
+    expect(finishedDrain.mock.calls[0]?.[0].event.connectionClosed).toBeUndefined()
+
+    const abortedDrain = vi.fn()
+    const aborted = createMiddlewareLogger({ method: 'GET', path: '/api/abort', drain: abortedDrain })
+    const res2 = Object.assign(new EventEmitter(), { statusCode: 200 })
+    bindNodeResponseLifecycle(res2 as unknown as ServerResponse, aborted.logger, aborted.finish)
+    res2.emit('close')
+    res2.emit('finish')
+    await vi.waitFor(() => expect(abortedDrain).toHaveBeenCalledTimes(1))
+    expect(abortedDrain.mock.calls[0]?.[0].event).toMatchObject({ status: 200, connectionClosed: true })
   })
 })

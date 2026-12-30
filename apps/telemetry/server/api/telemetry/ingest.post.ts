@@ -48,15 +48,19 @@ export default defineEventHandler(async (event) => {
     },
   })
 
+  let buffered = false
   try {
-    await storeRunEvents(events)
+    buffered = await enqueueRunEvents(events)
+    if (!buffered) {
+      await storeRunEvents(events)
+    }
   } catch (err) {
     log.error(err instanceof Error ? err : new Error(String(err)), { ingest: { outcome: 'storage_failed' } })
     setResponseStatus(event, 500)
     return { error: 'storage failed' }
   }
 
-  log.set({ ingest: { outcome: 'stored' } })
+  log.set({ ingest: { outcome: buffered ? 'buffered' : 'stored' } })
 
   // 204 tells the reporting tool's outbox the batch delivered — anything else keeps it
   // buffered locally for the next invocation to retry.

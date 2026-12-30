@@ -21,6 +21,10 @@ pnpm content:lint:test             # the scanner's own tests, including its two 
 pnpm release-notes:test            # tests for scripts/release-notes, which rewrites GitHub release bodies and pins Latest to evlog
 pnpm risk-score:test               # tests for scripts/risk-score, the rules behind the Linear risk score comment on each PR
 pnpm risk-score:record <pr>...     # record a real PR as a calibration fixture; add its expected score to calibration.test.mjs
+pnpm health [path] [--kind tests]  # list cleanup candidates: assertion-less, weak and duplicate tests, internal JSDoc (see scripts/health/README.md)
+pnpm health:test                   # tests for scripts/health
+pnpm upstream [--head]             # code that follows a third-party library or API, and what changed upstream since its pin (see scripts/upstream/README.md)
+pnpm upstream:test                 # tests for scripts/upstream
 ```
 
 Publishing is automated: changesets + `.github/workflows/release.yml`. Never run `pnpm release` or `changeset publish` manually. CI publishes with npm Trusted Publishing, so a new package needs GitHub Actions (`evloghq/evlog`, `release.yml`) added as its Trusted Publisher on npmjs.com before the first release that includes it; without it npm answers `E404` on the publish.
@@ -38,7 +42,7 @@ packages/evlog/            Main package
   src/vite/                Vite plugin (evlog/vite)
   src/shared/              Toolkit — exposed as evlog/toolkit (NOT evlog/shared)
   src/ai/                  AI SDK integration (evlog/ai)
-  src/adapters/            Drains (Axiom, OTLP, HyperDX, Sazabi, Polylane, PostHog, Sentry, Better Stack, Datadog, Loki, ClickHouse, fs, memory)
+  src/adapters/            Drains (Axiom, OTLP, HyperDX, Sazabi, Loglane, PostHog, Sentry, Better Stack, Datadog, Loki, ClickHouse, fs, memory)
   src/enrichers/           Built-in enrichers (UserAgent, Geo, RequestSize, TraceContext)
   src/runtime/             Runtime code (client/, server/, utils/)
   src/<framework>/         One dir per framework integration (hono/, next/, sveltekit/, nestjs/, express/, fastify/, elysia/, orpc/, react-router/, workers/, eve/, better-auth/)
@@ -50,7 +54,7 @@ packages/telemetry/        @evlog/telemetry
 apps/playground/           Main dev environment (`pnpm dev`)
 apps/docs/                 evlog.dev, one Nuxt UI + Comark app for every version; has its own AGENTS.md
 apps/*                     Framework playgrounds (next, nitro, nitro-v2, nuxthub, lab, telemetry, ...) — `pnpm playground` to pick one
-examples/                  ~20 runnable examples, one per framework, plus the community-*-skeleton dirs used by the create-adapter/enricher/framework skills
+examples/                  ~20 runnable examples, one per framework, plus the community-*-skeleton dirs used by the create-adapter/enricher/framework/map-adapter skills
 scripts/                   Repo tooling (run-app, cli-sandbox, release-notes, risk-score, content-lint)
 .agents/skills/            Internal skills for creating adapters, enrichers, and framework integrations, and for writing content — each carries `metadata: internal: true` in its frontmatter so the skills CLI skips them for public installs
 skills/                     Published skills (analyze-logs, build-audit-logs, review-logging-patterns) — served by the docs site via `/.well-known/skills/` and discovered by `npx skills add evloghq/evlog`
@@ -84,7 +88,8 @@ These are the one-word product names for the v3 docs, README, landing and conten
   - `.agents/skills/create-adapter/SKILL.md`
   - `.agents/skills/create-enricher/SKILL.md`
   - `.agents/skills/create-framework-integration/SKILL.md`
-  - `.agents/skills/create-map-rule/SKILL.md` (also covers new `evlog map` framework adapters)
+  - `.agents/skills/create-map-rule/SKILL.md` (a new `evlog map` rule)
+  - `.agents/skills/create-map-adapter/SKILL.md` (a new `evlog map` framework adapter: fixture and expected map first)
 - Writing or reviewing prose, a docs page, the landing, a blog post, a package README, a skill, an AGENTS.md, a changeset? Read `.agents/skills/write-evlog-content/SKILL.md` first, and run `pnpm content:lint <path>` before the review. It carries the voice, the atomic rules, the terminology, the competitor dossiers, and the AI-tell corpus with the legitimate twin for each tell. These files are content too: `pnpm content:lint --surface skill` and `--surface agents` rank them.
 - **Skills must stay in sync with the code.** There are two sets: internal skills in `.agents/skills/` and published skills in `skills/` at the repo root (served from the docs site via `.well-known/skills`, and discovered by a bare `npx skills add evloghq/evlog`). When a change touches something a skill documents (an adapter, enricher, integration, API surface, or workflow), update the affected SKILL.md (and its `references/`) in the same PR. A skill that describes the old behavior is worse than no skill.
 

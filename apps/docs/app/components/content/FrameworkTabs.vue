@@ -77,7 +77,7 @@ const copySource = () => {
   return pre.textContent ?? ''
 }
 
-const { choice, choose } = useFrameworkChoice()
+const { choice, choose } = useFrameworkChoice('example')
 if (!prerendered) choice.value ??= document.documentElement.dataset.framework
 const picker = menuActivation()
 const activated = ref(prerendered)
@@ -104,7 +104,7 @@ function openPicker() {
   trigger.click()
 }
 
-const triggerClass = 'h-7 ps-2 pe-7 text-[12.5px]/5 md:text-[12.5px]/5 font-normal shrink-0 rounded-[8px] text-muted hover:text-highlighted hover:bg-(--d-raised-strong) transition-[color,background-color,transform] duration-150 active:scale-[0.97]'
+const triggerClass = 'h-7 ps-2 pe-7 text-[12.5px]/5 md:text-[12.5px]/5 font-normal shrink-0 text-muted hover:text-highlighted hover:bg-(--d-raised-strong) transition-[color,background-color,transform] duration-150 active:scale-[0.97]'
 
 // A tab naming no framework ("Any frontend") can be viewed here without
 // becoming the site-wide choice. Inline styles only exist once it is picked,
@@ -135,6 +135,7 @@ const options = computed(() => items.value.map((tab, index) => ({
 const selected = computed({
   get: () => {
     if (local.value !== undefined) return String(local.value)
+    if (prerendered && !choice.value) return '0'
     const index = items.value.findIndex(t => t.framework?.id === choice.value)
     if (index !== -1) return String(index)
     const standalone = choice.value ? items.value.findIndex(t => t.framework?.id === STANDALONE) : -1
@@ -147,6 +148,7 @@ const selected = computed({
       choose(framework.id)
       local.value = undefined
     } else {
+      if (local.value !== index) trackEvent('example_tab_changed', { source: 'framework', section: articleSection(body.value), tab: index + 1 })
       local.value = index
     }
   },
@@ -206,7 +208,7 @@ watch(selected, (_next, prev) => {
 </script>
 
 <template>
-  <div class="framework-tabs d-block my-7 overflow-hidden rounded-(--d-r-lg) bg-(--d-raised)" data-section="framework-tabs">
+  <div class="framework-tabs d-block my-7 overflow-hidden bg-(--d-raised)" data-section="framework-tabs">
     <div ref="header" class="flex h-10 items-center gap-2 border-b border-(--d-line) pr-1.5 pl-3.5" v-on="prerendered ? picker.events : {}">
       <template v-for="(tab, index) in visible" :key="tab.key">
         <span
@@ -240,9 +242,10 @@ watch(selected, (_next, prev) => {
         size="sm"
         aria-label="Framework"
         class="ml-auto"
-        :content="{ align: 'end', sideOffset: 6 }"
-        :ui="{ base: triggerClass, trailingIcon: 'size-3.5 text-dimmed', content: 'd-float min-w-52 rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0', viewport: 'd-scroll', item: 'rounded-[6px] text-[13px]', itemLeadingIcon: 'text-default' }"
+        :content="{ align: 'end', sideOffset: 10 }"
+        :ui="{ base: triggerClass, trailingIcon: 'size-3.5 text-dimmed', content: 'd-float min-w-52 bg-(--d-menu) shadow-none ring-0', viewport: 'd-scroll', item: 'text-[13px]', itemLeadingIcon: 'text-default' }"
         @hydrated="openPicker"
+        @update:open="$event && trackEvent('framework_picker_opened', { source: 'example' })"
       >
         <span
           v-for="(tab, index) in visible"
@@ -278,7 +281,13 @@ watch(selected, (_next, prev) => {
           <path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
-      <DocsCodeActions :key="selected" :target="body" :source="copySource" />
+      <DocsCodeActions
+        :key="selected"
+        :target="body"
+        :source="copySource"
+        :language="items[Number(selected)]?.component.props?.language"
+        :framework="items[Number(selected)]?.framework?.id"
+      />
     </div>
 
     <div class="d-resize" :style="{ height: height ? `${height}px` : undefined }">

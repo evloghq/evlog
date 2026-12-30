@@ -5,13 +5,7 @@ import { prefixLink } from './routing'
 import type { SidebarGroup, SidebarItem } from '~/composables/useDocsSidebar'
 
 export type { DocsVersion }
-
-/** The mounted version a path under the catch-all route belongs to, and the path inside that version. */
-export function splitVersionPath(path: string, versions: DocsVersion[]) {
-  const [, first, ...rest] = path.split('/')
-  const version = versions.find(version => version.branch && version.id === first)
-  return version && { version, path: `/${rest.join('/')}` }
-}
+export { splitVersionPath } from '../../utils/docs-version'
 
 /** The app's own version, served at `/`. */
 export function rootVersion(versions: DocsVersion[]) {
@@ -40,12 +34,12 @@ export function versionItems(versions: DocsVersion[], current: DocsVersion | und
 }
 
 /**
- * The released version a reader of another one is pointed to, when the current one is a prerelease or
- * a mounted older version. `undefined` on the released docs themselves.
+ * The released version a reader of another one is pointed to, when the current one is a prerelease,
+ * archived or a mounted older version. `undefined` on the released docs themselves.
  */
 export function releasedVersion(versions: DocsVersion[], current: DocsVersion | undefined) {
-  if (!current || (!current.prerelease && !current.branch)) return undefined
-  return versions.find(version => version !== current && !version.prerelease)
+  if (!current || (!current.prerelease && !current.archived && !current.branch)) return undefined
+  return versions.find(version => version !== current && !version.prerelease && !version.archived)
 }
 
 /** The versions listed in `nuxt.config.ts`. Nuxt types an array in the runtime config without its entries. */
