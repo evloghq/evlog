@@ -24,7 +24,7 @@ overrides:
   semver@>=6.0.0 <6.3.2: ^6.3.2
   semver@>=7.0.0 <7.8.6: ^7.8.6
   terser@<5.51.3: ^5.51.4
-  node-forge@<1.5.0: ^1.5.0
+  node-forge@<1.6.0: ^1.6.0
   vite@>=6.0.0 <6.4.6: ^6.4.6
   vite@>=7.0.0 <7.3.8: ^7.3.8
   minimatch@>=11.0.6 <11.0.10: ^11.0.21
@@ -12845,8 +12845,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.5.0:
-    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
+  node-forge@1.6.0:
+    resolution: {integrity: sha512-MB+160A8MGJsG0/G+C7SGrCWEsgVwEjEREP5IVhzAQjXZjOkxAffAI3PkS7ZzWgwR3goxvSmh+AC7udl/1T0dA==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build@4.8.4:
@@ -27275,7 +27275,7 @@ snapshots:
       http-shutdown: 1.2.2
       jiti: 1.21.7
       mlly: 1.8.2
-      node-forge: 1.5.0
+      node-forge: 1.6.0
       pathe: 1.1.2
       std-env: 3.10.0
       ufo: 1.6.4
@@ -31416,7 +31416,7 @@ snapshots:
       h3: 1.15.11
       http-shutdown: 1.2.2
       jiti: 2.7.0
-      node-forge: 1.5.0
+      node-forge: 1.6.0
       pathe: 2.0.3
       std-env: 4.3.0
       tinyclip: 0.1.15
@@ -33131,7 +33131,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.5.0: {}
+  node-forge@1.6.0: {}
 
   node-gyp-build@4.8.4: {}
 
