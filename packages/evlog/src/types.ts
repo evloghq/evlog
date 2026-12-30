@@ -1107,8 +1107,6 @@ export interface LoggerInstanceOptions {
    * When provided, emitted events are delivered only to this drain instead of the global `initLogger({ drain })` or plugins.
    */
   drain?: (ctx: DrainContext) => void | Promise<void>
-  /** Alias for {@link LoggerInstanceOptions.drain}. */
-  sink?: (ctx: DrainContext) => void | Promise<void>
   /**
    * Severity floor for this instance, in place of `sampling.minLevel`.
    * Unlike `sampling.minLevel`, `'fatal'` drops error events. Events that carry an audit are always kept.

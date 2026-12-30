@@ -1039,7 +1039,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
   const deferDrain = internalOptions?._deferDrain ?? false
   const drainWindow = deferDrain ? internalOptions?._drainWindow ?? { started: false } : undefined
   const waitUntil = internalOptions?.waitUntil
-  const instanceDrain = internalOptions?.drain ?? internalOptions?.sink
+  const instanceDrain = internalOptions?.drain
   const instanceMinLevel = internalOptions?.minLevel
   const instanceSampling = internalOptions?.sampling
   const instanceEnv = resolveInstanceEnv(internalOptions)
@@ -1331,7 +1331,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
  * ```
  */
 export function createRequestLogger<T extends object = Record<string, unknown>>(options: RequestLoggerOptions = {}, internalOptions?: CreateLoggerInternalOptions): AuditableLogger<T> {
-  const { method, path, requestId, operation, waitUntil: optionsWaitUntil, idGenerator, drain, sink, minLevel, service, environment, env, sampling, clock, silent } = options
+  const { method, path, requestId, operation, waitUntil: optionsWaitUntil, idGenerator, drain, minLevel, service, environment, env, sampling, clock, silent } = options
   const resolvedRequestId = requestId ?? idGenerator?.()
   const initial: Record<string, unknown> = {}
   if (method !== undefined) initial.method = method
@@ -1341,7 +1341,6 @@ export function createRequestLogger<T extends object = Record<string, unknown>>(
   return createLogger<T>(initial, {
     ...internalOptions,
     drain,
-    sink,
     minLevel,
     service,
     environment,

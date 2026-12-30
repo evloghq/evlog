@@ -2190,7 +2190,7 @@ describe('per-instance logger configuration', () => {
     vi.restoreAllMocks()
   })
 
-  it('isolates per-instance drain/sink without mutating global initLogger', async () => {
+  it('isolates per-instance drain without mutating global initLogger', async () => {
     const globalEvents: WideEvent[] = []
     const workerEvents: WideEvent[] = []
     const billingEvents: WideEvent[] = []
@@ -2206,7 +2206,7 @@ describe('per-instance logger configuration', () => {
     const workerLog = createLogger(
       { jobId: 42 },
       {
-        sink: ({ event }) => {
+        drain: ({ event }) => {
           workerEvents.push(event)
         },
         service: 'worker',
@@ -2323,7 +2323,7 @@ describe('per-instance logger configuration', () => {
     const warnLogger = createLogger(
       { action: 'retry' },
       {
-        sink: ({ event: ev }) => {
+        drain: ({ event: ev }) => {
           captured.push(ev)
         },
         minLevel: 'warn',
@@ -2339,7 +2339,7 @@ describe('per-instance logger configuration', () => {
     const keptWarnLogger = createLogger(
       { action: 'retry' },
       {
-        sink: ({ event: ev }) => {
+        drain: ({ event: ev }) => {
           captured.push(ev)
         },
         minLevel: 'warn',
