@@ -3,10 +3,13 @@ import { onClickOutside, onKeyStroke, useTimeoutFn } from '@vueuse/core'
 import { version } from 'evlog/package.json'
 import { examples } from '~/utils/landing/examples'
 
+defineProps<{ page?: 'now' }>()
+
 const links = [
   { label: 'Docs', to: '/start/introduction' },
   { label: 'Integrations', to: '/integrate/overview' },
   { label: 'CLI', to: '/cli/overview' },
+  { label: 'Now', to: '/now' },
 ]
 const { open: search } = useContentSearch()
 const { getKbdKey } = useKbd()
@@ -54,8 +57,8 @@ function leaveMenu(event: FocusEvent) {
 
 function dismissMenu() {
   opening.stop()
-  if (!menu.value!.open) return
-  const restoreFocus = menu.value!.contains(document.activeElement)
+  if (!menu.value?.open) return
+  const restoreFocus = menu.value.contains(document.activeElement)
   closeMenu()
   if (restoreFocus) menu.value!.querySelector('summary')!.focus()
 }
@@ -68,7 +71,7 @@ watch(search, (open) => {
 
 onClickOutside(menu, closeMenu)
 
-// The header only renders on the landing, where a link to "/" does not navigate.
+// On the landing, a link to "/" does not navigate.
 function toTop() {
   window.scrollTo({ top: 0 })
 }
@@ -78,13 +81,16 @@ function toTop() {
   <header class="mast" data-section="landing-header">
     <nav class="wrap" aria-label="Main">
       <div class="identity">
-        <LogoMenu class="brand" to="/" @click="toTop">
+        <LogoMenu class="brand" to="/" @click="page || toTop()">
           <EvlogLogo />
         </LogoMenu>
-        <a class="version" href="https://github.com/evloghq/evlog/releases">v{{ version }}</a>
+        <NuxtLink class="version" to="/now/changelog">
+          v{{ version }}
+        </NuxtLink>
       </div>
       <div class="routes">
         <details
+          v-if="!page"
           ref="menu"
           @toggle="syncSection"
           @pointerenter="enter"
@@ -128,7 +134,7 @@ function toTop() {
             </div>
           </div>
         </details>
-        <NuxtLink v-for="link in links" :key="link.to" :to="link.to" prefetch-on="interaction">
+        <NuxtLink v-for="link in links" :key="link.to" :to="link.to" :aria-current="page && link.to === `/${page}` ? 'page' : undefined" prefetch-on="interaction">
           {{ link.label }}
         </NuxtLink>
       </div>
@@ -165,7 +171,7 @@ function toTop() {
   nav { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: var(--nav-height); }
   .identity, .routes, .tools, summary, a, button { display: flex; align-items: center; }
   a, summary, button { min-height: 40px; transition: color .18s, background-color .18s; }
-  a:hover, summary:hover, button:hover, details[open] summary { color: white; }
+  a:hover, summary:hover, button:hover, details[open] summary, [aria-current=page] { color: white; }
   .brand svg { display: block; height: 29px; width: auto; }
   .identity { align-items: center; gap: 11px; justify-self: start; }
   .identity .brand { display: flex; align-items: center; }
@@ -238,6 +244,7 @@ function toTop() {
     nav { grid-template-columns: 1fr auto auto; gap: 12px; }
     .identity { gap: 7px; }
     .routes > a { display: none; }
+    .routes > a:first-child, .routes > a:first-child ~ a:last-child { display: flex; }
     .directory { display: block; width: calc(100% - 2 * var(--pad)); max-width: 440px; }
     .answer { display: none; }
     .cases a { min-height: 44px; }

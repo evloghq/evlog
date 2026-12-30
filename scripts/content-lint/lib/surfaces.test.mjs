@@ -9,6 +9,7 @@ describe('surfaceOf', () => {
     expect(surfaceOf('apps/docs/content/0.landing.md')).toBe('landing')
     expect(surfaceOf('apps/docs/content/7.reference/2.performance.md')).toBe('reference')
     expect(surfaceOf('apps/docs/content/blog/why-wide-events.md')).toBe('blog')
+    expect(surfaceOf('apps/docs/content/now/why-wide-events.md')).toBe('blog')
     expect(surfaceOf('apps/docs/content/2.learn/2.wide-events.md')).toBe('docs')
   })
 

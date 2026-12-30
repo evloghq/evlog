@@ -21,7 +21,8 @@ const groups = {
   Source: [
     { label: 'GitHub', to: 'https://github.com/evloghq/evlog' },
     { label: 'Issues', to: 'https://github.com/evloghq/evlog/issues' },
-    { label: 'Changelog', to: 'https://github.com/evloghq/evlog/releases' },
+    { label: 'Now', to: '/now' },
+    { label: 'Changelog', to: '/now/changelog' },
   ],
   Agents: [
     { label: 'Agent skills', to: '/reference/agent-skills' },

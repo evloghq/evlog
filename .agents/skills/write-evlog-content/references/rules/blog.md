@@ -1,6 +1,6 @@
 # Blog rules
 
-Apply to evlog blog posts. Load alongside `universal.md`. Nothing here is live yet. These rules exist so the first post is not written by improvisation.
+Apply to evlog blog posts. Load alongside `universal.md`. Posts live in `apps/docs/content/now/`. The frontmatter is described in `apps/docs/README.md`.
 
 A blog reader did not come for a task. They arrived from a link, they owe the post nothing, and they leave the moment a paragraph stops paying. Every rule below follows from that.
 

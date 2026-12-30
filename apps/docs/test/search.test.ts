@@ -9,6 +9,7 @@ import ErrorPage from '../app/error.vue'
 import { useSearchIntent, useSearchShortcut } from '../app/composables/useSearchIntent'
 import { useFocusReading, useReadingHistory, useShortcutsModal } from '../app/composables/useDocsUX'
 import { useDocsReading, useDocsSections } from '../app/composables/useDocsReading'
+import { nowPosts, withoutNow } from '../app/utils/now'
 import { closestPages, pageIndex } from '../app/utils/navigation'
 import { prefixNavigation } from '../app/utils/routing'
 import { firstPage } from '../app/utils/versions'
@@ -18,15 +19,16 @@ function shortcut() {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
 }
 
-it.each(['landing', 'docs', 'error'])('hands the first shortcut to the lazy palette on the %s page', async (page) => {
+it.each(['landing', 'now', 'docs', 'error'])('hands the first shortcut to the lazy palette on the %s page', async (page) => {
   const open = ref(false)
-  const currentRoute = ref({ name: page === 'landing' ? 'index' : 'docs' })
+  const currentRoute = ref({ name: { landing: 'index', now: 'now-post' }[page] ?? 'docs' })
   const navigation = [{ title: 'Learn', path: '/learn', children: [{ title: 'Wide Events', path: '/learn/wide-events' }] }]
   const track = vi.fn()
   const imports = {
     trackEvent: track,
     defineShortcuts, useSearchShortcut, useSearchIntent, useFocusReading, useReadingHistory, useShortcutsModal,
     useDocsReading, useDocsSections, closestPages, pageIndex, prefixNavigation, firstPage,
+    nowPosts, withoutNow,
     useRouter: () => ({ currentRoute }),
     useRoute: () => ({ path: '/missing' }),
     useContentSearch: () => ({ open }),
@@ -77,12 +79,12 @@ it.each(['landing', 'docs', 'error'])('hands the first shortcut to the lazy pale
   loading.resolve(AppSearch)
   await setImmediate()
   const groups = () => root.querySelector('[role=dialog]')?.textContent
-  const expected = page === 'landing' ? 'Learn' : 'Actions Learn'
+  const surface = page === 'error' ? 'docs' : page
+  const expected = surface === 'docs' ? 'Actions Learn' : 'Learn'
   expect(groups()).toBe(expected)
   shortcut()
   await nextTick()
   expect(groups()).toBeUndefined()
-  const surface = page === 'landing' ? 'landing' : 'docs'
   expect(track.mock.calls).toEqual([
     ['docs_search_opened', { surface }],
     ['docs_search_closed', { surface, scope: 'browse', outcome: 'dismissed' }],
@@ -137,7 +139,7 @@ it('reports one search outcome per visit without sending terms, snippets or stal
     },
   })
   const navigation = [{ title: 'Start', path: '/start' }]
-  const root = mount(AppSearch, { navigation, landing: false }, { LazyUContentSearch: palette })
+  const root = mount(AppSearch, { navigation, surface: 'docs' }, { LazyUContentSearch: palette })
   expect(track).not.toHaveBeenCalled()
   open.value = true
   const pending = Promise.withResolvers<unknown[]>()

@@ -32,7 +32,7 @@ JSON-LD carries the facts that are **not** already in the page text: the license
 
 ## Versions
 
-`content/`, `versions.ts` and `config/redirects.ts` belong to the branch, everything else is the same app on `main` and `v3`. A change to the app goes to `main` and reaches `v3` with the next sync; a change to the v3 pages goes to `v3`. Read `README.md` before touching either.
+`content/`, `versions.ts` and `config/redirects.ts` belong to the branch, everything else is the same app on `main` and `v3`. A change to the app goes to `main` and reaches `v3` with the next sync; a change to the v3 pages goes to `v3`. Articles in `content/now/` go to `main`, also when they are about v3. Read `README.md` before touching either.
 
 ## Interactive doc components
 

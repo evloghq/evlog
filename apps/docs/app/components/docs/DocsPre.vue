@@ -78,4 +78,11 @@ const source = () => {
   overflow-wrap: anywhere;
   text-indent: 3ch hanging each-line;
 }
+
+/* A `md` fence holds prose, such as a prompt, so nothing lines up across its lines. */
+:global(.d-code.shj-lang-md) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-indent: 3ch hanging each-line;
+}
 </style>

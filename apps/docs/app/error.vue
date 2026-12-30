@@ -18,7 +18,7 @@ const stopShortcut = useSearchShortcut()
 const { data: navigation } = await useAsyncData('navigation', () => content.value.client.navigation(), {
   watch: [() => content.value.routeBase],
 })
-const prefixed = computed<NavigationItem[]>(() => prefixNavigation(navigation.value ?? [], content.value.routeBase))
+const prefixed = computed<NavigationItem[]>(() => withoutNow(prefixNavigation(navigation.value ?? [], content.value.routeBase)))
 provide('navigation', prefixed)
 
 const pages = computed(() => {
@@ -96,7 +96,7 @@ const version = computed(() => [current.value?.label, current.value?.badge].filt
     </DocsShell>
 
     <ClientOnly>
-      <LazyAppSearch :navigation="prefixed" :landing="false" @ready="stopShortcut" />
+      <LazyAppSearch :navigation="prefixed" surface="docs" @ready="stopShortcut" />
     </ClientOnly>
   </UApp>
 </template>

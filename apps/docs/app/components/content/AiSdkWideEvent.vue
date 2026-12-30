@@ -23,8 +23,8 @@ const FINAL_INPUT = 3312
 const FINAL_OUTPUT = 814
 const FINAL_REASONING = 225
 const FINAL_DURATION = 4500
-const COST_PER_M_INPUT = 3
-const COST_PER_M_OUTPUT = 15
+const COST_PER_M_INPUT = 0.1
+const COST_PER_M_OUTPUT = 0.5
 
 const phase = ref(-1)
 const inputTokens = ref(0)
@@ -149,7 +149,7 @@ const estimatedCost = computed(() => {
           {{ finished ? 'wide event sealed' : phase >= 0 ? 'capturing…' : 'idle' }}
         </span>
         <div class="ml-auto hidden sm:flex items-center gap-1.5 font-mono text-[9px] tracking-widest text-dimmed">
-          <span>ai.wrap('anthropic/claude-sonnet-4.6')</span>
+          <span>ai.wrap('anthropic/claude-haiku-5.5')</span>
         </div>
         <div class="flex items-center gap-0.5 ml-1.5 sm:ml-2">
           <button
@@ -253,7 +253,7 @@ const estimatedCost = computed(() => {
             <div class="pl-4 space-y-1 text-muted">
               <div class="flex items-baseline gap-2">
                 <span class="text-sky-400">model</span><span class="text-dimmed">:</span>
-                <span class="text-emerald-400">"claude-sonnet-4.6"</span>
+                <span class="text-emerald-400">"claude-haiku-5.5"</span>
               </div>
               <div class="flex items-baseline gap-2">
                 <span class="text-sky-400">provider</span><span class="text-dimmed">:</span>
