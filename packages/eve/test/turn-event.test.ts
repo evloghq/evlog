@@ -186,7 +186,7 @@ describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
       fix: 'Ask the customer for another payment method',
     })
     // The stack is the tool's, not the hook's that wrote the event.
-    expect(event.error!.stack.split('\n')[1]).toContain('execute')
+    expect(event.error!.stack).toMatch(/^\s*at (Object\.)?execute \(/m)
     expect(event.error!.stack).not.toContain('emitTurn')
     expect(event.gen_ai.tools).toEqual([
       expect.objectContaining({

@@ -1,6 +1,6 @@
 import type { AuditInput } from 'evlog'
 import type { RecordedCall, RecordedError } from './state'
-import { turnSlot } from './state'
+import { sharedTurnSlot } from './state'
 
 export interface EveTurnLogger {
   /** Adds fields to the turn's event. Objects merge as with any evlog logger. */
@@ -22,7 +22,7 @@ export interface EveTurnLogger {
 }
 
 function record(call: RecordedCall): void {
-  turnSlot.update(slot => ({ ...slot, calls: [...slot.calls, call] }))
+  sharedTurnSlot().update(slot => ({ ...slot, calls: [...slot.calls, call] }))
 }
 
 export function toRecordedError(error: Error): RecordedError {
