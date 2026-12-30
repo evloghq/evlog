@@ -3,6 +3,10 @@ import { gateway, wrapLanguageModel } from 'ai'
 import type { LanguageModel, LanguageModelMiddleware } from 'ai'
 import type { LanguageModelV4Prompt, LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import type { RequestLogger } from '../types'
+import { estimateCallCost, findModelCost, readReportedCost } from './cost'
+import type { CallTokens, ModelCost, ProviderMetadata } from './cost'
+
+export type { ModelCost } from './cost'
 
 const { bindTelemetryIntegration } = aiModule as {
   bindTelemetryIntegration?: (integration: EvlogTelemetryIntegration) => EvlogTelemetry
@@ -29,6 +33,13 @@ interface V7EmbedEndEvent {
   usage: { tokens: number }
   embeddings: Array<{ length?: number }>
   values: string[]
+}
+
+/** @internal v7 end event, shared by text generation and embeddings. */
+interface V7EndEvent {
+  operationId?: string
+  response?: unknown
+  providerMetadata?: ProviderMetadata
 }
 
 /**
@@ -82,14 +93,6 @@ export interface CaptureOptions {
   transform?: (content: string) => string
 }
 
-/**
- * Pricing entry for a single model: cost per 1 million tokens in dollars.
- */
-export interface ModelCost {
-  input: number
-  output: number
-}
-
 export interface AILoggerOptions {
   /**
    * When enabled, `toolCalls` contains `{ name, input }` objects instead of plain tool name strings.
@@ -124,20 +127,22 @@ export interface AILoggerOptions {
   /**
    * Pricing map for estimating request cost.
    * Keys are model IDs (e.g. `'claude-haiku-5.5'`, `'gpt-4o'`), values are
-   * `{ input, output }` in dollars per 1M tokens. A key must equal `ai.model` in
-   * the event, and one model can have a different ID on the gateway than on its
-   * own provider.
+   * {@link ModelCost} rates in dollars per 1M tokens. A key matches the model
+   * whatever its provider prefix, its version spelling (`5.5` or `5-5`) and its
+   * snapshot date.
    *
    * When provided, the wide event includes `ai.estimatedCost` (in dollars). Each
-   * call is priced at the rate of its own model. For embeddings the key must equal
-   * `ai.embedding.model`, which can keep the provider prefix on a gateway. A call
+   * call is priced at the rate of its own model, embeddings included. A call
    * whose model has no key is left out of the total.
+   *
+   * `ai.costUsd` needs no map: it is the charge reported by AI Gateway,
+   * OpenRouter or xAI.
    *
    * @example
    * ```ts
    * const ai = createAILogger(log, {
    *   cost: {
-   *     'claude-haiku-5.5': { input: 0.1, output: 0.5 },
+   *     'claude-haiku-5.5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
    *     'gpt-4o': { input: 2.5, output: 10 },
    *   },
    * })
@@ -151,6 +156,8 @@ export interface AIStepUsage {
   inputTokens: number
   outputTokens: number
   toolCalls?: string[]
+  /** Dollars charged for this call, when its provider reports it. */
+  costUsd?: number
 }
 
 /**
@@ -226,6 +233,7 @@ export interface AIEventData {
   /**
    * Cost in dollars as reported by the runtime or provider, as opposed to
    * {@link AIEventData.estimatedCost}, which is derived from a pricing map.
+   * Covers only the calls whose provider reports a cost.
    */
   costUsd?: number
 }
@@ -417,18 +425,25 @@ interface UsageAccumulator {
   reasoningTokens: number
 }
 
-function addUsage(
-  acc: UsageAccumulator,
-  usage: {
-    inputTokens: { total: number | undefined, cacheRead?: number | undefined, cacheWrite?: number | undefined }
-    outputTokens: { total: number | undefined, reasoning?: number | undefined }
-  },
-): void {
-  acc.inputTokens += usage.inputTokens.total ?? 0
-  acc.outputTokens += usage.outputTokens.total ?? 0
-  acc.cacheReadTokens += usage.inputTokens.cacheRead ?? 0
-  acc.cacheWriteTokens += usage.inputTokens.cacheWrite ?? 0
-  acc.reasoningTokens += usage.outputTokens.reasoning ?? 0
+function readUsage(usage: {
+  inputTokens: { total: number | undefined, cacheRead?: number | undefined, cacheWrite?: number | undefined }
+  outputTokens: { total: number | undefined, reasoning?: number | undefined }
+}): UsageAccumulator {
+  return {
+    inputTokens: usage.inputTokens.total ?? 0,
+    outputTokens: usage.outputTokens.total ?? 0,
+    cacheReadTokens: usage.inputTokens.cacheRead ?? 0,
+    cacheWriteTokens: usage.inputTokens.cacheWrite ?? 0,
+    reasoningTokens: usage.outputTokens.reasoning ?? 0,
+  }
+}
+
+function addUsage(acc: UsageAccumulator, usage: UsageAccumulator): void {
+  acc.inputTokens += usage.inputTokens
+  acc.outputTokens += usage.outputTokens
+  acc.cacheReadTokens += usage.cacheReadTokens
+  acc.cacheWriteTokens += usage.cacheWriteTokens
+  acc.reasoningTokens += usage.reasoningTokens
 }
 
 /**
@@ -615,7 +630,7 @@ export function createAILogger(log: AILoggerSource, options?: AILoggerOptions): 
         ...(result.dimensions ? { dimensions: result.dimensions } : state.embedding?.dimensions ? { dimensions: state.embedding.dimensions } : {}),
         ...(result.count ? { count: (state.embedding?.count ?? 0) + result.count } : state.embedding?.count ? { count: state.embedding.count } : {}),
       }
-      addCost(state, state.embedding.model, result.usage.tokens, 0)
+      addEstimatedCost(state, state.embedding.model, embeddingTokens(result.usage.tokens))
       flushState(activeLog, state)
     },
 
@@ -688,6 +703,7 @@ interface AccumulatorState {
   embedding: AIEmbeddingData | undefined
   costMap: Record<string, ModelCost> | undefined
   estimatedCost: number
+  costUsd: number | undefined
   subscribers: Set<AIMetadataListener>
   /** @internal What's already been written to the wide event. */
   _flushed: Watermarks
@@ -786,19 +802,34 @@ function createAccumulatorState(options?: AILoggerOptions): AccumulatorState {
     embedding: undefined,
     costMap: options?.cost,
     estimatedCost: 0,
+    costUsd: undefined,
     subscribers: new Set(),
     _flushed: freshWatermarks(),
   }
 }
 
-function addCost(state: AccumulatorState, model: string | undefined, inputTokens: number, outputTokens: number): void {
-  const pricing = model ? state.costMap?.[model] : undefined
-  if (!pricing) return
-  state.estimatedCost += (inputTokens * pricing.input + outputTokens * pricing.output) / 1_000_000
+function addEstimatedCost(state: AccumulatorState, model: string | undefined, tokens: CallTokens): void {
+  const pricing = model && state.costMap ? findModelCost(state.costMap, model) : undefined
+  if (pricing) state.estimatedCost += estimateCallCost(pricing, tokens)
+}
+
+function addReportedCost(state: AccumulatorState, metadata: ProviderMetadata | undefined): number | undefined {
+  const cost = readReportedCost(metadata)
+  if (cost !== undefined) state.costUsd = (state.costUsd ?? 0) + cost
+  return cost
+}
+
+function embeddingTokens(inputTokens: number): CallTokens {
+  return { inputTokens, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+}
+
+/** Keeps costs far below a cent, and drops the noise of adding floats. */
+function roundDollars(cost: number): number {
+  return Math.round(cost * 1e10) / 1e10
 }
 
 function computeEstimatedCost(state: AccumulatorState): number | undefined {
-  return state.estimatedCost > 0 ? Math.round(state.estimatedCost * 1_000_000) / 1_000_000 : undefined
+  return state.estimatedCost > 0 ? roundDollars(state.estimatedCost) : undefined
 }
 
 /**
@@ -840,6 +871,7 @@ function buildMetadata(state: AccumulatorState, since: Watermarks = freshWaterma
   if (state.embedding) data.embedding = { ...state.embedding }
   const cost = computeEstimatedCost(state)
   if (cost !== undefined) data.estimatedCost = cost
+  if (state.costUsd !== undefined) data.costUsd = roundDollars(state.costUsd)
 
   if (state.toolInputs) {
     if (state.allToolCallInputs.length > since.toolCallInputs) {
@@ -963,9 +995,11 @@ function buildMiddlewareFromResolver(
 
         state.calls++
         state.steps++
-        addUsage(state.usage, result.usage)
+        const usage = readUsage(result.usage)
+        addUsage(state.usage, usage)
         const resolvedModel = recordModel(state, model.provider, model.modelId, result.response?.modelId)
-        addCost(state, resolvedModel.model, result.usage.inputTokens.total ?? 0, result.usage.outputTokens.total ?? 0)
+        addEstimatedCost(state, resolvedModel.model, usage)
+        const costUsd = addReportedCost(state, result.providerMetadata)
         state.lastFinishReason = result.finishReason.unified
 
         if (result.response?.id) {
@@ -989,9 +1023,10 @@ function buildMiddlewareFromResolver(
 
         state.stepsUsage.push({
           model: resolvedModel.model,
-          inputTokens: result.usage.inputTokens.total ?? 0,
-          outputTokens: result.usage.outputTokens.total ?? 0,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
           ...(stepToolCalls.length > 0 ? { toolCalls: stepToolCalls } : {}),
+          ...(costUsd !== undefined ? { costUsd } : {}),
         })
 
         flushState(log, state)
@@ -1016,6 +1051,7 @@ function buildMiddlewareFromResolver(
       const streamOutput: string[] = []
 
       let streamUsage: UsageAccumulator | undefined
+      let streamProviderMetadata: ProviderMetadata | undefined
       let streamFinishReason: string | undefined
       let streamModelId: string | undefined
       let streamResponseId: string | undefined
@@ -1073,13 +1109,8 @@ function buildMiddlewareFromResolver(
           }
 
           if (chunk.type === 'finish') {
-            streamUsage = {
-              inputTokens: chunk.usage.inputTokens.total ?? 0,
-              outputTokens: chunk.usage.outputTokens.total ?? 0,
-              cacheReadTokens: chunk.usage.inputTokens.cacheRead ?? 0,
-              cacheWriteTokens: chunk.usage.inputTokens.cacheWrite ?? 0,
-              reasoningTokens: chunk.usage.outputTokens.reasoning ?? 0,
-            }
+            streamUsage = readUsage(chunk.usage)
+            streamProviderMetadata = chunk.providerMetadata
             streamFinishReason = chunk.finishReason.unified
           }
 
@@ -1103,15 +1134,12 @@ function buildMiddlewareFromResolver(
             state.outputValue = processCapture(streamOutput.join(''), state.outputOptions)
           }
 
+          const resolvedModel = recordModel(state, model.provider, model.modelId, streamModelId)
           if (streamUsage) {
-            state.usage.inputTokens += streamUsage.inputTokens
-            state.usage.outputTokens += streamUsage.outputTokens
-            state.usage.cacheReadTokens += streamUsage.cacheReadTokens
-            state.usage.cacheWriteTokens += streamUsage.cacheWriteTokens
-            state.usage.reasoningTokens += streamUsage.reasoningTokens
+            addUsage(state.usage, streamUsage)
+            addEstimatedCost(state, resolvedModel.model, streamUsage)
           }
-
-          recordModel(state, model.provider, model.modelId, streamModelId)
+          const costUsd = addReportedCost(state, streamProviderMetadata)
           state.lastFinishReason = streamFinishReason
 
           state.allToolCalls.push(...streamToolCalls)
@@ -1127,14 +1155,13 @@ function buildMiddlewareFromResolver(
 
           if (streamError) state.lastError = streamError
 
-          const resolvedModel = resolveProviderAndModel(model.provider, streamModelId ?? model.modelId)
           state.stepsUsage.push({
             model: resolvedModel.model,
             inputTokens: streamUsage?.inputTokens ?? 0,
             outputTokens: streamUsage?.outputTokens ?? 0,
             ...(streamToolCalls.length > 0 ? { toolCalls: [...streamToolCalls] } : {}),
+            ...(costUsd !== undefined ? { costUsd } : {}),
           })
-          addCost(state, resolvedModel.model, streamUsage?.inputTokens ?? 0, streamUsage?.outputTokens ?? 0)
 
           flushState(log, state)
         },
@@ -1209,8 +1236,19 @@ function recordEmbedEnd(state: AccumulatorState, log: RequestLogger, event: V7Em
         : {}),
     count: (state.embedding?.count ?? 0) + event.values.length,
   }
-  addCost(state, event.modelId, event.usage.tokens, 0)
+  addEstimatedCost(state, event.modelId, embeddingTokens(event.usage.tokens))
   flushState(log, state)
+}
+
+/**
+ * `onEmbedEnd` carries no provider metadata, so the charge comes from the end of
+ * the operation. `embedMany` keeps the metadata of its last batch only: with
+ * several batches the total is unknown.
+ */
+function recordEmbedCharge(state: AccumulatorState, event: V7EndEvent | undefined): void {
+  if (!event?.operationId?.startsWith('ai.embed')) return
+  if (Array.isArray(event.response) && event.response.length > 1) return
+  addReportedCost(state, event.providerMetadata)
 }
 
 function finalizeIntegration(integration: EvlogTelemetryIntegration): EvlogTelemetry {
@@ -1307,9 +1345,10 @@ export function createEvlogIntegration(
       recordGenerationEnd(ctx.state, ctx.log)
     }
 
-    onEnd(_event: unknown) {
+    onEnd(event: unknown) {
       const ctx = resolveContext()
       if (!ctx) return
+      recordEmbedCharge(ctx.state, event as V7EndEvent)
       recordGenerationEnd(ctx.state, ctx.log)
     }
 

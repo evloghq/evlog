@@ -10,7 +10,7 @@ import type {
 import { wrapLanguageModel } from 'ai'
 import type { LanguageModel } from 'ai'
 import type { RequestLogger } from '../../src/types'
-import { createAILogger, createAIMiddleware, createEvlogIntegration, type AILogger, type EvlogTelemetry } from '../../src/ai'
+import { createAILogger, createAIMiddleware, createEvlogIntegration, type AILogger, type EvlogTelemetry, type ModelCost } from '../../src/ai'
 import { createLogger, mergeWideEventFields } from '../../src/logger'
 import { defined } from '../helpers/defined'
 import { withFakeTimers } from '../helpers/timers'
@@ -1936,6 +1936,201 @@ describe('createAILogger', () => {
         expect(mergedCost(log)).toBe(0.36)
         expect(ai.getEstimatedCost()).toBe(0.36)
       })
+    })
+
+    describe('with cached and long prompts', () => {
+      const haiku = {
+        input: 0.1,
+        output: 0.5,
+        cacheRead: 0.01,
+        cacheWrite: 0.125,
+        longPrompt: { above: 100_000, input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 },
+      }
+
+      async function estimate(
+        pricing: ModelCost,
+        usage: { inputTotal: number, outputTotal: number, cacheRead?: number, cacheWrite?: number },
+      ) {
+        const ai = createAILogger(createMockLogger(), { cost: { 'claude-haiku-5.5': pricing } })
+        const model = createMockModel()
+        vi.mocked(model.doGenerate).mockResolvedValue({
+          content: [],
+          finishReason: createFinishReason(),
+          usage: createMockUsage(usage),
+          response: { modelId: 'claude-haiku-5.5' },
+        })
+        await wrapMock(ai, model).doGenerate(createMockCallOptions())
+        return ai.getEstimatedCost()
+      }
+
+      // Token counts and charges returned by AI Gateway for claude-haiku-5.5.
+      it.each([
+        ['a cache write', { inputTotal: 16_080, cacheWrite: 16_069, outputTotal: 37 }, 0.002028225],
+        ['a cache read', { inputTotal: 16_080, cacheRead: 16_069, outputTotal: 27 }, 0.00017529],
+      ])('matches the charge of %s', async (_, usage, charged) => {
+        expect(await estimate(haiku, usage)).toBe(charged)
+      })
+
+      it('prices cached tokens at the input rate when the map has no cache rate', async () => {
+        const usage = { inputTotal: 50_000, cacheRead: 20_000, cacheWrite: 10_000, outputTotal: 0 }
+        expect(await estimate({ input: 0.1, output: 0.5 }, usage)).toBe(0.005)
+      })
+
+      it.each([
+        [100_000, 0.0105],
+        [100_001, 0.0525005],
+      ])('prices the whole call of a %i-token prompt', async (inputTotal, expected) => {
+        expect(await estimate(haiku, { inputTotal, outputTotal: 1_000 })).toBe(expected)
+      })
+    })
+
+    it.each([
+      ['claude-haiku-5.5', 'claude-haiku-5-5'],
+      ['claude-haiku-5-5', 'claude-haiku-5.5'],
+      ['anthropic/claude-haiku-5.5', 'claude-haiku-5-5-20261015'],
+      ['gpt-4o', 'gpt-4o-2024-08-06'],
+    ])('uses the price of %s for a response from %s', async (key, modelId) => {
+      const ai = createAILogger(createMockLogger(), {
+        cost: { [`${key}-mini`]: { input: 9, output: 9 }, [key]: { input: 1, output: 1 } },
+      })
+      const model = createMockModel()
+      vi.mocked(model.doGenerate).mockResolvedValue({
+        content: [],
+        finishReason: createFinishReason(),
+        usage: createMockUsage({ inputTotal: 1_000_000, outputTotal: 0 }),
+        response: { modelId },
+      })
+
+      await wrapMock(ai, model).doGenerate(createMockCallOptions())
+
+      expect(ai.getEstimatedCost()).toBe(1)
+    })
+
+    it('never goes negative when a model reports cached tokens without an input total', async () => {
+      const ai = createAILogger(createMockLogger(), { cost: { direct: { input: 1, output: 2, cacheRead: 0.1 } } })
+      const model = createMockModel({ modelId: 'direct' })
+      vi.mocked(model.doGenerate).mockResolvedValue({
+        content: [],
+        finishReason: createFinishReason(),
+        usage: { inputTokens: { total: undefined, noCache: undefined, cacheRead: 1_000_000, cacheWrite: undefined }, outputTokens: { total: 1_000_000, text: undefined, reasoning: undefined } },
+        response: { modelId: 'direct' },
+      })
+
+      await wrapMock(ai, model).doGenerate(createMockCallOptions())
+
+      expect(ai.getEstimatedCost()).toBe(2.1)
+    })
+
+    it('prefers the price of a dated snapshot over the undated model', async () => {
+      const ai = createAILogger(createMockLogger(), {
+        cost: { 'gpt-4o': { input: 2.5, output: 10 }, 'openai/gpt-4o-2024-05-13': { input: 5, output: 15 } },
+      })
+      const model = createMockModel()
+      vi.mocked(model.doGenerate).mockResolvedValue({
+        content: [],
+        finishReason: createFinishReason(),
+        usage: createMockUsage({ inputTotal: 1_000_000, outputTotal: 0 }),
+        response: { modelId: 'gpt-4o-2024-05-13' },
+      })
+
+      await wrapMock(ai, model).doGenerate(createMockCallOptions())
+
+      expect(ai.getEstimatedCost()).toBe(5)
+    })
+  })
+
+  describe('reported cost', () => {
+    const gatewayCharge = { cost: '0.00017529', surchargeCost: '0.0001', gatewayCost: '0.00027529' }
+
+    function generate(ai: AILogger, providerMetadata: Record<string, unknown> | undefined, modelId = 'claude-haiku-5.5') {
+      const model = createMockModel({ modelId })
+      vi.mocked(model.doGenerate).mockResolvedValue({
+        content: [],
+        finishReason: createFinishReason(),
+        usage: createMockUsage(),
+        providerMetadata,
+        response: { modelId },
+      })
+      return wrapMock(ai, model).doGenerate(createMockCallOptions())
+    }
+
+    it.each([
+      ['the full AI Gateway charge, fees included', { gateway: gatewayCharge }, 0.00027529],
+      ['the AI Gateway cost when there is no total', { gateway: { cost: '0.00017529' } }, 0.00017529],
+      ['the AI Gateway charge over the provider it routed to', { xai: { costInUsdTicks: 5 }, gateway: gatewayCharge }, 0.00027529],
+      ['the OpenRouter charge', { openrouter: { usage: { cost: 0.000484 } } }, 0.000484],
+      ['the xAI charge, in ticks', { xai: { costInUsdTicks: 37_756_000 } }, 0.0037756],
+      ['a charge of zero', { openrouter: { usage: { cost: 0 } } }, 0],
+    ])('records %s', async (_, providerMetadata, expected) => {
+      const log = createMockLogger()
+
+      await generate(createAILogger(log), providerMetadata)
+
+      expect((log.merged.ai as Record<string, unknown>).costUsd).toBe(expected)
+    })
+
+    it.each([
+      ['no metadata', undefined],
+      ['metadata without a cost', { anthropic: { cacheCreationInputTokens: 0 } }],
+      ['an unreadable cost', { gateway: { gatewayCost: '' } }],
+      ['a cost the provider calls an estimate', { perplexity: { cost: { totalCost: 0.01 } } }],
+    ])('leaves the field out for %s', async (_, providerMetadata) => {
+      const log = createMockLogger()
+
+      await generate(createAILogger(log), providerMetadata)
+
+      expect(log.merged.ai).not.toHaveProperty('costUsd')
+    })
+
+    it('adds up the calls that report a cost, streams included, and shows which ones did', async () => {
+      const log = createMockLogger()
+      const ai = createAILogger(log, { cost: { direct: { input: 1, output: 2 } } })
+
+      await generate(ai, { gateway: gatewayCharge })
+      await generate(ai, undefined, 'direct')
+      const model = createMockModel()
+      vi.mocked(model.doStream).mockResolvedValue({
+        stream: makeReadableStream([{ type: 'finish', finishReason: createFinishReason(), usage: createMockUsage(), providerMetadata: { gateway: gatewayCharge } },]),
+      })
+      const { stream } = await wrapMock(ai, model).doStream(createMockCallOptions())
+      await consumeStream(stream)
+
+      const event = log.merged.ai as { costUsd: number, estimatedCost: number, stepsUsage: Array<{ costUsd?: number }> }
+      expect(event.costUsd).toBe(0.00055058)
+      expect(event.estimatedCost).toBe(0.0002)
+      expect(ai.getMetadata().stepsUsage?.map(step => step.costUsd)).toEqual([0.00027529, undefined, 0.00027529])
+    })
+
+    it.each([
+      ['one batch', [{}], 0.00027529],
+      ['several batches, whose metadata only covers the last one', [{}, {}], undefined],
+    ])('handles the charge of an embedding sent in %s', (_, response, expected) => {
+      const log = createMockLogger()
+      const integration = createEvlogIntegration(createAILogger(log))
+
+      callIntegrationOnEmbedEnd(integration, { tokens: 10 })
+      defined(integration.onEnd, 'onEnd')({
+        callId: 'embed-1',
+        operationId: 'ai.embedMany',
+        response,
+        providerMetadata: { gateway: gatewayCharge },
+      })
+
+      expect((log.merged.ai as Record<string, unknown>).costUsd).toBe(expected)
+    })
+
+    it('does not count the last step twice when text generation ends', async () => {
+      const log = createMockLogger()
+      const ai = createAILogger(log)
+
+      await generate(ai, { gateway: gatewayCharge })
+      defined(createEvlogIntegration(ai).onEnd, 'onEnd')({
+        callId: 'call-1',
+        operationId: 'ai.generateText',
+        providerMetadata: { gateway: gatewayCharge },
+      })
+
+      expect((log.merged.ai as Record<string, unknown>).costUsd).toBe(0.00027529)
     })
   })
 

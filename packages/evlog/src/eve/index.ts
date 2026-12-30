@@ -8,6 +8,7 @@ import {
 } from 'eve/instrumentation'
 import type { AuditableLogger } from '../audit'
 import type { AIToolExecution, AIEventData, ModelCost } from '../ai/index'
+import { estimateCallCost } from '../ai/cost'
 import { initLogger, isLoggerInitialized, isLoggerLocked, noopLogger } from '../logger'
 import type { LoggerConfig } from '../types'
 import type { EvlogConfig } from '../shared/define'
@@ -217,6 +218,7 @@ interface TurnAccumulator {
   cacheReadTokens: number
   cacheWriteTokens: number
   costUsd: number
+  estimatedCost: number
   finishReason?: string
   toolExecutions: AIToolExecution[]
   subagents: EveSubagentRecord[]
@@ -302,6 +304,7 @@ function freshAccumulator(options: EvlogEveOptions): TurnAccumulator {
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
     costUsd: 0,
+    estimatedCost: 0,
     toolExecutions: [],
     subagents: [],
     authorizations: [],
@@ -331,13 +334,7 @@ function roundCost(value: number): number {
 }
 
 function computeEstimatedCost(state: TurnAccumulator): number | undefined {
-  if (!state.costMap || !state.costModel) return undefined
-  const pricing = state.costMap[state.costModel]
-  if (!pricing) return undefined
-  const inputCost = (state.inputTokens / 1_000_000) * pricing.input
-  const outputCost = (state.outputTokens / 1_000_000) * pricing.output
-  const total = inputCost + outputCost
-  return total > 0 ? roundCost(total) : undefined
+  return state.estimatedCost > 0 ? roundCost(state.estimatedCost) : undefined
 }
 
 /**
@@ -1228,6 +1225,15 @@ function addUsage(acc: TurnAccumulator, usage: EveUsage): void {
   acc.cacheReadTokens += usage.cacheReadTokens ?? 0
   acc.cacheWriteTokens += usage.cacheWriteTokens ?? 0
   acc.costUsd += usage.costUsd ?? 0
+  const pricing = acc.costMap && acc.costModel ? acc.costMap[acc.costModel] : undefined
+  if (pricing) {
+    acc.estimatedCost += estimateCallCost(pricing, {
+      inputTokens: usage.inputTokens ?? 0,
+      outputTokens: usage.outputTokens ?? 0,
+      cacheReadTokens: usage.cacheReadTokens ?? 0,
+      cacheWriteTokens: usage.cacheWriteTokens ?? 0,
+    })
+  }
   if (usage.inputTokens !== undefined) attributeToolInputTokens(acc, usage.inputTokens)
 }
 

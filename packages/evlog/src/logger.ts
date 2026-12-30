@@ -606,8 +606,13 @@ function buildAIEntries(ai: Record<string, unknown>): TreeEntry[] {
     entries.push({ key: 'ai.streaming', value: streamLine })
   }
 
+  const cost = asNumber(ai.costUsd)
   const estimatedCost = asNumber(ai.estimatedCost)
-  if (estimatedCost !== undefined) {
+  if (cost !== undefined && estimatedCost !== undefined) {
+    entries.push({ key: 'ai.cost', value: `${formatCost(cost)} charged · ~${formatCost(estimatedCost)} estimated` })
+  } else if (cost !== undefined) {
+    entries.push({ key: 'ai.cost', value: formatCost(cost) })
+  } else if (estimatedCost !== undefined) {
     entries.push({ key: 'ai.cost', value: formatCost(estimatedCost) })
   }
 

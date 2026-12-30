@@ -95,11 +95,11 @@ Replace `"user".id` with `feature` or `"user".plan` for the other splits. Once y
 
 ## Where the estimate is wrong
 
-It is an estimate, and there are three cases to know about before you act on it.
+After evlog 2.41, you may not need an estimate. AI Gateway, OpenRouter and xAI send the price of each call with the answer, and evlog records it as `ai.costUsd`. If you call Anthropic or OpenAI directly, there are three cases to know about before you act on the estimate.
 
 - **Two models in one request.** Up to evlog 2.41, all the tokens of a request are priced at the rate of the last model it called. We sent the same text to a large and then a small model: the real cost was 36 cents, the estimate said 10. Later versions price each call at the rate of its own model. A model missing from your price list is left out of the total, so list them all.
-- **Cached tokens.** Many providers charge less for text they have just seen. evlog counts it at the full price, so with prompt caching the estimate can be far too high.
-- **Prices that depend on length.** Claude Haiku 5.5 costs [five times more](https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing) once a prompt passes 100,000 tokens. The price list holds one price per model, so those requests come out too low.
+- **Cached tokens.** Many providers charge less for text they have just seen. Up to 2.41, evlog counts it at the full price. We sent the same 16,000 tokens twice to Claude Haiku 5.5: the second call cost 9 times less than the estimate. Later versions take a `cacheRead` and a `cacheWrite` price.
+- **Prices that depend on length.** Claude Haiku 5.5 costs [five times more](https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing) once a prompt passes 100,000 tokens. Up to 2.41, the price list holds one price per model, so those requests come out too low. Later versions take the second price as `longPrompt`.
 
 Compare the total with your invoice once a month. The split between users is useful long before the last cent is right.
 
@@ -114,7 +114,7 @@ I want to know which users and features my AI costs come from.
 2. Set up evlog if it is missing, and wrap each model with createAILogger from evlog/ai.
 3. On each of those requests, record the user id, their plan and a short feature name. Never record the prompt or the answer.
 4. Put the prices of all models in one file. Look them up on the provider's page and give me the link, do not guess.
-5. If one request calls two models, check the evlog version. Up to 2.41, compute the cost from ai.stepsUsage and record that instead.
+5. Check the evlog version. After 2.41, add the cache and long prompt prices to the price file, and use ai.costUsd only for requests where every call reports a charge. Use ai.estimatedCost for the others, and never add the two. Up to 2.41, if one request calls two models, compute the cost from ai.stepsUsage and record that instead.
 6. Make a few test requests, then show me the cost per user and per feature.
 7. For each feature, tell me what makes one request bigger than another, such as a long document or a long conversation, and how fast it grows.
 ```
