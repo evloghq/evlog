@@ -2,7 +2,7 @@
 
 A **support copilot** for a fake SaaS ("Clearbill"). A rep asks for a refund → the agent looks up the customer and order → issues the refund (with **human approval** when amount > $100).
 
-Each completed turn emits **one evlog wide event** with the full story: customer, order, refund, audit trail, token usage, and tool outcomes. That's the point of the demo — not abstract `tenantId` fields.
+Each completed turn emits **one evlog wide event** with the full story: customer, order, refund, token usage, and tool outcomes. A refund also records its own audit event. That's the point of the demo — not abstract `tenantId` fields.
 
 ## The story
 
@@ -10,9 +10,9 @@ Each completed turn emits **one evlog wide event** with the full story: customer
 
 1. `lookup_customer` → attaches `customer.{id, plan, mrr}` to the wide event  
 2. `lookup_order` → attaches `order.{id, amount, product}`  
-3. `issue_refund` → **approval UI** (amount > $100) → attaches `refund` + `audit.refund.issued`
+3. `issue_refund` → **approval UI** (amount > $100) → attaches `refund` and records a `refund.issued` audit event
 
-Finance opens PostHog (or your drain) and gets **one JSON object** per turn — no log scavenger hunt.
+Finance opens PostHog (or your drain) and gets **one JSON object** per turn, plus one per audited refund with the same `requestId` — no log scavenger hunt.
 
 ### Example wide event (after approval)
 
@@ -40,12 +40,6 @@ Finance opens PostHog (or your drain) and gets **one JSON object** per turn — 
     "amount": 890,
     "reason": "Double charge",
     "requiresApproval": true
-  },
-  "audit": {
-    "action": "refund.issued",
-    "actor": { "type": "agent", "id": "clearbill-support-copilot" },
-    "target": { "type": "order", "id": "4821" },
-    "outcome": "success"
   },
   "gen_ai": { "calls": 3, "tools": […] }
 }
@@ -94,7 +88,7 @@ Requires `POSTHOG_API_KEY` in the repo root `.env` for the drain (events still l
 | `agent/instructions.md` | Support copilot persona + fake CRM table |
 | `agent/lib/support-data.ts` | Acme Corp & Startup Inc fake data |
 | `agent/tools/lookup_*.ts` | CRM lookups → `useLogger()` |
-| `agent/tools/issue_refund.ts` | Refund + approval gate + audit fields |
+| `agent/tools/issue_refund.ts` | Refund + approval gate + audit event |
 | `agent/extensions/evlog.ts` | Wide event per turn, tail-keep on failed tools and large refunds |
 | `agent/instrumentation/evlog.ts` | Puts each turn's `traceId` and `spanId` on its event (`npx evlog setup eve` writes it) |
 | `scripts/remote.mjs` | `pnpm dev:remote`: opens the deployed agent, labelled |

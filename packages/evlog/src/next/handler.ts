@@ -1,9 +1,8 @@
-import type { AuditInput, AuditMethod } from '../audit'
-import { createLogger, getGlobalDrain, initLogger, isEnabled, isLoggerLocked, noopLogger, outputWideEvent, shouldKeep } from '../logger'
+import { createAuditMethod, createLogger, getGlobalDrain, initLogger, isEnabled, isLoggerLocked, noopLogger, outputWideEvent, shouldKeep } from '../logger'
 import type { DrainWindow } from '../logger'
 import { extractErrorStatus } from '../shared/errors'
 import { defineFrameworkIntegration } from '../shared/integration'
-import { pickBaseEvlogOptions, resolveMiddlewarePluginRunner, runEnrichAndDrain } from '../shared/middleware'
+import { middlewareAuditPipeline, pickBaseEvlogOptions, resolveMiddlewarePluginRunner, runEnrichAndDrain } from '../shared/middleware'
 import type { MiddlewareLoggerOptions } from '../shared/middleware'
 import { finishWithResponse } from '../shared/finishResponse'
 import { attachForkToLogger } from '../shared/fork'
@@ -143,29 +142,12 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
   }
   const routeService = getServiceForPath(path, baseOptions.routes)
 
+  const pluginRunner = resolveMiddlewarePluginRunner(baseOptions)
+  const heldAudits: Array<Promise<void>> = []
+  const auditPipeline = () => middlewareAuditPipeline(middlewareOptions, undefined, pluginRunner, delivery => heldAudits.push(delivery))
+
   if (!shouldLog(path, baseOptions.include, baseOptions.exclude)) {
-    const pendingAudits: Array<Promise<void>> = []
-    const audit = ((input: AuditInput) => {
-      const auditLogger = createLogger({
-        requestId,
-        ...(operation ? { operation } : {}),
-        ...(explicitAction ? { source } : {}),
-      }, { _deferDrain: true })
-      if (routeService) auditLogger.set({ service: routeService })
-      auditLogger.audit(input)
-      const event = auditLogger.emit()
-      if (event) {
-        const delivery = runEnrichAndDrain(event, middlewareOptions, undefined).catch((err) => {
-          console.error('[evlog] audit drain failed:', err)
-        })
-        if (waitUntil) {
-          waitUntil(delivery)
-        } else {
-          pendingAudits.push(delivery)
-        }
-      }
-    }) as AuditMethod
-    audit.deny = (reason, input) => audit({ ...input, outcome: 'denied', reason })
+    const audit = createAuditMethod({ requestId, service: routeService }, auditPipeline)
     const filteredLogger = waitUntil
       ? {
         ...noopLogger,
@@ -180,9 +162,7 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
     try {
       return await evlogStorage.run(filteredLogger, () => handler(...args)) as Awaited<TReturn>
     } finally {
-      if (pendingAudits.length > 0) {
-        await Promise.all(pendingAudits)
-      }
+      await Promise.all(heldAudits)
     }
   }
 
@@ -193,11 +173,10 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
     ...(operation ? { operation } : {}),
   }
 
-  const logger = createLogger(initialContext, { _deferDrain: true, _drainWindow: drainWindow })
+  const logger = createLogger(initialContext, { _deferDrain: true, _drainWindow: drainWindow, _audit: auditPipeline })
   if (routeService) {
     logger.set({ service: routeService })
   }
-  const pluginRunner = resolveMiddlewarePluginRunner(baseOptions)
   if (pluginRunner.hasExtendLogger) {
     pluginRunner.applyExtendLogger(logger)
   }
@@ -257,6 +236,7 @@ async function runNonHttpHandler<TArgs extends unknown[], TReturn>(
         outputWideEvent(emittedEvent)
       }
     }
+    await Promise.all(heldAudits)
 
     if (pluginRunner.hasRequestLifecycle) {
       pluginRunner.runOnRequestFinish({

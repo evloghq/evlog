@@ -14,9 +14,10 @@ import { extendDeferredDrain } from '../nitro/deferred-drain'
 import { normalizeRedactConfig } from '../redact'
 import { shouldDeferDisposeForResponse } from '../shared/streamResponse'
 import { evlogFileConfigPlugins, flushEvlogFileConfigDrain, withEvlogFileConfig } from '../shared/fileConfig'
-import { deliverBeforeFreeze, deliverPendingDrains, detectServerlessPlatform, flushPendingDrains, hasPendingDrains } from '../shared/shutdown'
+import { deliverBeforeFreeze, deliverPendingDrains, detectServerlessPlatform, flushPendingDrains, getVercelWaitUntil, hasPendingDrains } from '../shared/shutdown'
 import { resolveEvlogConfigForNitroPlugin, setActiveNitroRuntime } from '../shared/nitroConfigBridge'
-import { setNitroRequestLoggerResolver } from '../shared/globalRegistry'
+import type { AuditPipeline } from '../shared/globalRegistry'
+import { setGlobalAuditPipeline, setNitroRequestLoggerResolver } from '../shared/globalRegistry'
 import type { MiddlewareLoggerOptions } from '../shared/middleware'
 import { attachNitroFork } from '../shared/nitroFork'
 import type { DrainContext, EnrichContext, RequestLogger, TailSamplingContext, WideEvent } from '../types'
@@ -69,6 +70,44 @@ function forkOptions(hooks: Hooks, event: HTTPEvent): MiddlewareLoggerOptions {
   }
 }
 
+/**
+ * Where `log.audit()` and `audit()` deliver in a Nitro v3 app: the
+ * `evlog:enrich` and `evlog:drain` hooks and the plugins, as request events do.
+ * An unawaited delivery goes to the request's `waitUntil`, or Vercel's; without
+ * either, a request holds it in `_evlogAudits` for the `response` hook.
+ */
+function nitroAuditPipeline(hooks: Hooks, event?: HTTPEvent, requestId?: string): AuditPipeline {
+  const waitUntil = event && typeof event.req.waitUntil === 'function' ? event.req.waitUntil.bind(event.req) : getVercelWaitUntil()
+  return {
+    request: event && { method: event.req.method, path: parseURL(event.req.url).pathname, requestId },
+    headers: event && getSafeRequestHeaders(event),
+    async enrich(ctx) {
+      try {
+        await hooks.callHook('evlog:enrich', ctx)
+      } catch (err) {
+        console.error('[evlog] enrich failed:', err)
+      }
+      await getGlobalPluginRunner().runEnrich(ctx)
+    },
+    async drain(ctx) {
+      await Promise.all([
+        (async () => {
+          try {
+            await hooks.callHook('evlog:drain', ctx)
+          } catch (err) {
+            console.error('[evlog] drain failed:', err)
+          }
+        })(),
+        getGlobalPluginRunner().runDrain(ctx),
+      ])
+    },
+    keepAlive(delivery) {
+      if (waitUntil) waitUntil(delivery.then(deliverPendingDrains))
+      else if (event) ((getContext(event)._evlogAudits ??= []) as Array<Promise<void>>).push(delivery)
+    },
+  }
+}
+
 /** The request logger of the request Nitro's async context holds; `useRequest()` throws without one. */
 function currentRequestLogger(): unknown {
   try {
@@ -76,11 +115,6 @@ function currentRequestLogger(): unknown {
   } catch {
     return undefined
   }
-}
-
-/** Route filters are for request logs: a request that recorded an audit still emits it. */
-function shouldEmitRequest(ctx: Record<string, unknown>, log: RequestLogger): boolean {
-  return ctx._evlogShouldEmit === true || log.getContext().audit !== undefined
 }
 
 // eslint-disable-next-line max-params
@@ -291,6 +325,7 @@ async function setupEvlog(hooks: Hooks): Promise<RequestHook> {
   hooks.hook('close', () => flushPendingDrains())
   // Only reaches a request when the app sets `experimental.asyncContext`.
   setNitroRequestLoggerResolver(currentRequestLogger)
+  setGlobalAuditPipeline(nitroAuditPipeline(hooks))
 
   // When globally disabled, createRequestLogger returns a no-op logger — still
   // attach it so handlers can call useLogger without throwing.
@@ -325,7 +360,7 @@ async function setupEvlog(hooks: Hooks): Promise<RequestHook> {
       method: event.req.method,
       path: pathname,
       requestId,
-    }, { _deferDrain: true, _drainWindow: drainWindow })
+    }, { _deferDrain: true, _drainWindow: drainWindow, _audit: () => nitroAuditPipeline(hooks, event, requestId) })
 
     const routeService = getServiceForPath(pathname, evlogConfig?.routes)
     if (routeService) {
@@ -355,13 +390,18 @@ async function setupEvlog(hooks: Hooks): Promise<RequestHook> {
     return actualError
   }
 
+  hooks.hook('response', async (_res, event) => {
+    const audits = event.req.context?._evlogAudits as Array<Promise<void>> | undefined
+    if (audits) await Promise.all(audits)
+  })
+
   hooks.hook('response', async (res, event) => {
     const ctx = event.req.context
     // Skip if already emitted by error hook or route was filtered out
-    if (!ctx || ctx._evlogEmitted || ctx._evlogEmitting) return
+    if (ctx?._evlogEmitted || ctx?._evlogEmitting || !ctx?._evlogShouldEmit) return
 
     const log = ctx.log as RequestLogger | undefined
-    if (!log || !shouldEmitRequest(ctx, log)) return
+    if (!log) return
 
     const captured = nitroErrors(ctx)?.at(-1)?.error
     const recorded = captured ? recordError(log, captured) : undefined
@@ -396,8 +436,9 @@ async function setupEvlog(hooks: Hooks): Promise<RequestHook> {
     const e = event as HTTPEvent
 
     const ctx = e.req.context
-    const log = ctx?.log as RequestLogger | undefined
-    if (!ctx || !log || ctx._evlogEmitted || !shouldEmitRequest(ctx, log)) return
+    if (!ctx?._evlogShouldEmit) return
+    const log = ctx.log as RequestLogger | undefined
+    if (!log || ctx._evlogEmitted) return
 
     // A delayed hook must not replace a newer error already captured for this request.
     const errors = nitroErrors(ctx)

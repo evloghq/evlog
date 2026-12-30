@@ -14,7 +14,7 @@ import {
   waitForDrainCalls,
 } from '../helpers/framework'
 import { defined, getDrainCallArg } from '../helpers/defined'
-import { EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudit } from '../helpers/frameworkMatrix'
+import { AUDIT_PATH, EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudits } from '../helpers/frameworkMatrix'
 import { createDeferredStream } from '../helpers/stream'
 
 /**
@@ -36,10 +36,12 @@ describeStandardHttpMatrix({
     const app = new Hono<EvlogVariables>()
     app.use(evlog(options))
     app.get('/api/users', (c) => c.json({ users: [] }))
-    app.get(EXCLUDED_AUDIT_PATH, (c) => {
-      recordMatrixAudit(useLogger())
-      return c.json({ ok: true })
-    })
+    for (const path of [AUDIT_PATH, EXCLUDED_AUDIT_PATH]) {
+      app.get(path, async (c) => {
+        await recordMatrixAudits(c.get('log'))
+        return c.json({ ok: true })
+      })
+    }
     return Promise.resolve({
       async fire(req) {
         const res = await app.request(req.path, {

@@ -28,6 +28,7 @@ if (process.env.EVLOG_FIXTURE_HOST_SERVICE || hostBatch) {
 
 export default evlog({
   service: 'refund-agent',
+  ...(process.env.EVLOG_FIXTURE_EXCLUDE && { exclude: [process.env.EVLOG_FIXTURE_EXCLUDE] }),
   ...(!hostBatch && { drain: createFsDrain({ dir }) }),
   // The background-tasks eval's calls: a long reply under the default cap, a cut
   // that falls inside an email address, and a value kept whole.

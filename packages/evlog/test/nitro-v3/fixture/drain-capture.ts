@@ -1,5 +1,4 @@
 import { definePlugin } from 'nitro'
-import { useLogger } from '../../../src/nitro-v3/useLogger'
 import type { DrainContext, TailSamplingContext, WideEvent } from '../../../src/types'
 
 interface Capture {
@@ -16,23 +15,22 @@ export const captures = new Map<string, Capture>()
  */
 export const captureDrains = definePlugin((nitroApp) => {
   nitroApp.hooks.hook('request', (event) => {
-    const id = event.req.headers.get('x-test-capture')
+    const id = event.req.headers.get('x-request-id')
     if (!id) return
     captures.set(id, { emits: 0, events: [], errorHooksDone: false })
-    useLogger(event).set({ captureId: id })
   })
 
   nitroApp.hooks.hook('evlog:emit:keep', (ctx: TailSamplingContext) => {
-    const capture = captures.get(String(ctx.context.captureId))
+    const capture = captures.get(String(ctx.context.requestId))
     if (capture) capture.emits++
   })
 
   nitroApp.hooks.hook('evlog:drain', (ctx: DrainContext) => {
-    captures.get(String(ctx.event.captureId))?.events.push(ctx.event)
+    captures.get(String(ctx.event.requestId))?.events.push(ctx.event)
   })
 
   nitroApp.hooks.hook('error', (_error, { event }) => {
-    const capture = captures.get(event?.req.headers.get('x-test-capture') ?? '')
+    const capture = captures.get(event?.req.headers.get('x-request-id') ?? '')
     if (capture) capture.errorHooksDone = true
   })
 })

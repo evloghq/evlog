@@ -3,9 +3,10 @@ import { createWithEvlog } from '../../src/next/handler'
 import { evlogStorage, useLogger } from '../../src/next/storage'
 import { initLogger } from '../../src/logger'
 import { createError } from '../../src/error'
+import type { WideEvent } from '../../src/types'
 import { defined } from '../helpers/defined'
 import { createDeferredStream } from '../helpers/stream'
-import { describeStandardHttpMatrix, EXCLUDED_AUDIT_PATH, recordMatrixAudit } from '../helpers/frameworkMatrix'
+import { AUDIT_PATH, EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudits } from '../helpers/frameworkMatrix'
 
 // Mock next/server to prevent import errors
 vi.mock('next/server', () => ({
@@ -820,6 +821,33 @@ describe('withEvlog', () => {
     })
   })
 
+  it('drains each audit of a server action through the handler pipeline, beside the action event', async () => {
+    const drained: WideEvent[] = []
+    const enrich = vi.fn()
+    const withEvlog = createWithEvlog({
+      pretty: false,
+      drain: async ({ event }) => {
+        await Promise.resolve()
+        drained.push(event)
+      },
+      enrich,
+    })
+    const action = withEvlog(() => {
+      void useLogger().audit({ action: 'token.create', actor: { type: 'api', id: 'tok_12' }, tenantId: 'team_1' })
+      void useLogger().audit({ action: 'token.create', actor: { type: 'api', id: 'tok_12' }, tenantId: 'team_2' })
+      return { ok: true }
+    }, { operation: 'token.create' })
+
+    await expect(action()).resolves.toEqual({ ok: true })
+
+    const actionEvent = defined(drained.find(event => !event.audit), 'action event')
+    expect(actionEvent).toMatchObject({ source: 'server-action', operation: 'token.create' })
+    const audits = drained.filter(event => event.audit)
+    expect(audits.map(event => event.audit?.tenantId)).toEqual(['team_1', 'team_2'])
+    for (const event of audits) expect(event.requestId).toBe(actionEvent.requestId)
+    expect(enrich).toHaveBeenCalledTimes(3)
+  })
+
   it('applies routes service override and plugin request lifecycle hooks for handlers called without a Request', async () => {
     const drainMock = vi.fn()
     const onStart = vi.fn(({ logger }) => {
@@ -967,11 +995,9 @@ describeStandardHttpMatrix({
   name: 'next',
   mount(options) {
     vi.spyOn(console, 'info').mockImplementation(() => {})
-    const handler = createWithEvlog({ ...options, pretty: false })((request: Request) => {
-      if (new URL(request.url).pathname === EXCLUDED_AUDIT_PATH) {
-        recordMatrixAudit(useLogger())
-        return Response.json({ ok: true })
-      }
+    const handler = createWithEvlog({ ...options, pretty: false })(async (request: Request) => {
+      const { pathname } = new URL(request.url)
+      if (pathname === AUDIT_PATH || pathname === EXCLUDED_AUDIT_PATH) await recordMatrixAudits(useLogger())
       return Response.json({ users: [] })
     })
     return Promise.resolve({

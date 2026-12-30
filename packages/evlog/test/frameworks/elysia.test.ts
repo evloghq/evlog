@@ -13,7 +13,7 @@ import {
   waitForDrainCalls,
 } from '../helpers/framework'
 import { defined, getDrainCallArg } from '../helpers/defined'
-import { EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudit } from '../helpers/frameworkMatrix'
+import { AUDIT_PATH, EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudits } from '../helpers/frameworkMatrix'
 import { createDeferredStream } from '../helpers/stream'
 
 describeStandardHttpMatrix({
@@ -22,10 +22,12 @@ describeStandardHttpMatrix({
     const app = new Elysia()
     app.use(evlog(options))
     app.get('/api/users', () => ({ users: [] }))
-    app.get(EXCLUDED_AUDIT_PATH, () => {
-      recordMatrixAudit(useLogger())
-      return { ok: true }
-    })
+    for (const path of [AUDIT_PATH, EXCLUDED_AUDIT_PATH]) {
+      app.get(path, async () => {
+        await recordMatrixAudits(useLogger())
+        return { ok: true }
+      })
+    }
     return Promise.resolve({
       async fire(req) {
         const res = await app.handle(new Request(`http://localhost${req.path}`, {

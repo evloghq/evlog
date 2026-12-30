@@ -78,43 +78,69 @@ describe('createMiddlewareLogger', () => {
     const { logger, finish, skipped } = createMiddlewareLogger({ method: 'GET', path: '/health' })
 
     expect(skipped).toBe(true)
-    expect(() => logger.audit({ action: 'health.read', actor: { type: 'user', id: 'u1' } })).not.toThrow()
-    expect(() => logger.audit.deny('denied', { action: 'health.read', actor: { type: 'user', id: 'u1' } })).not.toThrow()
+    await expect(logger.audit({ action: 'health.read', actor: { type: 'user', id: 'u1' } })).resolves.toBeUndefined()
+    await expect(logger.audit.deny('denied', { action: 'health.read', actor: { type: 'user', id: 'u1' } })).resolves.toBeUndefined()
     expect(await finish({ status: 200 })).toBeNull()
     expect(drain).not.toHaveBeenCalled()
   })
 
   it.each(['excluded', 'not-included'])(
-    'drains each audit as its own event through the request pipeline when the route is %s', async (mode) => {
+    'records audits but no request event when the route is %s', async (mode) => {
       const { drain, enrich } = createPipelineSpies()
       initLogger({ drain, silent: true })
       const { logger, finish, skipped } = createMiddlewareLogger({
-        method: 'POST', path: '/internal/tokens', requestId: 'req-filtered',
-        headers: { 'user-agent': 'test-agent/1' },
+        method: 'POST', path: '/internal/rotate', requestId: 'req_filtered',
+        headers: { 'user-agent': 'cron/1' },
         exclude: mode === 'excluded' ? ['/internal/**'] : undefined,
         include: mode === 'not-included' ? ['/api/**'] : undefined,
-        routes: { '/internal/**': { service: 'identity' } },
+        routes: { '/internal/**': { service: 'keys' } },
         enrich,
       })
 
       expect(skipped).toBe(true)
-      logger.audit({ action: 'token.create', actor: { type: 'user', id: 'u1' }, target: { type: 'token', id: 't1' } })
-      logger.audit.deny('Missing scope', { action: 'token.delete', actor: { type: 'user', id: 'u1' }, target: { type: 'token', id: 't2' } })
+      await logger.audit({ action: 'key.rotate', actor: { type: 'system', id: 'cron' }, tenantId: 'team_1' })
+      await logger.audit.deny('expired', { action: 'key.rotate', actor: { type: 'system', id: 'cron' }, tenantId: 'team_2' })
       expect(logger.getContext()).toEqual({})
       expect(await finish({ status: 200 })).toBeNull()
 
-      await waitForDrainCalls(drain, 2)
-      const events = drain.mock.calls.map(([ctx]) => ctx.event)
-      expect(events.map(e => [e.audit?.action, e.audit?.outcome, e.audit?.reason])).toEqual([
-        ['token.create', 'success', undefined],
-        ['token.delete', 'denied', 'Missing scope'],
+      expect(drain.mock.calls.map(([ctx]) => ctx.event)).toEqual([
+        expect.objectContaining({ method: 'POST', path: '/internal/rotate', requestId: 'req_filtered', service: 'keys', audit: expect.objectContaining({ outcome: 'success', tenantId: 'team_1', context: { requestId: 'req_filtered', userAgent: 'cron/1' } }) }),
+        expect.objectContaining({ requestId: 'req_filtered', service: 'keys', audit: expect.objectContaining({ outcome: 'denied', reason: 'expired', tenantId: 'team_2' }) }),
       ])
-      for (const event of events) {
-        expect(event).toMatchObject({ method: 'POST', path: '/internal/tokens', requestId: 'req-filtered', service: 'identity' })
-      }
-      expect(enrich.mock.calls.map(([ctx]) => ctx.headers?.['user-agent'])).toEqual(['test-agent/1', 'test-agent/1'])
+      expect(enrich.mock.calls.map(([ctx]) => ctx.headers?.['user-agent'])).toEqual(['cron/1', 'cron/1'])
     },
   )
+
+  it('records the address and user agent the app passes instead of those in the request headers', async () => {
+    const { drain } = createPipelineSpies()
+    initLogger({ drain, silent: true, redact: false })
+    const { logger } = createMiddlewareLogger({
+      method: 'POST', path: '/api/tokens', requestId: 'req_ip',
+      headers: { 'x-forwarded-for': '203.0.113.9', 'user-agent': 'cli/1' },
+    })
+
+    await logger.audit({ action: 'token.create', actor: { type: 'user', id: 'u1' }, context: { ip: '198.51.100.4' } })
+    await logger.audit({ action: 'token.create', actor: { type: 'user', id: 'u1' }, context: { ip: undefined, userAgent: 'cli/2' } })
+
+    expect(drain.mock.calls.map(([ctx]) => ctx.event.audit?.context)).toStrictEqual([
+      { requestId: 'req_ip', ip: '198.51.100.4', userAgent: 'cli/1' },
+      { requestId: 'req_ip', userAgent: 'cli/2' },
+    ])
+  })
+
+  it('gives the audits of a filtered request without a request id one shared id', async () => {
+    const { drain } = createPipelineSpies()
+    initLogger({ drain, silent: true })
+    const { logger } = createMiddlewareLogger({ method: 'POST', path: '/internal/rotate', exclude: ['/internal/**'] })
+
+    await logger.audit({ action: 'key.rotate', actor: { type: 'system', id: 'cron' }, tenantId: 'team_1' })
+    await logger.audit({ action: 'key.rotate', actor: { type: 'system', id: 'cron' }, tenantId: 'team_2' })
+
+    const [first, second] = drain.mock.calls.map(([ctx]) => ctx.event)
+    expect(first?.requestId).toMatch(/^[\da-f]{8}-[\da-f]{4}-/)
+    expect(second?.requestId).toBe(first?.requestId)
+    expect(second?.audit?.context?.requestId).toBe(first?.requestId)
+  })
 
   it('registers the audit of a filtered route with waitUntil before an async enrich settles', async () => {
     const { drain } = createPipelineSpies()

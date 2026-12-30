@@ -17,7 +17,7 @@ import {
   waitForDrainCalls,
 } from '../helpers/framework'
 import { defined, getDrainCallArg } from '../helpers/defined'
-import { EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudit } from '../helpers/frameworkMatrix'
+import { AUDIT_PATH, EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudits } from '../helpers/frameworkMatrix'
 
 type MiddlewareProxyStub = {
   forRoutes: (...routes: unknown[]) => MiddlewareConsumer
@@ -63,8 +63,8 @@ describeStandardHttpMatrix({
     const app = express()
     app.use(getMiddleware(options))
     app.get('/api/users', (_req, res) => res.json({ users: [] }))
-    app.get(EXCLUDED_AUDIT_PATH, (_req, res) => {
-      recordMatrixAudit(useLogger())
+    app.get([AUDIT_PATH, EXCLUDED_AUDIT_PATH], async (_req, res) => {
+      await recordMatrixAudits(useLogger())
       res.json({ ok: true })
     })
     return Promise.resolve({

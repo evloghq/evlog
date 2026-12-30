@@ -35,10 +35,14 @@ if (request) {
 }
 if (scenario.invoke) await code.handler(scenario.invoke)
 
-// The drain is called after the response has left.
+// The drain is called after the response has left. Since evlog 3, each `log.audit()` call drains its
+// own event as well, so a step waits for events that come after the first and shows the audit one.
 const expected = step.dropped ? 0 : 1
 for (let waited = 0; drained.length < expected && waited < 2000; waited += 5) await sleep(5)
-if (step.dropped) await sleep(50)
-if (drained.length !== expected) throw new Error(`${name} ${id} drained ${drained.length} events, expected ${expected}`)
+await sleep(50)
+const requests = drained.filter(event => !event.audit).length
+if (step.dropped ? drained.length !== 0 : drained.length === 0 || requests > 1) {
+  throw new Error(`${name} ${id} drained ${drained.length} events, ${requests} without audit, expected ${expected}`)
+}
 
-writeSync(3, JSON.stringify(drained[0] ?? null))
+writeSync(3, JSON.stringify(drained.find(event => event.audit) ?? drained[0] ?? null))

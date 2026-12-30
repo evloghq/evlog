@@ -30,13 +30,15 @@ const scenariosDir = resolve(root, 'scenarios')
 // change in a captured file is a change in evlog or in a scenario.
 const TIMESTAMP = '2027-01-18T10:23:45.612Z'
 const DURATION_MS = 234
+/** A UUIDv7 holding {@link TIMESTAMP}, for the random id evlog 3 gives each audit record. */
+const AUDIT_ID = '01a32853-01cc-7000-8000-000000000000'
 
 function pin(text: string) {
   return text
     .replaceAll(`${pathToFileURL(scenariosDir).href}/`, '')
     .replaceAll(`${scenariosDir}/`, '')
-    .replace(/\d{2}:\d{2}:\d{2}\.\d{3}/, TIMESTAMP.slice(11, 23))
-    .replace(/in \d+ms/, `in ${DURATION_MS}ms`)
+    .replace(/^(\u001B\[2m)?\d{2}:\d{2}:\d{2}\.\d{3}/gm, `$1${TIMESTAMP.slice(11, 23)}`)
+    .replace(/in \d+ms/g, `in ${DURATION_MS}ms`)
 }
 
 const foreign = ['/scripts/play.ts', 'node:internal', '/node_modules/', '/packages/evlog/dist/']
@@ -72,17 +74,28 @@ export function captureScenario(name: string): CapturedScenario {
     const event = JSON.parse(run.output[3]!)
     if (event) {
       event.timestamp = TIMESTAMP
-      event.durationMs = DURATION_MS
-      event.duration = `${DURATION_MS}ms`
+      if ('durationMs' in event) {
+        event.durationMs = DURATION_MS
+        event.duration = `${DURATION_MS}ms`
+      }
       if (event.error?.stack) event.error.stack = pin(ownFrames(event.error.stack))
     }
 
-    // evlog derives an audit event's idempotency key from its timestamp, so it is pinned with it.
+    // evlog 2 derives an audit event's idempotency key from its timestamp, so it is pinned with it.
     const key = event?.audit?.idempotencyKey
     const pinnedKey = key && createHash('sha256').update(JSON.stringify({ ...event.audit, idempotencyKey: TIMESTAMP })).digest('hex').slice(0, key.length)
     if (key) event.audit.idempotencyKey = pinnedKey
 
-    const printed = pin(ownFrames(run.stdout)).replaceAll(key ?? TIMESTAMP, pinnedKey ?? TIMESTAMP).trimEnd()
+    // evlog 3 gives each audit record a random id and its own creation time.
+    let { stdout } = run
+    for (const [field, value] of [['id', AUDIT_ID], ['timestamp', TIMESTAMP]] as const) {
+      const actual = event?.audit?.[field]
+      if (typeof actual !== 'string') continue
+      stdout = stdout.replaceAll(actual, value)
+      event.audit[field] = value
+    }
+
+    const printed = pin(ownFrames(stdout)).replaceAll(key ?? TIMESTAMP, pinnedKey ?? TIMESTAMP).trimEnd()
     return { id: step.id, label: step.label, pretty: printed ? printed.split('\n') : [], event, dropped: step.dropped }
   })
 

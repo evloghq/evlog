@@ -53,7 +53,7 @@ const auditCount = computed(() => rows.slice(0, sorted.value).filter(row => row.
 <template>
   <DocsFigure
     ref="root"
-    caption="Five requests, two drains. The main drain receives every event; auditOnly() forwards only the two with an audit field to the signed drain, which chains each to the one before."
+    caption="Five events, two drains. The main drain receives every event; auditOnly() forwards only the two audit events to the signed drain, which chains each to the one before."
     :finished
     :still
     :playing

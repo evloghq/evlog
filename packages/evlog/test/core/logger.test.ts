@@ -635,15 +635,17 @@ describe('sampling.minLevel', () => {
     expect(createRequestLogger({ path: '/kept' }).emit({ _forceKeep: true })).toBeNull()
   })
 
-  it('still emits audit events below the floor', () => {
-    initLogger({ pretty: false, sampling: { minLevel: 'warn' } })
+  it('still emits audit events below the floor', async () => {
+    const { drain } = createPipelineSpies()
+    initLogger({ pretty: false, sampling: { minLevel: 'warn' }, drain })
 
-    const event = defined(audit({
+    await audit({
       action: 'invoice.refund',
       actor: { type: 'user', id: 'u1' },
       target: { type: 'invoice', id: 'inv_1' },
       outcome: 'success',
-    }))
+    })
+    const event = defined(findEventViaDrain(drain, e => e.audit?.action === 'invoice.refund'), 'audit event')
     expect(event.level).toBe('info')
   })
 
@@ -1497,7 +1499,7 @@ describe('tail sampling', () => {
     expect(infoSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('strips _auditForceKeep from emitted events when _forceKeep is set', () => {
+  it('keeps the audit record and its keep flag off a force-kept request event', () => {
     initLogger({
       pretty: false,
       sampling: {
@@ -1513,7 +1515,8 @@ describe('tail sampling', () => {
     })
     const event = logger.emit({ _forceKeep: true })
 
-    expect(event).toBeDefined()
+    expect(event).toMatchObject({ path: '/test' })
+    expect(event).not.toHaveProperty('audit')
     expect(event).not.toHaveProperty('_auditForceKeep')
   })
 

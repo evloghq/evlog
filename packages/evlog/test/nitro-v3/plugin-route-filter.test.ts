@@ -44,12 +44,13 @@ async function boot() {
 const audit = { action: 'token.create', actor: { type: 'api' as const, id: 'tok_12' }, target: { type: 'token', id: 'tok_99' } }
 
 describe('nitro v3 plugin route filters', () => {
-  it('emits the request event of an excluded route that recorded an audit', async () => {
+  it('drains the audit of an excluded route without its request event', async () => {
     const { request, drained } = await boot()
     await request('/internal/tokens', log => log.audit(audit))
 
     expect(drained).toHaveLength(1)
-    expect(drained[0]).toMatchObject({ path: '/internal/tokens', status: 200, audit: { action: 'token.create', outcome: 'success' } })
+    expect(drained[0]).toMatchObject({ path: '/internal/tokens', audit: { action: 'token.create', outcome: 'success' } })
+    expect(drained[0]).not.toHaveProperty('status')
   })
 
   it('emits nothing for an excluded route without an audit', async () => {

@@ -14,7 +14,7 @@ import {
   waitForDrainCalls,
 } from '../helpers/framework'
 import { defined, getDrainCallArg } from '../helpers/defined'
-import { EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudit } from '../helpers/frameworkMatrix'
+import { AUDIT_PATH, EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudits } from '../helpers/frameworkMatrix'
 
 type Routes = Layer.Layer<
   never,
@@ -28,10 +28,11 @@ function mount(routes: Routes, options: EvlogEffectOptions = {}) {
 
 const usersRoute = HttpRouter.add('GET', '/api/users', HttpServerResponse.json({ users: [] }))
 
-const matrixRoutes = Layer.merge(usersRoute, HttpRouter.add('GET', EXCLUDED_AUDIT_PATH, Effect.gen(function* () {
-  recordMatrixAudit(yield* EvlogLogger)
+const matrixRoutes = Layer.mergeAll(usersRoute, ...([AUDIT_PATH, EXCLUDED_AUDIT_PATH] as const).map(path => HttpRouter.add('GET', path, Effect.gen(function* () {
+  const log = yield* EvlogLogger
+  yield* Effect.promise(() => recordMatrixAudits(log))
   return HttpServerResponse.text('ok')
-})))
+}))))
 
 describeStandardHttpMatrix({
   name: 'effect',

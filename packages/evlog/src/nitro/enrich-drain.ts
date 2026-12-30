@@ -2,6 +2,7 @@ import type { NitroApp } from 'nitropack/types'
 import { getHeaders } from 'h3'
 import { getGlobalPluginRunner, outputWideEvent } from '../logger'
 import type { EnrichContext, ServerEvent, WideEvent } from '../types'
+import type { AuditPipeline } from '../shared/globalRegistry'
 import { filterSafeHeaders } from '../utils'
 import { deliverBeforeFreeze, deliverPendingDrains, detectServerlessPlatform, getVercelWaitUntil } from '../shared/shutdown'
 import { extendDeferredDrain } from './deferred-drain'
@@ -58,12 +59,45 @@ function buildHookContext(event: ServerEvent): Omit<EnrichContext, 'event'> {
 }
 
 // The Nitro v2 Vercel preset passes no `waitUntil` to the event, so the Vercel runtime's own is the fallback.
-function resolveWaitUntil(event: ServerEvent): ((promise: Promise<unknown>) => void) | undefined {
+export function resolveWaitUntil(event: ServerEvent): ((promise: Promise<unknown>) => void) | undefined {
   const waitUntilCtx = event.context.cloudflare?.context ?? event.context
   if (typeof waitUntilCtx?.waitUntil === 'function') {
     return waitUntilCtx.waitUntil.bind(waitUntilCtx)
   }
   return getVercelWaitUntil()
+}
+
+/**
+ * Where `log.audit()` and `audit()` deliver in a Nitro v2 app: the
+ * `evlog:enrich` and `evlog:drain` hooks and the plugins, as request events do.
+ * Without `event`, for `audit()` outside a request, only Vercel's `waitUntil`
+ * keeps an unawaited delivery alive.
+ */
+export function nitroAuditPipeline(nitroApp: NitroApp, event?: ServerEvent, requestId?: string): AuditPipeline {
+  return {
+    request: event && { method: event.method, path: event.path, requestId },
+    headers: event && getSafeHeaders(event),
+    async enrich(ctx) {
+      try {
+        await nitroApp.hooks.callHook('evlog:enrich', ctx)
+      } catch (err) {
+        console.error('[evlog] enrich failed:', err)
+      }
+      await getGlobalPluginRunner().runEnrich(ctx)
+    },
+    async drain(ctx) {
+      await Promise.all([
+        Promise.resolve(nitroApp.hooks.callHook('evlog:drain', ctx)).catch((err) => {
+          console.error('[evlog] drain failed:', err)
+        }),
+        getGlobalPluginRunner().runDrain(ctx),
+      ])
+    },
+    keepAlive(delivery) {
+      const waitUntil = event ? resolveWaitUntil(event) : getVercelWaitUntil()
+      waitUntil?.(delivery.then(deliverPendingDrains))
+    },
+  }
 }
 
 /**

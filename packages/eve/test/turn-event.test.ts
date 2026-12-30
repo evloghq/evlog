@@ -21,7 +21,7 @@ interface TurnEvent {
   eve: { sessionId: string, turnId: string, outcome: string, failedCalls?: number, caller?: { principalType: string } }
   order: { id: string }
   customer: { email: string }
-  audit?: { action: string, target: { id: string } }
+  audit?: { id: string, action: string, target: { id: string }, context?: { requestId?: string } }
   error?: { name: string, message: string, code: string, status: number, why: string, fix: string, stack: string }
   gen_ai: {
     operation: { name: string }
@@ -42,6 +42,7 @@ interface OtlpTrace {
 describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
   const logs = mkdtempSync(join(tmpdir(), 'evlog-eve-'))
   let events: TurnEvent[] = []
+  let audits: TurnEvent[] = []
 
   const noOidc = mkdtempSync(join(tmpdir(), 'evlog-eve-'))
   const refused = mkdtempSync(join(tmpdir(), 'evlog-eve-'))
@@ -54,7 +55,9 @@ describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
   let readsWithoutConnector: TurnEvent[] = []
   const batchedOnVercel = mkdtempSync(join(tmpdir(), 'evlog-eve-'))
   const batchedLongLived = mkdtempSync(join(tmpdir(), 'evlog-eve-'))
+  const batchedExcluded = mkdtempSync(join(tmpdir(), 'evlog-eve-'))
   let batchedOnVercelEvents: TurnEvent[] = []
+  let batchedExcludedEvents: TurnEvent[] = []
   let batchedLongLivedEvents: TurnEvent[] = []
   const read = (dir: string) => readdirSync(dir).filter(file => file.endsWith('.jsonl')).flatMap(file =>
     readFileSync(join(dir, file), 'utf8').trim().split('\n').map(line => JSON.parse(line) as TurnEvent))
@@ -77,18 +80,22 @@ describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
     await evaluate(noConnector, ['--tag', 'vercel'], { EVLOG_FIXTURE_SOURCE: 'auto', VERCEL: '1', VERCEL_OIDC_TOKEN: OIDC }).catch(() => {})
     await evaluate(hosted, ['refund-ok'], { EVLOG_FIXTURE_HOST_SERVICE: 'web' })
     await evaluate(batchedOnVercel, ['refund-ok'], { EVLOG_FIXTURE_HOST_BATCH: '1', VERCEL: '1' })
+    await evaluate(batchedExcluded, ['refund-ok'], { EVLOG_FIXTURE_HOST_BATCH: '1', EVLOG_FIXTURE_EXCLUDE: '/agents/**', VERCEL: '1' })
     await evaluate(batchedLongLived, ['refund-ok'], { EVLOG_FIXTURE_HOST_BATCH: '1' })
-    hostedEvents = read(hosted)
+    hostedEvents = read(hosted).filter(event => !event.audit)
     batchedOnVercelEvents = read(batchedOnVercel)
+    batchedExcludedEvents = read(batchedExcluded)
     batchedLongLivedEvents = read(batchedLongLived)
-    events = read(logs)
+    const all = read(logs)
+    events = all.filter(event => !event.audit)
+    audits = all.filter(event => event.audit)
     readsWithoutOidc = read(noOidc)
     readsRefused = read(refused)
     readsWithoutConnector = read(noConnector)
   }, 180_000)
 
   afterAll(() => {
-    for (const dir of [logs, noOidc, refused, hosted, noConnector, batchedOnVercel, batchedLongLived]) rmSync(dir, { recursive: true, force: true })
+    for (const dir of [logs, noOidc, refused, hosted, noConnector, batchedOnVercel, batchedExcluded, batchedLongLived]) rmSync(dir, { recursive: true, force: true })
   })
 
   it('names each turn with the mount\'s service, also when the host app initialised evlog first', () => {
@@ -99,7 +106,12 @@ describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
   // The fixture's host batch waits 60 seconds and the eval process exits with process.exit,
   // so the turn reaches the files only when the hook delivered it before the turn moved on.
   it('delivers the turn through a batched drain the host app owns before a serverless function ends', () => {
-    expect(batchedOnVercelEvents.map(event => event.order?.id)).toEqual(['9001'])
+    expect(batchedOnVercelEvents.filter(event => !event.audit).map(event => event.order?.id)).toEqual(['9001'])
+    expect(batchedOnVercelEvents.filter(event => event.audit).map(event => event.audit?.target.id)).toEqual(['9001'])
+  })
+
+  it('delivers the audits of an excluded turn through that batch too', () => {
+    expect(batchedExcludedEvents.map(event => event.audit?.target.id)).toEqual(['9001'])
   })
 
   it('leaves a host app\'s batch to its interval on a long-lived server', () => {
@@ -149,8 +161,16 @@ describe.skipIf(nodeMajor < 24)('@evlog/eve turn event', () => {
     expect(event.error).toBeUndefined()
   })
 
-  it('records an audit entry a tool adds', () => {
-    expect(byOrder('9001').audit).toMatchObject({ action: 'refund.issued', target: { id: '9001' } })
+  it('records each audit a tool adds as its own event, tied to its turn', () => {
+    const turn = byOrder('9001')
+    expect(turn.audit).toBeUndefined()
+    const refunds = audits.filter(event => event.audit?.target.id === '9001')
+    expect(refunds).toHaveLength(1)
+    expect(refunds[0]).toMatchObject({
+      service: 'refund-agent',
+      requestId: turn.requestId,
+      audit: { action: 'refund.issued', target: { id: '9001' }, context: { requestId: turn.requestId } },
+    })
   })
 
   it('redacts the fields a tool adds, in development too', () => {

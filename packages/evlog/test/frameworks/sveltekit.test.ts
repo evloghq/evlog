@@ -16,7 +16,7 @@ import {
   waitForDrainCalls,
 } from '../helpers/framework'
 import { defined, getDrainCallArg } from '../helpers/defined'
-import { EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudit } from '../helpers/frameworkMatrix'
+import { AUDIT_PATH, EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudits } from '../helpers/frameworkMatrix'
 
 function createMockEvent(method = 'GET', path = '/api/test', headers: Record<string, string> = {}) {
   const reqHeaders = new Headers(headers)
@@ -41,8 +41,8 @@ describeStandardHttpMatrix({
         const resolve = createMockResolve()
         await handle({
           event,
-          resolve: (ev) => {
-            if (req.path === EXCLUDED_AUDIT_PATH) recordMatrixAudit(useLogger())
+          resolve: async (ev) => {
+            if (req.path === AUDIT_PATH || req.path === EXCLUDED_AUDIT_PATH) await recordMatrixAudits(useLogger())
             return resolve(ev)
           },
         })

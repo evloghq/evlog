@@ -8,7 +8,7 @@ import {
   waitForDrainCalls,
 } from '../helpers/framework'
 import { defined } from '../helpers/defined'
-import { EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudit } from '../helpers/frameworkMatrix'
+import { AUDIT_PATH, EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudits } from '../helpers/frameworkMatrix'
 import { createDeferredStream } from '../helpers/stream'
 
 function fireWorker(
@@ -26,8 +26,9 @@ function fireWorker(
 describeStandardHttpMatrix({
   name: 'workers',
   mount(options) {
-    const worker = withEvlog((request, _env, _ctx, log) => {
-      if (new URL(request.url).pathname === EXCLUDED_AUDIT_PATH) recordMatrixAudit(log)
+    const worker = withEvlog(async (request, _env, _ctx, log) => {
+      const { pathname } = new URL(request.url)
+      if (pathname === AUDIT_PATH || pathname === EXCLUDED_AUDIT_PATH) await recordMatrixAudits(log)
       return new Response(JSON.stringify({ users: [] }), { status: 200 })
     }, options)
     return Promise.resolve({

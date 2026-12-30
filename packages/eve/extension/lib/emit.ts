@@ -68,6 +68,14 @@ function lineage(ctx: HookContext): Record<string, unknown> {
   }
 }
 
+async function deliverBuffered(drain: unknown): Promise<void> {
+  const { flush } = (drain ?? {}) as { flush?: () => Promise<void> }
+  if (typeof flush === 'function') await flush()
+  // eve awaits the hook before the turn goes on, so delivering here keeps a serverless
+  // function up until a batch the host app owns has sent the turn, with no waitUntil.
+  if (detectServerlessPlatform()) await deliverPendingDrains()
+}
+
 /**
  * Emits the turn's event and resolves once every drain has accepted it, so a
  * serverless step can't end before the event leaves. The event id is
@@ -87,7 +95,12 @@ export async function emitTurn(turnId: string, slot: Pick<TurnSlot, 'calls' | 'c
     path: `/agents/${ctx.agent.name}/turns`,
     requestId: id,
   })
-  if (skipped) return
+  if (skipped) {
+    // Route filters apply to the turn's event; its audits are still recorded.
+    await Promise.all(slot.calls.map(call => call.op === 'audit' && logger.audit(call.input)))
+    await deliverBuffered(config.drain)
+    return
+  }
   // initLogger is skipped when a host app such as Next initialised evlog first,
   // so the mount's service reaches its turns here.
   if (extension.config.service && logger.getContext().service === undefined) logger.set({ service: extension.config.service })
@@ -110,7 +123,7 @@ export async function emitTurn(turnId: string, slot: Pick<TurnSlot, 'calls' | 'c
   const reported = new Set<string>()
   for (const call of slot.calls) {
     if (call.op === 'set') logger.set(call.fields)
-    else if (call.op === 'audit') logger.audit(call.input)
+    else if (call.op === 'audit') void logger.audit(call.input)
     else if (call.op === 'error') {
       errors += 1
       reported.add(call.error.message)
@@ -134,10 +147,5 @@ export async function emitTurn(turnId: string, slot: Pick<TurnSlot, 'calls' | 'c
   if (turn.status === 200 && errors + failedCalls > 0) logger.setLevel('warn')
 
   await finish({ status: turn.status, ...(turn.durationMs !== undefined && { durationMs: turn.durationMs }) })
-
-  const { flush } = (config.drain ?? {}) as { flush?: () => Promise<void> }
-  if (typeof flush === 'function') await flush()
-  // eve awaits the hook before the turn goes on, so delivering here keeps a serverless
-  // function up until a batch the host app owns has sent the turn, with no waitUntil.
-  if (detectServerlessPlatform()) await deliverPendingDrains()
+  await deliverBuffered(config.drain)
 }

@@ -13,7 +13,7 @@ import {
   waitForDrainCalls,
 } from '../helpers/framework'
 import { defined, getDrainCallArg } from '../helpers/defined'
-import { EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudit } from '../helpers/frameworkMatrix'
+import { AUDIT_PATH, EXCLUDED_AUDIT_PATH, describeStandardHttpMatrix, recordMatrixAudits } from '../helpers/frameworkMatrix'
 
 function createMockContext(): RouterContextProvider {
   return new RouterContextProvider()
@@ -34,8 +34,8 @@ describeStandardHttpMatrix({
     return Promise.resolve({
       async fire(req) {
         const context = createMockContext()
-        const next = vi.fn(() => {
-          if (req.path === EXCLUDED_AUDIT_PATH) recordMatrixAudit(useLogger())
+        const next = vi.fn(async () => {
+          if (req.path === AUDIT_PATH || req.path === EXCLUDED_AUDIT_PATH) await recordMatrixAudits(useLogger())
           return okResponse()
         })
         await middleware({

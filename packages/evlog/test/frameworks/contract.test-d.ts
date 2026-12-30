@@ -100,6 +100,7 @@ type NotAFrameworkIntegration =
   | './toolkit'
   | './toolkit/storage'
   | './vite'
+  | './webhook'
 
 type UseLoggerOf<TModule> = TModule extends { useLogger: infer TUseLogger } ? TUseLogger : undefined
 

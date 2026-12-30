@@ -156,7 +156,7 @@ describe.sequential('Nitro v3 Server with evlog', () => {
     const request = async (status: number) => {
       const id = crypto.randomUUID()
       const res = await server.fetch(new Request(new URL(`/status?status=${status}`, server.url), {
-        headers: { 'x-test-capture': id },
+        headers: { 'x-request-id': id },
       }))
       return { id, status: res.status }
     }
@@ -362,10 +362,10 @@ describe.sequential('Nitro v3 Server with evlog', () => {
     }
   })
 
-  it.sequential('emits one event carrying the audit when an excluded route records one and fails', async () => {
+  it.sequential('drains only the audit when an excluded route records one and fails', async () => {
     const request = async (path: string) => {
       const id = crypto.randomUUID()
-      const res = await server.fetch(new Request(new URL(path, server.url), { headers: { 'x-test-capture': id } }))
+      const res = await server.fetch(new Request(new URL(path, server.url), { headers: { 'x-request-id': id } }))
       return { id, status: res.status }
     }
     const readCapture = async (id: string) => (await server.fetch(new Request(new URL(`/drain-capture?id=${id}`, server.url)))).json()
@@ -382,12 +382,12 @@ describe.sequential('Nitro v3 Server with evlog', () => {
       expect(snapshot.errorHooksDone).toBe(true)
       return snapshot
     })
-    expect(settled.emits).toBe(1)
+    expect(settled.emits).toBe(0)
     await vi.waitFor(async () => expect((await readCapture(failed.id)).events).toEqual([
       expect.objectContaining({
-        level: 'error',
-        status: 500,
-        audit: expect.objectContaining({ action: 'token.revoke' }),
+        level: 'info',
+        path: '/internal/audit-throws',
+        audit: expect.objectContaining({ action: 'token.revoke', outcome: 'success' }),
       })
     ]))
   })
