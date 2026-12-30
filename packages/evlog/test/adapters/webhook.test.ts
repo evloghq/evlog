@@ -177,11 +177,12 @@ describe('webhook adapter', () => {
 
     type Message = Awaited<ReturnType<typeof signed>> & { secret?: string }
 
+    // Signing drops the fraction of a second, so a timestamp ahead needs more than one second of margin.
     const refusals: Array<[string, (m: Message) => Message | Promise<Message>, string]> = [
       ['a tampered body', m => ({ ...m, body: m.body.replace('"a"', '"b"') }), 'No signature matches'],
       ['a wrong secret', m => ({ ...m, secret: generateWebhookSecret() }), 'No signature matches'],
       ['a timestamp older than the tolerance', () => signed(record('a'), new Date(Date.now() - 301_000)), 'outside the tolerance'],
-      ['a timestamp too far ahead', () => signed(record('a'), new Date(Date.now() + 301_000)), 'outside the tolerance'],
+      ['a timestamp too far ahead', () => signed(record('a'), new Date(Date.now() + 310_000)), 'outside the tolerance'],
       ['a missing signature', m => ({ ...m, headers: { ...m.headers, 'webhook-signature': '' } }), 'Missing'],
       ['a signature of another scheme', m => ({ ...m, headers: { ...m.headers, 'webhook-signature': m.headers['webhook-signature'].replace('v1,', 'v2,') } }), 'No signature matches'],
     ]
