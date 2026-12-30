@@ -1262,7 +1262,7 @@ ai.captureEmbed({ usage, model: 'text-embedding-3-small', count: documents.lengt
 
 ### Cost
 
-`ai.costUsd` is the charge reported by AI Gateway, OpenRouter or xAI. It needs no option (after evlog 2.41) and covers only the calls that report one. Use it as the request total only when every call reports a charge. Otherwise read `ai.estimatedCost`, and never add the two: the estimate also counts calls that reported a charge.
+`ai.costUsd` is the charge reported by AI Gateway, OpenRouter or xAI. It needs no option (after evlog 2.41) for text generation and covers only the calls that report one. For embeddings, pass `createEvlogIntegration` to the `embed` call: `captureEmbed` records tokens, not the charge. An `embedMany` split into several batches records no charge. Use it as the request total only when every call reports a charge. Otherwise read `ai.estimatedCost`, and never add the two: the estimate also counts calls that reported a charge.
 
 Pass a pricing map to get `ai.estimatedCost` in the wide event. Each call is priced at the rate of its own model, and a call whose model is not in the map is left out, so list every model the request can call, embedding models included:
 
