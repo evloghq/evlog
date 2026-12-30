@@ -74,7 +74,7 @@ throw createError({
 })
 ```
 
-evlog writes both in the event, and `internal` never reaches the browser. `cause` can: in Next.js, `withEvlog` currently adds the message of the cause to its answer. There, leave `cause` out and write `internal: { reason: error.message }`.
+evlog writes both in the event and keeps them out of the answer. There is one exception: in Next.js, evlog 2.41 and earlier add the message of the cause to the answer. On those versions, leave `cause` out and write `internal: { reason: error.message }`.
 
 Some errors you did not write. A library throws, and its message may contain a database address. Check for that where you answer, here in Hono:
 
