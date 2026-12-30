@@ -1109,7 +1109,10 @@ export interface LoggerInstanceOptions {
   drain?: (ctx: DrainContext) => void | Promise<void>
   /** Alias for {@link LoggerInstanceOptions.drain}. */
   sink?: (ctx: DrainContext) => void | Promise<void>
-  /** Override the minimum severity floor (`createLogger().emit()`, `createRequestLogger().emit()`) for this instance. */
+  /**
+   * Severity floor for this instance, in place of `sampling.minLevel`.
+   * Unlike `sampling.minLevel`, `'fatal'` drops error events. Events that carry an audit are always kept.
+   */
   minLevel?: LogLevel
   /** Override the `service` name from `initLogger({ env })` for this instance. */
   service?: string
@@ -1119,9 +1122,9 @@ export interface LoggerInstanceOptions {
   env?: Partial<EnvironmentContext>
   /** Per-instance sampling configuration overrides for `emit()`. */
   sampling?: SamplingConfig
-  /** Custom epoch-millisecond clock used for `timestamp` and request `durationMs`. */
+  /** Custom epoch-millisecond clock used for `timestamp`, `durationMs` and the `requestLogs` timestamps. */
   clock?: () => number
-  /** Custom generator for `requestId` in `createRequestLogger()` when `requestId` is omitted. */
+  /** Custom generator for `requestId`, called when the context has none. */
   idGenerator?: () => string
   /** Suppress console output for this logger instance. */
   silent?: boolean

@@ -1065,7 +1065,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
     (context.requestLogs as unknown[]).push({
       level,
       message,
-      timestamp: isoNow(),
+      timestamp: instanceClock ? new Date(instanceClock()).toISOString() : isoNow(),
     })
   }
 

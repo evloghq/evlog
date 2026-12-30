@@ -2243,6 +2243,24 @@ describe('per-instance logger configuration', () => {
     expect(globalEvents[0]?.service).toBe('global-app')
   })
 
+  it('stamps every timestamp of the event from the instance clock', () => {
+    initLogger({ silent: true })
+    let nowMs = 1_700_000_000_000
+    const logger = createLogger({}, { clock: () => nowMs, drain: () => {} })
+    logger.info('started')
+    nowMs += 250
+    logger.warn('slow')
+    nowMs += 250
+
+    const event = defined(logger.emit())
+    expect(event.requestLogs).toEqual([
+      { level: 'info', message: 'started', timestamp: '2023-11-14T22:13:20.000Z' },
+      { level: 'warn', message: 'slow', timestamp: '2023-11-14T22:13:20.250Z' },
+    ])
+    expect(event.timestamp).toBe('2023-11-14T22:13:20.500Z')
+    expect(event.durationMs).toBe(500)
+  })
+
   it('supports injectable clock, idGenerator, minLevel, sampling, and child()', () => {
     const captured: WideEvent[] = []
     const envEvents: WideEvent[] = []
