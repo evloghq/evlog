@@ -31,7 +31,7 @@ export default defineDynamic(ctx => {
         groupBy: z.enum(['day', 'user', 'model', 'tag', 'provider', 'credential_type', 'zero_data_retention', 'api_key_name']).optional().describe('Defaults to "api_key_name" when AI_GATEWAY_REPORT_API_KEY_NAME is configured, otherwise "model". Requesting one explicitly forces tag scoping, since key-name scoping needs the grouping for itself.'),
         datePart: z.enum(['day', 'hour']).optional().describe('Time granularity, only applies when groupBy is "day"'),
         userId: z.string().optional(),
-        model: z.string().optional().describe('creator/model-name, e.g. anthropic/claude-sonnet-4.6'),
+        model: z.string().optional().describe('creator/model-name, e.g. anthropic/claude-haiku-5.5'),
         provider: z.string().optional(),
         credentialType: z.enum(['byok', 'system']).optional(),
         tags: z.array(z.string()).optional().describe('Override default report tags (env AI_GATEWAY_REPORT_TAGS / default evi:env:<environment>). Ignored while key-name scoping applies, i.e. AI_GATEWAY_REPORT_API_KEY_NAME is set and no groupBy was requested.'),

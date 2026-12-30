@@ -1208,7 +1208,7 @@ const log = useLogger(event) // or any RequestLogger
 const ai = createAILogger(log)
 
 const result = streamText({
-  model: ai.wrap('anthropic/claude-sonnet-4.6'),  // accepts string or model object
+  model: ai.wrap('anthropic/claude-haiku-5.5'),  // accepts string or model object
   messages,
 })
 ```
@@ -1222,7 +1222,7 @@ import { createAILogger, createEvlogIntegration } from 'evlog/ai'
 import { useLogger } from '@/lib/evlog'
 
 const ai = createAILogger(() => useLogger())
-export const model = ai.wrap('anthropic/claude-sonnet-4.6')
+export const model = ai.wrap('anthropic/claude-haiku-5.5')
 export const telemetry = createEvlogIntegration(ai)
 ```
 
@@ -1236,7 +1236,7 @@ import { createAILogger, createEvlogIntegration } from 'evlog/ai'
 const ai = createAILogger(log)
 
 const agent = new ToolLoopAgent({
-  model: ai.wrap('anthropic/claude-sonnet-4.6'),
+  model: ai.wrap('anthropic/claude-haiku-5.5'),
   tools: { searchWeb, queryDatabase },
   stopWhen: stepCountIs(5),
   telemetry: {
@@ -1267,7 +1267,7 @@ Pass a pricing map to get `ai.estimatedCost` in the wide event:
 ```typescript
 const ai = createAILogger(log, {
   cost: {
-    'claude-sonnet-4.6': { input: 3, output: 15 },
+    'claude-haiku-5.5': { input: 0.1, output: 0.5 },
     'gpt-4o': { input: 2.5, output: 10 },
   },
 })
