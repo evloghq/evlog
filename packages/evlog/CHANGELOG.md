@@ -1,5 +1,76 @@
 # evlog
 
+## 3.0.0-beta.7
+
+### Major Changes
+
+- [#1225](https://github.com/evloghq/evlog/pull/1225) [`2c5f97e`](https://github.com/evloghq/evlog/commit/2c5f97e5efa3dc65b6bac83d7cb24087a2c89d82) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Each `log.audit()` call now records one action as its own event, sent right away through the request's enrichers and drains with its `requestId`, `traceId`, IP and user agent. Before, it set `audit` on the request's wide event, and a second call in the same request merged into the first. The request event no longer carries `audit`, and an audit no longer force-keeps it. Join the two on `requestId`.
+
+  `log.audit()`, `log.audit.deny()` and `audit()` return a promise that resolves once every drain has the record, and never rejects. `await` it to store the record before the response. Without `await`, evlog keeps the runtime alive with `waitUntil`, or the integration waits for it before finishing the request. `audit()` no longer returns the emitted event.
+
+  Audits are recorded on routes excluded by `include` or `exclude`, after `log.discard()`, and after the request event was emitted. In Nuxt and Nitro apps, standalone `audit()` goes through the `evlog:enrich` and `evlog:drain` hooks. An `audit` field set with `log.set()` is no longer an audit record.
+
+- [#1225](https://github.com/evloghq/evlog/pull/1225) [`2c5f97e`](https://github.com/evloghq/evlog/commit/2c5f97e5efa3dc65b6bac83d7cb24087a2c89d82) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `auditOnly(drain)` takes no options: remove `{ await: true }`, since every `log.audit()` call already waits for every drain. The audit store it wraps now receives emails, IPv4 addresses and phone numbers unmasked, while every other drain and stdout still get them masked. Paths, `secrets`, custom patterns, and the credential and card maskers apply to both. Only records made by `log.audit()` and `audit()` in the same process reach it.
+
+  `auditEnricher()` takes only `tenantId`, which fills `audit.tenantId` when the call left it empty. The `bridge` and `overwrite` options are removed: `log.audit()` records the request context itself, and the actor belongs in the call.
+
+- [#1225](https://github.com/evloghq/evlog/pull/1225) [`2c5f97e`](https://github.com/evloghq/evlog/commit/2c5f97e5efa3dc65b6bac83d7cb24087a2c89d82) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Audit records carry an `id`, a UUIDv7 unique per record, in place of `idempotencyKey`. The old key hashed the action, actor, target, outcome and second, so two real actions in the same second shared it. Key audit tables on `audit.id`.
+
+  `log.audit()` takes `tenantId`, stored at `audit.tenantId` instead of `audit.context.tenantId`, `metadata` for free-form detail, and `actor.onBehalfOf` for the user a token, agent or impersonating admin acted for. It also takes `context: { ip, userAgent }`, recorded instead of the first `X-Forwarded-For` entry and the `User-Agent` header, for an app that resolves the client address behind its own proxies. Records also carry `timestamp`, and `version` is `2`. `AuditInput` no longer accepts `version`. `evlog logs` shows an audit event delivered twice once, by its `audit.id`.
+
+### Minor Changes
+
+- [#1482](https://github.com/evloghq/evlog/pull/1482) [`4919df8`](https://github.com/evloghq/evlog/commit/4919df87fbbec4e0984392eef7e82a7ad072e9da) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Record what AI calls really cost. `gen_ai.usage.cost` now holds the charge that AI Gateway, OpenRouter or xAI returns with each response, streams included, with nothing to configure for text generation. Embeddings need `createEvlogIntegration` on the `embed` call. On AI Gateway it is the full charge, fees included.
+
+  For providers that report no cost, the `cost` map takes cache and long prompt rates: `'claude-haiku-5.5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125, longPrompt: { above: 100_000, input: 0.5, output: 2.5 } }`. Without `cacheRead` and `cacheWrite`, cached tokens keep the `input` rate. A key now matches a model whatever its provider prefix, its version spelling (`5.5` or `5-5`) and its snapshot date, so some requests that had no `gen_ai.usage.estimated_cost` get one.
+
+  `evlog logs` session totals keep charges below a millionth of a dollar.
+
+- [#1225](https://github.com/evloghq/evlog/pull/1225) [`2c5f97e`](https://github.com/evloghq/evlog/commit/2c5f97e5efa3dc65b6bac83d7cb24087a2c89d82) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds `createAuditLog({ store, retention })`, an audit log kept in your own database. Register `auditLog.drain` and it stores every record `log.audit()` and `audit()` make, with emails and IPs unmasked. `auditLog.list({ tenantId, cursor })` returns one tenant's records newest first, filtered by `action`, `outcome`, `actor` or `target`, with the next cursor and a total. `retention: '30d'` deletes expired records 1,000 per statement, at most once an hour from the drain and without holding up the request, and `auditLog.prune()` deletes them all on demand and resolves to how many it deleted.
+
+  The drain tries a failed write three times, then passes the error and the record to `onError` and returns without throwing, so the drains after it still run. Because each record has a unique `id`, a retried write never stores it twice.
+
+  `sqlAuditStore({ dialect: 'postgres' | 'sqlite', query })` keeps records in an `evlog_audit` table through any driver, and `memoryAuditStore()` keeps them in memory for tests. On Postgres the record column is `json`, so a record holding a NUL character or a lone surrogate is stored exactly as written.
+
+- [#1422](https://github.com/evloghq/evlog/pull/1422) [`b5fbbfa`](https://github.com/evloghq/evlog/commit/b5fbbfa885ac8882ea37dc2d298edc81deb809bc) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Add `child()` and `withTag()` to the `evlog` entry point, under the names pino and consola use. `child(bindings)` is `createLogger(bindings)`: the bindings start one wide event that accumulates until `emit()`. `withTag(tag)` returns the simple `log` API with the tag bound, so `consola.withTag('checkout')` becomes `withTag('checkout')` and `withTag('checkout').info('cart loaded with %d items', 3)` prints under `[checkout]`.
+
+- [#1441](https://github.com/evloghq/evlog/pull/1441) [`8ea53d8`](https://github.com/evloghq/evlog/commit/8ea53d8c7ff57e56f929168b9f1213b821f5d254) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds the `evlog/loglane` drain adapter (`createLoglaneDrain`, `sendToLoglane`, `sendBatchToLoglane`, `toLoglaneEvent`, `resolveLoglaneUrl`) to send wide events to [Loglane](https://loglane.dev), on Loglane Cloud or your own Cloudflare account. Set `LOGLANE_INGEST_TOKEN`, and `LOGLANE_INGEST_URL=https://events.<domain>` when you self-host. `evlog init` offers it as `--prod-drain loglane`.
+
+  It replaces `evlog/polylane`, which is removed along with `--prod-drain polylane`. To move, import `createLoglaneDrain` from `evlog/loglane` instead of `createPolylaneDrain` from `evlog/polylane`, and replace `POLYLANE_TELEMETRY_TOKEN` with a Loglane ingest token in `LOGLANE_INGEST_TOKEN`.
+
+- [#1457](https://github.com/evloghq/evlog/pull/1457) [`57b16f6`](https://github.com/evloghq/evlog/commit/57b16f636cdfb358b736b8b2f9431ef5ab17eb11) Thanks [@valuin](https://github.com/valuin)! - Add `routeField` to the Sentry drain, so errors without a stack group per route instead of per requested path. Set the route template your framework matched on the wide event and name the field: with `createSentryDrain({ issues: true, routeField: 'route' })`, a 500 on `/users/1` and one on `/users/2` open one `GET /users/:id` issue. Logs, metrics and the issue's `evlog` context keep the requested `path`. Without the option nothing changes.
+
+- [#1427](https://github.com/evloghq/evlog/pull/1427) [`e5ead92`](https://github.com/evloghq/evlog/commit/e5ead928e2f129acb42df195224b83fa7574f6b4) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog/toolkit` exports `deliverPendingDrains` and `detectServerlessPlatform`, so an integration outside evlog can send what its pipelines hold before a serverless runtime freezes. `detectServerlessPlatform()` returns `'Vercel'`, `'Netlify'`, `'AWS Lambda'` or `'Cloudflare Workers'`, and `undefined` on a long-lived server. On those platforms, `deliverPendingDrains()` sends the events every pipeline holds now and resolves once they are delivered or dropped. Elsewhere it waits for them on the pipelines' own interval, so call it only on serverless when nothing else keeps the request open:
+
+  ```ts
+  import {
+    deliverPendingDrains,
+    detectServerlessPlatform,
+  } from "evlog/toolkit";
+
+  if (detectServerlessPlatform()) await deliverPendingDrains();
+  ```
+
+- [#1225](https://github.com/evloghq/evlog/pull/1225) [`2c5f97e`](https://github.com/evloghq/evlog/commit/2c5f97e5efa3dc65b6bac83d7cb24087a2c89d82) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds `evlog/webhook` to send audit records to an HTTPS endpoint as signed [Standard Webhooks](https://www.standardwebhooks.com) messages: `createWebhookDrain({ url, secret })` (or `EVLOG_WEBHOOK_URL` and `EVLOG_WEBHOOK_SECRET`), `verifyWebhook(body, headers, secret)` for the receiver, `sendAuditWebhook`, `signWebhook` and `generateWebhookSecret`. Pass two secrets to rotate.
+
+  Adds `relayAudit({ cursor, read, send, save })` to `evlog`, which forwards stored records to a destination in order behind a cursor, for an audit webhook per tenant. `save(next, previous)` receives the position it replaces, to compare-and-set against.
+
+### Patch Changes
+
+- [#1480](https://github.com/evloghq/evlog/pull/1480) [`12fa5a9`](https://github.com/evloghq/evlog/commit/12fa5a9e4a47657bca48d35bd89f9184ef7d33d0) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Price each AI call at the rate of its own model in `gen_ai.usage.estimated_cost`. A request that called several models had all its tokens priced at the rate of the last one, and embedding tokens were priced as if the chat model had read them. A call whose model is not in the `cost` map is now left out of the total, so list every model you call, embedding models included.
+
+- [#1478](https://github.com/evloghq/evlog/pull/1478) [`a2402ef`](https://github.com/evloghq/evlog/commit/a2402effe1102b241a780491626a929f406082ec) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Stop sending the `cause` of an `EvlogError` to the client. `EvlogError.toJSON()` included the name and message of `cause`, so `withEvlog` in Next.js, `evlogErrorHandler` in Nitro v3 and any handler that answers with the error itself, such as `res.json(error)`, could show a visitor an internal message like a database address. `toJSON()` now leaves `cause` out, as it already did with `internal`. Wide events still record it, and `error.cause` is unchanged on the server.
+
+- [#1225](https://github.com/evloghq/evlog/pull/1225) [`2c5f97e`](https://github.com/evloghq/evlog/commit/2c5f97e5efa3dc65b6bac83d7cb24087a2c89d82) Thanks [@HugoRCD](https://github.com/HugoRCD)! - On Vercel, Nuxt and Nitro 2 apps now keep the function alive with Vercel's `waitUntil` while request events drain after the response. The Nitro 2 Vercel preset passes no `waitUntil` of its own, so a drain could be cut off when the function froze.
+
+- [#1461](https://github.com/evloghq/evlog/pull/1461) [`f7b3e04`](https://github.com/evloghq/evlog/commit/f7b3e041f06e9ee1c85192347c792cd059db330f) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Fix `createDrainPipeline` losing events on Cloudflare Workers when requests overlap a send. One request could start sending events that belonged to later requests, and Workers cancelled that send when the first request ended. The pipeline then stopped delivering without reporting a drop. Each request now sends the buffered events itself when it ends, so overlapping requests make one drain call each instead of sharing a batch.
+
+- [#1413](https://github.com/evloghq/evlog/pull/1413) [`b07eab5`](https://github.com/evloghq/evlog/commit/b07eab56785661bbc499279437293d1fbe53ec1e) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Redaction now reaches `Map` and `Set` values. A string `Map` key is matched by `paths` and the `secrets` built-in like an object key, and the value patterns run on `Map` and `Set` values. A secret key written into an error's `message` or `stack`, such as `password=hunter2` or `"token": "abc"`, has its value replaced too, on the error and on every `cause`.
+
+- [#1483](https://github.com/evloghq/evlog/pull/1483) [`f7d1d4d`](https://github.com/evloghq/evlog/commit/f7d1d4d493d3e1defca157fc76ba15c7bc81d42d) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Speeds up the scan for secret URL parameters on long strings. Custom `redact.patterns` from the Nitro and Nuxt module options apply when the logger starts from the bundled config, and a second copy of evlog no longer replaces the configuration the Nitro plugin applied. `redact: false` in the module options turns redaction off in production, as it does with `initLogger`.
+
+- [#1412](https://github.com/evloghq/evlog/pull/1412) [`78471e3`](https://github.com/evloghq/evlog/commit/78471e303e5f06b65705f7e4e7f37d38533053d3) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The `secrets` built-in now redacts URL parameters inside string values: `?access_token=`, `&password=` and `#token=` keep their name and have their value replaced, so a logged request URL or callback URL no longer carries the token in its query string or fragment.
+
 ## 3.0.0-beta.6
 
 ### Major Changes
