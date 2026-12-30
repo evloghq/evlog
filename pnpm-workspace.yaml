@@ -64,7 +64,7 @@ overrides:
   semver@>=6.0.0 <6.3.2: ^6.3.2
   semver@>=7.0.0 <7.8.6: ^7.8.6
   terser@<5.51.3: ^5.51.4
-  node-forge@<1.5.0: ^1.5.0
+  node-forge@<1.6.0: ^1.6.0
   vite@>=6.0.0 <6.4.6: ^6.4.6
   vite@>=7.0.0 <7.3.8: ^7.3.8
   minimatch@>=11.0.6 <11.0.10: ^11.0.21
@@ -129,6 +129,8 @@ minimumReleaseAgeExclude:
   - "@sveltejs/kit@3.0.0"
   # Renovate security update: esbuild@0.28.2
   - esbuild@0.28.2
+  # Security update: node-forge@1.6.0
+  - node-forge@1.6.0
 
 patchedDependencies:
   nuxt-agent-discovery@0.9.0: patches/nuxt-agent-discovery@0.9.0.patch
