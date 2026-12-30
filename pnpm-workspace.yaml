@@ -86,7 +86,7 @@ overrides:
   # tar 8 and css-what 8 are ESM-only. @mapbox/node-pre-gyp (via @vercel/nft)
   # and svgo / css-select 6 load them with require(), which works on the
   # Node 24 the repo pins. No release of those parents uses the new major yet.
-  '@mapbox/node-pre-gyp>tar': ^8.1.12
+  '@mapbox/node-pre-gyp>tar': ^8.2.3
   css-what@<8.1.0: ^8.1.0
 
 minimumReleaseAge: 2880
