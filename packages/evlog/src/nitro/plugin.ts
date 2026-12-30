@@ -86,7 +86,9 @@ type RequestHook = NitroRuntimeHooks['request']
 async function setupEvlog(nitroApp: NitroApp): Promise<RequestHook> {
   const evlogConfig = withEvlogFileConfig(await resolveEvlogConfigForNitroPlugin())
 
-  const redact = normalizeRedactConfig(evlogConfig?.redact as boolean | Record<string, unknown> | undefined)
+  const redact = evlogConfig?.redact === false
+    ? false
+    : normalizeRedactConfig(evlogConfig?.redact as boolean | Record<string, unknown> | undefined)
   const transportEndpoint = getTransportEndpoint(evlogConfig)
 
   registerPrettyErrorSnippetReader(readCodeSnippetFromDisk)

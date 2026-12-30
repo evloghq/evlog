@@ -593,6 +593,24 @@ describe('redactEvent - secrets built-in', () => {
       .toBe('see /cb?token=[REDACTED] then postgres://user:***@host/db?password=[REDACTED]')
   })
 
+  it('finds the query past every userinfo of several URLs in one string', () => {
+    const cases: Array<[input: string, expected: string]> = [
+      ['postgres://u:pa?token=abc@host/db postgres://v:pb@host?password=pw', 'postgres://u:pa?token=abc@host/db postgres://v:pb@host?password=[REDACTED]'],
+      ['postgres://u:pa#x@h postgres://v:pb?y@h#password=pw&state=s', 'postgres://u:pa#x@h postgres://v:pb?y@h#password=[REDACTED]&state=s'],
+      ['/a?token=t1 then postgres://u:pa?token=abc@h', '/a?token=[REDACTED] then postgres://u:pa?token=abc@h'],
+      ['a://:a@a://:a@a://:a@?token=x', 'a://:a@a://:a@a://:a@?token=[REDACTED]'],
+    ]
+    for (const [input, expected] of cases) {
+      expect(redact({ input }, { builtins: ['secrets'] }).input).toBe(expected)
+    }
+  })
+
+  it('finds the query in linear time after many userinfos', () => {
+    const config = defined(resolveRedactConfig(true), 'redact config')
+    const input = (n: number) => `${'a://:a@'.repeat(18_750 * n)}?`
+    expectLinearTime(value => redactEvent({ message: value }, config), input, input(1).slice(0, 16))
+  })
+
   it('reads percent-encoded parameter names and keeps them as written', () => {
     const result = redact({
       url: '/cb?access_tok%65n=opaque&keep=ok',

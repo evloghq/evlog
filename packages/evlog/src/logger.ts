@@ -1,7 +1,7 @@
 import type { AuditableLogger, AuditInput, AuditMethod, ForkableLogger } from './audit'
 import type { DrainContext, EnvironmentContext, FieldContext, Log, LogLevel, LoggerConfig, RedactConfig, RequestLogEntry, RequestLogger, RequestLoggerOptions, TaggedLog, TailSamplingContext, WideEvent } from './types'
 import { buildAuditFields, consumeAuditForceKeep, finalizeAudit } from './audit'
-import { markGloballyRedacted, redactEvent, resolveRedactConfig } from './redact'
+import { markGloballyRedacted, normalizeRedactConfig, redactEvent, resolveRedactConfig } from './redact'
 import type { PluginRunner } from './shared/plugin'
 import { createPluginRunner, getEmptyPluginRunner } from './shared/plugin'
 import { buildErrorEntries, compactStackForStorage, PRETTY_ERROR_TREE_SPACER } from './shared/pretty-error'
@@ -1311,4 +1311,12 @@ export function getEnvironment(): EnvironmentContext {
 // eslint-disable-next-line @typescript-eslint/naming-convention
 declare const __EVLOG_CONFIG__: import('./types').LoggerConfig | undefined
 
-if (typeof __EVLOG_CONFIG__ !== 'undefined') initLogger(__EVLOG_CONFIG__)
+// The literal is JSON, so its redact patterns arrive as `{ source, flags }`. A copy of
+// evlog loaded after the shared state was initialized, by a Nitro plugin or another
+// copy, must not reset its drain, plugins and redaction to the literal.
+if (typeof __EVLOG_CONFIG__ !== 'undefined' && !isLoggerInitialized()) {
+  const { redact } = __EVLOG_CONFIG__
+  initLogger(redact && typeof redact === 'object'
+    ? { ...__EVLOG_CONFIG__, redact: normalizeRedactConfig(redact as Record<string, unknown>) }
+    : __EVLOG_CONFIG__)
+}

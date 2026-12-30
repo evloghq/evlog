@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import pkg from '../../package.json' with { type: 'json' }
+
+vi.mock('nitro', () => ({ definePlugin: <T>(plugin: T) => plugin }))
 
 /**
  * Regression tests for #462 — duplicate installs of the same major.
@@ -179,5 +181,69 @@ describe('duplicate installs (#462)', () => {
       majors.clear()
       for (const major of previous) majors.add(major)
     }
+  })
+})
+
+describe('config inlined into the bundle by the nitro modules', () => {
+  // The literal the modules bake in: JSON, so a RegExp pattern is `{ source, flags }`.
+  const inlined = {
+    silent: true,
+    redact: { patterns: [{ source: '\\bsecret-\\d+\\b', flags: 'g' }] },
+    _suppressDrainWarning: true,
+  }
+  const host = globalThis as { __EVLOG_CONFIG__?: unknown } & Record<symbol, unknown>
+  const fileConfigKey = Symbol.for('evlog.config.file')
+
+  afterEach(() => {
+    delete host.__EVLOG_CONFIG__
+    delete host[fileConfigKey]
+  })
+
+  it('applies serialized redact patterns when the logger initializes from it', async () => {
+    host.__EVLOG_CONFIG__ = inlined
+    const { createLogger, isLoggerInitialized } = await loadCopy(() => import('../../src/logger'))
+
+    expect(isLoggerInitialized()).toBe(true)
+    expect(createLogger({ note: 'secret-42' }).emit()).toMatchObject({ note: '[REDACTED]' })
+  })
+
+  it.each([
+    ['nitro v2', () => import('../../src/nitro/plugin')],
+    ['nitro v3', () => import('../../src/nitro-v3/plugin')],
+  ])('%s: a copy loaded after the plugin keeps its patterns and evlog.config.ts transform', async (_name, loadPlugin) => {
+    host.__EVLOG_CONFIG__ = inlined
+    host[fileConfigKey] = {
+      redact: {
+        transform: (event: Record<string, unknown>) => {
+          event.transformed = true
+        },
+      },
+    }
+    const { default: plugin } = await loadCopy(loadPlugin)
+    await (plugin as unknown as (app: unknown) => Promise<void>)({
+      hooks: { hook: () => {}, callHook: () => Promise.resolve() },
+    })
+
+    const appCopy = await loadCopy(() => import('../../src/logger'))
+
+    expect(appCopy.createLogger({ note: 'secret-42' }).emit()).toMatchObject({ note: '[REDACTED]', transformed: true })
+  })
+
+  it.each([
+    ['nitro v2', () => import('../../src/nitro/plugin')],
+    ['nitro v3', () => import('../../src/nitro-v3/plugin')],
+  ])('%s: the plugin keeps redaction off in production under redact: false', async (_name, loadPlugin) => {
+    vi.stubEnv('NODE_ENV', 'production')
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
+    host.__EVLOG_CONFIG__ = { silent: true, redact: false, _suppressDrainWarning: true }
+    const { default: plugin } = await loadCopy(loadPlugin)
+    await (plugin as unknown as (app: unknown) => Promise<void>)({
+      hooks: { hook: () => {}, callHook: () => Promise.resolve() },
+    })
+    const { createLogger } = await import('../../src/logger')
+
+    expect(createLogger({ email: 'alice@example.com' }).emit()).toMatchObject({ email: 'alice@example.com' })
   })
 })
