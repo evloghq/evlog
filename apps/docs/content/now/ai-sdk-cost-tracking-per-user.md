@@ -114,7 +114,7 @@ I want to know which users and features my AI costs come from.
 2. Set up evlog if it is missing, and wrap each model with createAILogger from evlog/ai.
 3. On each of those requests, record the user id, their plan and a short feature name. Never record the prompt or the answer.
 4. Put the prices of all models in one file. Look them up on the provider's page and give me the link, do not guess.
-5. Check the evlog version. After 2.41, use ai.costUsd when it is there, and add the cache and long prompt prices to the price file. Up to 2.41, if one request calls two models, compute the cost from ai.stepsUsage and record that instead.
+5. Check the evlog version. After 2.41, add the cache and long prompt prices to the price file, and use ai.costUsd only for requests where every call reports a charge. Use ai.estimatedCost for the others, and never add the two. Up to 2.41, if one request calls two models, compute the cost from ai.stepsUsage and record that instead.
 6. Make a few test requests, then show me the cost per user and per feature.
 7. For each feature, tell me what makes one request bigger than another, such as a long document or a long conversation, and how fast it grows.
 ```

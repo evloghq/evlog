@@ -382,3 +382,29 @@ describe('pretty error logger integration', () => {
     expect(console.error).not.toHaveBeenCalled()
   })
 })
+
+describe('pretty AI cost', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.resetModules()
+  })
+
+  it.each([
+    ['both, when the charge may cover only some of the calls', { ai: { model: 'claude', inputTokens: 1, outputTokens: 1, costUsd: 0, estimatedCost: 1 } }, '$0.000000 charged · ~$1.00 estimated'],
+    ['the charge alone', { ai: { model: 'claude', inputTokens: 1, outputTokens: 1, costUsd: 0.5, estimatedCost: undefined } }, '$0.5000'],
+    ['the estimate alone', { ai: { model: 'claude', inputTokens: 1, outputTokens: 1, costUsd: undefined, estimatedCost: 1 } }, '$1.00'],
+  ])('prints %s', async (_, fields, expected) => {
+    vi.resetModules()
+    const logger = await import('../../src/logger')
+    const lines: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      lines.push(line)
+    })
+    logger.initLogger({ pretty: true, env: { service: 'svc' } })
+
+    logger.createLogger(fields).emit()
+
+    const costLine = lines.join('\n').split('\n').find(line => line.includes('ai.cost:'))
+    expect(costLine?.endsWith(` ${expected}`)).toBe(true)
+  })
+})

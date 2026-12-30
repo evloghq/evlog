@@ -2006,6 +2006,21 @@ describe('createAILogger', () => {
       expect(ai.getEstimatedCost()).toBe(1)
     })
 
+    it('never goes negative when a model reports cached tokens without an input total', async () => {
+      const ai = createAILogger(createMockLogger(), { cost: { direct: { input: 1, output: 2, cacheRead: 0.1 } } })
+      const model = createMockModel({ modelId: 'direct' })
+      vi.mocked(model.doGenerate).mockResolvedValue({
+        content: [],
+        finishReason: createFinishReason(),
+        usage: { inputTokens: { total: undefined, noCache: undefined, cacheRead: 1_000_000, cacheWrite: undefined }, outputTokens: { total: 1_000_000, text: undefined, reasoning: undefined } },
+        response: { modelId: 'direct' },
+      })
+
+      await wrapMock(ai, model).doGenerate(createMockCallOptions())
+
+      expect(ai.getEstimatedCost()).toBe(2.1)
+    })
+
     it('prefers the price of a dated snapshot over the undated model', async () => {
       const ai = createAILogger(createMockLogger(), {
         cost: { 'gpt-4o': { input: 2.5, output: 10 }, 'openai/gpt-4o-2024-05-13': { input: 5, output: 15 } },

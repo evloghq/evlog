@@ -49,7 +49,7 @@ export function estimateCallCost(pricing: ModelCost, tokens: CallTokens): number
   const { longPrompt } = pricing
   const rates = longPrompt && tokens.inputTokens > longPrompt.above ? longPrompt : pricing
   const { input, output, cacheRead = input, cacheWrite = input } = rates
-  const uncachedTokens = tokens.inputTokens - tokens.cacheReadTokens - tokens.cacheWriteTokens
+  const uncachedTokens = Math.max(0, tokens.inputTokens - tokens.cacheReadTokens - tokens.cacheWriteTokens)
   return (
     uncachedTokens * input
     + tokens.cacheReadTokens * cacheRead
