@@ -219,14 +219,12 @@ describe('EvlogError', () => {
 
   describe('toJSON()', () => {
     it('serializes error to plain object without duplication', () => {
-      const cause = new Error('Original')
       const error = new EvlogError({
         message: 'Test error',
         status: 400,
         why: 'Because',
         fix: 'Do this',
         link: 'https://example.com',
-        cause,
       })
 
       const json = error.toJSON()
@@ -239,7 +237,6 @@ describe('EvlogError', () => {
         fix: 'Do this',
         link: 'https://example.com',
       })
-      expect(json.cause).toEqual({ name: 'Error', message: 'Original' })
       // Should NOT include duplicate fields
       expect(json.statusCode).toBeUndefined()
       expect(json.statusMessage).toBeUndefined()
@@ -252,10 +249,19 @@ describe('EvlogError', () => {
       expect(json.data).toBeUndefined()
     })
 
-    it('omits cause when not present', () => {
-      const error = new EvlogError('No cause')
-      const json = error.toJSON()
-      expect(json.cause).toBeUndefined()
+    it('never includes cause (client-safe JSON)', () => {
+      const error = new EvlogError({
+        message: 'Could not save your photo',
+        status: 503,
+        cause: new Error('connect ECONNREFUSED 10.0.0.12:5432'),
+      })
+
+      expect(error.toJSON()).toEqual({
+        name: 'EvlogError',
+        message: 'Could not save your photo',
+        status: 503,
+      })
+      expect(JSON.stringify(error)).not.toContain('10.0.0.12')
     })
 
     it('includes code under data', () => {

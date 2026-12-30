@@ -176,6 +176,7 @@ export class EvlogError extends Error {
     return lines.join('\n')
   }
 
+  /** The HTTP response body. Leaves out `cause` and `internal`, which only logs keep. */
   toJSON(): Record<string, unknown> {
     const { data } = this
     return {
@@ -183,9 +184,6 @@ export class EvlogError extends Error {
       message: this.message,
       status: this.status,
       ...(data && { data }),
-      ...(this.cause instanceof Error && {
-        cause: { name: this.cause.name, message: this.cause.message },
-      }),
     }
   }
 
