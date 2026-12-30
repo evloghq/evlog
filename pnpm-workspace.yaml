@@ -67,7 +67,7 @@ overrides:
   node-forge@<1.4.4: ^1.4.5
   vite@>=6.0.0 <6.4.6: ^6.4.6
   vite@>=7.0.0 <7.3.8: ^7.3.8
-  minimatch@>=11.0.6 <11.0.10: ^11.0.21
+  minimatch@>=11.0.6 <11.0.10: ^11.0.31
   # @github-tools/sdk accepts evlog ^2.29.0 but stayed locked on 2.29.0, whose
   # optional `nitro` peer (`^3.0.260311-beta`) pins a vulnerable nitro beta.
   evlog@2.29.0: ^2.41.0
