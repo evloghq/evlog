@@ -82,15 +82,11 @@ Caused by: StripeCardError: card_declined
     "why": "Card declined by issuer",
     "fix": "Try a different payment method",
     "link": "https://docs.example.com/payments/declined"
-  },
-  "cause": {
-    "name": "StripeCardError",
-    "message": "card_declined"
   }
 }
 ```
 
-The Nitro, Nuxt, and SvelteKit handlers return a Nitro-shaped body instead, with `url` and `error: true` around the same `message`, `status`, and `data`. Every serializer agrees on the part clients read: `why`, `fix`, and `link` sit under `data`, not at the top level, and neither `internal` nor `stack` is ever included. On the client, `parseError()` flattens both shapes.
+The Nitro, Nuxt, and SvelteKit handlers return a Nitro-shaped body instead, with `url` and `error: true` around the same `message`, `status`, and `data`. Every serializer agrees on the part clients read: `why`, `fix`, and `link` sit under `data`, not at the top level, and none of `internal`, `cause` and `stack` is included. evlog 2.41 and earlier, and the 3.0 betas up to beta.6, put the name and message of `cause` in `toJSON()`, so on those versions pass sensitive reasons as `internal` instead. On the client, `parseError()` flattens both shapes.
 
 ## Field Guidelines
 
@@ -153,7 +149,7 @@ link: 'https://your-app.com/docs/errors/user-not-found'
 
 ### `cause` - Original Error
 
-The underlying error that triggered this one.
+The underlying error that triggered this one. It is recorded on the wide event and stays out of the HTTP response.
 
 ```typescript
 try {

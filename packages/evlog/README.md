@@ -455,7 +455,7 @@ createError({
   why?: string      // Why it happened
   fix?: string      // How to fix it
   link?: string     // Documentation URL
-  cause?: Error     // Original error
+  cause?: Error     // Original error; logged, never in HTTP body or toJSON()
   internal?: Record<string, unknown>  // Backend-only; never in HTTP body or toJSON()
 })
 ```

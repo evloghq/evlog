@@ -1085,6 +1085,7 @@ export interface ErrorOptions {
   fix?: string
   /** Link to documentation or more information */
   link?: string
+  /** Original error. Recorded on the wide event, never sent in an HTTP response. */
   cause?: Error
   /**
    * Extra payload returned to the client, merged into the response body's
