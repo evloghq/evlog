@@ -130,6 +130,8 @@ export interface AILoggerOptions {
    * the gateway than on its own provider.
    *
    * When provided, the wide event includes `gen_ai.usage.estimated_cost` (in dollars).
+   * Each call is priced at the rate of its own model, embeddings included. A call
+   * whose model has no key is left out of the total.
    *
    * @example
    * ```ts
@@ -386,7 +388,7 @@ export interface AILogger {
    * Get the current estimated cost in dollars.
    *
    * Returns `undefined` if no `cost` map was provided to `createAILogger`,
-   * or if the model is not in the pricing map.
+   * or if none of the models called is in the pricing map.
    *
    * Convenience for `getMetadata().usage.estimated_cost`.
    *
@@ -655,6 +657,7 @@ export function createAILogger(log: AILoggerSource, options?: AILoggerOptions): 
         ...(result.dimensions ? { dimensions: result.dimensions } : state.embedding?.dimensions ? { dimensions: state.embedding.dimensions } : {}),
         ...(result.count ? { count: (state.embedding?.count ?? 0) + result.count } : state.embedding?.count ? { count: state.embedding.count } : {}),
       }
+      addCost(state, state.embedding.model, result.usage.tokens, 0)
       flushState(activeLog, state)
     },
 
@@ -727,6 +730,7 @@ interface AccumulatorState {
   totalDurationMs: number | undefined
   embedding: AIEmbeddingData | undefined
   costMap: Record<string, ModelCost> | undefined
+  estimatedCost: number
   subscribers: Set<AIMetadataListener>
   /** @internal What's already been written to the wide event. */
   _flushed: Watermarks
@@ -824,21 +828,20 @@ function createAccumulatorState(options?: AILoggerOptions): AccumulatorState {
     totalDurationMs: undefined,
     embedding: undefined,
     costMap: options?.cost,
+    estimatedCost: 0,
     subscribers: new Set(),
     _flushed: freshWatermarks(),
   }
 }
 
+function addCost(state: AccumulatorState, model: string | undefined, inputTokens: number, outputTokens: number): void {
+  const pricing = model ? state.costMap?.[model] : undefined
+  if (!pricing) return
+  state.estimatedCost += (inputTokens * pricing.input + outputTokens * pricing.output) / 1_000_000
+}
+
 function computeEstimatedCost(state: AccumulatorState): number | undefined {
-  if (!state.costMap) return undefined
-  const lastModel = state.models[state.models.length - 1]
-  if (!lastModel) return undefined
-  const pricing = state.costMap[lastModel]
-  if (!pricing) return undefined
-  const inputCost = (state.usage.inputTokens / 1_000_000) * pricing.input
-  const outputCost = (state.usage.outputTokens / 1_000_000) * pricing.output
-  const total = inputCost + outputCost
-  return total > 0 ? Math.round(total * 1_000_000) / 1_000_000 : undefined
+  return state.estimatedCost > 0 ? Math.round(state.estimatedCost * 1_000_000) / 1_000_000 : undefined
 }
 
 /**
@@ -1033,6 +1036,7 @@ function buildMiddlewareFromResolver(
           outputTokens: result.usage.outputTokens.total ?? 0,
           ...(stepToolCalls.length > 0 ? { toolCalls: stepToolCalls } : {}),
         })
+        addCost(state, resolvedModel.model, result.usage.inputTokens.total ?? 0, result.usage.outputTokens.total ?? 0)
 
         flushState(log, state)
         return result
@@ -1174,6 +1178,7 @@ function buildMiddlewareFromResolver(
             outputTokens: streamUsage?.outputTokens ?? 0,
             ...(streamToolCalls.length > 0 ? { toolCalls: [...streamToolCalls] } : {}),
           })
+          addCost(state, resolvedModel.model, streamUsage?.inputTokens ?? 0, streamUsage?.outputTokens ?? 0)
 
           flushState(log, state)
         },
@@ -1248,6 +1253,7 @@ function recordEmbedEnd(state: AccumulatorState, log: RequestLogger, event: V7Em
         : {}),
     count: (state.embedding?.count ?? 0) + event.values.length,
   }
+  addCost(state, event.modelId, event.usage.tokens, 0)
   flushState(log, state)
 }
 

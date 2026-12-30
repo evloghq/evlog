@@ -1260,7 +1260,7 @@ ai.captureEmbed({ usage, model: 'text-embedding-3-small', count: documents.lengt
 
 ### Cost estimation
 
-Pass a pricing map to get `gen_ai.usage.estimated_cost` in the wide event:
+Pass a pricing map to get `gen_ai.usage.estimated_cost` in the wide event. Each call is priced at the rate of its own model, and a call whose model is not in the map is left out, so list every model the request can call, embedding models included:
 
 ```typescript
 const ai = createAILogger(log, {
