@@ -1,28 +1,15 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import type { WiringInput, WiringPlan } from '../../init/wiring'
-import { addMiddlewareModule } from '../../init/wiring'
+import { planMiddlewareApp } from '../../init/wiring'
 
 export default function planExpress(input: WiringInput): WiringPlan {
-  const plan: WiringPlan = { actions: [], manual: [], already: [] }
-  const useSrc = existsSync(join(input.root, 'src'))
-  const relativePath = useSrc ? join('src', 'evlog.ts') : 'evlog.ts'
-  addMiddlewareModule(plan, input, relativePath, {
+  return planMiddlewareApp(input, {
     source: 'evlog/express',
     declare: options => `/** Register once, before your routes: \`app.use(evlogMiddleware)\`. */\nexport const evlogMiddleware = evlog(${options})`,
-  })
-
-  const entry = useSrc ? join('src', 'index.ts') : 'index.ts'
-  plan.manual.push({
-    title: 'Register the middleware on your app',
-    file: entry,
-    snippet: `import express from 'express'
-import { evlogMiddleware } from './evlog'
+    kind: 'middleware',
+    register: ({ load }) => `${load('express', 'express')}
+${load('{ evlogMiddleware }')}
 
 const app = express()
 app.use(evlogMiddleware)`,
-    reason: `${entry} is your application file, and splicing a middleware into it is guesswork`,
   })
-
-  return plan
 }
