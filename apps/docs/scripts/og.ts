@@ -1,4 +1,4 @@
-// node scripts/og.ts writes the landing and the other apps' cards. For an article: node scripts/og.ts post.png public/now/threads.webp "Title"
+// node scripts/og.ts writes the landing and the other apps' cards. For an article: node scripts/og.ts post.png public/now/affected.webp "Title"
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { create } from 'fontkitten'

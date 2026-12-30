@@ -38,9 +38,9 @@ function emitsBlocks(): EmitsBlock[] {
   return blocks
 }
 
-/** A scenario file imports its neighbours with the `.ts` extension Node needs. A page leaves it out, and may import from `@/`. */
+/** A scenario file imports its neighbours with the `.ts` extension Node needs; a page leaves it out. */
 function meaningful(lines: string[]) {
-  return lines.map(line => line.trim().replace(/from '(?:@\/|(?:\.\.?\/)+)([^']*?)(?:\.ts)?'/, 'from \'$1\'')).filter(Boolean)
+  return lines.map(line => line.trim().replace(/(from '\.[^']*)\.ts'/, '$1\'')).filter(Boolean)
 }
 
 /** The first line of `snippet` that `file` does not have, reading both in order. */

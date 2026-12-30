@@ -113,12 +113,12 @@ describe('social images', () => {
     onTestFinished(() => rmSync(dir, { recursive: true }))
     const output = resolve(dir, 'post.png')
     const title = 'Do most of the evlog 3 upgrade'
-    const threads = resolve(import.meta.dirname, '../public/now/threads.webp')
-    execFileSync(process.execPath, [resolve(import.meta.dirname, '../scripts/og.ts'), output, threads, title])
+    const affected = resolve(import.meta.dirname, '../public/now/affected.webp')
+    execFileSync(process.execPath, [resolve(import.meta.dirname, '../scripts/og.ts'), output, affected, title])
     const renderNow = createNowRenderer({ light, wordmark })
-    const card = await renderNow({ title: title.replace('evlog 3', 'evlog\u00a03'), figure: readFileSync(threads) })
+    const card = await renderNow({ title: title.replace('evlog 3', 'evlog\u00a03'), figure: readFileSync(affected) })
     expect(readFileSync(output).equals(card)).toBe(true)
-    expect(card.equals(await renderNow({ title, figure: readFileSync(resolve(import.meta.dirname, '../public/now/doors.webp')) }))).toBe(false)
+    expect(card.equals(await renderNow({ title, figure: readFileSync(resolve(import.meta.dirname, '../public/now/bill.webp')) }))).toBe(false)
     expect([card.readUInt32BE(16), card.readUInt32BE(20)]).toEqual([1200, 630])
   })
 

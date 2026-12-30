@@ -49,7 +49,7 @@ title: The claim, not the topic
 description: One or two sentences. They show under the title, in the feed and in search results.
 navigation:
   date: 2026-12-27
-  figure: threads
+  figure: affected
   alt: 'What the image shows, in one sentence.'
 seo:
   title: 'The words someone would search for'
@@ -68,13 +68,13 @@ Every article, `/now` and the changelog share one look: a black surface seen fro
 
 | Article | Sentence | Image |
 | --- | --- | --- |
-| Log every request in Express | One request, whole, among broken pieces | Rows of short bars, one unbroken lit slot |
-| Next.js logging in production | The same line runs in three places, one is your log | Three equal panels, the middle bar is lit |
-| Vercel logs not showing | The door closes before the log is out | Two panels, a thin gap, bars waiting |
+| Your agent can fix the bug | A few customers among many were hit | Six rows of dark keys, three are lit |
+| "Something went wrong" helps nobody | One error among many says where to go | Six blank plates, an arrow cut through one |
+| Which of your users is eating your AI bill? | One user costs more than everybody else | Fifteen short bars, one tall and lit |
 
 Two or three kinds of shape are enough. Drop an idea that needs a caption, or that looks like something else: a disc sliding over a round opening made a good shutter and a better eclipse. These were tried and rejected: 3D objects such as a computer or a ticket, blue glow, flat white shapes, hairline patterns, and tables or fields with text.
 
-**Generate it.** Give an image model `public/now/threads.webp` as the reference and this prompt. Replace the part in brackets and keep the rest.
+**Generate it.** Give an image model `public/now/affected.webp` as the reference and this prompt. Replace the part in brackets and keep the rest.
 
 ```txt
 Use the reference image only for its look: near-black matte surface with very fine grain, shapes in low relief shaped by one soft raking light, and a cut-out with calm cool white light behind it. New subject, about [the sentence]: [the shapes, how many, how they are arranged], seen exactly front-on, dark and unlit. [The one shape that is different] is cut through and lit from behind with cool white light. The group is centered in the frame both ways, spans about 60% of the width and 56% of the height, with generous empty dark space on all four sides. The surface falls smoothly to pure black well before every edge. No bright patch or light beam in any corner. Crisp and readable at small size. Monochrome cool silver. No text, no logo, no frame. 1731x909.
@@ -85,15 +85,15 @@ Give counts and positions ("seven rows, the fifth is lit"), because the model in
 **Finish it.** Save the image under the name the article uses, then run:
 
 ```bash
-pnpm --filter evlog-docs now:art /tmp/threads.png
+pnpm --filter evlog-docs now:art /tmp/affected.png
 ```
 
-[now-art.ts](./scripts/now-art.ts) turns the near-black into black, fades the four edges and writes `public/now/threads.webp`. The page blends the image with its background, so an edge that is not black shows as a rectangle. Import the file in the [image route](./server/routes/og/[...path].get.ts) and add it to `figures`.
+[now-art.ts](./scripts/now-art.ts) turns the near-black into black, fades the four edges and writes `public/now/affected.webp`. The page blends the image with its background, so an edge that is not black shows as a rectangle. Import the file in the [image route](./server/routes/og/[...path].get.ts) and add it to `figures`.
 
 **Look at it in the three places it appears:** the header of the article, its card on `/now` at phone width, and its social card. The social card shows the image and the title, without the description:
 
 ```bash
-pnpm --filter evlog-docs og /tmp/post.png public/now/threads.webp "The title of the article"
+pnpm --filter evlog-docs og /tmp/post.png public/now/affected.webp "The title of the article"
 ```
 
 Keep it if you can still name the shapes on the phone card, the lit one is the first thing you see, and no edge of the file is visible.

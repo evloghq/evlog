@@ -25,10 +25,10 @@ export interface ScenarioStep {
 
 export interface Scenario {
   /** The entry point the event goes through: an integration, or `evlog` for a script or a handler. */
-  via: 'evlog/hono' | 'evlog/next' | 'evlog'
+  via: 'evlog/hono' | 'evlog'
   /** The reader's `evlog.config.ts`. */
   config: string
-  /** Sent to the Hono app each step file exports, or to its Next.js route handler. */
+  /** Sent to the Hono app each step file exports. */
   request?: ScenarioRequest
   /** Passed to the `handler` each step file exports. */
   invoke?: unknown
@@ -76,15 +76,6 @@ export const scenarios: Record<string, Scenario> = {
       { id: 'middleware', label: 'app.use(evlog())', file: 'hono/middleware.ts' },
       { id: 'handler', label: 'c.get(\'log\')', file: 'hono/handler.ts' },
       { id: 'error', label: 'app.onError()', file: 'hono/error.ts', request: { method: 'GET', path: '/users/usr_404' } },
-    ],
-  },
-  next: {
-    via: 'evlog/next',
-    config: 'next/evlog.config.ts',
-    request: { method: 'POST', path: '/api/checkout', body: { user: { id: 'usr_42', plan: 'pro', currency: 'eur' }, cart: { total: 7899, coupon: 'WELCOME10' } } },
-    steps: [
-      { id: 'handler', label: 'withEvlog()', file: 'next/handler.ts', also: ['next/lib/evlog.ts'] },
-      { id: 'coupon', label: 'log.set() and createError()', file: 'next/app/api/checkout/route.ts', also: ['next/lib/evlog.ts'] },
     ],
   },
   sync: {

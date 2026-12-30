@@ -92,7 +92,6 @@ useSchemaOrg([
     <div class="flex justify-between gap-14">
       <article class="post-body min-w-0 flex-1 text-[16.5px]/[1.75] text-default/90">
         <DocsMarkdown :parts complete />
-        <NowVisit :path :sections="toc" />
       </article>
       <aside v-if="toc.length" class="sticky top-20 hidden h-fit w-[14rem] shrink-0 self-start xl:block">
         <p class="mb-3 text-[12px] font-medium text-dimmed">
@@ -138,7 +137,6 @@ useSchemaOrg([
 }
 
 /* Text keeps its measure. A figure the reader operates takes the rest of the row, up to the table of contents. */
-.post-body > section,
 .post-body :deep(.comark-content > *) { max-width: 44rem; }
 .post-body :deep(.comark-content > .d-figure) { max-width: 57rem; margin-block: 3.25rem; }
 
