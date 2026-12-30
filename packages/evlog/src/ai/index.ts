@@ -130,7 +130,8 @@ export interface AILoggerOptions {
    * the gateway than on its own provider.
    *
    * When provided, the wide event includes `gen_ai.usage.estimated_cost` (in dollars).
-   * Each call is priced at the rate of its own model, embeddings included. A call
+   * Each call is priced at the rate of its own model. For embeddings the key must equal
+   * `gen_ai.embedding.model`, which can keep the provider prefix on a gateway. A call
    * whose model has no key is left out of the total.
    *
    * @example
@@ -1007,7 +1008,8 @@ function buildMiddlewareFromResolver(
         state.calls++
         state.steps++
         addUsage(state.usage, result.usage)
-        recordModel(state, model.provider, model.modelId, result.response?.modelId)
+        const resolvedModel = recordModel(state, model.provider, model.modelId, result.response?.modelId)
+        addCost(state, resolvedModel.model, result.usage.inputTokens.total ?? 0, result.usage.outputTokens.total ?? 0)
         state.finishReasons.push(result.finishReason.unified)
 
         if (result.response?.id) {
@@ -1029,14 +1031,12 @@ function buildMiddlewareFromResolver(
           }
         }
 
-        const resolvedModel = resolveProviderAndModel(model.provider, result.response?.modelId ?? model.modelId)
         state.stepsUsage.push({
           model: resolvedModel.model,
           inputTokens: result.usage.inputTokens.total ?? 0,
           outputTokens: result.usage.outputTokens.total ?? 0,
           ...(stepToolCalls.length > 0 ? { toolCalls: stepToolCalls } : {}),
         })
-        addCost(state, resolvedModel.model, result.usage.inputTokens.total ?? 0, result.usage.outputTokens.total ?? 0)
 
         flushState(log, state)
         return result

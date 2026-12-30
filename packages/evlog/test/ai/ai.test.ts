@@ -1890,6 +1890,29 @@ describe('createAILogger', () => {
         expect(mergedCost(log)).toBe(0.385)
       })
 
+      it('keeps the cost of a call whose toolInputs transform throws', async () => {
+        const log = createMockLogger()
+        const ai = createAILogger(log, {
+          cost,
+          toolInputs: {
+            transform: () => {
+              throw new Error('bad input')
+            },
+          },
+        })
+        const model = createMockModel({ modelId: 'large' })
+        vi.mocked(model.doGenerate).mockResolvedValue({
+          content: [{ type: 'tool-call', toolCallId: '1', toolName: 'search', input: '{}' }],
+          finishReason: createFinishReason('tool-calls'),
+          usage: createMockUsage({ inputTotal: 100_000, outputTotal: 4_000 }),
+          response: { modelId: 'large' },
+        })
+
+        await expect(wrapMock(ai, model).doGenerate(createMockCallOptions())).rejects.toThrow('bad input')
+
+        expect(mergedCost(log)).toBe(0.36)
+      })
+
       it('prices embeddings at the rate of the embedding model', async () => {
         const log = createMockLogger()
         const ai = createAILogger(log, { cost })
