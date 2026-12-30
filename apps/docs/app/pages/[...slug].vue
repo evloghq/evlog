@@ -10,7 +10,10 @@ definePageMeta({
 const navigation = inject<Ref<NavigationItem[]>>('navigation')
 const content = useDocsContent()
 
-const { data: page } = await useDocsPage()
+const { data: page, error } = await useDocsPage()
+if (error.value) {
+  throw createError({ statusCode: error.value.statusCode, statusMessage: error.value.statusMessage, fatal: true })
+}
 if (!page.value) {
   // A directory without an index page redirects to its first page. So does a version without a landing,
   // read from its own navigation: right after a version switch, the shared one is still the other's.

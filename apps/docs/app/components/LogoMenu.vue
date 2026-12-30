@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import wordmark from '~/assets/brand/evlog-dark.svg?raw'
-import icon from '~~/public/favicon.svg?raw'
+import icon from '~/assets/brand/evlog-icon-dark.svg?raw'
+import name from '~/assets/brand/evlog-text-dark.svg?raw'
 
 defineOptions({ inheritAttrs: false })
 defineProps<{ to: string }>()
@@ -18,21 +18,22 @@ function openMenu() {
   trackEvent('logo_menu_opened')
 }
 
-function asset(label: string, name: string, svg: string) {
+function asset(label: string, id: string, svg: string) {
   return {
     label,
     svg,
+    src: `data:image/svg+xml,${encodeURIComponent(svg)}`,
     slot: 'asset' as const,
     // The menu stays open to show that the copy worked.
     onSelect: async (event: Event) => {
       event.preventDefault()
-      if (await copy(svg)) trackEvent('logo_asset_copied', { asset: name })
+      if (await copy(svg)) trackEvent('logo_asset_copied', { asset: id })
     },
   }
 }
 
 const items = [
-  [asset('Copy wordmark', 'wordmark', wordmark), asset('Copy icon', 'icon', icon)],
+  [asset('Copy wordmark', 'wordmark', name), asset('Copy icon', 'icon', icon)],
   [
     {
       label: 'Download brand assets',
@@ -73,8 +74,7 @@ const items = [
     <template #asset="{ item }">
       <span class="flex w-full flex-col">
         <span class="logo-menu-tile" aria-hidden="true">
-          <EvlogLogo v-if="item.svg === wordmark" class="h-7 w-auto text-highlighted" />
-          <img v-else src="/favicon.svg" alt="" width="44" height="44">
+          <img :src="item.src" alt="" class="h-7 w-auto">
         </span>
         <span class="px-1 pt-2 pb-1 transition-colors duration-150 group-data-highlighted:text-highlighted" aria-live="polite">
           {{ copied && text === item.svg ? 'Copied as SVG' : item.label }}

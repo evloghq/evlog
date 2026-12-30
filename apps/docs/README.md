@@ -24,7 +24,7 @@ The app is the same on `main` and `v3`. What differs per branch is `content/`, `
 1. Cut a `v2` branch from `main`. In its `versions.ts`, set `siteUrl` to `https://v2.evlog.dev`, add `archived: true` to v2's own entry, and give v3 `url: 'https://www.evlog.dev'` with no badge or `prerelease`.
 2. In Vercel, bind `v2.evlog.dev` to the `v2` branch, and turn `v3.evlog.dev` into a 308 redirect to `www.evlog.dev`.
 3. Drop `@beta` from the install and `npx @evlog/cli@beta` commands in `content/`, and switch the latter back to `npx evlog` (`rg '@beta' content`). The landing's install command follows `prerelease` on its own.
-4. Merge `v3` into `main`. Its `content/` and `config/redirects.ts` (every v2 path to its v3 page) come along. In `versions.ts` on `main`, set `siteUrl` to `https://www.evlog.dev`, drop v3's badge and `prerelease`, and give v2 `url: 'https://v2.evlog.dev'`.
+4. Merge `v3` into `main`. Its `content/` and `config/redirects.ts` (every v2 path to its v3 page) come along. Keep `content/now/` from `main`. In `versions.ts` on `main`, set `siteUrl` to `https://www.evlog.dev`, drop v3's badge and `prerelease`, and give v2 `url: 'https://v2.evlog.dev'`.
 
 `www.evlog.dev/v2/**` then redirects to `v2.evlog.dev`, and an evlog 2 URL without the prefix reaches its evlog 3 page.
 
@@ -35,6 +35,80 @@ pnpm install
 pnpm --filter evlog-docs dev
 ```
 
+## Now
+
+`/now` leads with the newest article, then the other articles, then the latest releases. `/now/articles` and `/now/changelog` show one kind each.
+
+### Write an article
+
+Articles live in `content/now/` on `main` only. A site serving a prerelease or an archived version sends `/now` and everything under it to the released site. The feed, sitemap, search and `llms.txt` pick the file up on their own.
+
+```md
+---
+title: The claim, not the topic
+description: One or two sentences. They show under the title, in the feed and in search results.
+navigation:
+  date: 2026-12-27
+  figure: affected
+  alt: 'What the image shows, in one sentence.'
+seo:
+  title: 'The words someone would search for'
+---
+```
+
+Only the fields under `navigation` reach the index and the feed. `seo.title` is the page title in search results, 60 characters at most with the ` · evlog` suffix. The headline and the social card keep `title`. The modified date comes from the file's last commit.
+
+`figure` names an image in `public/now`. [Make the image](#make-the-image) says how to add one. `test/now.test.ts` fails when an article misses its date, its search title, its image or the description of that image.
+
+### Make the image
+
+Every article, `/now` and the changelog share one look: a black surface seen from the front, dark shapes in low relief, and one opening lit from behind. The article header, the card and the social card all use the same file.
+
+**Find the idea first.** Write the article's point in one sentence, then draw the sentence, not the topic. The light marks the exception the article is about, and everything else stays dark.
+
+| Article | Sentence | Image |
+| --- | --- | --- |
+| Your agent can fix the bug | A few customers among many were hit | Six rows of dark keys, three are lit |
+| "Something went wrong" helps nobody | One error among many says where to go | Six blank plates, an arrow cut through one |
+| Which of your users is eating your AI bill? | One user costs more than everybody else | Fifteen short bars, one tall and lit |
+
+Two or three kinds of shape are enough. Drop an idea that needs a caption, or that looks like something else: a disc sliding over a round opening made a good shutter and a better eclipse. These were tried and rejected: 3D objects such as a computer or a ticket, blue glow, flat white shapes, hairline patterns, and tables or fields with text.
+
+**Generate it.** Give an image model `public/now/affected.webp` as the reference and this prompt. Replace the part in brackets and keep the rest.
+
+```txt
+Use the reference image only for its look: near-black matte surface with very fine grain, shapes in low relief shaped by one soft raking light, and a cut-out with calm cool white light behind it. New subject, about [the sentence]: [the shapes, how many, how they are arranged], seen exactly front-on, dark and unlit. [The one shape that is different] is cut through and lit from behind with cool white light. The group is centered in the frame both ways, spans about 60% of the width and 56% of the height, with generous empty dark space on all four sides. The surface falls smoothly to pure black well before every edge. No bright patch or light beam in any corner. Crisp and readable at small size. Monochrome cool silver. No text, no logo, no frame. 1731x909.
+```
+
+Give counts and positions ("seven rows, the fifth is lit"), because the model invents what you leave out. If a shape reads wrong, change the subject instead of adding "not a moon" to the prompt.
+
+**Finish it.** Save the image under the name the article uses, then run:
+
+```bash
+pnpm --filter evlog-docs now:art /tmp/affected.png
+```
+
+[now-art.ts](./scripts/now-art.ts) turns the near-black into black, fades the four edges and writes `public/now/affected.webp`. The page blends the image with its background, so an edge that is not black shows as a rectangle. Import the file in the [image route](./server/routes/og/[...path].get.ts) and add it to `figures`.
+
+**Look at it in the three places it appears:** the header of the article, its card on `/now` at phone width, and its social card. The social card shows the image and the title, without the description:
+
+```bash
+pnpm --filter evlog-docs og /tmp/post.png public/now/affected.webp "The title of the article"
+```
+
+Keep it if you can still name the shapes on the phone card, the lit one is the first thing you see, and no edge of the file is visible.
+
+An article about a major release can have a `cover` instead: a film of a scene in `assets/og`, as the closing connector for evlog 3. It needs four files, made from the transparent PNG that [the custom illustration steps](#give-one-page-a-custom-illustration) render:
+
+1. `server/og/<name>.webp`, from `pnpm --filter evlog-docs og:art /tmp/<name>.png`. Import it in the image route and add it to `covers`.
+2. `public/now/<name>.mp4`, a film on black, 900 × 1134.
+3. `public/now/<name>.webp`, the full 1000 × 1260 render of its last frame, shown on cards and to readers who reduce motion.
+4. `public/now/<name>-start.webp`, the first frame of the film, shown while it loads.
+
+### Changelog
+
+`server/api/releases.get.ts` reads the `evlog` releases from GitHub and keeps them for ten minutes. [releases.ts](./app/utils/releases.ts) drops the docs, tests, CI and dependency sections. Add a line to `headlines` there to give a release a title. Without one, `/now` prints its first change.
+
 ## Open Graph images
 
 For a new docs page, set `title`, `description` and `navigation.icon` in frontmatter. The [image route](./server/routes/og/[...path].get.ts) prefers `seo.description` over `description` and draws the navigation icon on a shared 3D panel. It uses the top-level `icon` if you omit `navigation.icon`. Nuxt bundles Lucide, Simple Icons and the site's custom icons locally. A missing or unknown icon gets an open book.
@@ -43,17 +117,11 @@ Compare `/og/learn/redaction.png` and `/og/integrate/frameworks/nuxt.png`. The [
 
 The [share metadata](./app/composables/useShareImage.ts) points Open Graph and Twitter at the same 1200 × 630 PNG. Keep the [evlog wordmark](./app/assets/brand/evlog-dark.svg), Geist type and line fitting in the [renderer](./server/og/render.ts). Keep page titles out of the artwork.
 
-### Render the landing, the app cards or a sample post
+### Render the landing or the app cards
 
 Run commands from the repository root with the Node version in `.node-version`. The landing serves `apps/docs/public/og.png` directly. Edit its headline and short description in [og.ts](./scripts/og.ts). If the hero rack or its readout changes, run `pnpm --filter evlog-docs og:art` to rebuild `rack.webp`. Run `pnpm --filter evlog-docs og` after changing the rack, landing copy or renderer. The same command draws the cards of `apps/just-use-evlog`, `apps/telemetry` and `apps/lab`.
 
-For a post, pass an output path, a finished scene name, a title and a description. Use `traces`, `record`, `adapter`, `checkout`, `console`, `cables`, `score`, `sampling` or `refund`. Reserve the blank screens (`scan` and `display`) for docs icons. The command writes a PNG without creating a blog route:
-
-```bash
-pnpm --filter evlog-docs og /tmp/post.png traces \
-  "Where the trace went missing" \
-  "The worker started a new trace for every job. One missing header split the request in two."
-```
+For an article, see [Write an article](#write-an-article).
 
 ### Give one page a custom illustration
 
@@ -76,7 +144,7 @@ pnpm --filter evlog-docs og:art /tmp/traces.png
 
 The [art script](./scripts/og-art.ts) fades all four edges to transparent and writes `apps/docs/server/og/traces.webp`. Check the cutout over a grid so a dark background can't hide a hard edge.
 
-Import the WebP with `bytes:` in the image route and add the unversioned path to `featured`, following `/compare/opentelemetry`. Leave the path out to use the default panel. A post can use the WebP by name without a `featured` entry.
+Import the WebP with `bytes:` in the image route and add the unversioned path to `featured`, following `/compare/opentelemetry`. Leave the path out to use the default panel.
 
 ### Render the shared panel
 
@@ -125,7 +193,7 @@ In a second terminal, pass the server's origin to the checker:
 pnpm --filter evlog-docs og:check http://localhost:3000
 ```
 
-The checker reads `/api/content/list`, checks each page's canonical URL and share tags, then fetches the PNG from the build. It rejects duplicate cards and prints the path to a temporary gallery. Review `evlog map`, a framework, Wide Events and the long OpenTelemetry title side by side at 360 to 480 pixels wide. Check the landing and sample post separately when you change the shared renderer.
+The checker reads `/api/content/list`, checks each page's canonical URL and share tags, then fetches the PNG from the build. It rejects duplicate cards and prints the path to a temporary gallery. Review `evlog map`, a framework, Wide Events and the long OpenTelemetry title side by side at 360 to 480 pixels wide. Check the landing separately when you change the shared renderer.
 
 ## Agents and search engines
 

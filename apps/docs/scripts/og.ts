@@ -1,9 +1,10 @@
-// node scripts/og.ts writes the landing and the other apps' cards. For a post: node scripts/og.ts post.png traces "Title" "Description"
+// node scripts/og.ts writes the landing and the other apps' cards. For an article: node scripts/og.ts post.png public/now/affected.webp "Title"
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { create } from 'fontkitten'
 import sharp from 'sharp'
 import { views } from '../server/og/panel.ts'
+import { createNowRenderer } from '../server/og/now.ts'
 import { createOgRenderer, text } from '../server/og/render.ts'
 
 const asset = (file: string) => readFileSync(resolve(import.meta.dirname, '../public/landing', file))
@@ -13,23 +14,22 @@ const render = createOgRenderer({
   wordmark: readFileSync(resolve(import.meta.dirname, '../app/assets/brand/evlog-dark.svg')),
 })
 
-const [, , preview, scene, title, description] = process.argv
-if (scene && (!title || !description)) {
-  throw new Error('Usage: node scripts/og.ts post.png <scene> "Title" "Description"')
+const [, , preview, figure, title] = process.argv
+if (preview && !title) {
+  throw new Error('Usage: node scripts/og.ts post.png public/now/<figure>.webp "Title"')
 }
 const artwork = (name: string) => readFileSync(resolve(import.meta.dirname, `../server/og/${name}.webp`))
 
 if (preview) {
-  writeFileSync(preview, await render({
-    kind: 'blog',
-    artwork: artwork(scene ?? 'checkout'),
-    title: title ?? 'Why checkout failed with a 200 OK',
-    description: description ?? 'The payment stayed pending. One wide event showed why the order never appeared.',
-  }))
+  const renderNow = createNowRenderer({
+    light: asset('fonts/geist-300.woff'),
+    wordmark: readFileSync(resolve(import.meta.dirname, '../app/assets/brand/evlog-dark.svg')),
+  })
+  writeFileSync(preview, await renderNow({ title: title!, figure: readFileSync(figure!) }))
 } else {
   const mono = create(asset('fonts/commit-mono-400.woff'))
   if (mono.isCollection) throw new Error('Expected a single Commit Mono font')
-  const [, icon] = /<path [^>]*d="([^"]+)"/.exec(readFileSync(resolve(import.meta.dirname, '../public/favicon.svg'), 'utf8'))!
+  const [, icon] = /<path [^>]*d="([^"]+)"/.exec(readFileSync(resolve(import.meta.dirname, '../app/assets/brand/evlog-icon-dark.svg'), 'utf8'))!
   const screen = (view: typeof views[number], content: string) => ({
     artwork: artwork(view.scene),
     display: `<g transform="translate(700 0) matrix(${view.matrix})">${content}</g>`,

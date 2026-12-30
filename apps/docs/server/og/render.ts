@@ -2,7 +2,7 @@ import { create, type Font } from 'fontkitten'
 import sharp from 'sharp'
 
 interface Card {
-  kind: 'landing' | 'docs' | 'blog' | 'app'
+  kind: 'landing' | 'docs' | 'app'
   label?: string
   artwork: Uint8Array
   display?: string
@@ -10,7 +10,7 @@ interface Card {
   description: string
 }
 
-function readFont(bytes: Uint8Array) {
+export function readFont(bytes: Uint8Array) {
   const font = create(Buffer.from(bytes))
   if (font.isCollection) throw new Error('Expected a single landing font')
   return font
@@ -37,10 +37,12 @@ const titleTracking = -0.04
 const bodyTracking = -0.02
 const bodyWidth = 704
 
-function fitText(font: Font, value: string, style: { tracking: number, maxSize: number, maxHeight: number, column: number }) {
+export function fitText(font: Font, value: string, style: { tracking: number, maxSize: number, maxHeight: number, column: number }) {
   const { tracking, maxSize, maxHeight, column } = style
-  const words = value.trim().split(/\s+/)
-  const measure = (line: string) => width(font, line, tracking)
+  const words = value.trim().split(/[ \n]+/)
+  // The landing font has no glyph for a non-breaking space: it only guides the line breaks.
+  const plain = (line: string) => line.replaceAll('\u00A0', ' ')
+  const measure = (line: string) => width(font, plain(line), tracking)
   for (let size = maxSize; size > 0; size -= 2) {
     const lines: string[] = []
     let line = ''
@@ -63,7 +65,7 @@ function fitText(font: Font, value: string, style: { tracking: number, maxSize: 
       const last = `${previous.slice(split + 1)} ${line}`
       if (measure(last) < measure(previous)) lines.splice(-2, 2, previous.slice(0, split), last)
     }
-    return { size, lines }
+    return { size, lines: lines.map(plain) }
   }
   throw new Error('Text does not fit the social image')
 }
@@ -97,7 +99,7 @@ export function rackDisplay(fonts: { mono: Uint8Array, medium: Uint8Array }) {
 export function createOgRenderer(assets: { light: Uint8Array, regular: Uint8Array, wordmark: Uint8Array }) {
   const light = readFont(assets.light)
   const regular = readFont(assets.regular)
-  const labels = { landing: '', docs: 'Docs', blog: 'Blog', app: '' }
+  const labels = { landing: '', docs: 'Docs', app: '' }
   const wordmark = Buffer.from(assets.wordmark).toString().replace('<svg ', '<svg x="56" y="40" width="132" height="44" ')
 
   return (card: Card) => {

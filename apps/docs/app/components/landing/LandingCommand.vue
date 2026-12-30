@@ -53,11 +53,10 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <style>
 .lp .actions .prompt {
-  .cp { display: grid; color: #A6AFBE; transition: color .2s; }
+  .cp { display: grid; }
   .cp svg { grid-area: 1 / 1; transition: opacity .16s, scale .24s var(--ease); }
   .i-ok, &.done .i-copy { opacity: 0; scale: .6; }
-  &.done .i-ok { opacity: 1; scale: 1; color: #B7D2FF; }
-  &:is(:focus-visible, :hover) .cp { color: #B4D0FE; }
+  &.done .i-ok { opacity: 1; scale: 1; }
   .tip {
     position: absolute;
     display: flex;

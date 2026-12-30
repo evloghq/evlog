@@ -56,7 +56,7 @@ Second person, present tense, the system and the reader both acting. No superlat
 
 ## What is missing from this file
 
-No blog sample, because there is no blog yet. The first post that passes review gets added here, and until then blog review leans on `rules/blog.md` and this register.
+No blog sample yet, because no post has passed review. The first post that passes review gets added here, and until then blog review leans on `rules/blog.md` and this register.
 
 ---
 

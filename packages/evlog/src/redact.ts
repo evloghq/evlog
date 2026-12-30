@@ -725,22 +725,25 @@ function isSecretParamName(name: string): boolean {
 /** A URL userinfo with a password, which may hold `?`, `#` and `=`, or a {@link URL_PARAM}. Only the second captures. */
 const USERINFO_OR_URL_PARAM = new RegExp(`${builtinPatterns.urlPassword.pattern.source}|${URL_PARAM.source}`, 'gi')
 
+const QUERY_MARK = /[?#]/g
+
 /** Index of the first `?` or `#` outside a URL userinfo, or -1. */
 function queryStart(value: string): number {
   if (!value.includes('://')) return value.search(/[?#]/)
 
-  let from = 0
+  // Search again only when a userinfo covers the mark found, so each scan starts past the last one.
+  let start = indexOfQuery(value, 0)
   for (const userinfo of value.matchAll(builtinPatterns.urlPassword.pattern)) {
-    const start = indexOfQuery(value, from)
     if (start === -1 || start < userinfo.index) return start
-    from = userinfo.index + userinfo[0].length
+    const end = userinfo.index + userinfo[0].length
+    if (start < end) start = indexOfQuery(value, end)
   }
-  return indexOfQuery(value, from)
+  return start
 }
 
 function indexOfQuery(value: string, from: number): number {
-  const start = value.slice(from).search(/[?#]/)
-  return start === -1 ? -1 : from + start
+  QUERY_MARK.lastIndex = from
+  return QUERY_MARK.exec(value)?.index ?? -1
 }
 
 /**

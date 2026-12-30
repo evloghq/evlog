@@ -267,7 +267,7 @@ function reflect(event: PointerEvent) {
     color: #EDEEF1;
   }
   svg { width: 12px; margin-left: 8px; fill: none; stroke: currentColor; transition: translate .18s ease-out; }
-  &:is(:hover, :focus-visible) { color: white; }
+  &:is(:hover, :focus-visible) { --lit: 0%; --rim: #75787E; color: white; filter: none; }
   &:hover svg { translate: 2px 0; }
 }
 .lp .hero h1 { font-size: min(6.15vw, 86px); font-weight: 400; line-height: 1.025; letter-spacing: -.065em; }

@@ -74,7 +74,9 @@ describe('landing navigation', () => {
       if (path !== '/llms.txt') paths.push(path!)
     }
     paths.push(...Object.values(examples).map(example => example.to))
-    expect(paths.filter(path => !routes.has(landsOn(path)))).toEqual([])
+    // The changelog is rendered from GitHub's releases, and a version without articles redirects `/now` to the released site.
+    const outsideContent = routes.has('/now') ? ['/now/changelog'] : ['/now', '/now/changelog']
+    expect(paths.filter(path => !routes.has(landsOn(path)) && !outsideContent.includes(path))).toEqual([])
   })
 })
 

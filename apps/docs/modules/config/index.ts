@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { addServerPlugin, createResolver, defineNuxtModule, useLogger } from '@nuxt/kit'
 import { defu } from 'defu'
 import type { ModuleOptions as AgentDiscoveryOptions } from 'nuxt-agent-discovery'
-import { resolve } from 'pathe'
+import { join, resolve } from 'pathe'
 import { getGitBranch, getGitEnv, getGitRoot, getLocalGitInfo } from '../../utils/git'
 import { getPackageJsonMetadata, inferSiteURL, resolveContentDir } from './utils'
 
@@ -173,11 +173,12 @@ export default defineNuxtModule<DocsOptions>({
 
       const excluded: string[] = []
       for (const page of pages) {
-        // Up to the first dynamic segment, so `/blog/[slug]` excludes `/blog/`. The content catch-all
+        // Up to the first dynamic segment, so `/labs/[slug]` excludes `/labs/`. The content catch-all
         // (`/:slug(.*)*`) and the homepage both reduce to `/`, which stays negotiable.
         const dynamic = page.path.search(/[:*(]/)
         const prefix = dynamic === -1 ? page.path : page.path.slice(0, dynamic)
-        if (prefix === '/' || excluded.includes(prefix)) {
+        // Pages that render Markdown from `content/`, such as `/now`, stay negotiable.
+        if (prefix === '/' || excluded.includes(prefix) || existsSync(join(contentPath, prefix))) {
           continue
         }
         excluded.push(prefix)

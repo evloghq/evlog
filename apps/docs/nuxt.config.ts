@@ -10,6 +10,7 @@ const elsewhere = versions.filter(version => version.url)
 const root = versions.find(version => !version.branch && !version.url)
 // A site serving a prerelease or an archived version is not the current release: search engines and the landing belong to that one.
 const unreleased = root?.prerelease || root?.archived
+const released = versions.find(version => version.url && !version.prerelease && !version.archived)
 
 export default defineNuxtConfig({
   modules: [
@@ -32,6 +33,14 @@ export default defineNuxtConfig({
   ],
 
   css: ['~/assets/css/main.css'],
+
+  app: {
+    head: {
+      // The only icon link: Chrome prefers a PNG or ICO link to the SVG, and nuxt-seo-utils adds them when none is set.
+      // Browsers without SVG icons request /favicon.ico themselves.
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    },
+  },
 
   // Content is read by the content instance, not by Nuxt.
   ignore: ['content/**'],
@@ -71,6 +80,16 @@ export default defineNuxtConfig({
     name: 'evlog',
     url: siteUrl,
     indexable: !unreleased,
+  },
+
+  schemaOrg: {
+    identity: {
+      type: 'Organization',
+      name: 'evlog',
+      url: siteUrl,
+      logo: '/android-chrome-512x512.png',
+      sameAs: ['https://github.com/evloghq/evlog', 'https://www.npmjs.com/package/evlog'],
+    },
   },
 
   llms: {
@@ -189,6 +208,8 @@ export default defineNuxtConfig({
         '/raw/index.md': { redirect: { to: `/raw${root.home}.md`, statusCode: 302 } },
       }
       : {}),
+    // Articles and the changelog live on the released site only.
+    ...(unreleased && released ? { '/now/**': { redirect: { to: `${released.url}/now/**`, statusCode: 302 } } } : {}),
     // A version served by another deployment keeps its old path here. 302, so the path can serve again.
     ...Object.fromEntries(elsewhere.flatMap(({ id, url, home = '/' }) => {
       const redirect = (path: string) => ({ redirect: { to: `${url}${path}`, statusCode: 302 } })

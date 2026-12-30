@@ -12,4 +12,6 @@ export function useShareImage(path: () => string, alt: () => string) {
     twitterImage: image,
     twitterImageAlt: alt,
   })
+  // Without one, the site's logo becomes the image of the page.
+  useSchemaOrg(computed(() => [defineWebPage({ primaryImageOfPage: image.value })]))
 }
