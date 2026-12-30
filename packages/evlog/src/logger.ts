@@ -1332,14 +1332,14 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
  */
 export function createRequestLogger<T extends object = Record<string, unknown>>(options: RequestLoggerOptions = {}, internalOptions?: CreateLoggerInternalOptions): AuditableLogger<T> {
   const { method, path, requestId, operation, waitUntil: optionsWaitUntil, idGenerator, drain, minLevel, service, environment, env, sampling, clock, silent } = options
-  const resolvedRequestId = requestId ?? idGenerator?.()
   const initial: Record<string, unknown> = {}
   if (method !== undefined) initial.method = method
   if (path !== undefined) initial.path = path
-  if (resolvedRequestId !== undefined) initial.requestId = resolvedRequestId
+  if (requestId !== undefined) initial.requestId = requestId
   if (operation !== undefined) initial.operation = operation
   return createLogger<T>(initial, {
     ...internalOptions,
+    idGenerator,
     drain,
     minLevel,
     service,

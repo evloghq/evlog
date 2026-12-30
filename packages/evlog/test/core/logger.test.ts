@@ -2243,6 +2243,14 @@ describe('per-instance logger configuration', () => {
     expect(globalEvents[0]?.service).toBe('global-app')
   })
 
+  it('does not generate a request id when logging is disabled', () => {
+    initLogger({ enabled: false })
+    const idGenerator = vi.fn(() => 'req-1')
+    createRequestLogger({ idGenerator })
+    createLogger({}, { idGenerator })
+    expect(idGenerator).not.toHaveBeenCalled()
+  })
+
   it('stamps every timestamp of the event from the instance clock', () => {
     initLogger({ silent: true })
     let nowMs = 1_700_000_000_000
