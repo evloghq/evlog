@@ -21,7 +21,7 @@ const custom = {
   baselineDelta: -5,
 }
 
-function body(fields: Record<string, string | number | boolean>) {
+function body(fields: Record<string, string | number | boolean>, run: Record<string, unknown> = {}) {
   return JSON.stringify({ events: [
     {
       event: 'run',
@@ -29,11 +29,13 @@ function body(fields: Record<string, string | number | boolean>) {
       durationMs: 500,
       outcome: 'success',
       flags: { gate: false },
+      ...run,
       tool: { name: 'evlog-action', version: 'v1' },
       env: { node: 'v24.0.0', ci: true, provider: 'github_actions', tty: false, agent: null, os: 'linux', arch: 'x64', environment: 'production' },
       custom: fields,
       idempotencyKey: 'action-run-test',
       timestamp: '2026-10-05T12:00:00.000Z',
+      ...run,
     }
   ] })
 }
@@ -46,6 +48,17 @@ describe('action telemetry ingestion', () => {
     expect(events).toHaveLength(1)
     expect(events[0]?.custom).toEqual(custom)
     expect(events[0]?.tool).toEqual({ name: 'evlog-action', version: 'v1' })
+  })
+
+  it('keeps a failed gate apart from a crashed run', () => {
+    const { errorStage: _, ...scan } = custom
+    const [gate] = parseIngestBody(body(scan, { outcome: 'error', errorCode: 'GATE_FAILED', flags: { gate: true, minScore: 80 } }), options())
+    expect(gate).toMatchObject({ outcome: 'error', errorCode: 'GATE_FAILED', flags: { gate: true, minScore: 80 } })
+    expect(gate?.custom).toMatchObject({ score: 80, gatePassed: false })
+
+    const [crash] = parseIngestBody(body({ ghaAction: 'evloghq/action', errorStage: 'cli' }, { outcome: 'error', errorCode: 'ACTION_EXECUTION_FAILED', flags: { gate: true, minScore: 80 } }), options())
+    expect(crash).toMatchObject({ outcome: 'error', errorCode: 'ACTION_EXECUTION_FAILED' })
+    expect(crash?.custom).toEqual({ ghaAction: 'evloghq/action', errorStage: 'cli' })
   })
 
   it('drops repository data and undeclared fields', () => {
