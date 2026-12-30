@@ -1829,6 +1829,91 @@ describe('createAILogger', () => {
       const aiData = log.setCalls[log.setCalls.length - 1].ai as Record<string, unknown>
       expect(aiData.estimatedCost).toBeUndefined()
     })
+
+    describe('with several models', () => {
+      const cost = {
+        'large': { input: 3, output: 15 },
+        'small': { input: 0.1, output: 0.5 },
+        'embedder': { input: 0.02, output: 0 },
+      }
+
+      function generate(ai: AILogger, modelId: string, inputTotal: number, outputTotal: number) {
+        const model = createMockModel({ modelId })
+        vi.mocked(model.doGenerate).mockResolvedValue({
+          content: [],
+          finishReason: createFinishReason(),
+          usage: createMockUsage({ inputTotal, outputTotal }),
+          response: { modelId },
+        })
+        return wrapMock(ai, model).doGenerate(createMockCallOptions())
+      }
+
+      function mergedCost(log: MockLogger) {
+        return (log.merged.ai as Record<string, unknown>).estimatedCost
+      }
+
+      it.each([
+        ['large then small', ['large', 'small']],
+        ['small then large', ['small', 'large']],
+      ])('prices each call at the rate of its own model, %s', async (_, order) => {
+        const log = createMockLogger()
+        const ai = createAILogger(log, { cost })
+        const tokens: Record<string, [number, number]> = { large: [100_000, 4_000], small: [200_000, 10_000] }
+
+        for (const modelId of order) await generate(ai, modelId, ...tokens[modelId])
+
+        // large: $0.30 + $0.06, small: $0.02 + $0.005
+        expect(mergedCost(log)).toBe(0.385)
+        expect(ai.getEstimatedCost()).toBe(0.385)
+      })
+
+      it('prices a streamed call at the rate of its own model', async () => {
+        const log = createMockLogger()
+        const ai = createAILogger(log, { cost })
+        await generate(ai, 'large', 100_000, 4_000)
+
+        const model = createMockModel({ modelId: 'small' })
+        vi.mocked(model.doStream).mockResolvedValue({
+          stream: makeReadableStream([
+            { type: 'response-metadata', modelId: 'small' },
+            {
+              type: 'finish',
+              finishReason: createFinishReason(),
+              usage: createMockUsage({ inputTotal: 200_000, outputTotal: 10_000 }),
+            },
+          ]),
+        })
+        const { stream } = await wrapMock(ai, model).doStream(createMockCallOptions())
+        await consumeStream(stream)
+
+        expect(mergedCost(log)).toBe(0.385)
+      })
+
+      it('prices embeddings at the rate of the embedding model', async () => {
+        const log = createMockLogger()
+        const ai = createAILogger(log, { cost })
+
+        ai.captureEmbed({ usage: { tokens: 1_000_000 }, model: 'embedder' })
+        callIntegrationOnEmbedEnd(createEvlogIntegration(ai), { modelId: 'embedder', tokens: 500_000 })
+        await generate(ai, 'large', 100_000, 4_000)
+
+        // embeddings: $0.02 + $0.01, large: $0.36
+        expect(mergedCost(log)).toBe(0.39)
+      })
+
+      it.each([
+        ['last', ['large', 'unpriced']],
+        ['first', ['unpriced', 'large']],
+      ])('leaves out a call without a price when it comes %s', async (_, order) => {
+        const log = createMockLogger()
+        const ai = createAILogger(log, { cost })
+
+        for (const modelId of order) await generate(ai, modelId, 100_000, 4_000)
+
+        expect(mergedCost(log)).toBe(0.36)
+        expect(ai.getEstimatedCost()).toBe(0.36)
+      })
+    })
   })
 
   describe('createEvlogIntegration', () => {
