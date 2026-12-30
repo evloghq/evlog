@@ -78,7 +78,7 @@ overrides:
   '@sveltejs/kit@2': ^3.6.0
   katex@<0.18.2: ^0.19.1
   '@vercel/nft>glob': ^14.0.9
-  '@nuxt/content>minimatch': ^11.0.21
+  '@nuxt/content>minimatch': ^11.0.31
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.21
   readdir-glob>minimatch: ^11.0.21
   '@stryker-mutator/core>minimatch': ^11.0.21
