@@ -8,7 +8,7 @@
   },
   "author": "HugoRCD",
   "license": "MIT",
-  "packageManager": "pnpm@11.28.12",
+  "packageManager": "pnpm@11.29.1",
   "scripts": {
     "dev": "turbo run dev --filter=evlog-playground",
     "dev:prepare": "turbo run dev:prepare",
@@ -54,20 +54,20 @@
     "release": "turbo run build --filter='./packages/*' && changeset publish"
   },
   "devDependencies": {
-    "@ai-sdk/provider": "^4.0.38",
+    "@ai-sdk/provider": "^4.0.43",
     "@changesets/changelog-github": "^0.7.0",
     "@changesets/cli": "^2.31.1",
     "@hrcd/eslint-config": "^3.0.3",
-    "@types/node": "^25.9.9",
-    "ai": "^7.0.173",
+    "@types/node": "^25.9.13",
+    "ai": "^7.1.17",
     "automd": "^0.4.3",
     "dotenv-cli": "^11.1.0",
     "eslint": "^9.39.5",
     "h3": "^1.15.11",
-    "turbo": "^2.11.11",
+    "turbo": "^2.11.17",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
-    "vue-tsc": "^3.3.14",
+    "vue-tsc": "^3.4.4",
     "yaml": "^2.9.1"
   },
   "engines": {

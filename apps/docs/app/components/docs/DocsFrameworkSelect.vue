@@ -57,14 +57,14 @@ const frameworkOf = (item: unknown) => (item as { framework: Framework }).framew
     class="w-full"
     :content="{ align: 'start', sideOffset: 6 }"
     :ui="{
-      base: 'group/fw flex h-9 w-full items-center gap-2 rounded-(--d-r-md) px-2.5 text-left text-[13.5px]',
+      base: 'group/fw flex h-9 w-full items-center gap-2 px-2.5 text-left text-[13.5px]',
       trailing: 'hidden',
-      content: 'd-float w-(--reka-combobox-trigger-width) max-h-[min(28rem,var(--reka-combobox-content-available-height,28rem))] rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0',
+      content: 'd-float w-(--reka-combobox-trigger-width) max-h-[min(28rem,var(--reka-combobox-content-available-height,28rem))] bg-(--d-menu) shadow-none ring-0',
       input: 'border-b border-(--d-line) [&_input]:h-10 [&_input]:text-[13px] [&_[data-slot=leadingIcon]]:size-3.5',
       viewport: 'd-scroll',
       group: 'p-1',
       label: 'px-2 pt-2 pb-1 text-[12px] font-normal text-dimmed',
-      item: 'h-8 items-center gap-2.5 rounded-(--d-r-md) px-2 text-[13px] text-muted before:inset-0 before:rounded-(--d-r-md) data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
+      item: 'h-8 items-center gap-2.5 px-2 text-[13px] text-muted before:inset-0 data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
       itemTrailingIcon: 'size-3.5 text-highlighted',
       empty: 'py-6 text-[13px] text-dimmed',
     }"

@@ -75,7 +75,7 @@ const glyphs: Record<Status, { text: string, tone: string }> = {
         <span>Requirements</span>
         <span>Cost their weight</span>
       </p>
-      <ul class="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-(--d-r-md) border border-(--d-line) bg-(--d-line) sm:grid-cols-6">
+      <ul class="mt-3 grid grid-cols-3 gap-px overflow-hidden border border-(--d-line) bg-(--d-line) sm:grid-cols-6">
         <li
           v-for="rule in requirements"
           :key="rule.id"
@@ -99,7 +99,7 @@ const glyphs: Record<Status, { text: string, tone: string }> = {
         <span>Opportunities</span>
         <span>Never move the score</span>
       </p>
-      <ul class="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-(--d-r-md) border border-(--d-line) bg-(--d-line) sm:grid-cols-4">
+      <ul class="mt-3 grid grid-cols-2 gap-px overflow-hidden border border-(--d-line) bg-(--d-line) sm:grid-cols-4">
         <li
           v-for="rule in opportunities"
           :key="rule.id"

@@ -18,16 +18,16 @@ const versionOf = (item: unknown) => item as VersionItem
     :modal="false"
     :content="{ align, sideOffset: 6 }"
     :ui="{
-      content: 'd-float z-50 min-w-36 rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0',
+      content: 'd-float z-50 min-w-36 bg-(--d-menu) shadow-none ring-0',
       group: 'p-1',
-      item: 'h-8 items-center rounded-(--d-r-md) px-2 font-mono text-[12.5px] text-muted before:rounded-(--d-r-md) data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
+      item: 'h-8 items-center px-2 font-mono text-[12.5px] text-muted data-highlighted:not-data-disabled:before:bg-(--d-raised-strong)',
     }"
     @update:open="$event && trackEvent('docs_version_picker_opened')"
   >
     <button
       type="button"
       aria-label="Switch documentation version"
-      class="group/version inline-flex h-6 items-center gap-1.5 rounded-(--d-r-md) border border-(--d-line) pr-1.5 pl-2 font-mono text-[12px]/none text-muted transition-colors duration-150 hover:border-(--d-line-strong) hover:text-highlighted data-[state=open]:border-(--d-line-strong) data-[state=open]:text-highlighted"
+      class="group/version inline-flex h-6 items-center gap-1.5 d-control pr-1.5 pl-2 font-mono text-[12px]/none text-muted hover:text-highlighted data-[state=open]:text-highlighted"
     >
       {{ current?.label ?? 'versions' }}
       <span v-if="current?.badge" class="text-dimmed">{{ current.badge }}</span>

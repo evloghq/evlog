@@ -72,7 +72,7 @@ const source = () => {
 </script>
 
 <template>
-  <div class="d-block my-7 overflow-hidden rounded-(--d-r-lg) bg-(--d-raised)">
+  <div class="d-block my-7 overflow-hidden bg-(--d-raised)">
     <div class="flex h-10 items-center justify-between gap-2 border-b border-(--d-line) pr-1.5 pl-1.5">
       <div
         ref="list"
@@ -82,7 +82,7 @@ const source = () => {
       >
         <span
           aria-hidden="true"
-          class="absolute top-0 left-0 h-7 rounded-(--d-r-md) bg-(--d-raised-strong) ring-1 ring-(--d-line) ring-inset"
+          class="absolute top-0 left-0 h-7 d-pill"
           :class="indicator.travels ? 'transition-[transform,width] duration-[280ms] ease-(--d-ease)' : ''"
           :style="{ transform: `translateX(${indicator.x}px)`, width: `${indicator.w}px` }"
         />
@@ -93,7 +93,7 @@ const source = () => {
           role="tab"
           :aria-selected="active === index"
           :tabindex="active === index ? 0 : -1"
-          class="relative h-7 shrink-0 rounded-(--d-r-md) px-2.5 font-mono text-[12.5px] whitespace-nowrap transition-colors duration-150"
+          class="relative h-7 shrink-0 px-2.5 font-mono text-[12.5px] whitespace-nowrap transition-colors duration-150"
           :class="active === index ? 'text-highlighted' : 'text-dimmed hover:text-default'"
           @click="select(index)"
         >

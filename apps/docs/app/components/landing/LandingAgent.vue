@@ -100,8 +100,8 @@ onBeforeUnmount(() => stop())
   .fig code { display: block; font: var(--t-code); overflow-wrap: anywhere; }
   .session { display: flex; flex-direction: column; background: var(--ground); }
   .r-cardh { height: 44px; padding: 0 var(--pi); background: var(--surface); }
-  .r-cardh i { width: 9px; height: 9px; margin-right: 36px; border-radius: 50%; background: #f87b74; box-shadow: 15px 0 #f4c065, 30px 0 #72ca8e; }
-  .ev { border-left: 1px solid var(--edge); background: var(--surface-2); }
+  .r-cardh i { width: 9px; height: 9px; margin-right: 36px; border-radius: 50%; background: var(--lead); box-shadow: 15px 0 var(--lead), 30px 0 var(--lead); }
+  .ev { border-left: var(--hair) solid var(--edge); background: var(--surface-2); }
   .body { display: grid; gap: var(--sp20); padding: var(--pi); }
   .prompt { display: flex; gap: var(--sp12); background: var(--wash); border-left: 2px solid var(--bar-blue); padding: var(--sp12); font: var(--t-cmd); color: var(--fg); }
   .prompt::before { content: '❯'; color: var(--ink-blue); }
@@ -109,26 +109,26 @@ onBeforeUnmount(() => stop())
   .session code::before { content: '$'; position: absolute; left: 0; color: var(--syn-kw); user-select: none; }
   .session em { color: var(--syn-str); font-style: normal; }
   .session code span { color: var(--fg); }
-  .sample { border-left: 1px solid var(--lead); margin-left: 3px; padding-left: var(--sp16); }
+  .sample { border-left: var(--hair) solid var(--lead); margin-left: 3px; padding-left: var(--sp16); }
   .sample p, .row span:first-child, .scope p:last-child, dt { color: var(--fg-3-lift); }
   .sample p { margin-bottom: var(--sp8); }
   .row { display: flex; justify-content: space-between; line-height: 24px; }
   .err { color: var(--diff-del-fg); }
   .duration { color: var(--fg); }
   .session b, dd:first-of-type { color: var(--actor); font-weight: 400; }
-  .session .result-line { margin-top: auto; padding: var(--sp20) var(--pi); border-top: 1px solid var(--edge); background: linear-gradient(105deg, var(--wash), var(--surface)); }
+  .session .result-line { margin-top: auto; padding: var(--sp20) var(--pi); border-top: var(--hair) solid var(--edge); background: linear-gradient(105deg, var(--wash), var(--surface)); }
   .session strong { margin-right: var(--sp4); }
   .scope p { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--sp4); }
-  .track { height: 16px; margin: var(--sp16) 0 var(--sp8); background: var(--lead); border-radius: 2px; }
-  .track i { display: block; width: calc(17 / 19 * 100%); height: 100%; background: repeating-linear-gradient(-55deg, transparent 0 4px, #fff3 4px 6px), var(--bar-blue); border-radius: inherit; transform-origin: left; }
+  .track { height: 16px; margin: var(--sp16) 0 var(--sp8); background: var(--lead); }
+  .track i { display: block; width: calc(17 / 19 * 100%); height: 100%; background: repeating-linear-gradient(-55deg, transparent 0 4px, #fff3 4px 6px), var(--bar-blue); transform-origin: left; }
   .mo &:not(.in) .track i { transform: scaleX(0); }
   .mo &.in .track i { transition: transform .8s var(--ease); }
-  dl { display: grid; grid-template-columns: 12ch minmax(0, 1fr); gap: var(--sp16); border-top: 1px solid var(--edge); padding-top: var(--sp20); }
+  dl { display: grid; grid-template-columns: 12ch minmax(0, 1fr); gap: var(--sp16); border-top: var(--hair) solid var(--edge); padding-top: var(--sp20); }
   dd { color: var(--fg); overflow-wrap: anywhere; }
-  .fix { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--pi); align-items: center; padding: var(--pi); border-top: 1px solid var(--edge); }
+  .fix { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--pi); align-items: center; padding: var(--pi); border-top: var(--hair) solid var(--edge); }
   .fix figcaption code { color: var(--fg-3); margin-bottom: var(--sp8); }
   .fix p { font: var(--t-body); color: var(--fg); text-wrap: pretty; }
-  .diff { border-radius: var(--r-sm); overflow: hidden; }
+  .diff { overflow: hidden; }
   .diff code { padding: var(--sp8) var(--sp12); }
   .diff code:first-child { background: var(--diff-del-bg); color: var(--diff-del-fg); }
   .diff code + code { background: var(--diff-add-bg); color: var(--diff-add-fg); }
@@ -138,7 +138,7 @@ onBeforeUnmount(() => stop())
   }
   @media (max-width: 860px) {
     .fig { grid-template-columns: minmax(0, 1fr); }
-    .ev { border-left: none; border-top: 1px solid var(--edge); }
+    .ev { border-left: none; border-top: var(--hair) solid var(--edge); }
     .session strong { display: block; }
     .fix { grid-template-columns: minmax(0, 1fr); }
   }

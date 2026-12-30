@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
   /* the crop sits on the ground, outlined by a ring; the pull request runs on above it, so the ring and the first
      timeline item fade in from the top over --fade, and the comment starts below the band */
   .pr { position: relative; grid-column: 1 / -1; padding: 0 var(--sp24) var(--sp24); --fade: 72px; }
-  .pr::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--edge); pointer-events: none;
+  .pr::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 var(--hair) var(--edge); pointer-events: none;
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade)); mask-image: linear-gradient(to bottom, transparent, #000 var(--fade)); }
   /* the gap under the commit is padding, so the rail through it stays inside the masked box */
   .pr > .before { padding: var(--sp24) 0; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade)); mask-image: linear-gradient(to bottom, transparent, #000 var(--fade)); }
@@ -172,8 +172,8 @@ onBeforeUnmount(() => {
   .cm .gut::after { content: ""; position: absolute; left: 16px; top: 32px; bottom: -24px; width: 1px; background: var(--rule-2); }
   .cmt .gut::after { content: ""; position: absolute; left: 16px; top: -24px; bottom: -24px; width: 1px; background: var(--rule-2); }
   .gut { position: relative; }
-  .gut .av, .gut .st { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--edge); border-radius: 50%; color: var(--fg-2); background: var(--ground); }
-  .box { min-width: 0; border: 1px solid var(--edge); border-radius: var(--r-md); }
+  .gut .av, .gut .st { display: grid; place-items: center; width: 32px; height: 32px; border: var(--hair) solid var(--edge); border-radius: 50%; color: var(--fg-2); background: var(--ground); }
+  .box { min-width: 0; border: var(--hair) solid var(--edge); }
 
   /* the commit the comment answers: a 16 px commit mark on the rail, the message, the short sha */
   .cmt { align-items: center; height: 32px; }
@@ -187,10 +187,10 @@ onBeforeUnmount(() => {
   .ico circle, .ico path { fill: none; stroke: currentColor; }
 
   /* ── the comment ── */
-  .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp8); white-space: nowrap; padding: var(--sp12) var(--sp16); background: var(--lift-1); border-bottom: 1px solid var(--rule-2); border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; font: var(--t-ui); color: var(--fg-2); }
+  .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp8); white-space: nowrap; padding: var(--sp12) var(--sp16); background: var(--lift-1); border-bottom: var(--hair) solid var(--rule-2); font: var(--t-ui); color: var(--fg-2); }
   .hd b { font-weight: 500; color: var(--fg); }
   .box a { color: inherit; text-decoration: none; }
-  .hd .bot { padding: 0 var(--sp8); border-radius: var(--r2); box-shadow: inset 0 0 0 1px var(--line); font: 400 12px/20px var(--sans); }
+  .hd .bot { padding: 0 var(--sp8); box-shadow: inset 0 0 0 var(--hair) var(--line); font: 400 12px/20px var(--sans); }
   .md { padding: var(--sp16); font: var(--t-ui); color: var(--fg-2); }
   .md h3 { font: var(--t-head); letter-spacing: var(--tr-head); color: var(--fg); }
   .md > * + * { margin-top: var(--sp16); }
@@ -220,12 +220,12 @@ onBeforeUnmount(() => {
 
   /* ── the merge box ── */
   .mb .gut .st { color: var(--fg); }
-  .mh { padding: var(--sp16); border-bottom: 1px solid var(--edge); font: var(--t-ui); }
+  .mh { padding: var(--sp16); border-bottom: var(--hair) solid var(--edge); font: var(--t-ui); }
   .mh b, .mf b { display: block; font-weight: 500; color: var(--fg); }
   .mh span, .mf span { display: block; color: var(--fg-3); }
   .checks { list-style: none; }
   .checks li { position: relative; display: flex; align-items: center; gap: var(--sp8); height: 40px; padding: 0 var(--sp16); font: var(--t-ui); color: var(--fg-3); white-space: nowrap; }
-  .checks li + li { border-top: 1px solid var(--rule); }
+  .checks li + li { border-top: var(--hair) solid var(--rule); }
   .checks .ok .ico { color: var(--diff-add-fg); }
   .checks .no .ico { color: var(--diff-del-fg); }
   .checks b { font-weight: 500; color: var(--fg); margin-right: var(--sp4); }
@@ -234,9 +234,9 @@ onBeforeUnmount(() => {
      The row's inner right edge is 49 px inside the crop's (24 padding, 24 for the box's own inset, 1 border) */
   .checks .focal { padding-right: calc(100cqw - 48px - 1px - (6 * (100cqw + 24px) / 12 - 24px)); }
   .checks .lead { position: relative; z-index: 2; flex: 1; align-self: stretch; margin-left: var(--sp8); background: linear-gradient(var(--accent), var(--accent)) 0 19px / 100% 1px no-repeat; transform-origin: left; }
-  .mf { padding: var(--sp16); border-top: 1px solid var(--edge); font: var(--t-ui); }
+  .mf { padding: var(--sp16); border-top: var(--hair) solid var(--edge); font: var(--t-ui); }
   /* the merge button GitHub greys out while a required check fails */
-  .mbtn { display: inline-flex; align-items: center; height: 32px; margin-top: var(--sp16); padding: 0 var(--sp12); border-radius: var(--r-sm); background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); font: 500 14px/20px var(--sans); color: var(--fg-3-lift); cursor: not-allowed; }
+  .mbtn { display: inline-flex; align-items: center; height: 32px; margin-top: var(--sp16); padding: 0 var(--sp12); background: var(--surface); box-shadow: inset 0 0 0 var(--hair) var(--edge); font: 500 14px/20px var(--sans); color: var(--fg-3-lift); cursor: not-allowed; }
 
   /* ── the card: evlog map <file> for the entry point the check names, laid over the merge box ──
      Its entry line sits on the focal row's centre: row centre 94 px under the box top, entry centre 62 px under the card top. */
@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
   .card .in { padding: var(--sp12) var(--ci) var(--sp16); }
   .card .ep { display: flex; justify-content: space-between; color: var(--fg); }
   .card .k { margin-top: var(--sp8); }
-  .card .why { padding-left: var(--sp8); border-left: 1px solid var(--line); }
+  .card .why { padding-left: var(--sp8); border-left: var(--hair) solid var(--line); }
   /* the suggested shape against the handler as it is: it has no logger, so every evlog line is an addition */
   .card .shape { margin: var(--sp4) calc(-1 * var(--ci)) 0; white-space: normal; }
   .card .shape > span { position: relative; display: block; padding: 0 var(--ci) 0 calc(var(--ci) + var(--sp16)); white-space: pre; }

@@ -100,6 +100,23 @@ interface DeliveryFailure {
   rejected?: number
 }
 
+/** The sends one request made at its end, and when the runtime stops it. */
+interface RequestLimits {
+  sends: number
+  deadline: number
+}
+
+/** Who sends a batch, when it is not the pipeline's own timer or a full batch: `flush()`, or one ending request. */
+type Sender = 'flush' | RequestLimits
+
+/**
+ * Workers stop a request's I/O once its response and `waitUntil` work are done, even while
+ * other requests run in the isolate: a send started for a finished request never settles.
+ */
+function isRequestBoundIo(): boolean {
+  return detectServerlessPlatform() === 'Cloudflare Workers'
+}
+
 /** An event the pipeline holds, with its push sequence. */
 interface Entry<T> {
   ctx: T
@@ -183,7 +200,14 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
     let activeFlush: Promise<void> | null = null
     let settleWaiters: Array<() => void> = []
     let activeFlushCalls = 0
+    /** Request-end sends running on Workers, each in its own request. */
+    const requestSends: Set<Promise<void>> = new Set()
     let flushTail: Promise<void> | null = null
+    /**
+     * Sends the running `drainBuffer()` made since a request ended. On Workers it has this budget to
+     * itself: nothing says which request filled the batch, so no request's own sends may count against it.
+     */
+    let activeFlushSends = 0
     let pausedUntil = 0
     let pauseError: Error | undefined
     let delivered = 0
@@ -207,12 +231,12 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
      * events and the runtime's deadline. `sending` ones also send those events now
      * instead of at `batch.intervalMs`, and only they are bound by the budget and deadline.
      */
-    const heldWaiters: Set<{ until: number, resolve: () => void, sending: boolean, sends: number, deadline: number }> = new Set()
+    const heldWaiters: Set<RequestLimits & { until: number, resolve: () => void, sending: boolean }> = new Set()
     let sendingWaiters = 0
     /** Whether the process-wide shutdown registry holds this pipeline. */
     let tracked = false
     /** Batches waiting to retry, so a deadline registered later can cut the wait short. */
-    const retryWaits: Set<{ batch: Entry<T>[], until: number, explicit: boolean, error: Error, wake: () => void }> = new Set()
+    const retryWaits: Set<{ batch: Entry<T>[], until: number, sender?: Sender, error: Error, wake: () => void }> = new Set()
 
     function pauseRemainingMs(): number {
       return Math.max(0, pausedUntil - Date.now())
@@ -230,7 +254,7 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
     }
 
     function isIdle(): boolean {
-      return buffered() === 0 && !activeFlush && activeFlushCalls === 0
+      return buffered() === 0 && !activeFlush && activeFlushCalls === 0 && requestSends.size === 0
     }
 
     function notifySettled(): void {
@@ -315,6 +339,10 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
       console.warn(`[evlog/pipeline] stale-buffer: ${buffered()} event(s) left by an earlier invocation waited longer than batch.intervalMs on ${platform}, because the runtime was frozen before their batch was sent. A request without waitUntil buffered them; pass waitUntil on every route that logs.`)
     }
 
+    function lowestUnsettled(): number {
+      return unsettled.size === 0 ? nextSeq : unsettled.values().next().value!
+    }
+
     /** Resolves request-end waiters whose events are all delivered or dropped. */
     function release(entries: Entry<T>[]): void {
       for (const entry of entries) {
@@ -322,9 +350,9 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
         unsettled.delete(entry.seq)
       }
       if (heldWaiters.size === 0) return
-      const lowestUnsettled = unsettled.size === 0 ? nextSeq : unsettled.values().next().value!
+      const lowest = lowestUnsettled()
       for (const waiter of heldWaiters) {
-        if (waiter.until > lowestUnsettled) break
+        if (waiter.until > lowest) break
         heldWaiters.delete(waiter)
         if (waiter.sending) sendingWaiters--
         waiter.resolve()
@@ -348,11 +376,17 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
      * Removes from `batch` and drops the events whose request-end flush cannot send again within `delay`:
      * past its deadline, or out of budget. Events no exhausted flush holds stay in the batch.
      * `flush()` batches are not charged to the budget: only the deadline limits them.
+     * A batch sent by one request answers to that request's limits alone.
      */
-    function dropRequestLimited(batch: Entry<T>[], delay: number, explicit: boolean, error?: Error): void {
+    function dropRequestLimited(batch: Entry<T>[], delay: number, sender?: Sender, error?: Error): void {
       const cutoff = Date.now() + delay
+      if (typeof sender === 'object') {
+        if (sender.deadline <= cutoff) drop(batch.splice(0), 'deadline', error)
+        else if (sender.sends >= requestBudget) drop(batch.splice(0), 'deferred', error)
+        return
+      }
       const deadlineBelow = heldBelow(waiter => waiter.deadline <= cutoff)
-      const deferredBelow = explicit ? Number.NEGATIVE_INFINITY : heldBelow(waiter => waiter.deadline > cutoff && waiter.sends >= requestBudget)
+      const deferredBelow = sender === 'flush' ? Number.NEGATIVE_INFINITY : heldBelow(waiter => waiter.deadline > cutoff && (isRequestBoundIo() ? activeFlushSends : waiter.sends) >= requestBudget)
       if (deadlineBelow === Number.NEGATIVE_INFINITY && deferredBelow === Number.NEGATIVE_INFINITY) return
       const pastDeadline = batch.filter(event => isHeld(event, deadlineBelow))
       const deferred = batch.filter(event => !isHeld(event, deadlineBelow) && isHeld(event, deferredBelow))
@@ -380,15 +414,19 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
      * Resolves `'paused'` without dropping when the provider asked to wait
      * longer than `maxDelayMs`: the caller decides whether the batch waits.
      */
-    async function sendWithRetry(batch: Entry<T>[], explicit = false): Promise<'done' | 'paused'> {
+    async function sendWithRetry(batch: Entry<T>[], sender?: Sender): Promise<'done' | 'paused'> {
       let lastAttemptError: Error | undefined
       for (let attempt = 1; ; attempt++) {
         // Another delivery may have paused the pipeline while this one waited to retry.
         if (attempt > 1 && pauseRemainingMs() > 0) return 'paused'
-        if (sendingWaiters > 0) {
-          dropRequestLimited(batch, 0, explicit, lastAttemptError)
+        if (typeof sender === 'object' || sendingWaiters > 0) {
+          dropRequestLimited(batch, 0, sender, lastAttemptError)
           if (batch.length === 0) return 'done'
-          if (!explicit) {
+          if (typeof sender === 'object') {
+            sender.sends++
+          } else if (sender !== 'flush' && isRequestBoundIo()) {
+            activeFlushSends++
+          } else if (sender !== 'flush') {
             let first = Number.POSITIVE_INFINITY
             for (const entry of batch) first = Math.min(first, entry.seq)
             for (const waiter of heldWaiters) {
@@ -429,14 +467,14 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
           }
           const delay = retryAfterMs ?? getRetryDelay(attempt)
           // A retry that cannot start before the deadline, or that the budget forbids, is not worth waiting for.
-          dropRequestLimited(batch, delay, explicit, lastError)
+          dropRequestLimited(batch, delay, sender, lastError)
           if (batch.length === 0) return 'done'
           lastAttemptError = lastError
           await new Promise<void>((resolve) => {
             const wait = {
               batch,
               until: Date.now() + delay,
-              explicit,
+              sender,
               error: lastError,
               wake: () => {
                 clearTimeout(handle)
@@ -445,7 +483,7 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
               },
             }
             const handle = setTimeout(wait.wake, delay)
-            retryWaits.add(wait)
+            if (typeof sender !== 'object') retryWaits.add(wait)
           })
           if (batch.length === 0) return 'done'
         }
@@ -459,14 +497,30 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
     }
 
     async function drainBuffer(): Promise<void> {
-      while (buffered() > 0 && pauseRemainingMs() === 0) {
+      // Later events belong to requests that may outlive the one this flush runs in.
+      const until = isRequestBoundIo() ? nextSeq : Number.POSITIVE_INFINITY
+      activeFlushSends = 0
+      while (buffered() > 0 && pauseRemainingMs() === 0 && buffer[head]!.seq < until) {
         compact()
-        const batch = buffer.splice(0, batchSize)
+        const batch = buffer.splice(0, buffer.slice(0, batchSize).filter(entry => entry.seq < until).length)
         if (await sendWithRetry(batch) === 'paused') {
           // Pushes during the send may have dropped from the front: the batch goes back ahead of live events only.
           compact()
           buffer.unshift(...batch)
           dropOverflow()
+        }
+      }
+    }
+
+    /** Sends everything buffered from the request that is ending, alongside the sends of other requests. */
+    async function sendFromRequest(limits: RequestLimits): Promise<void> {
+      clearTimer()
+      compact()
+      const held = buffer.splice(0)
+      while (held.length > 0) {
+        const batch = held.splice(0, batchSize)
+        if (pauseRemainingMs() > 0 || await sendWithRetry(batch, limits) === 'paused') {
+          drop(batch, 'rate-limited', pauseError)
         }
       }
     }
@@ -491,7 +545,7 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
       activeFlush = drainBuffer().finally(() => {
         activeFlush = null
         dropHeldWhilePaused()
-        if (buffered() > 0 && (buffered() >= batchSize || sendingWaiters > 0) && pauseRemainingMs() === 0) {
+        if (buffered() > 0 && (buffered() >= batchSize || sendingWaiters > 0) && pauseRemainingMs() === 0 && !isRequestBoundIo()) {
           startFlush()
         } else if (buffered() > 0) {
           scheduleFlush()
@@ -530,18 +584,18 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
       if (activeFlush) {
         await activeFlush
       }
-      // Snapshot the buffer length to avoid infinite loop if push() is called during flush
+      // Taken before this flush sends, so a request that ends meanwhile cannot move these events out of its sight.
+      const sending = [...requestSends]
       compact()
-      const snapshot = buffered()
-      if (snapshot === 0) return
-      const toFlush = buffer.splice(0, snapshot)
+      const toFlush = buffer.splice(0)
       while (toFlush.length > 0) {
         const batch = toFlush.splice(0, batchSize)
         // flush() delivers now or gives up: a pause left by the provider drops the batch instead of holding shutdown.
-        if (pauseRemainingMs() > 0 || await sendWithRetry(batch, true) === 'paused') {
+        if (pauseRemainingMs() > 0 || await sendWithRetry(batch, 'flush') === 'paused') {
           drop(batch, 'rate-limited', pauseError)
         }
       }
+      await Promise.all(sending)
     }
 
     function flush(): Promise<void> {
@@ -565,13 +619,25 @@ export function createDrainPipeline<T = unknown>(options?: DrainPipelineOptions<
 
     function waitHeld(sending: boolean, deadline = Number.POSITIVE_INFINITY): Promise<void> {
       if (unsettled.size === 0) return Promise.resolve()
+      const waiter = { until: nextSeq, resolve: () => {}, sending, sends: 0, deadline }
+      if (sending && isRequestBoundIo()) {
+        const sent = sendFromRequest(waiter).finally(() => {
+          requestSends.delete(sent)
+          notifySettled()
+        })
+        requestSends.add(sent)
+        // Workers cancel a request that only waits for another one's I/O. A full batch or a flush() may be this request's.
+        // The send may also have dropped every event already, and nothing would release a waiter added after that.
+        if ((!activeFlush && !flushTail) || lowestUnsettled() >= waiter.until) return sent
+      }
       const done = new Promise<void>((resolve) => {
-        heldWaiters.add({ until: nextSeq, resolve, sending, sends: 0, deadline })
+        waiter.resolve = resolve
+        heldWaiters.add(waiter)
       })
       if (!sending) return done
       sendingWaiters++
       for (const wait of retryWaits) {
-        dropRequestLimited(wait.batch, wait.until - Date.now(), wait.explicit, wait.error)
+        dropRequestLimited(wait.batch, wait.until - Date.now(), wait.sender, wait.error)
         if (wait.batch.length === 0) wait.wake()
       }
       dropHeldWhilePaused()

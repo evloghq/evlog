@@ -63,7 +63,7 @@ defineExpose({ follow })
 <template>
   <span class="strands" :class="{ live: animate && renderer }">
     <svg ref="fallback" viewBox="0 0 264 96" fill="none" preserveAspectRatio="none">
-      <g stroke="#7eb4ff" stroke-linecap="round">
+      <g stroke="#84B2FE" stroke-linecap="round">
         <path
           v-for="n in 17"
           :key="n"
@@ -72,8 +72,8 @@ defineExpose({ follow })
           :opacity="n % 3 ? .65 : .32"
         />
       </g>
-      <path d="M154 48H264" stroke="#98c6ff" />
-      <circle cx="154" cy="48" r="2.5" fill="#effaff" />
+      <path d="M154 48H264" stroke="#A0C4FF" />
+      <circle cx="154" cy="48" r="2.5" fill="#F4F8FE" />
     </svg>
     <canvas ref="canvas" />
   </span>
@@ -85,7 +85,7 @@ defineExpose({ follow })
   margin-inline: -18px;
   svg, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   svg {
-    background: radial-gradient(circle at 58.33% 50%, #519fff, #326eff66 6px, transparent 30px);
+    background: radial-gradient(circle at 58.33% 50%, #619CFE, #1672FE66 6px, transparent 30px);
     mask-image: linear-gradient(90deg, transparent, black 25% 74%, transparent);
   }
   svg path { stroke-width: 1; }

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -1148,6 +1149,25 @@ describe('runInit', () => {
     expect(formatInitReport(fakeContext(cwd), result)).toContain('service review')
   })
 
+  it('writes nothing when the installed evlog does not export the chosen drain', async () => {
+    const files = (exports: Record<string, string>) => ({
+      'package.json': '{"name":"api","dependencies":{"hono":"^4.0.0","evlog":"^2.41.0"}}',
+      'node_modules/evlog/package.json': JSON.stringify({ name: 'evlog', version: '2.41.0', exports: { './package.json': './package.json', './fs': './fs.mjs', ...exports } }),
+    })
+    const init = (cwd: string) => runInit(fakeContext(cwd), undefined, { agentGuide: false, prodDrains: ['axiom', 'loglane'], yes: true })
+
+    const older = await project(files({ './axiom': './axiom.mjs' }))
+    await expect(init(older)).rejects.toMatchObject({
+      code: 'cli.INIT_DRAIN_NOT_IN_EVLOG',
+      message: 'The installed evlog 2.41.0 does not export evlog/loglane',
+    })
+    expect(existsSync(join(older, 'evlog.config.ts'))).toBe(false)
+
+    const current = await project(files({ './axiom': './axiom.mjs', './loglane': './loglane.mjs' }))
+    await init(current)
+    expect(await readFile(join(current, 'evlog.config.ts'), 'utf8')).toContain(`from 'evlog/loglane'`)
+  })
+
   it('is safe to run twice — the second run changes nothing', async () => {
     const cwd = await project({
       'package.json': '{"name":"shop","dependencies":{"nuxt":"^4.0.0"}}',
@@ -1530,38 +1550,38 @@ describe('evlog.config.ts drains', () => {
     expect(contents).toContain('  drain: createSazabiDrain(),')
   })
 
-  it('wires Polylane from its catalog entry', async () => {
+  it('wires Loglane from its catalog entry', async () => {
     const root = await project({ 'package.json': '{"name":"api"}' })
 
     const plan = await planWiring({
       root,
       framework: 'nitro',
       service: 'api',
-      ...wiring({ devDrain: 'none', prodDrains: ['polylane'] }),
+      ...wiring({ devDrain: 'none', prodDrains: ['loglane'] }),
       nitroMajor: 3,
     })
     const { contents } = action(plan, 'evlog.config.ts')
 
-    expect(contents).toContain(`import { createPolylaneDrain } from 'evlog/polylane'`)
-    expect(contents).toContain('  drain: createPolylaneDrain(),')
+    expect(contents).toContain(`import { createLoglaneDrain } from 'evlog/loglane'`)
+    expect(contents).toContain('  drain: createLoglaneDrain(),')
   })
 
-  it('does not ask for optional POLYLANE_DATASET when POLYLANE_TELEMETRY_TOKEN is set', async () => {
-    vi.stubEnv('POLYLANE_DATASET', '')
+  it('does not ask for optional LOGLANE_DATASET when LOGLANE_INGEST_TOKEN is set', async () => {
+    vi.stubEnv('LOGLANE_DATASET', '')
     const root = await project({
       'package.json': '{"name":"api"}',
-      '.env': 'POLYLANE_TELEMETRY_TOKEN=pl_live_test\n',
+      '.env': 'LOGLANE_INGEST_TOKEN=lli_test\n',
     })
 
     const plan = await planWiring({
       root,
       framework: 'nitro',
       service: 'api',
-      ...wiring({ devDrain: 'none', prodDrains: ['polylane'] }),
+      ...wiring({ devDrain: 'none', prodDrains: ['loglane'] }),
       nitroMajor: 3,
     })
 
-    expect(plan.manual.map(step => step.title)).not.toContain('Set the Polylane environment variables')
+    expect(plan.manual.map(step => step.title)).not.toContain('Set the Loglane environment variables')
   })
 
   it('wires Loki from its catalog entry', async () => {
@@ -2285,6 +2305,134 @@ describe('planWiring — express and fastify', () => {
     expect(contents).toContain('export const evlogOptions: EvlogFastifyOptions = toMiddlewareOptions(config)')
     expect(action(plan, 'evlog.config.ts').contents).toContain('createAxiomDrain')
     expect(plan.manual.map(step => step.snippet).join('\n')).toContain('await app.register(evlog, evlogOptions)')
+  })
+})
+
+/** Exports nothing real: enough for Node to link and run what init wrote. */
+const EVLOG_STUB = {
+  'node_modules/evlog/package.json': JSON.stringify({
+    name: 'evlog',
+    type: 'module',
+    exports: { '.': './index.js', './*': './index.js' },
+  }),
+  'node_modules/evlog/index.js': `const noop = () => ({})
+export const createAxiomDrain = noop
+export const createDrainPipeline = () => noop
+export const createFsDrain = noop
+export const defineErrorCatalog = noop
+export const defineEvlog = config => config
+export const evlog = noop
+export const initLogger = noop
+export const toLoggerConfig = noop
+export const toMiddlewareOptions = noop
+`,
+}
+
+describe('planWiring — plain JavaScript apps', () => {
+  /** Writes the plan, then loads the app file with the registration step on top, the way `node server.js` does. */
+  async function runApp(root: string, plan: WiringPlan, entry: string): Promise<string> {
+    for (const { path, contents } of plan.actions) {
+      await mkdir(join(path, '..'), { recursive: true })
+      await writeFile(path, contents, 'utf8')
+    }
+    const step = plan.manual.find(candidate => candidate.title.startsWith('Register the'))!
+    const load = step.snippet.split('\n').filter(line => /evlog/.test(line) && /^(?:import|const)/.test(line))
+    await writeFile(join(root, entry), `${load.join('\n')}\nconsole.log('started')\n`, 'utf8')
+    return execFileSync(process.execPath, [entry], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  }
+
+  it.each([
+    { framework: 'hono', entry: 'src/server.js', manifest: { type: 'module', scripts: { start: 'node src/server.js' } }, source: `import { Hono } from 'hono'\n`, files: ['evlog.config.js', 'src/evlog.js'] },
+    { framework: 'express', entry: 'app.js', manifest: { main: 'app.js' }, source: `const express = require('express')\n`, files: ['evlog.config.mjs', 'evlog.mjs'] },
+    { framework: 'fastify', entry: 'server.js', manifest: { scripts: { start: 'node server.js' } }, source: `const Fastify = require('fastify')\n`, files: ['evlog.config.mjs', 'evlog.mjs'] },
+  ] as const)('writes modules Node loads for $framework in $entry', async ({ framework, entry, manifest, source, files }) => {
+    const root = await project({ ...EVLOG_STUB, 'package.json': JSON.stringify(manifest), [entry]: source })
+
+    const plan = await planWiring({
+      root,
+      framework,
+      service: 'shop',
+      ...wiring({
+        prodDrains: ['axiom'],
+        extras: ['pipeline', 'error-catalog'],
+        repeatedErrors: [{ key: 'SOLD_OUT', message: 'Sold out', files: ['a.js', 'b.js'] }] as never,
+      }),
+      nitroMajor: 3,
+    })
+
+    expect(plan.actions.map(candidate => candidate.relative.replaceAll('\\', '/'))).toEqual(expect.arrayContaining([...files]))
+    expect(plan.actions.filter(candidate => /\.ts$/.test(candidate.relative))).toEqual([])
+    expect(plan.manual.find(step => step.title.startsWith('Register the'))?.file.replaceAll('\\', '/')).toBe(entry)
+
+    const catalog = plan.actions.find(candidate => /errors\.m?js$/.test(candidate.relative))!
+    expect(await runApp(root, plan, entry)).toBe('started\n')
+    expect(() => execFileSync(process.execPath, [catalog.path], { cwd: root, stdio: 'pipe' })).not.toThrow()
+  })
+
+  it('points at the file that creates the app, not the one that preloads or builds it', async () => {
+    const root = await project({
+      'package.json': JSON.stringify({ type: 'module', main: 'dist/server.js', scripts: { start: 'node --import ./instrument.js src/main.js' } }),
+      'instrument.js': 'console.log(1)\n',
+      'dist/server.js': `import express from 'express'\n`,
+      'src/main.js': `import { app } from './app.js'\n`,
+      'src/app.js': `import express from 'express'\nexport const app = express()\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'express', service: 'shop', ...wiring(), nitroMajor: 3 })
+
+    expect(plan.manual[0]?.file).toBe(join('src', 'app.js'))
+  })
+
+  it('does not take a preload that imports the framework for the app', async () => {
+    const root = await project({
+      'package.json': JSON.stringify({ type: 'module', scripts: { dev: 'tsx --import ./instrument.ts -r ./hook.ts src/index.ts' } }),
+      'instrument.ts': `import express from 'express'\n`,
+      'hook.ts': `import express from 'express'\n`,
+      'src/index.ts': `import express from 'express'\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'express', service: 'shop', ...wiring(), nitroMajor: 3 })
+
+    expect(plan.manual[0]?.file).toBe(join('src', 'index.ts'))
+  })
+
+  it('prints require for a CommonJS app that also calls import()', async () => {
+    const root = await project({
+      'package.json': JSON.stringify({ main: 'server.cjs' }),
+      'server.cjs': `const express = require('express')\nimport('node:fs').then(() => {})\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'express', service: 'shop', ...wiring(), nitroMajor: 3 })
+
+    expect(plan.manual[0]?.snippet).toContain(`const { evlogMiddleware } = require('./evlog.mjs')`)
+    expect(plan.manual[0]?.reason).toContain('needs Node 22.12 or later')
+  })
+
+  it.each([
+    { kept: ['evlog.config.ts'], named: 'evlog.config.ts' },
+    { kept: ['evlog.ts', 'evlog.config.ts'], named: 'evlog.ts and evlog.config.ts' },
+  ])('says Node may not load the TypeScript files a JavaScript app keeps: $named', async ({ kept, named }) => {
+    const files = Object.fromEntries(kept.map(file => [file, `import config from './evlog.config'\n`]))
+    const app = { ...files, 'server.js': `import express from 'express'\n` }
+    const root = await project({ ...app, 'package.json': JSON.stringify({ type: 'module', scripts: { start: 'node server.js' } }) })
+
+    const plan = await planWiring({ root, framework: 'express', service: 'shop', ...wiring(), nitroMajor: 3 })
+
+    const step = plan.manual.find(candidate => candidate.title.startsWith('Register the'))
+    expect(step?.reason).toContain(`Node may not load the TypeScript in ${named}. Run the app with tsx`)
+  })
+
+  it('names the TypeScript file the project has, and keeps writing TypeScript', async () => {
+    const root = await project({
+      'package.json': JSON.stringify({ type: 'module', scripts: { dev: 'tsx watch src/server.ts' } }),
+      'src/server.ts': `import { Hono } from 'hono'\n`,
+    })
+
+    const plan = await planWiring({ root, framework: 'hono', service: 'shop', ...wiring(), nitroMajor: 3 })
+
+    expect(plan.actions.map(candidate => candidate.relative)).toEqual(['evlog.config.ts', join('src', 'evlog.ts')])
+    expect(plan.manual[0]?.file).toBe(join('src', 'server.ts'))
+    expect(plan.manual[0]?.snippet).toContain(`import { evlogMiddleware } from './evlog'`)
   })
 })
 

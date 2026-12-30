@@ -35,9 +35,9 @@ onBeforeUnmount(() => {
   <button
     ref="button"
     type="button"
-    class="group/copy relative inline-flex h-7 items-center rounded-(--d-r-md) px-2 text-[12.5px] transition-[color,background-color,box-shadow,transform] duration-150 active:scale-[0.96]"
+    class="group/copy relative inline-flex h-7 items-center px-2 text-[12.5px] transition-[color,background-color,box-shadow,transform] duration-150 active:scale-[0.96]"
     :class="copied
-      ? 'bg-(--d-raised-strong) text-highlighted ring-1 ring-(--d-line-strong) ring-inset'
+      ? 'bg-(--d-raised-strong) text-highlighted ring-[length:var(--hair)] ring-(--d-line) ring-inset'
       : 'text-dimmed hover:bg-(--d-raised-strong) hover:text-highlighted'"
     :data-copied="copied || undefined"
     :aria-label="copied ? 'Copied' : props.label"

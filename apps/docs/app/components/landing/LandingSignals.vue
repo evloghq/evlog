@@ -166,11 +166,11 @@ onBeforeUnmount(() => {
   .sg { --pi: var(--sp24); --insp: round(down, 5 * (100% - 11 * var(--gut)) / 12 + 4 * var(--gut), 1px); --hang: var(--sp48);
     --tcols: 19% 11% 22% 15% 10% 14% 9%;
     display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--gut); align-items: start; padding-bottom: var(--hang); }
-  .ex { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr) var(--insp); overflow: hidden; font: var(--t-code); border: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-panel); }
+  .ex { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr) var(--insp); overflow: hidden; font: var(--t-code); border: 0; box-shadow: var(--shadow-panel); }
 
   /* ── events ── */
   .tv { min-width: 0; display: flex; flex-direction: column; }
-  .tq { height: 48px; flex: none; display: flex; align-items: center; gap: var(--sp12); padding: 0 var(--sp16) 0 var(--pi); box-shadow: inset 0 -1px var(--rule); }
+  .tq { height: 48px; flex: none; display: flex; align-items: center; gap: var(--sp12); padding: 0 var(--sp16) 0 var(--pi); box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule); }
   .tq svg { flex: none; }
   .tq svg circle, .tq svg path { fill: none; stroke: var(--fg-3); }
   .q { display: flex; gap: var(--sp16); color: var(--fg); white-space: nowrap; }
@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
   .gh .grp { grid-column: 5 / span 3; position: relative; padding-bottom: var(--sp4); }
   .gh .grp::after { content: ""; position: absolute; left: var(--sp16); right: var(--sp16); bottom: 0; height: 1px; background: var(--rule-2); }
   .gh .grp .s { display: none; }
-  .hd { height: 32px; align-items: center; color: var(--fg-3); box-shadow: inset 0 -1px var(--rule); }
+  .hd { height: 32px; align-items: center; color: var(--fg-3); box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule); }
   .hd .so { display: inline-flex; align-items: center; gap: var(--sp8); }
   /* "timestamp" is 64.8 px of Commit Mono; a whole-pixel box keeps the chevron after it on the device grid */
   .hd .so span { width: 68px; flex: none; }
@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
      oldest ones fading out. The kept row (the fifth) stays opaque. */
   .rs { flex: none; height: calc(var(--n, 9) * 32px); --fade: 96px; }
   .rs > .row { height: 32px; align-items: center; color: var(--fg-2); }
-  .rs > .row + .row { box-shadow: inset 0 1px var(--rule); }
+  .rs > .row + .row { box-shadow: inset 0 var(--hair) var(--rule); }
   .rs .v { position: relative; }
   .rs .f { color: var(--fg-3); }
   .rs .row.on { background: var(--wash); color: var(--ink-blue); }
@@ -202,16 +202,16 @@ onBeforeUnmount(() => {
   .rs .row.on .v::before { content: ""; position: absolute; left: -4px; top: 7px; width: 6px; height: 6px; border-radius: 3px; background: var(--bar-blue); }
 
   /* ── inspector ── */
-  .insp { min-width: 0; box-shadow: inset 1px 0 var(--edge); --kc: 146px; }
-  .ih { height: 48px; display: flex; align-items: center; gap: var(--sp12); padding: 0 var(--sp12) 0 var(--pi); box-shadow: inset 0 -1px var(--rule); white-space: nowrap; }
+  .insp { min-width: 0; box-shadow: inset var(--hair) 0 var(--edge); --kc: 146px; }
+  .ih { height: 48px; display: flex; align-items: center; gap: var(--sp12); padding: 0 var(--sp12) 0 var(--pi); box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule); white-space: nowrap; }
   .ih .mt { color: var(--fg-3); }
   .ih .ok { color: var(--diff-add-fg); }
   .ih .ts { margin-left: auto; color: var(--fg-3); }
   /* the explorer's reading of the open row, in its own voice: sans, under its head, above anything the event carries */
-  .rd { padding: var(--sp20) var(--pi); box-shadow: inset 0 -1px var(--rule); font: var(--t-ui); color: var(--fg-2); }
+  .rd { padding: var(--sp20) var(--pi); box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule); font: var(--t-ui); color: var(--fg-2); }
   .rd .result-line { display: block; margin-bottom: var(--sp8); }
 
-  .vd { padding: var(--sp20) var(--pi); box-shadow: inset 0 -1px var(--rule); }
+  .vd { padding: var(--sp20) var(--pi); box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule); }
   .vh { display: flex; align-items: center; gap: var(--sp12); height: 24px; font: var(--t-cmd); color: var(--fg); }
   .vh svg { flex: none; }
   .vh .p { color: var(--fg-3); }
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
   .fs dd { color: var(--fg-3); }
   /* the three fields the reading points at: brighter, on one band one tone up that groups them; the band's 8 px inset
      sits in the inspector's padding, so the keys stay on the column of the keys above */
-  .fs > .e { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: var(--sp4); margin: 0 calc(-1 * var(--sp8)); padding: var(--sp8); background: var(--wash); border-radius: var(--r-sm); overflow-wrap: anywhere; }
+  .fs > .e { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: var(--sp4); margin: 0 calc(-1 * var(--sp8)); padding: var(--sp8); background: var(--wash); overflow-wrap: anywhere; }
   .fs > .e dt { color: var(--fg-2); }
   .fs > .e dd { color: var(--fg); }
 
@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
   @media (max-width: 860px) {
     .sg { grid-template-rows: auto auto; row-gap: var(--sp16); --pi: var(--sp16); padding-bottom: 0; }
     .ex { grid-template-columns: minmax(0, 1fr); --tcols: 112px minmax(0, 1fr) 120px; }
-    .tv { grid-row: 2; border-top: 1px solid var(--edge); }
+    .tv { grid-row: 2; border-top: var(--hair) solid var(--edge); }
     .row > :nth-child(3) { display: none; }
     .gh .grp { grid-column: 3 / span 1; }
     .gh .grp::after { left: var(--sp16); right: var(--sp8); }

@@ -42,8 +42,8 @@ const refKey = (branch: string, contentDir: string) =>
 /**
  * Resolve a branch to the latest commit that touched `contentDir`.
  *
- * A missing ref is not cached: GitHub answers 404, not 403, for a repo a token can't see, so a
- * rotated token looks like a missing ref and caching that would down the site for the TTL.
+ * Every failed lookup is a 503, a missing ref included: GitHub answers 404, not 403, for a repo a
+ * token can't see. Vercel ISR stores a 404 over the last good page, but keeps that page on a 5xx.
  */
 export async function resolveContentSha(branch: string, contentDir: string): Promise<string> {
   if (import.meta.dev) return branch
@@ -61,11 +61,9 @@ export async function resolveContentSha(branch: string, contentDir: string): Pro
       ref: branch,
       token: githubToken(),
     })
-  } catch (error: unknown) {
-    const failure = error as { statusCode?: number; response?: { status?: number } }
-    const status = failure.statusCode ?? failure.response?.status
-    if (status === 404) throw createError({ statusCode: 404, statusMessage: `Ref not found: ${branch}` })
-    throw error
+  } catch (cause: unknown) {
+    console.error(`[docs] Content lookup failed for ${branch}:`, cause)
+    throw createError({ statusCode: 503, statusMessage: 'Content lookup failed', cause })
   }
 
   if (!sha) throw createError({ statusCode: 404, statusMessage: `Content not found at ref: ${branch}` })

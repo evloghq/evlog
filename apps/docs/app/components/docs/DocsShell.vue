@@ -50,9 +50,9 @@ function dismiss() {
       :class="covering ? 'bg-default' : 'bg-default/85 backdrop-blur-md'"
     >
       <div class="flex items-center gap-3 max-[359px]:gap-1.5" v-on="mobileVersion.events">
-        <NuxtLink :to="home" aria-label="evlog home" class="rounded-(--d-r-sm)">
+        <LogoMenu :to="home">
           <DocsLogo />
-        </NuxtLink>
+        </LogoMenu>
         <LazyDocsVersionSelect align="start" hydrate-on-interaction @hydrated="mobileVersion.hydrated" />
       </div>
       <div id="docs-mobile-actions" class="ml-auto flex items-center inert:invisible" :inert="covering">
@@ -61,7 +61,7 @@ function dismiss() {
       <button
         ref="toggle"
         type="button"
-        class="d-stack h-9 w-14 place-items-center rounded-(--d-r-md) text-[14px] text-muted transition-[color,background-color,transform] duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted motion-safe:active:scale-[0.97]"
+        class="d-stack h-9 w-14 place-items-center text-[14px] text-muted transition-[color,background-color,transform] duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted motion-safe:active:scale-[0.97]"
         :aria-expanded="menuOpen"
         :aria-label="menuOpen ? 'Close' : 'Menu'"
         aria-controls="docs-menu"
@@ -87,9 +87,9 @@ function dismiss() {
       >
         <!-- As tall as the page's top bar, so one hairline runs across the whole window. -->
         <div class="hidden h-14 shrink-0 items-center justify-between border-b border-(--d-line) px-6 lg:flex" v-on="desktopVersion.events">
-          <NuxtLink :to="home" aria-label="evlog home" class="rounded-(--d-r-sm)">
+          <LogoMenu :to="home">
             <DocsLogo />
-          </NuxtLink>
+          </LogoMenu>
           <LazyDocsVersionSelect hydrate-on-interaction @hydrated="desktopVersion.hydrated" />
         </div>
 
@@ -108,22 +108,22 @@ function dismiss() {
         <div class="hidden shrink-0 items-center justify-between border-t border-(--d-line) px-6 py-2.5 text-[12px] text-dimmed lg:flex">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-(--d-r-sm) px-1 py-0.5 transition-colors duration-150 hover:text-highlighted"
+            class="inline-flex items-center gap-1.5 px-1 py-0.5 transition-colors duration-150 hover:text-highlighted"
             aria-label="Keyboard shortcuts"
             @click="shortcutsOpen = true"
           >
-            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) px-1 font-mono text-[11px] ring-1 ring-(--d-line-strong) ring-inset">?</kbd>
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center px-1 font-mono text-[11px] ring-[length:var(--hair)] ring-(--d-line) ring-inset">?</kbd>
             <span>Shortcuts</span>
           </button>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-(--d-r-sm) px-1 py-0.5 transition-colors duration-150 hover:text-highlighted"
+            class="inline-flex items-center gap-1.5 px-1 py-0.5 transition-colors duration-150 hover:text-highlighted"
             :aria-pressed="focus"
             title="Toggle focus mode (F)"
             @click="focus = !focus"
           >
             <span>Focus</span>
-            <kbd class="grid h-[18px] min-w-[18px] place-items-center rounded-(--d-r-sm) px-1 font-mono text-[11px] ring-1 ring-(--d-line-strong) ring-inset">F</kbd>
+            <kbd class="grid h-[18px] min-w-[18px] place-items-center px-1 font-mono text-[11px] ring-[length:var(--hair)] ring-(--d-line) ring-inset">F</kbd>
           </button>
         </div>
       </aside>

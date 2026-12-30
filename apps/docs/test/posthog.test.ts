@@ -4,7 +4,7 @@ import { ref } from 'vue'
 const init = vi.hoisted(() => vi.fn())
 vi.mock('posthog-js', () => ({ default: { init } }))
 
-it('defers PostHog until ready, leaves pageviews to the SDK and tags product events with the active version', async () => {
+it('defers PostHog until ready, leaves pageviews to the SDK, keeps events off the blocked path and tags product events with the active version', async () => {
   const ready = vi.fn()
   const current = ref({ id: 'v2' })
   const config = { public: { posthogKey: '' } }
@@ -27,6 +27,10 @@ it('defers PostHog until ready, leaves pageviews to the SDK and tags product eve
   expect(options.autocapture).toEqual({ capture_copied_text: false, element_attribute_ignorelist: ['data-copy'] })
   expect(options.mask_personal_data_properties).toBe(true)
   expect(options.custom_personal_data_properties).toEqual(expect.arrayContaining(['q', 'query', 'search', 'email']))
+  const eventUrl = options.rewriteRequestPath(new URL('https://www.evlog.dev/_ph/i/v0/e/?compression=gzip-js'))
+  expect(eventUrl.href).toBe('https://www.evlog.dev/_ph/e/?compression=gzip-js')
+  const flagsUrl = options.rewriteRequestPath(new URL('https://www.evlog.dev/_ph/flags/?v=2'))
+  expect(flagsUrl.href).toBe('https://www.evlog.dev/_ph/flags/?v=2')
   const pageview = { event: '$pageview', properties: { $pathname: '/start' } }
   expect(options.before_send(pageview)).toEqual({ event: '$pageview', properties: { $pathname: '/start' } })
   current.value = { id: 'v3' }

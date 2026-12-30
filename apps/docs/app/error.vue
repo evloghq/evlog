@@ -54,7 +54,7 @@ const version = computed(() => [current.value?.label, current.value?.badge].filt
           {{ notFound ? 'evlog logs a failed request as one event that says why it failed and how to fix it. This is yours.' : 'The page failed to load. This is the error it threw.' }}
         </p>
 
-        <figure class="not-prose mt-8 overflow-hidden rounded-(--d-r-lg) border border-(--d-line) bg-(--d-raised)">
+        <figure class="not-prose mt-8 overflow-hidden d-block bg-(--d-raised)">
           <pre class="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px]/[1.75]" aria-label="The error as evlog logs it"><span class="text-(--d-out-error)">ERROR</span> <span class="text-(--d-out-key)">[evlog-docs]</span> GET <span class="text-highlighted">{{ route.path }}</span> <span class="text-(--d-out-error)">{{ error.status }}</span>
   <span class="text-dimmed">├─</span> <span class="text-(--d-out-key)">error:</span> <span class="font-medium text-(--d-out-error)">{{ notFound ? 'Page not found' : error.statusMessage || 'Server error' }}</span>
   <span class="text-dimmed">│</span>     <span class="text-(--d-out-warn)">Why:</span> {{ notFound ? `No ${version || 'docs'} page lives at ${requested}` : error.message }}
@@ -70,7 +70,7 @@ const version = computed(() => [current.value?.label, current.value?.badge].filt
             <li v-for="page in suggestions" :key="page.path">
               <NuxtLink
                 :to="page.path"
-                class="group flex items-baseline justify-between gap-6 rounded-(--d-r-md) px-3 py-2.5 transition-colors duration-150 hover:bg-(--d-raised-strong)"
+                class="group flex items-baseline justify-between gap-6 px-3 py-2.5 transition-colors duration-150 hover:bg-(--d-raised-strong)"
               >
                 <span class="text-[15px] text-highlighted">{{ page.title }}</span>
                 <span class="truncate font-mono text-[12.5px] text-dimmed group-hover:text-muted">{{ page.path }}</span>
@@ -82,13 +82,13 @@ const version = computed(() => [current.value?.label, current.value?.badge].filt
         <div class="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
           <button
             type="button"
-            class="inline-flex h-9 items-center gap-2.5 rounded-(--d-r-md) border border-(--d-line-strong) px-3.5 text-[14px] text-highlighted transition-[background-color,transform] duration-150 hover:bg-(--d-raised-strong) active:scale-[0.97]"
+            class="inline-flex h-9 items-center gap-2.5 d-control px-3.5 text-[14px] text-highlighted active:scale-[0.97]"
             @click="openSearch = true"
           >
             Search the docs
             <kbd class="font-sans text-[11px] text-dimmed">⌘K</kbd>
           </button>
-          <NuxtLink :to="introduction" class="text-[14px] text-muted underline decoration-(--d-line-strong) underline-offset-4 hover:text-highlighted hover:decoration-current">
+          <NuxtLink :to="introduction" class="text-[14px] text-muted underline decoration-(--d-line) underline-offset-4 hover:text-highlighted hover:decoration-current">
             Go to the introduction
           </NuxtLink>
         </div>

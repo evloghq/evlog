@@ -17,7 +17,7 @@ useEventListener('scroll', close, { passive: true })
     :reference="preview.anchor"
     :open
     :content="{ side: 'bottom', align: 'start', sideOffset: 8, collisionPadding: 16 }"
-    :ui="{ content: 'd-preview-card w-80 overflow-hidden rounded-(--d-r-lg) bg-[#101013] p-0 shadow-none ring-0 origin-(--reka-popover-content-transform-origin)' }"
+    :ui="{ content: 'd-preview-card w-80 overflow-hidden bg-(--d-menu) p-0 shadow-none ring-0 origin-(--reka-popover-content-transform-origin)' }"
     @update:open="!$event && close()"
   >
     <template #content>
@@ -37,16 +37,16 @@ useEventListener('scroll', close, { passive: true })
           <p v-if="preview.description" class="mt-1 line-clamp-2 text-[12.5px]/[1.55] text-muted">
             {{ preview.description }}
           </p>
-          <p v-if="preview.excerpt" class="mt-1.5 line-clamp-2 border-l border-(--d-line-strong) pl-2 text-[12px]/[1.5] text-dimmed">
+          <p v-if="preview.excerpt" class="mt-1.5 line-clamp-2 border-l border-(--d-line) pl-2 text-[12px]/[1.5] text-dimmed">
             {{ preview.excerpt }}
           </p>
         </NuxtLink>
 
-        <ul v-if="preview.sections.length" class="flex flex-col gap-0.5 border-t border-white/[0.06] p-1.5 text-[12.5px]">
+        <ul v-if="preview.sections.length" class="flex flex-col gap-0.5 border-t border-(--d-line) p-1.5 text-[12.5px]">
           <li v-for="section in preview.sections.slice(0, 4)" :key="section.id">
             <NuxtLink
               :to="previewSectionHref(preview.href, section.id)"
-              class="group/sec flex items-center gap-2 rounded-(--d-r-md) px-2 py-1 text-muted transition-colors duration-150 hover:bg-white/[0.045] hover:text-highlighted"
+              class="group/sec flex items-center gap-2 px-2 py-1 text-muted transition-colors duration-150 hover:bg-white/[0.045] hover:text-highlighted"
               @click="close"
             >
               <span aria-hidden="true" class="font-mono text-[11px] text-dimmed/60 transition-colors duration-150 group-hover/sec:text-(--d-signal-bright)">#</span>
@@ -57,7 +57,7 @@ useEventListener('scroll', close, { passive: true })
           <li v-if="preview.sections.length > 4">
             <NuxtLink
               :to="preview.href"
-              class="block rounded-(--d-r-md) px-2 py-1 text-[12px] text-dimmed/75 transition-colors duration-150 hover:text-muted"
+              class="block px-2 py-1 text-[12px] text-dimmed/75 transition-colors duration-150 hover:text-muted"
               @click="close"
             >
               + {{ preview.sections.length - 4 }} more {{ preview.sections.length - 4 === 1 ? 'section' : 'sections' }}

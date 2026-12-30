@@ -48,8 +48,8 @@
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "evlog": "^2.35.1",
-    "@nuxthub/core": "^0.10.12",
+    "evlog": "^2.41.0",
+    "@nuxthub/core": "^0.10.17",
     "drizzle-orm": ">=0.45.4"
   },
   "peerDependenciesMeta": {

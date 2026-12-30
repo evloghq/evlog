@@ -96,6 +96,10 @@
       "dependsOn": ["dev:prepare"],
       "outputs": ["coverage/**"]
     },
+    "evlog-telemetry#test": {
+      "dependsOn": ["dev:prepare", "@evlog/signals#build"],
+      "outputs": ["coverage/**"]
+    },
     "typecheck": {
       "dependsOn": ["dev:prepare"]
     },

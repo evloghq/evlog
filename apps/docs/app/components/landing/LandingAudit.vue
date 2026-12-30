@@ -159,7 +159,7 @@ onBeforeUnmount(() => {
   .role-change .result-line { margin-block: var(--sp8); }
   .role-change p:first-child { font: var(--t-code); color: var(--ink-blue); }
   .roles { flex: 1; min-width: min(100%, 220px); max-width: 420px; gap: var(--sp16); font: var(--t-body); }
-  .roles strong { padding: var(--sp4) var(--sp12); background: var(--wash); color: var(--ink-blue); border-radius: var(--r-sm); font-weight: 500; }
+  .roles strong { padding: var(--sp4) var(--sp12); background: var(--wash); color: var(--ink-blue); font-weight: 500; }
   .roles [aria-hidden] { position: relative; flex: 1; height: 1px; background: var(--bar-blue); transform-origin: left; }
   .roles [aria-hidden]::after { content: ''; position: absolute; top: -3px; right: 0; width: 7px; height: 7px; border: solid var(--bar-blue); border-width: 1px 1px 0 0; rotate: 45deg; }
   .mo &:not(.in) .roles [aria-hidden] { transform: scaleX(0); }
@@ -175,24 +175,24 @@ onBeforeUnmount(() => {
   .mo & .reply blockquote { transition-delay: .42s; }
   .mo & .reply:not(.in) :is(code, blockquote) { opacity: 0; translate: 0 6px; }
 
-  .pane { grid-area: 1 / 1 / 2 / -1; align-self: stretch; position: relative; border: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-panel); }
-  .hd { display: flex; align-items: center; justify-content: space-between; gap: var(--sp24); height: 56px; padding: 0 var(--sp24); box-shadow: inset 0 -1px 0 var(--rule-2); }
+  .pane { grid-area: 1 / 1 / 2 / -1; align-self: stretch; position: relative; border: 0; box-shadow: var(--shadow-panel); }
+  .hd { display: flex; align-items: center; justify-content: space-between; gap: var(--sp24); height: 56px; padding: 0 var(--sp24); box-shadow: inset 0 calc(-1 * var(--hair)) var(--rule-2); }
   /* the rule is drawn inside the 56 px, so the 24 px chip centres on a whole pixel */
   .hd .t { display: flex; align-items: center; gap: var(--sp12); }
   .hd h3 { font: 500 14px/20px var(--sans); letter-spacing: 0; color: var(--fg); }
-  .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp8); background: var(--band); border-radius: var(--r-sm); font: var(--t-code); color: var(--fg); }
+  .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp8); background: var(--band); font: var(--t-code); color: var(--fg); }
   .hd .n { font: var(--t-ui); color: var(--fg-3); }
   .hd .src { font: var(--t-code); color: var(--fg-3); }
 
   /* columns: rail · time · action + route · actor + type · outcome · · prevHash / hash */
   .cols { display: grid; grid-template-columns: 16px 72px 240px 176px 80px minmax(0, 1fr) 136px; column-gap: var(--sp24); padding-inline: var(--sp24); }
-  .ch { padding-block: var(--sp12); border-bottom: 1px solid var(--rule); font: var(--t-code); color: var(--fg-3); }
+  .ch { padding-block: var(--sp12); border-bottom: var(--hair) solid var(--rule); font: var(--t-code); color: var(--fg-3); }
   .ch span:first-child { grid-column: 2; }
   .ch .chl { display: none; }
 
   /* first baselines line up across the 12 px mono, 14 px mono and 14 px sans cells */
   .row { --pt: 16px; --pb: 16px; position: relative; padding-block: var(--pt) var(--pb); align-items: baseline; }
-  .row + .row { border-top: 1px solid var(--rule); }
+  .row + .row { border-top: var(--hair) solid var(--rule); }
   /* context rows sit one step back; the focal row takes the full foreground */
   .row .time { grid-column: 2; font: var(--t-code); color: var(--fg-3); }
   .row .act { grid-column: 3; display: flex; flex-direction: column; }
@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
   .row.gap .chain .v { color: var(--fg-3); }
 
   /* each prevHash is the hash right above it: a bracket ties the pair across the row boundary */
-  .link { position: absolute; right: -14px; width: 6px; top: calc(-1 * (var(--pt) + 1px + var(--pbp) + 11px)); height: calc(var(--pt) + var(--pbp) + 22px); border: 1px solid var(--line); border-left: 0; transform-origin: top; }
+  .link { position: absolute; right: -14px; width: 6px; top: calc(-1 * (var(--pt) + 1px + var(--pbp) + 11px)); height: calc(var(--pt) + var(--pbp) + 22px); border: var(--hair) solid var(--line); border-left: 0; transform-origin: top; }
   .row.focal .link { border-color: var(--fg-3); }
 
   .row.focal, .summary { background: var(--wash); }
@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
   .row.focal .who b { color: var(--ink-blue); }
   .row.focal .chain .v { color: var(--fg); }
   /* the script sets --room: the card's height, less its hang, plus 16 px, so the card never reaches the focal row */
-  .detail { min-height: var(--room, 0px); padding: var(--sp32) var(--sp24) var(--sp48) var(--sp64); border-radius: 0 0 var(--r-lg) var(--r-lg); background: var(--lift-2); }
+  .detail { min-height: var(--room, 0px); padding: var(--sp32) var(--sp24) var(--sp48) var(--sp64); background: var(--lift-2); }
   .fields { display: grid; grid-template-columns: 224px 192px; gap: var(--sp24) var(--sp32); }
   .f { display: flex; flex-direction: column; }
   .f > span { font: var(--t-code); color: var(--fg-3); margin-bottom: var(--sp4); }
@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
   .f .m { font: var(--t-code); color: var(--fg-2); }
   .f .k { display: inline-block; width: 72px; font: var(--t-code); color: var(--fg-3); }
   /* changes is auditDiff's patch: the value it replaced, then the value it wrote */
-  .f .del, .f .add { padding: 0 var(--sp4); border-radius: var(--r-sm); }
+  .f .del, .f .add { padding: 0 var(--sp4); }
   .f .del { color: var(--diff-del-fg); background: var(--diff-del-bg); }
   .f .add { color: var(--diff-add-fg); background: var(--diff-add-bg); }
   .f .ar { color: var(--fg-3); }

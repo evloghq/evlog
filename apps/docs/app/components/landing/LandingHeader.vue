@@ -78,9 +78,9 @@ function toTop() {
   <header class="mast" data-section="landing-header">
     <nav class="wrap" aria-label="Main">
       <div class="identity">
-        <NuxtLink class="brand" to="/" aria-label="evlog home" @click="toTop">
-          evlog
-        </NuxtLink>
+        <LogoMenu class="brand" to="/" @click="toTop">
+          <EvlogLogo />
+        </LogoMenu>
         <a class="version" href="https://github.com/evloghq/evlog/releases">v{{ version }}</a>
       </div>
       <div class="routes">
@@ -96,7 +96,7 @@ function toTop() {
             Use cases
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
           </summary>
-          <div class="directory" @pointermove="strands?.follow($event)">
+          <div class="directory pop" @pointermove="strands?.follow($event)">
             <div class="cases">
               <a
                 v-for="(example, id) in examples"
@@ -151,7 +151,7 @@ function toTop() {
   top: 0;
   z-index: 10;
   margin-bottom: calc(-1 * var(--nav-height));
-  color: #c3c7d0;
+  color: #C2C7D0;
   font: var(--t-ui);
   letter-spacing: -.015em;
 
@@ -166,23 +166,24 @@ function toTop() {
   .identity, .routes, .tools, summary, a, button { display: flex; align-items: center; }
   a, summary, button { min-height: 40px; transition: color .18s, background-color .18s; }
   a:hover, summary:hover, button:hover, details[open] summary { color: white; }
-  .identity { align-items: baseline; gap: 9px; justify-self: start; }
-  .identity a { display: block; line-height: 40px; }
-  .version { color: #979fab; font: 11px var(--mono); letter-spacing: 0; }
+  .brand svg { display: block; height: 29px; width: auto; }
+  .identity { align-items: center; gap: 11px; justify-self: start; }
+  .identity .brand { display: flex; align-items: center; }
+  .version { color: #979FAB; font: 11px var(--mono); letter-spacing: 0; }
   .routes { gap: 24px; }
   details { padding-block: 6px; }
   summary { gap: 5px; list-style: none; cursor: pointer; }
   summary::-webkit-details-marker { display: none; }
   summary svg, button svg { width: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
   svg :is(circle, path) { stroke-width: 1.4; }
-  summary svg { width: 14px; color: #a3adbf; transition: rotate .22s var(--ease); }
+  summary svg { width: 14px; color: #A2ADBF; transition: rotate .22s var(--ease); }
   details[open] summary svg { rotate: 180deg; }
   .tools { gap: 12px; justify-self: end; }
   .tools a { justify-content: center; width: 32px; margin-right: -7px; }
   .tools a svg { width: 18px; height: 18px; }
-  button { gap: 7px; color: #b3b9c5; }
+  button { gap: 7px; color: #B2B9C5; }
   button svg { width: 18px; }
-  kbd { padding: 0 5px; border-radius: 5px; font: 400 11px/18px var(--sans); box-shadow: inset 0 0 0 1px #ffffff1a; background: #ffffff06; }
+  kbd { padding: 0 5px; font: 400 11px/18px var(--sans); box-shadow: inset 0 0 0 var(--hair) var(--edge); }
   .directory {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -196,28 +197,25 @@ function toTop() {
     overflow: auto;
     overscroll-behavior: contain;
     padding: 8px;
-    border-radius: 18px;
-    background: linear-gradient(150deg, #181a20, #101115 68%);
-    box-shadow: var(--shadow-pop);
   }
-  .cases a { min-height: 38px; padding: 8px 12px; border-radius: 10px; outline-offset: -1px; transition: none; }
-  .cases [aria-current] { color: #a7caff; }
-  .cases .highlighted { background: #c7d9ff10; color: white; }
+  .cases a { min-height: 38px; padding: 8px 12px; outline-offset: -1px; transition: none; }
+  .cases [aria-current] { color: #A9CAFE; }
+  .cases .highlighted { background: #1E2023; color: white; }
+  .cases a:first-child { clip-path: polygon(9.3px 0, 100% 0, 100% 100%, 0 100%, 0 9.3px); }
   .answer {
     position: relative;
     display: grid;
     grid-template-rows: 124px 1fr auto;
     padding: 20px 18px 10px;
     overflow: hidden;
-    border-radius: 12px;
-    background: radial-gradient(ellipse at 62% 55%, #1c42795c, transparent 65%), linear-gradient(155deg, #191f2b, #0b0f17 48%, #101521);
-    box-shadow: inset 0 0 0 1px #a6c9ff14, 0 2px 5px #0003;
+    background: #0B0C0D;
+    box-shadow: inset 0 0 0 var(--hair) var(--edge);
   }
   .answer::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(#afceff38 .65px, transparent .9px) center / 6px 6px;
+    background: radial-gradient(#FFFFFF1F .65px, transparent .9px) center / 6px 6px;
     mask-image: linear-gradient(transparent 32%, black 54%, transparent 76%);
   }
   .answer p:first-child { color: var(--fg); font: 500 19px/24px var(--sans); letter-spacing: -.035em; }
@@ -225,12 +223,10 @@ function toTop() {
   .answer pre {
     margin-inline: -8px;
     padding: 10px 12px;
-    border-radius: 7px;
-    background: #05080f73;
-    box-shadow: inset 0 1px 3px #0005, 0 1px #b3d6ff14;
+    background: var(--surface-2);
   }
-  .answer code { display: block; font: 12px/22px var(--mono); color: #a7b2c4; }
-  .answer code:first-child { color: #aacbff; }
+  .answer code { display: block; font: 12px/22px var(--mono); color: #A7B2C4; }
+  .answer code:first-child { color: #ABCBFE; }
   .shortcuts { display: none; }
   @media (max-width: 960px) {
     kbd { display: none; }
@@ -246,7 +242,7 @@ function toTop() {
     .answer { display: none; }
     .cases a { min-height: 44px; }
     .cases .highlighted:not(:hover, :focus-visible) { background: none; color: inherit; }
-    .shortcuts { display: flex; justify-content: space-around; margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--rule-2); }
+    .shortcuts { display: flex; justify-content: space-around; margin-top: 5px; padding-top: 4px; border-top: var(--hair) solid var(--rule-2); }
   }
   @media (max-width: 359px) {
     .identity .version { display: none; }

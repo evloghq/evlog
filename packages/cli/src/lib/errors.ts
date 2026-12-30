@@ -139,6 +139,15 @@ export const cliErrors = defineErrorCatalog('cli', {
     link: 'https://evlog.dev/integrate/adapters/overview',
     tags: ['init'],
   },
+  INIT_DRAIN_NOT_IN_EVLOG: {
+    status: 409,
+    message: ({ version, entries }: { version: string, entries: string }) =>
+      `The installed evlog ${version} does not export ${entries}`,
+    why: 'init would write an import this project cannot resolve, so it left this project as it was',
+    fix: 'Update evlog, then run evlog init again',
+    link: 'https://evlog.dev/cli/init',
+    tags: ['init', 'evlog'],
+  },
   INIT_INVALID_EXTRA: {
     status: 400,
     message: ({ value, known }: { value: string, known: string }) =>

@@ -3,10 +3,10 @@ import type { IconifyJSON } from '@iconify-json/lucide'
 
 type Collections = Record<string, () => IconifyJSON | Promise<IconifyJSON>>
 
-// The camera projects an 872 × 496 readout centered on the glass into the 500 × 630 crop.
+// The camera projects an 872 × 478 readout centered on the glass into the 500 × 630 crop.
 export const views = [
-  { scene: 'display', matrix: '0.29992 -0.02543 0.00014 0.32227 323.71 315' },
-  { scene: 'scan', matrix: '0.28240 -0.05138 0.00026 0.34304 318.67 315' },
+  { scene: 'display', matrix: '0.31382 -0.03651 0 0.34290 334.05 314.55' },
+  { scene: 'scan', matrix: '0.28851 -0.04613 0 0.34290 333.79 314.59' },
 ] as const
 
 export function panelView(contentPath: string) {
@@ -35,6 +35,6 @@ export async function panelDisplay(view: typeof views[number], name: string | un
 
   const scale = 382 / Math.max(icon.width, icon.height)
   return `<g transform="translate(700 0) matrix(${view.matrix})">
-    <g color="#96cbf8" transform="scale(${scale}) translate(${-icon.left - icon.width / 2} ${-icon.top - icon.height / 2})">${icon.body}</g>
+    <g color="#bdd6fe" transform="scale(${scale}) translate(${-icon.left - icon.width / 2} ${-icon.top - icon.height / 2})">${icon.body}</g>
   </g>`
 }

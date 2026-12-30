@@ -33,6 +33,14 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  app: {
+    head: {
+      // The only icon link: Chrome prefers a PNG or ICO link to the SVG, and nuxt-seo-utils adds them when none is set.
+      // Browsers without SVG icons request /favicon.ico themselves.
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    },
+  },
+
   // Content is read by the content instance, not by Nuxt.
   ignore: ['content/**'],
 

@@ -19,7 +19,7 @@ const groups = computed(() => {
     title="Keyboard shortcuts"
     description="Navigate guides, sections, and reading modes from the keyboard."
     :ui="{
-      content: 'd-float w-[min(26rem,calc(100vw-2rem))] rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0 divide-y divide-(--d-line)',
+      content: 'd-float inset-0 m-auto h-fit translate-none w-[min(26rem,calc(100vw-2rem))] bg-(--d-menu) shadow-none ring-0 divide-y divide-(--d-line)',
       header: 'flex items-center justify-between px-4 py-3',
       title: 'text-[14px] font-medium text-highlighted',
       description: 'sr-only',
@@ -44,7 +44,7 @@ const groups = computed(() => {
                 <kbd
                   v-for="key in item.keys"
                   :key
-                  class="grid h-5 min-w-5 place-items-center rounded-(--d-r-sm) bg-(--d-raised) px-1.5 font-mono text-[11px] text-highlighted ring-1 ring-(--d-line-strong) ring-inset"
+                  class="grid h-5 min-w-5 place-items-center bg-(--d-raised) px-1.5 font-mono text-[11px] text-highlighted ring-[length:var(--hair)] ring-(--d-line) ring-inset"
                 >{{ key }}</kbd>
               </span>
             </li>
@@ -56,7 +56,7 @@ const groups = computed(() => {
       <span>Focus mode is {{ focus ? 'on' : 'off' }}</span>
       <button
         type="button"
-        class="rounded-(--d-r-md) px-2 py-1 text-muted transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
+        class="px-2 py-1 text-muted transition-colors hover:bg-(--d-raised-strong) hover:text-highlighted"
         @click="focus = !focus"
       >
         {{ focus ? 'Exit focus' : 'Enter focus' }}

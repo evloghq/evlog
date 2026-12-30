@@ -33,7 +33,7 @@ const copyEvent = () => JSON.stringify(pageEvent.value, null, 2)
   <trigger.define>
     <button
       type="button"
-      class="timing-trigger -mx-1.5 -my-1 inline-flex items-center gap-2 rounded-(--d-r-md) px-1.5 py-1 text-muted transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted data-[state=open]:bg-(--d-raised-strong) data-[state=open]:text-highlighted"
+      class="timing-trigger -mx-1.5 -my-1 inline-flex items-center gap-2 px-1.5 py-1 text-muted transition-colors duration-150 hover:bg-(--d-raised-strong) hover:text-highlighted data-[state=open]:bg-(--d-raised-strong) data-[state=open]:text-highlighted"
     >
       <span class="sr-only">Page timing: </span>
       <span v-if="request.status" :class="request.status < 400 ? 'timing-ok' : 'text-(--d-out-error)'">{{ request.status }}</span>
@@ -49,7 +49,7 @@ const copyEvent = () => JSON.stringify(pageEvent.value, null, 2)
     v-else
     default-open
     :content="{ align: 'end', sideOffset: 9, collisionPadding: 12 }"
-    :ui="{ content: 'd-preview-card z-50 w-[min(22rem,calc(100vw-2rem))] rounded-(--d-r-lg) bg-[#101013] shadow-none ring-0' }"
+    :ui="{ content: 'd-preview-card z-50 w-[min(22rem,calc(100vw-2rem))] bg-(--d-menu) shadow-none ring-0' }"
     @update:open="over = undefined"
   >
     <trigger.reuse />
@@ -60,7 +60,7 @@ const copyEvent = () => JSON.stringify(pageEvent.value, null, 2)
           <div role="group" aria-label="Inspector view" class="relative grid grid-cols-2 items-center text-[11.5px] font-normal">
             <span
               aria-hidden="true"
-              class="absolute inset-y-0 left-0 w-1/2 rounded-(--d-r-sm) bg-(--d-raised-strong) motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)"
+              class="absolute inset-y-0 left-0 w-1/2 d-pill motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--d-ease)"
               :class="{ 'translate-x-full': tab === 'event' }"
             />
             <button
