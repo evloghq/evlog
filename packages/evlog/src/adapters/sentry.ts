@@ -37,6 +37,13 @@ export interface SentryConfig {
    * Default: off (`true` in v3)
    */
   metrics?: boolean | string[]
+  /**
+   * Wide-event field, as a dotted path, that holds the route template the framework
+   * matched (`/users/:id`). Issues use it in their transaction in place of `path`, so
+   * errors without a stack group per route. Events without the field keep `path`.
+   * Default: unset, issues use `path`
+   */
+  routeField?: string
 }
 
 export interface SentryAttributeValue {
@@ -126,6 +133,7 @@ const SENTRY_FIELDS: ConfigField<SentryConfig>[] = [
   { key: 'retries' },
   { key: 'issues' },
   { key: 'metrics' },
+  { key: 'routeField' },
 ]
 
 function parseSentryDsn(dsn: string): SentryDsnParts {
@@ -396,7 +404,8 @@ function withoutStack(error: unknown): unknown {
 export function toSentryErrorEvent(event: WideEvent, config: SentryConfig): SentryErrorEvent {
   const error = getErrorRecord(event)
   const method = nonEmptyString(event.method)
-  const path = nonEmptyString(event.path)
+  const route = config.routeField ? nonEmptyString(flattenRecord(event)[config.routeField]) : undefined
+  const path = route ?? nonEmptyString(event.path)
   const transaction = method && path ? `${method} ${path}` : nonEmptyString(event.action) ?? path
   const parentSpanId = nonEmptyString(event.parentSpanId)
   const environment = config.environment ?? event.environment
