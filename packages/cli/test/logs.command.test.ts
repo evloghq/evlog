@@ -282,6 +282,11 @@ describe('outcomes and sessions', () => {
     expect(Object.keys(merged!).filter(key => key.endsWith('Ms') && key !== 'elapsedMs' && key !== 'processingMs')).toEqual([])
   })
 
+  it('keeps charges below a millionth of a dollar in the session total', () => {
+    const embedding = (minute: number) => turn('u', `2026-10-01T10:0${minute}:00.000Z`, 10, { gen_ai: { usage: { cost: 0.0000004 } } })
+    expect(summarize([embedding(1), embedding(2), embedding(3)]).sessions![0]!.cost).toEqual({ usd: 0.0000012, turnsReporting: 3 })
+  })
+
   it('sums only the token counts a turn reported, and counts the turns that did', () => {
     const usage = (minute: number, value: Record<string, unknown> | undefined) => turn('u', `2026-10-01T10:0${minute}:00.000Z`, 10, { gen_ai: { usage: value } })
     const tokensOf = (...events: WideEvent[]) => summarize(events).sessions![0]!.tokens

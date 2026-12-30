@@ -472,3 +472,30 @@ describe('pretty formatter loading', () => {
     expect(lines[2]).toContain('/third')
   })
 })
+
+describe('pretty AI cost', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.resetModules()
+  })
+
+  it.each([
+    ['both, when the charge may cover only some of the calls', { gen_ai: { request: { model: 'claude' }, usage: { input_tokens: 1, output_tokens: 1, cost: 0, estimated_cost: 1 } } }, '$0.000000 charged · ~$1.00 estimated'],
+    ['the charge alone', { gen_ai: { request: { model: 'claude' }, usage: { input_tokens: 1, output_tokens: 1, cost: 0.5, estimated_cost: undefined } } }, '$0.5000'],
+    ['the estimate alone', { gen_ai: { request: { model: 'claude' }, usage: { input_tokens: 1, output_tokens: 1, cost: undefined, estimated_cost: 1 } } }, '~$1.00'],
+  ])('prints %s', async (_, fields, expected) => {
+    vi.resetModules()
+    const logger = await import('../../src/logger')
+    const lines: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      lines.push(line)
+    })
+    logger.initLogger({ pretty: true, env: { service: 'svc' } })
+    await logger.loadPrettyFormatters()
+
+    logger.createLogger(fields).emit()
+
+    const costLine = lines.join('\n').split('\n').find(line => line.includes('gen_ai.usage.cost:'))
+    expect(costLine?.endsWith(` ${expected}`)).toBe(true)
+  })
+})

@@ -1258,22 +1258,32 @@ For `embedMany`, pass the batch count:
 ai.captureEmbed({ usage, model: 'text-embedding-3-small', count: documents.length })
 ```
 
-### Cost estimation
+### Cost
+
+`gen_ai.usage.cost` is the charge reported by AI Gateway, OpenRouter or xAI. It needs no option for text generation and covers only the calls that report one. For embeddings, pass `createEvlogIntegration` to the `embed` call: `captureEmbed` records tokens, not the charge. An `embedMany` split into several batches records no charge. Use it as the request total only when every call reports a charge. Otherwise read `gen_ai.usage.estimated_cost`, and never add the two: the estimate also counts calls that reported a charge.
 
 Pass a pricing map to get `gen_ai.usage.estimated_cost` in the wide event. Each call is priced at the rate of its own model, and a call whose model is not in the map is left out, so list every model the request can call, embedding models included:
 
 ```typescript
 const ai = createAILogger(log, {
   cost: {
-    'claude-haiku-5.5': { input: 0.1, output: 0.5 },
-    'gpt-4o': { input: 2.5, output: 10 },
+    'claude-haiku-5.5': {
+      input: 0.1,
+      output: 0.5,
+      cacheRead: 0.01,
+      cacheWrite: 0.125,
+      longPrompt: { above: 100_000, input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 },
+    },
+    'gpt-4o': { input: 2.5, output: 10, cacheRead: 1.25 },
   },
 })
 ```
 
+Without `cacheRead` and `cacheWrite`, cached tokens are priced at the `input` rate. `longPrompt` prices the whole call once the prompt passes `above` tokens. Take the rates from the provider's price page, never from memory.
+
 ### Wide event `gen_ai` field
 
-OpenTelemetry GenAI names where the conventions define one, evlog fields under the same key otherwise. Includes: `calls`, `provider.name`, `request.model`, `usage.input_tokens`, `usage.output_tokens`, `usage.total_tokens`, `usage.cache_read.input_tokens`, `usage.reasoning.output_tokens`, `response.finish_reasons`, `response.time_to_first_chunk` (seconds), `response.duration_ms`, `response.tokens_per_second`, `tool_calls`, `steps`, `error`, `tools` (via telemetry integration), `duration_ms` (via telemetry integration), `embedding` (via `captureEmbed`), `usage.estimated_cost` (via `cost` option).
+OpenTelemetry GenAI names where the conventions define one, evlog fields under the same key otherwise. Includes: `calls`, `provider.name`, `request.model`, `usage.input_tokens`, `usage.output_tokens`, `usage.total_tokens`, `usage.cache_read.input_tokens`, `usage.reasoning.output_tokens`, `response.finish_reasons`, `response.time_to_first_chunk` (seconds), `response.duration_ms`, `response.tokens_per_second`, `tool_calls`, `steps`, `error`, `tools` (via telemetry integration), `duration_ms` (via telemetry integration), `embedding` (via `captureEmbed`), `usage.cost` (when the provider reports it), `usage.estimated_cost` (via `cost` option).
 
 Anti-patterns to detect:
 
