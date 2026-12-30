@@ -80,7 +80,7 @@ overrides:
   '@vercel/nft>glob': ^14.0.9
   '@nuxt/content>minimatch': ^11.0.21
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.21
-  readdir-glob>minimatch: ^11.0.21
+  readdir-glob>minimatch: ^11.0.31
   '@stryker-mutator/core>minimatch': ^11.0.21
   zod@3: ^4.6.7
   # tar 8 and css-what 8 are ESM-only. @mapbox/node-pre-gyp (via @vercel/nft)
