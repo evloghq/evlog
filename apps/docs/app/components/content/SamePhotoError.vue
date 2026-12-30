@@ -87,8 +87,8 @@ const views = [{ key: 'response', label: 'What the browser receives' }, { key: '
       </button>
     </div>
 
-    <div class="grid border-t border-(--d-line) lg:grid-cols-2" aria-live="polite">
-      <div v-for="view in views" :key="view.key" class="min-w-0 p-4 not-last:border-b not-last:border-(--d-line) sm:p-5 lg:not-last:border-r lg:not-last:border-b-0">
+    <div class="grid border-t border-(--d-line) sm:grid-cols-2" aria-live="polite">
+      <div v-for="view in views" :key="view.key" class="min-w-0 p-4 not-last:border-b not-last:border-(--d-line) sm:p-5 sm:not-last:border-r sm:not-last:border-b-0">
         <p class="text-[13px] text-dimmed">
           {{ view.label }}
         </p>

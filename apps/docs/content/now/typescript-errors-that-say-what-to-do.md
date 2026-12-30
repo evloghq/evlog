@@ -85,7 +85,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 app.onError((error, c) => {
   c.get('log').error(error)
 
-  if (!(error instanceof EvlogError)) {
+  if (!EvlogError.isEvlogError(error)) {
     return c.json({ message: 'Something went wrong on our side' }, 500)
   }
   const { message, status, data } = parseError(error)

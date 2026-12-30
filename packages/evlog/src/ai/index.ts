@@ -124,7 +124,9 @@ export interface AILoggerOptions {
   /**
    * Pricing map for estimating request cost.
    * Keys are model IDs (e.g. `'claude-haiku-5.5'`, `'gpt-4o'`), values are
-   * `{ input, output }` in dollars per 1M tokens.
+   * `{ input, output }` in dollars per 1M tokens. A key must equal `ai.model` in
+   * the event, and one model can have a different ID on the gateway than on its
+   * own provider.
    *
    * When provided, the wide event includes `ai.estimatedCost` (in dollars).
    *
