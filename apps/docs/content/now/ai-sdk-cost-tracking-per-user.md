@@ -97,7 +97,7 @@ Replace `"user".id` with `feature` or `"user".plan` for the other splits. Once y
 
 It is an estimate, and there are three cases to know about before you act on it.
 
-- **Two models in one request.** evlog prices all the tokens of a request at the rate of the last model it called. We sent the same text to a large and then a small model: the real cost was 36 cents, the estimate said 10. When you mix models, multiply the tokens in `ai.stepsUsage` yourself. It lists them per call.
+- **Two models in one request.** Up to evlog 2.41, all the tokens of a request are priced at the rate of the last model it called. We sent the same text to a large and then a small model: the real cost was 36 cents, the estimate said 10. Later versions price each call at the rate of its own model. A model missing from your price list is left out of the total, so list them all.
 - **Cached tokens.** Many providers charge less for text they have just seen. evlog counts it at the full price, so with prompt caching the estimate can be far too high.
 - **Prices that depend on length.** Claude Haiku 5.5 costs [five times more](https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing) once a prompt passes 100,000 tokens. The price list holds one price per model, so those requests come out too low.
 
@@ -114,7 +114,7 @@ I want to know which users and features my AI costs come from.
 2. Set up evlog if it is missing, and wrap each model with createAILogger from evlog/ai.
 3. On each of those requests, record the user id, their plan and a short feature name. Never record the prompt or the answer.
 4. Put the prices of all models in one file. Look them up on the provider's page and give me the link, do not guess.
-5. If one request calls two models, compute its cost from ai.stepsUsage and record that instead.
+5. If one request calls two models, check the evlog version. Up to 2.41, compute the cost from ai.stepsUsage and record that instead.
 6. Make a few test requests, then show me the cost per user and per feature.
 7. For each feature, tell me what makes one request bigger than another, such as a long document or a long conversation, and how fast it grows.
 ```
