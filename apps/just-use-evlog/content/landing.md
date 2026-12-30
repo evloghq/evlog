@@ -250,10 +250,10 @@ Wrap the model once. Token usage, tool calls, streaming metrics, cost estimation
 ```ts [server/api/chat.post.ts]
 const ai = createAILogger(log, {
   toolInputs: { maxLength: 500 },
-  cost: { 'claude-sonnet-4.6': { input: 3, output: 15 } },
+  cost: { 'claude-haiku-5.5': { input: 0.1, output: 0.5 } },
 })
 const result = streamText({
-  model: ai.wrap('anthropic/claude-sonnet-4.6'),
+  model: ai.wrap('anthropic/claude-haiku-5.5'),
   messages,
 })
 ```

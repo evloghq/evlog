@@ -124,7 +124,7 @@ export interface AILoggerOptions {
   output?: boolean | CaptureOptions
   /**
    * Pricing map for estimating request cost.
-   * Keys are model IDs (e.g. `'claude-sonnet-4.6'`, `'gpt-4o'`), values are
+   * Keys are model IDs (e.g. `'claude-haiku-5.5'`, `'gpt-4o'`), values are
    * `{ input, output }` in dollars per 1M tokens.
    *
    * When provided, the wide event includes `gen_ai.usage.estimated_cost` (in dollars).
@@ -133,7 +133,7 @@ export interface AILoggerOptions {
    * ```ts
    * const ai = createAILogger(log, {
    *   cost: {
-   *     'claude-sonnet-4.6': { input: 3, output: 15 },
+   *     'claude-haiku-5.5': { input: 0.1, output: 0.5 },
    *     'gpt-4o': { input: 2.5, output: 10 },
    *   },
    * })
@@ -298,7 +298,7 @@ export interface AILogger {
    * are captured automatically into the wide event.
    *
    * Accepts a language model object (`LanguageModelV3` or `LanguageModelV4`)
-   * or a model string (e.g. `'anthropic/claude-sonnet-4.6'`).
+   * or a model string (e.g. `'anthropic/claude-haiku-5.5'`).
    * Strings are resolved via the AI SDK gateway.
    *
    * On AI SDK v7, the wrapped model is a `LanguageModelV4`. On v6 it remains
@@ -310,13 +310,13 @@ export interface AILogger {
    * @example Gateway model string
    * ```ts
    * const ai = createAILogger(log)
-   * const model = ai.wrap('anthropic/claude-sonnet-4.6')
+   * const model = ai.wrap('anthropic/claude-haiku-5.5')
    * ```
    *
    * @example Provider model object (V3 or V4)
    * ```ts
    * const ai = createAILogger(log)
-   * const model = ai.wrap(anthropic('claude-sonnet-4.6'))
+   * const model = ai.wrap(anthropic('claude-haiku-5-5'))
    * ```
    */
   wrap: (model: LanguageModel) => LanguageModel
@@ -360,7 +360,7 @@ export interface AILogger {
    * ```ts
    * const ai = createAILogger(log, { cost: { ... } })
    *
-   * await generateText({ model: ai.wrap('anthropic/claude-sonnet-4.6'), prompt })
+   * await generateText({ model: ai.wrap('anthropic/claude-haiku-5.5'), prompt })
    *
    * const metadata = ai.getMetadata()
    * await db.insert('ai_runs', metadata)
@@ -369,7 +369,7 @@ export interface AILogger {
    * @example Surface usage to end-users in a streaming response
    * ```ts
    * const result = streamText({
-   *   model: ai.wrap('anthropic/claude-sonnet-4.6'),
+   *   model: ai.wrap('anthropic/claude-haiku-5.5'),
    *   messages,
    *   onFinish: () => {
    *     const { usage } = ai.getMetadata()
@@ -391,10 +391,10 @@ export interface AILogger {
    * @example
    * ```ts
    * const ai = createAILogger(log, {
-   *   cost: { 'claude-sonnet-4.6': { input: 3, output: 15 } },
+   *   cost: { 'claude-haiku-5.5': { input: 0.1, output: 0.5 } },
    * })
    *
-   * await generateText({ model: ai.wrap('anthropic/claude-sonnet-4.6'), prompt })
+   * await generateText({ model: ai.wrap('anthropic/claude-haiku-5.5'), prompt })
    *
    * console.log(`Cost: $${ai.getEstimatedCost()?.toFixed(4)}`)
    * ```
@@ -607,7 +607,7 @@ export function createAIMiddleware(log: AILoggerSource, options?: AILoggerOption
  *
  * const log = useLogger(event)
  * const ai = createAILogger(log)
- * const model = ai.wrap('anthropic/claude-sonnet-4.6')
+ * const model = ai.wrap('anthropic/claude-haiku-5.5')
  *
  * const result = streamText({
  *   model,
@@ -622,7 +622,7 @@ export function createAIMiddleware(log: AILoggerSource, options?: AILoggerOption
  * import { useLogger } from '@/lib/evlog'
  *
  * const ai = createAILogger(() => useLogger())
- * export const model = ai.wrap('anthropic/claude-sonnet-4.6')
+ * export const model = ai.wrap('anthropic/claude-haiku-5.5')
  * ```
  */
 export function createAILogger(log: AILoggerSource, options?: AILoggerOptions): AILogger {
@@ -1279,7 +1279,7 @@ function finalizeIntegration(integration: EvlogTelemetryIntegration): EvlogTelem
  * const ai = createAILogger(log)
  *
  * const result = await generateText({
- *   model: ai.wrap('anthropic/claude-sonnet-4.6'),
+ *   model: ai.wrap('anthropic/claude-haiku-5.5'),
  *   tools: { getWeather },
  *   telemetry: {
  *     integrations: [createEvlogIntegration(ai)],
