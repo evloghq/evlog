@@ -2,7 +2,9 @@ import { defineHook } from 'eve/hooks'
 import { onErrorCreated } from 'evlog/toolkit'
 import { emitTurn, isReplaying } from '../lib/emit'
 import { toRecordedError } from '../lib/logger'
-import { turnSlot } from '../lib/state'
+import { shareTurnSlot, turnSlot } from '../lib/state'
+
+shareTurnSlot()
 
 onErrorCreated((error) => {
   if (isReplaying()) return
