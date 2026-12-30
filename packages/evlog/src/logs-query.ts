@@ -481,7 +481,7 @@ function createSessions(limit: number): { add: (placed: Placed) => void, result:
         }
         if (typeof usage.cost === 'number') {
           const cost = entry.cost ??= { usd: 0, turnsReporting: 0 }
-          cost.usd = Math.round((cost.usd + usage.cost) * 1_000_000) / 1_000_000
+          cost.usd = Math.round((cost.usd + usage.cost) * 1e10) / 1e10
           cost.turnsReporting += 1
         }
       }

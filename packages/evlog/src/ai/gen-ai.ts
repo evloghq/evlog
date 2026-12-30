@@ -36,6 +36,7 @@ export function toGenAIField(data: AIFieldData): GenAIEventData {
     out.steps_usage = data.stepsUsage.map((s) => {
       const step: NonNullable<GenAIEventData['steps_usage']>[number] = { model: s.model, input_tokens: s.inputTokens, output_tokens: s.outputTokens }
       if (s.toolCalls) step.tool_calls = [...s.toolCalls]
+      if (s.costUsd !== undefined) step.cost = s.costUsd
       return step
     })
   }
