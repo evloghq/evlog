@@ -1260,22 +1260,32 @@ For `embedMany`, pass the batch count:
 ai.captureEmbed({ usage, model: 'text-embedding-3-small', count: documents.length })
 ```
 
-### Cost estimation
+### Cost
+
+`ai.costUsd` is the charge reported by AI Gateway, OpenRouter or xAI. It needs no option (after evlog 2.41) and covers only the calls that report one. Prefer it over the estimate when it is present.
 
 Pass a pricing map to get `ai.estimatedCost` in the wide event. Each call is priced at the rate of its own model, and a call whose model is not in the map is left out, so list every model the request can call, embedding models included:
 
 ```typescript
 const ai = createAILogger(log, {
   cost: {
-    'claude-haiku-5.5': { input: 0.1, output: 0.5 },
-    'gpt-4o': { input: 2.5, output: 10 },
+    'claude-haiku-5.5': {
+      input: 0.1,
+      output: 0.5,
+      cacheRead: 0.01,
+      cacheWrite: 0.125,
+      longPrompt: { above: 100_000, input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 },
+    },
+    'gpt-4o': { input: 2.5, output: 10, cacheRead: 1.25 },
   },
 })
 ```
 
+Without `cacheRead` and `cacheWrite`, cached tokens are priced at the `input` rate. `longPrompt` prices the whole call once the prompt passes `above` tokens. Take the rates from the provider's price page, never from memory.
+
 ### Wide event `ai` field
 
-Includes: `calls`, `model`, `provider`, `inputTokens`, `outputTokens`, `totalTokens`, `cacheReadTokens`, `reasoningTokens`, `finishReason`, `toolCalls`, `steps`, `msToFirstChunk`, `msToFinish`, `tokensPerSecond`, `error`, `tools` (via telemetry integration), `totalDurationMs` (via telemetry integration), `embedding` (via `captureEmbed`), `estimatedCost` (via `cost` option).
+Includes: `calls`, `model`, `provider`, `inputTokens`, `outputTokens`, `totalTokens`, `cacheReadTokens`, `reasoningTokens`, `finishReason`, `toolCalls`, `steps`, `msToFirstChunk`, `msToFinish`, `tokensPerSecond`, `error`, `tools` (via telemetry integration), `totalDurationMs` (via telemetry integration), `embedding` (via `captureEmbed`), `costUsd` (when the provider reports it), `estimatedCost` (via `cost` option).
 
 Anti-patterns to detect:
 

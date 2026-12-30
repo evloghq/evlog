@@ -1869,6 +1869,21 @@ describe('evlog/eve', () => {
     expect(event?.ai?.estimatedCost).toBeGreaterThan(0)
   })
 
+  it('estimates cached tokens at their own rate', async () => {
+    const spies = createPipelineSpies()
+    const hook = defineEvlogHook({
+      drain: spies.drain,
+      cost: { 'gpt-5': { input: 1000, output: 2000, cacheRead: 100 } },
+    })
+
+    await runTurn(hook, { steps: 2 })
+
+    await waitForDrainCalls(spies.drain)
+    const event = findEventViaDrain(spies.drain, () => true)
+    // Each step: 90 input + 10 cached + 50 output tokens.
+    expect(event?.ai?.estimatedCost).toBe(0.382)
+  })
+
   it('records subagent.called and subagent.completed', async () => {
     const spies = createPipelineSpies()
     const hook = defineEvlogHook({ drain: spies.drain })
