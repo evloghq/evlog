@@ -1,5 +1,17 @@
 # @evlog/eve
 
+## 1.0.0-beta.3
+
+### Major Changes
+
+- [#1225](https://github.com/evloghq/evlog/pull/1225) [`2c5f97e`](https://github.com/evloghq/evlog/commit/2c5f97e5efa3dc65b6bac83d7cb24087a2c89d82) Thanks [@HugoRCD](https://github.com/HugoRCD)! - An `audit` call in a tool records its own event, with the turn's `requestId`, instead of setting `audit` on the turn's event. The turn's event no longer carries `audit` and follows sampling like any other turn. Audits are recorded on turns excluded by route filters.
+
+### Patch Changes
+
+- [#1427](https://github.com/evloghq/evlog/pull/1427) [`e5ead92`](https://github.com/evloghq/evlog/commit/e5ead928e2f129acb42df195224b83fa7574f6b4) Thanks [@HugoRCD](https://github.com/HugoRCD)! - On Vercel, Netlify, and AWS Lambda, a turn's event now leaves a batched drain the host app owns before `turn.settled` returns. Before, an agent whose app initialised evlog with a pipeline drain, and whose mount passed none, left the event in the batch for `batch.intervalMs` with nothing keeping the function up, so a frozen or recycled instance lost it. Long-lived servers keep batching on the drain's own interval. The `evlog` peer range is now `^3.0.0-beta.7`, the first release whose `evlog/toolkit` exports `deliverPendingDrains` and `detectServerlessPlatform`. Upgrade evlog with `pnpm add evlog@beta`.
+
+- [#1472](https://github.com/evloghq/evlog/pull/1472) [`51290e1`](https://github.com/evloghq/evlog/commit/51290e19d59223832314562f962a33f38ad02503) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Fields, messages and audits a tool records with `useLogger()` reach the turn again under `eve dev` and `eve eval` on eve 1.7.0 and later. Those versions load the tool's import of `@evlog/eve/logger` outside the extension, so the calls went to a separate state and were dropped without an error.
+
 ## 1.0.0-beta.2
 
 ### Minor Changes
