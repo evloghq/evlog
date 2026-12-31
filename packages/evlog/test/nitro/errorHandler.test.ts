@@ -10,6 +10,7 @@ declare global {
 const mockSetResponseStatus = vi.fn<(event: H3Event, status: number) => void>()
 const mockSetResponseHeader = vi.fn<(event: H3Event, name: string, value: string) => void>()
 const mockAppendResponseHeader = vi.fn<(event: H3Event, name: string, value: string) => void>()
+const mockRemoveResponseHeader = vi.fn<(event: H3Event, name: string) => void>()
 const mockGetRequestURL = vi.fn<(event: H3Event, options?: { xForwardedHost?: boolean }) => { pathname: string }>(() => ({ pathname: '/api/test' }))
 const mockGetRequestHeader = vi.fn<(event: H3Event, name: string) => string | undefined>((event, name) => {
   const headers = (event as typeof mockEvent).node.req.headers as Record<string, string> | undefined
@@ -21,6 +22,7 @@ vi.mock('h3', () => ({
   setResponseStatus: (event: H3Event, status: number) => mockSetResponseStatus(event, status),
   setResponseHeader: (event: H3Event, name: string, value: string) => mockSetResponseHeader(event, name, value),
   appendResponseHeader: (event: H3Event, name: string, value: string) => mockAppendResponseHeader(event, name, value),
+  removeResponseHeader: (event: H3Event, name: string) => mockRemoveResponseHeader(event, name),
   getRequestURL: (event: H3Event, options?: { xForwardedHost?: boolean }) => mockGetRequestURL(event, options),
   getRequestHeader: (event: H3Event, name: string) => mockGetRequestHeader(event, name),
 }))
@@ -436,6 +438,8 @@ describe('errorHandler', () => {
       await invokeErrorHandler(error)
 
       expect(mockSetResponseStatus).toHaveBeenCalledWith(mockEvent, 429)
+      expect(mockRemoveResponseHeader).toHaveBeenCalledWith(mockEvent, 'content-length')
+      expect(mockRemoveResponseHeader).toHaveBeenCalledWith(mockEvent, 'content-encoding')
       expect(mockSetResponseHeader).toHaveBeenCalledWith(mockEvent, 'retry-after', '60')
       expect(mockSetResponseHeader).toHaveBeenCalledWith(mockEvent, 'Content-Type', 'application/json')
       expect(mockSetResponseHeader).not.toHaveBeenCalledWith(mockEvent, 'content-type', 'text/plain')

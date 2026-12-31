@@ -1,7 +1,7 @@
 // Import from specific subpath — the barrel 'nitropack/runtime' re-exports from
 // internal/app.mjs which imports virtual modules that crash outside rollup builds.
 import { defineNitroErrorHandler } from 'nitropack/runtime/internal/error/utils'
-import { appendResponseHeader, getRequestHeader, getRequestURL, setResponseHeader, setResponseStatus } from 'h3'
+import { appendResponseHeader, getRequestHeader, getRequestURL, removeResponseHeader, setResponseHeader, setResponseStatus } from 'h3'
 import type { H3Event } from 'h3'
 import {
   resolveEvlogError,
@@ -20,6 +20,8 @@ import {
 
 function applyNitroV2ErrorHeaders(event: H3Event, error: Error, sensitive: boolean): void {
   const headers = buildNitroErrorHeaders(error, { sensitive })
+  removeResponseHeader(event, 'content-length')
+  removeResponseHeader(event, 'content-encoding')
   for (const [name, value] of headers) {
     if (name === 'content-type') continue
     if (name === 'set-cookie') {

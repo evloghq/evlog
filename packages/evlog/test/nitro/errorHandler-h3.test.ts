@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApp, createError as createH3Error, defineEventHandler, toNodeListener } from 'h3'
+import { createApp, createError as createH3Error, defineEventHandler, setResponseHeader, toNodeListener } from 'h3'
 import request from 'supertest'
 import nitroErrorHandler from '../../src/nitro/errorHandler'
 
@@ -23,6 +23,18 @@ function createNitroV2TestApp() {
       statusMessage: 'Too Many Requests',
       message: 'Too many requests',
     }), { headers })
+  }))
+
+  app.use('/api/preset-body-headers', defineEventHandler((event) => {
+    setResponseHeader(event, 'Content-Length', '5')
+    setResponseHeader(event, 'Content-Encoding', 'gzip')
+    setResponseHeader(event, 'X-Route-Header', 'kept')
+
+    throw createH3Error({
+      statusCode: 429,
+      statusMessage: 'Too Many Requests',
+      message: 'Rate limit exceeded for this route',
+    })
   }))
 
   app.use('/api/unhandled', defineEventHandler(() => {
@@ -51,6 +63,21 @@ describe('nitro v2 errorHandler (real h3 runtime)', () => {
     expect(res.body).toMatchObject({
       statusCode: 429,
       message: 'Too many requests',
+      error: true,
+    })
+  })
+
+  it('clears stale content-length and content-encoding already set on the event before throwing', async () => {
+    const app = createNitroV2TestApp()
+    const res = await request(toNodeListener(app)).get('/api/preset-body-headers')
+
+    expect(res.status).toBe(429)
+    expect(res.headers['x-route-header']).toBe('kept')
+    expect(res.headers['content-type']).toBe('application/json')
+    expect(res.headers['content-encoding']).toBeUndefined()
+    expect(res.body).toMatchObject({
+      statusCode: 429,
+      message: 'Rate limit exceeded for this route',
       error: true,
     })
   })
