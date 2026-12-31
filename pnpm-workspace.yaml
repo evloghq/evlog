@@ -77,7 +77,7 @@ overrides:
   '@esbuild-kit/core-utils>esbuild': ^0.28.2
   '@sveltejs/kit@2': ^3.6.0
   katex@<0.18.2: ^0.19.1
-  '@vercel/nft>glob': ^14.0.9
+  '@vercel/nft>glob': ^15.0.20
   '@nuxt/content>minimatch': ^11.0.28
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.28
   readdir-glob>minimatch: ^11.0.28
