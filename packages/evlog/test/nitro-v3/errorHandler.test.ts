@@ -12,6 +12,7 @@ vi.mock('nitro', () => ({
 import { createError } from '../../src/error'
 import errorHandler from '../../src/nitro-v3/errorHandler'
 import { buildNitroErrorHeaders, resetNitroDevOverlayCache, shouldSuppressNitroDevOverlay } from '../../src/nitro'
+import { defined } from '../helpers/defined'
 
 const defaultHandlerMock = vi.fn().mockResolvedValue(undefined)
 
@@ -404,19 +405,30 @@ describe('nitro-v3 errorHandler', () => {
       expect(response?.headers.getSetCookie()).toEqual(['a=1; Path=/', 'b=2; Path=/'])
     })
 
-    it('forces Content-Type to application/json over error and event headers', async () => {
+    it('forces Content-Type to application/json and strips stale body framing headers', async () => {
       const event = {
         ...mockEvent,
-        res: { errHeaders: new Headers({ 'Content-Type': 'text/html' }) },
+        res: {
+          errHeaders: new Headers({
+            'Content-Type': 'text/html',
+            'Content-Encoding': 'gzip',
+          }),
+        },
       }
       const error = Object.assign(new Error('Bad Request'), {
         status: 400,
-        headers: { 'Content-Type': 'text/plain', 'X-Custom': '1' },
+        headers: {
+          'Content-Type': 'text/plain',
+          'Content-Length': '5',
+          'X-Custom': '1',
+        },
       })
 
       const response = await invokeErrorHandler(error, event)
 
       expect(response?.headers.get('content-type')).toBe('application/json')
+      expect(response?.headers.get('content-length')).toBeNull()
+      expect(response?.headers.get('content-encoding')).toBeNull()
       expect(response?.headers.get('x-custom')).toBe('1')
     })
 
@@ -436,12 +448,12 @@ describe('nitro-v3 errorHandler', () => {
         res: { errHeaders: new Headers({ 'Access-Control-Allow-Origin': '*' }) },
       }
 
-      const response = await invokeErrorHandler(wrapperError, event)
+      const response = defined(await invokeErrorHandler(wrapperError, event), 'error response')
 
-      expect(response?.status).toBe(429)
-      expect(response?.headers.get('retry-after')).toBe('30')
-      expect(response?.headers.get('access-control-allow-origin')).toBe('*')
-      expect(await readJson(response!)).toMatchObject({
+      expect(response.status).toBe(429)
+      expect(response.headers.get('retry-after')).toBe('30')
+      expect(response.headers.get('access-control-allow-origin')).toBe('*')
+      expect(await readJson(response)).toMatchObject({
         statusCode: 429,
         data: { why: 'Quota exceeded' },
       })

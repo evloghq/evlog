@@ -358,7 +358,8 @@ export interface NitroErrorHeadersOptions {
  *
  * Mirrors Nitro v3's `createErrorHeaders`: copies `error.headers` only for
  * non-sensitive errors, layers `errHeaders` on top (appending `set-cookie`),
- * and sets `Content-Type: application/json` last.
+ * removes stale `content-length` and `content-encoding` headers that belong
+ * to a different body, and sets `Content-Type: application/json` last.
  *
  * @internal
  * @upstream npm:nitro src/runtime/internal/error/utils.ts#createErrorHeaders
@@ -386,6 +387,8 @@ export function buildNitroErrorHeaders(
     }
   }
 
+  headers.delete('content-length')
+  headers.delete('content-encoding')
   headers.set('Content-Type', 'application/json')
   return headers
 }
