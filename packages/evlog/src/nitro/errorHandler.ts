@@ -1,12 +1,13 @@
 // Import from specific subpath — the barrel 'nitropack/runtime' re-exports from
 // internal/app.mjs which imports virtual modules that crash outside rollup builds.
 import { defineNitroErrorHandler } from 'nitropack/runtime/internal/error/utils'
-import { getRequestHeader, getRequestURL, setResponseHeader, setResponseStatus } from 'h3'
+import { appendResponseHeader, getRequestHeader, getRequestURL, setResponseHeader, setResponseStatus } from 'h3'
 import type { H3Event } from 'h3'
 import {
   resolveEvlogError,
   extractErrorStatus,
   buildPlainNitroErrorBody,
+  buildNitroErrorHeaders,
   isSensitiveNitroError,
   isExpectedEvlogError,
   isRecordedByEvlog,
@@ -16,6 +17,19 @@ import {
   shouldSuppressNitroDevOverlay,
   suppressNitroDevOverlay,
 } from '../nitro'
+
+function applyNitroV2ErrorHeaders(event: H3Event, error: Error, sensitive: boolean): void {
+  const headers = buildNitroErrorHeaders(error, { sensitive })
+  for (const [name, value] of headers) {
+    if (name === 'content-type') continue
+    if (name === 'set-cookie') {
+      appendResponseHeader(event, name, value)
+    } else {
+      setResponseHeader(event, name, value)
+    }
+  }
+  setResponseHeader(event, 'Content-Type', 'application/json')
+}
 
 /**
  * Flush the error response by ending the Node response directly.
@@ -72,14 +86,14 @@ export default defineNitroErrorHandler(async (error, event, ctx) => {
   if (!evlogError) {
     const body = buildPlainNitroErrorBody(error, url, { isDev, sensitive })
     setResponseStatus(event, body.status as number)
-    setResponseHeader(event, 'Content-Type', 'application/json')
+    applyNitroV2ErrorHeaders(event, error, sensitive)
     return endNodeResponse(event, JSON.stringify(body))
   }
 
   const status = extractErrorStatus(evlogError)
 
   setResponseStatus(event, status)
-  setResponseHeader(event, 'Content-Type', 'application/json')
+  applyNitroV2ErrorHeaders(event, error, sensitive)
 
   return endNodeResponse(event, JSON.stringify(serializeEvlogErrorResponse(evlogError, url)))
 })
