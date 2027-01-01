@@ -3,24 +3,34 @@ import { adminOnlyAppConnection } from '../lib/connect'
 
 /**
  * The writes Evi's workflows need, plus the reads those workflows depend on:
- * `get_issue` turns a `list_issues` row into detail, and `list_comments` is
- * how a comment is checked against the thread before `save_comment` adds to
- * it. One list, maintained here: a `linear__` tool joins it in the same PR
+ * `RetrieveEntities` turns a search or list row into detail, including an
+ * issue's comments, and `DescribeEntityTypes` names the fields the reads
+ * accept. One list, maintained here: a `linear__` tool joins it in the same PR
  * that names it in a skill, an instruction, or this connection's description,
  * so the allowlist never carries more than the described surface. Deletes and
  * structural writes (projects, releases, milestones) stay excluded.
+ *
+ * Linear renames these without notice, and a name it no longer serves is
+ * dropped silently: when none match, the connection reports "has no tools".
  */
 const ALLOWED_TOOLS: string[] = [
   // Reads
-  'get_issue',
-  'list_comments',
-  'list_issues',
+  'DescribeEntityTypes',
+  'ListIssueLabels',
+  'ListIssues',
+  'RetrieveEntities',
+  'SearchEntities',
   // Writes
-  'save_comment',
-  'save_document',
-  'save_initiative',
-  'save_issue',
-  'save_status_update',
+  'CreateDocument',
+  'CreateInitiative',
+  'CreateInitiativeUpdate',
+  'CreateIssue',
+  'CreateProjectUpdate',
+  'EditComment',
+  'PostComment',
+  'UpdateDocument',
+  'UpdateInitiative',
+  'UpdateIssue',
 ]
 
 /**
@@ -31,7 +41,7 @@ const ALLOWED_TOOLS: string[] = [
  */
 export default defineMcpClientConnection({
   url: 'https://mcp.linear.app/mcp',
-  description: 'The evlog Linear workspace (admin only): the authority on what is planned, in progress, or decided. Read issues with get_issue and list_issues, and comment threads with list_comments. Write via save_issue (create or update an issue), save_comment, save_document, save_initiative (create or edit an initiative), and save_status_update (post a project or initiative update, with a health signal). Documents are the home for recurring reports like weekly digests, where formatting beats a chat message. Deletes and structural writes for projects, releases, and milestones stay excluded.',
+  description: 'The evlog Linear workspace (admin only): the authority on what is planned, in progress, or decided. The evlog team has the key EVL. Find issues and documents with SearchEntities, enumerate issues with ListIssues and labels with ListIssueLabels, and read one in full, comments included, with RetrieveEntities; DescribeEntityTypes lists the fields these reads accept. Write via CreateIssue and UpdateIssue, PostComment and EditComment, CreateDocument and UpdateDocument, CreateInitiative and UpdateInitiative, and CreateProjectUpdate or CreateInitiativeUpdate (a status update with a health signal). Documents are the home for recurring reports like weekly digests, where formatting beats a chat message. Deletes and structural writes for projects, releases, and milestones stay excluded.',
   tools: { allow: ALLOWED_TOOLS },
   auth: adminOnlyAppConnection('linear/evi'),
 })

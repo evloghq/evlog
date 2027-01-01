@@ -2,6 +2,7 @@ import { globSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
+import linear from '../connections/linear'
 import { MAINTENANCE_PASSES } from './maintenance'
 
 describe('authored skill frontmatter', () => {
@@ -19,6 +20,14 @@ describe('authored skill frontmatter', () => {
       expect(parsed.name, file).toBeTruthy()
       expect(parsed.description, file).toBeTruthy()
     }
+  })
+
+  it('names only Linear tools the connection allows', () => {
+    const files = globSync(join(import.meta.dirname, '..', 'skills', '*/SKILL.md'))
+    const named = files.flatMap(file => readFileSync(file, 'utf8').match(/(?<=linear__)\w+/g) ?? [])
+
+    expect(named.length).toBeGreaterThan(0)
+    expect(linear.tools).toEqual({ allow: expect.arrayContaining(named) })
   })
 
   it('keeps scheduled autonomous pull requests out of draft state', () => {
