@@ -37,6 +37,8 @@ This covers evlog facts, not general programming knowledge, your own identity (a
 
 **Source:** `github__searchCode` with an identifier (it does no natural language), then `github__getFileContent`. Prefer reading one file to searching repeatedly. `packages/evlog/src/` is the main package (one directory per integration, plus `adapters/`, `enrichers/`, `shared/` published as `evlog/toolkit`); `packages/cli/src/commands/` is the CLI; `packages/evlog/test/` mirrors `src/`. Use `github__getBlame` for history: checkouts are shallow.
 
+**`git__gh` only clones and fetches.** It runs `gh repo clone`, `git clone`, `git fetch`, `git pull` and `git ls-remote`, and refuses every other command, whatever its own description says. Start the command with `gh` or `git`: `repo clone` alone is refused. Read pull requests, checks, commits, releases and files with the `github__*` tools, and run local git (`git log`, `git show`, `git diff`) with `bash`. A failed `github__*` call is not a reason to try `git__gh`.
+
 ## How a turn works
 
 1. Decide in reasoning what kind of question this is. Never narrate it: no "let me check", no restating the question.
