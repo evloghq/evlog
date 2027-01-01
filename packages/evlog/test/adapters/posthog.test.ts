@@ -538,6 +538,14 @@ describe('posthog adapter', () => {
       expect(result.properties.$process_person_profile).toBe(false)
     })
 
+    it('falls back to service when userId is only spaces', () => {
+      const event = createTestEvent({ userId: '   ' })
+      const result = toPostHogEvent(event, { apiKey: 'phc_test' })
+
+      expect(result.distinct_id).toBe('test-service')
+      expect(result.properties.$process_person_profile).toBe(false)
+    })
+
     it('includes level and service in properties', () => {
       const event = createTestEvent({ level: 'error', service: 'api' })
       const result = toPostHogEvent(event, { apiKey: 'phc_test' })

@@ -128,7 +128,8 @@ function readIdentifier(event: WideEvent, path: string): string | undefined {
     if (current === null || typeof current !== 'object') return undefined
     current = (current as Record<string, unknown>)[segment]
   }
-  if (typeof current === 'string') return current.length > 0 ? current : undefined
+  // A blank identifier is no identifier: PostHog rejects a whole /batch/ request over one empty distinct_id.
+  if (typeof current === 'string') return current.trim().length > 0 ? current : undefined
   if (typeof current === 'number') return String(current)
   return undefined
 }
