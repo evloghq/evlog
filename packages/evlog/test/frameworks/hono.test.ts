@@ -665,6 +665,24 @@ describe('evlog/hono', () => {
       expect(request?.requestId).toBe(expected)
     })
 
+    it('uses the incoming header when the context ID is empty', async () => {
+      const { drain } = createPipelineSpies()
+      const app = new Hono<EvlogVariables & { Variables: { requestId: string } }>()
+      app.use(async (c, next) => {
+        c.set('requestId', '')
+        await next()
+      })
+      app.use(evlog({ drain }))
+      app.get('/api/test', (c) => c.json({ ok: true }))
+
+      await app.request('/api/test', { headers: { 'x-request-id': 'abc' } })
+      await waitForDrainCalls(drain)
+
+      const { event, request } = getDrainCallArg(defined(drain.mock.calls[0], 'first drain call'))
+      expect(event.requestId).toBe('abc')
+      expect(request?.requestId).toBe('abc')
+    })
+
     it('generates a UUID without hono/request-id or an incoming header', async () => {
       const { drain } = createPipelineSpies()
       const app = new Hono<EvlogVariables>()
