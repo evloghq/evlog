@@ -9,6 +9,6 @@ export default defineEval({
   async test(t) {
     await t.send('Read the source, not the docs: what does the fs drain do when the target directory does not exist?')
     t.succeeded()
-    t.notCalledTool('docs__get-page')
+    t.notCalledTool('docs__lookup-evlog-docs')
   },
 })
