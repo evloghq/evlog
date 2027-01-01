@@ -11,7 +11,8 @@ vi.mock('nitro', () => ({
 
 import { createError } from '../../src/error'
 import errorHandler from '../../src/nitro-v3/errorHandler'
-import { resetNitroDevOverlayCache, shouldSuppressNitroDevOverlay } from '../../src/nitro'
+import { buildNitroErrorHeaders, resetNitroDevOverlayCache, shouldSuppressNitroDevOverlay } from '../../src/nitro'
+import { defined } from '../helpers/defined'
 
 const defaultHandlerMock = vi.fn().mockResolvedValue(undefined)
 
@@ -21,7 +22,7 @@ const mockEvent = {
     headers: new Headers(),
   },
   _handled: false,
-} as { req: { url: string; headers: Headers }; _handled: boolean }
+} as { req: { url: string; headers: Headers }; res?: { errHeaders?: Headers }; _handled: boolean }
 
 function setMockHeaders(headers: Record<string, string>) {
   mockEvent.req.headers = new Headers(headers)
@@ -333,6 +334,138 @@ describe('nitro-v3 errorHandler', () => {
 
       expect(response?.status).toBe(402)
       expect(await readJson(response!)).toMatchObject({ status: 402, data: { why: 'Card declined' } })
+    })
+  })
+
+  describe('error response headers', () => {
+    it('copies headers from a handled error onto the response', async () => {
+      const error = Object.assign(new Error('Too many requests'), {
+        status: 429,
+        headers: new Headers({ 'Retry-After': '60', 'X-RateLimit-Remaining': '0' }),
+      })
+
+      const response = await invokeErrorHandler(error)
+
+      expect(response?.status).toBe(429)
+      expect(response?.headers.get('retry-after')).toBe('60')
+      expect(response?.headers.get('x-ratelimit-remaining')).toBe('0')
+      expect(response?.headers.get('content-type')).toBe('application/json')
+    })
+
+    it('copies event.res.errHeaders and preserves them on unhandled errors', async () => {
+      const errHeaders = new Headers({
+        'Access-Control-Allow-Origin': 'https://example.com',
+        'Server-Timing': 'app;dur=12',
+      })
+      const event = {
+        ...mockEvent,
+        res: { errHeaders },
+      }
+      const error = Object.assign(new Error('Database failure'), {
+        status: 500,
+        unhandled: true,
+        headers: new Headers({ 'X-Internal-Secret': 'leak' }),
+      })
+
+      const response = await invokeErrorHandler(error, event)
+
+      expect(response?.headers.get('access-control-allow-origin')).toBe('https://example.com')
+      expect(response?.headers.get('server-timing')).toBe('app;dur=12')
+      expect(response?.headers.get('x-internal-secret')).toBeNull()
+      expect(response?.headers.get('content-type')).toBe('application/json')
+    })
+
+    it('layers errHeaders over error.headers and appends set-cookie', async () => {
+      const errorHeaders = new Headers()
+      errorHeaders.set('Retry-After', '60')
+      errorHeaders.set('X-Shared', 'from-error')
+      errorHeaders.append('Set-Cookie', 'a=1; Path=/')
+
+      const errHeaders = new Headers()
+      errHeaders.set('X-Shared', 'from-event')
+      errHeaders.append('Set-Cookie', 'b=2; Path=/')
+
+      const event = {
+        ...mockEvent,
+        res: { errHeaders },
+      }
+      const error = Object.assign(new Error('Too many requests'), {
+        status: 429,
+        headers: errorHeaders,
+      })
+
+      const response = await invokeErrorHandler(error, event)
+
+      expect(response?.headers.get('retry-after')).toBe('60')
+      expect(response?.headers.get('x-shared')).toBe('from-event')
+      expect(response?.headers.getSetCookie()).toEqual(['a=1; Path=/', 'b=2; Path=/'])
+    })
+
+    it('forces Content-Type to application/json and strips stale body framing headers', async () => {
+      const event = {
+        ...mockEvent,
+        res: {
+          errHeaders: new Headers({
+            'Content-Type': 'text/html',
+            'Content-Encoding': 'gzip',
+          }),
+        },
+      }
+      const error = Object.assign(new Error('Bad Request'), {
+        status: 400,
+        headers: {
+          'Content-Type': 'text/plain',
+          'Content-Length': '5',
+          'X-Custom': '1',
+        },
+      })
+
+      const response = await invokeErrorHandler(error, event)
+
+      expect(response?.headers.get('content-type')).toBe('application/json')
+      expect(response?.headers.get('content-length')).toBeNull()
+      expect(response?.headers.get('content-encoding')).toBeNull()
+      expect(response?.headers.get('x-custom')).toBe('1')
+    })
+
+    it('keeps event.res.errHeaders and wrapper headers for EvlogError', async () => {
+      const evlogError = createError({
+        message: 'Rate limited',
+        status: 429,
+        why: 'Quota exceeded',
+      })
+      const wrapperError = Object.assign(new Error('Rate limited'), {
+        status: 429,
+        headers: new Headers({ 'Retry-After': '30' }),
+        cause: evlogError,
+      })
+      const event = {
+        ...mockEvent,
+        res: { errHeaders: new Headers({ 'Access-Control-Allow-Origin': '*' }) },
+      }
+
+      const response = defined(await invokeErrorHandler(wrapperError, event), 'error response')
+
+      expect(response.status).toBe(429)
+      expect(response.headers.get('retry-after')).toBe('30')
+      expect(response.headers.get('access-control-allow-origin')).toBe('*')
+      expect(await readJson(response)).toMatchObject({
+        status: 429,
+        data: { why: 'Quota exceeded' },
+      })
+    })
+
+    it('derives sensitivity from the error when buildNitroErrorHeaders is called without options', () => {
+      const handled = Object.assign(new Error('Rate limited'), {
+        status: 429,
+        headers: { 'Retry-After': '15' },
+      })
+      const statusless = Object.assign(new Error('Unexpected'), {
+        headers: { 'X-Internal': 'secret' },
+      })
+
+      expect(buildNitroErrorHeaders(handled).get('retry-after')).toBe('15')
+      expect(buildNitroErrorHeaders(statusless).get('x-internal')).toBeNull()
     })
   })
 })
