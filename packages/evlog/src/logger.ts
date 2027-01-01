@@ -969,6 +969,21 @@ export const noopLogger: ForkableLogger = {
   audit: noopAudit,
 }
 
+/** @internal What a logger knows beyond its context, as JSON-safe values. */
+export interface LoggerState {
+  startTime: number
+  hasError: boolean
+  hasFatal: boolean
+  hasWarn: boolean
+  manualLevel?: LogLevel
+  discarded: boolean
+}
+
+/** @internal */
+export function freshLoggerState(): LoggerState {
+  return { startTime: Date.now(), hasError: false, hasFatal: false, hasWarn: false, discarded: false }
+}
+
 /**
  * @internal Options for createLogger that are not part of the public API.
  */
@@ -980,6 +995,8 @@ interface CreateLoggerInternalOptions {
   _deferDrain?: boolean
   /** Shared with the integration that drains the event; only read when `_deferDrain` is set. */
   _drainWindow?: DrainWindow
+  /** Owned by an integration that saves the logger and continues it in another process. */
+  _state?: LoggerState
   /**
    * @see {@link RequestLoggerOptions.waitUntil}
    */
@@ -1007,13 +1024,8 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
   const deferDrain = internalOptions?._deferDrain ?? false
   const drainWindow = deferDrain ? internalOptions?._drainWindow ?? { started: false } : undefined
   const waitUntil = internalOptions?.waitUntil
-  const startTime = Date.now()
+  const own = internalOptions?._state ?? freshLoggerState()
   const context: Record<string, unknown> = { ...(serializeErrorsIn(initialContext) as Record<string, unknown>) }
-  let hasError = false
-  let hasFatal = false
-  let hasWarn = false
-  let manualLevel: LogLevel | undefined
-  let discarded = false
   let emitted = false
   let pendingWideEvent: WideEvent | null = null
 
@@ -1072,7 +1084,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.setLevel()', `Level dropped: ${level}.`)
         return
       }
-      manualLevel = level
+      own.manualLevel = level
     },
 
     discard(): void {
@@ -1080,7 +1092,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.discard()', 'Ignoring discard.')
         return
       }
-      discarded = true
+      own.discarded = true
     },
 
     error(error: Error | string, errorContext?: FieldContext<T>): void {
@@ -1091,7 +1103,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.error()', `Keys dropped: ${keys.join(', ')}.`)
         return
       }
-      hasError = true
+      own.hasError = true
       const err = typeof error === 'string' ? new Error(error) : error
 
       if (errorContext) {
@@ -1115,7 +1127,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.fatal()', `Keys dropped: ${keys.join(', ')}.`)
         return
       }
-      hasFatal = true
+      own.hasFatal = true
       addLog('fatal', message)
       if (fatalContext) {
         const { requestLogs: _, ...rest } = fatalContext as Record<string, unknown>
@@ -1146,7 +1158,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.warn()', `Keys dropped: ${keys.join(', ')}.`)
         return
       }
-      hasWarn = true
+      own.hasWarn = true
       addLog('warn', message)
       if (warnContext) {
         const { requestLogs: _, ...rest } = warnContext as Record<string, unknown>
@@ -1190,13 +1202,13 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         return null
       }
 
-      const durationMs = overrides?._durationMs ?? elapsedMs(startTime)
-      const level: LogLevel = manualLevel ?? (hasFatal ? 'fatal' : hasError ? 'error' : overrides?._defaultLevel ?? (hasWarn ? 'warn' : 'info'))
+      const durationMs = overrides?._durationMs ?? elapsedMs(own.startTime)
+      const level: LogLevel = own.manualLevel ?? (own.hasFatal ? 'fatal' : own.hasError ? 'error' : overrides?._defaultLevel ?? (own.hasWarn ? 'warn' : 'info'))
 
       // Audit records are compliance evidence and stay force-kept, so read the
       // flag before discard decides whether the event is dropped.
       const auditForceKeep = consumeAuditForceKeep(context)
-      if (discarded && !auditForceKeep && !hasError && !hasFatal && level !== 'error' && level !== 'fatal') {
+      if (own.discarded && !auditForceKeep && !own.hasError && !own.hasFatal && level !== 'error' && level !== 'fatal') {
         emitted = true
         pendingWideEvent = null
         return null
@@ -1211,7 +1223,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       }
 
       let forceKeep = false
-      if (discarded || overrides?._forceKeep) {
+      if (own.discarded || overrides?._forceKeep) {
         forceKeep = true
       } else if (auditForceKeep) {
         forceKeep = true

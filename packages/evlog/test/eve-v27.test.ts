@@ -4,7 +4,10 @@ import type { InstrumentationModelStartedInput } from 'eve/instrumentation'
 import { initLogger } from '../src/logger'
 import { createDrainPipeline } from '../src/pipeline'
 import type { DrainContext, WideEvent } from '../src/types'
-import { defineEvlogHook, evlogRuntimeContext, resetEvlogEveForTests } from '../src/eve/index'
+import { defineEvlogHook, evlogRuntimeContext, resetEvlogEveForTests, useLogger } from '../src/eve/index'
+// eve binds session state to this container and saves it between steps; neither is a public export.
+import { contextStorage } from '../node_modules/eve/dist/src/context/container.js'
+import { deserializeContext, serializeContext } from '../node_modules/eve/dist/src/context/serialize.js'
 // eve's own list of the v26 keys its hook resolver rejects; not a public export.
 import { removedEventKeyMessage } from '../node_modules/eve/dist/src/public/definitions/removed-event-keys.js'
 import { createPipelineSpies, findEventViaDrain, waitForDrainCalls } from './helpers/framework'
@@ -469,6 +472,154 @@ describe('evlog/eve on v27 session events (eve 0.84 and later)', () => {
     const sessionEvent = findEventViaDrain(drain, e => e.path === `/sessions/${SESSION_ID}`)
     expect(sessionEvent?.eve).toMatchObject({ scope: 'session', turns: 2, cancelledTurns: 1 })
     expect(sessionEvent?.ai).toMatchObject({ calls: 1, inputTokens: 100, costUsd: 0.01 })
+  })
+})
+
+describe('a turn whose steps run in several processes', () => {
+  type ProcessState = Map<symbol, unknown>
+  const EVE_STATE = Symbol.for('evlog.eve.state')
+  const host = globalThis as unknown as Record<symbol, unknown>
+  let checkpoint: Record<string, unknown>
+
+  beforeEach(() => {
+    resetEvlogEveForTests()
+    initLogger({ env: { service: 'eve-test' } })
+    checkpoint = {}
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    resetEvlogEveForTests()
+  })
+
+  /** Runs one durable step in `process`, with the session state eve saved after the step before it. */
+  async function step(process: ProcessState, fn: () => Promise<void>): Promise<void> {
+    if (process.has(EVE_STATE)) host[EVE_STATE] = process.get(EVE_STATE)
+    else delete host[EVE_STATE]
+    const container = await deserializeContext(JSON.parse(JSON.stringify(checkpoint)))
+    await contextStorage.run(container, fn)
+    checkpoint = serializeContext(container)
+    process.set(EVE_STATE, host[EVE_STATE])
+  }
+
+  async function failingCall(hook: HookDefinition, callId: string, name: string): Promise<void> {
+    await fire(hook, 'call.requested', { callId, capability: { kind: 'tool', name }, owner: { runId: RUN_ID }, input: {} } as never)
+    await fire(hook, 'call.settled', { callId, outcome: 'failed', error: { code: 'FAILED', message: `${name} failed` } } as never)
+  }
+
+  const toolNames = (event: WideEvent | undefined) => (field(event, 'ai')?.tools as Array<{ name: string }> | undefined)?.map(tool => tool.name)
+
+  it('emits one complete event when the turn leaves its process and comes back', async () => {
+    const { drain } = createPipelineSpies()
+    const hook = defineEvlogHook({ drain })
+    const first: ProcessState = new Map()
+    const second: ProcessState = new Map()
+
+    await step(first, async () => {
+      await startTurn(hook)
+      await modelRun(hook)
+      await failingCall(hook, 'call_a', 'a')
+    })
+    await step(second, async () => {
+      await modelRun(hook)
+      await failingCall(hook, 'call_b', 'b')
+    })
+    await step(first, async () => {
+      await modelRun(hook)
+      await failingCall(hook, 'call_c', 'c')
+      await settleTurn(hook)
+    })
+
+    await waitForDrainCalls(drain)
+    expect(drain).toHaveBeenCalledTimes(1)
+    const event = findEventViaDrain(drain, e => e.method === 'EVE')
+    expect(toolNames(event)).toEqual(['a', 'b', 'c'])
+    expect(event?.ai).toMatchObject({ steps: 3, inputTokens: 300 })
+  })
+
+  it('emits a turn that settles in a process that never saw it start', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 })
+    const { drain } = createPipelineSpies()
+    const hook = defineEvlogHook({ drain })
+
+    await step(new Map(), async () => {
+      await startTurn(hook)
+      useLogger().set({ order: { id: 'o1' } })
+      useLogger().warn('slow supplier')
+      await fire(hook, 'call.requested', { callId: 'call_a', capability: { kind: 'tool', name: 'refund' }, owner: { runId: RUN_ID }, input: {} } as never)
+    })
+    vi.setSystemTime(1_060_000)
+    await step(new Map(), async () => {
+      await fire(hook, 'call.settled', { callId: 'call_a', outcome: 'completed' } as never)
+      useLogger().set({ order: { total: 5 } })
+      await settleTurn(hook)
+    })
+
+    const event = findEventViaDrain(drain, e => e.method === 'EVE')
+    expect(event).toMatchObject({ level: 'warn', durationMs: 60_000, order: { id: 'o1', total: 5 }, status: 200 })
+    expect(event?.requestLogs).toHaveLength(1)
+    expect(toolNames(event)).toEqual(['refund'])
+  })
+
+  it('splits the input tokens of a step among tools that ran in another process', async () => {
+    const { drain } = createPipelineSpies()
+    const hook = defineEvlogHook({ drain })
+    const runWith = (inputTokens: number) => fire(hook, 'usage.recorded', { owner: { runId: RUN_ID }, kind: 'model', usage: { ...usage, inputTokens } })
+
+    await step(new Map(), async () => {
+      await startTurn(hook)
+      await runWith(100)
+      await failingCall(hook, 'call_a', 'a')
+    })
+    await step(new Map(), async () => {
+      await runWith(400)
+      await settleTurn(hook)
+    })
+
+    const event = findEventViaDrain(drain, e => e.method === 'EVE')
+    expect(field(event, 'ai')?.tools).toMatchObject([{ name: 'a', inputTokens: 300 }])
+  })
+
+  it('carries fields and the session rollup to a turn that starts in another process', async () => {
+    const { drain } = createPipelineSpies()
+    const hook = defineEvlogHook({ drain, sessionEvent: true })
+
+    await step(new Map(), async () => {
+      await startTurn(hook)
+      useLogger().set({ customer: 'acme' })
+      await modelRun(hook)
+      await settleTurn(hook)
+    })
+    await step(new Map(), async () => {
+      await startTurn(hook, 'turn_1')
+      await modelRun(hook, { turnId: 'turn_1' })
+      await settleTurn(hook, 'completed', { turnId: 'turn_1' })
+      await fire(hook, 'session.ended', { outcome: 'completed' } as never)
+    })
+
+    expect(findEventViaDrain(drain, e => field(e, 'eve')?.turnId === 'turn_1')).toMatchObject({ customer: 'acme', eve: { sessionTurns: 2 } })
+    expect(findEventViaDrain(drain, e => field(e, 'eve')?.scope === 'session')).toMatchObject({ eve: { turns: 2 }, ai: { calls: 2 } })
+  })
+
+  it('keeps recording in its process when a field cannot be saved', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => error.mockRestore())
+    const { drain } = createPipelineSpies()
+    const hook = defineEvlogHook({ drain })
+    const process: ProcessState = new Map()
+
+    await step(process, async () => {
+      await startTurn(hook)
+      useLogger().set({ size: 10n })
+      await failingCall(hook, 'call_a', 'a')
+    })
+    await step(process, async () => {
+      await failingCall(hook, 'call_b', 'b')
+      await settleTurn(hook)
+    })
+
+    expect(toolNames(findEventViaDrain(drain, e => e.method === 'EVE'))).toEqual(['a', 'b'])
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('could not save'), expect.any(TypeError))
   })
 })
 
