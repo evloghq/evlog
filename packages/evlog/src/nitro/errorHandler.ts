@@ -77,6 +77,8 @@ export default defineNitroErrorHandler(async (error, event, ctx) => {
     await ctx.defaultHandler(error, event, { silent: false })
   }
 
+  // Invalid headers throw: before the event is marked handled, Nitro's next handler can still respond.
+  applyNitroV2ErrorHeaders(event, error, sensitive)
   markH3ErrorHandled(event)
   if (suppressOverlay) {
     suppressNitroDevOverlay(error)
@@ -88,14 +90,12 @@ export default defineNitroErrorHandler(async (error, event, ctx) => {
   if (!evlogError) {
     const body = buildPlainNitroErrorBody(error, url, { isDev, sensitive })
     setResponseStatus(event, body.status as number)
-    applyNitroV2ErrorHeaders(event, error, sensitive)
     return endNodeResponse(event, JSON.stringify(body))
   }
 
   const status = extractErrorStatus(evlogError)
 
   setResponseStatus(event, status)
-  applyNitroV2ErrorHeaders(event, error, sensitive)
 
   return endNodeResponse(event, JSON.stringify(serializeEvlogErrorResponse(evlogError, url)))
 })

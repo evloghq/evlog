@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, createError as createH3Error, defineEventHandler, setResponseHeader, toNodeListener } from 'h3'
+import defaultNitroErrorHandler, { defaultHandler } from 'nitropack/runtime/internal/error/prod'
 import request from 'supertest'
 import nitroErrorHandler from '../../src/nitro/errorHandler'
 
@@ -51,6 +52,10 @@ function createNitroV2TestApp() {
 }
 
 describe('nitro v2 errorHandler (real h3 runtime)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('preserves headers and multiple set-cookie values while stripping stale framing headers', async () => {
     const app = createNitroV2TestApp()
     const res = await request(toNodeListener(app)).get('/api/rate-limit')
@@ -89,5 +94,34 @@ describe('nitro v2 errorHandler (real h3 runtime)', () => {
     expect(res.status).toBe(500)
     expect(res.headers['x-internal-secret']).toBeUndefined()
     expect(res.headers['content-type']).toBe('application/json')
+  })
+
+  it.each([
+    ['name', { 'bad name': '1' }],
+    ['line break', { 'X-Reason': 'first\nsecond' }],
+    ['character', { 'X-Reason': 'limit \u{1F6A6}' }],
+  ])('leaves the response to the next handler when an error header has an invalid %s', async (_, headers) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const app = createApp({
+      // The loop of Nitro's `#nitro-internal-virtual/error-handler`.
+      onError: async (error, event) => {
+        for (const handler of [nitroErrorHandler, defaultNitroErrorHandler]) {
+          try {
+            await handler(error, event, { defaultHandler } as never)
+            if (event.handled) return
+          } catch (handlerError) {
+            console.error(handlerError)
+          }
+        }
+      },
+    })
+    app.use('/api/invalid-header', defineEventHandler(() => {
+      throw Object.assign(createH3Error({ statusCode: 429, message: 'Too many requests' }), { headers })
+    }))
+
+    const res = await request(toNodeListener(app)).get('/api/invalid-header').timeout(1000)
+
+    expect(res.status).toBe(429)
+    expect(res.body).toMatchObject({ statusCode: 429, message: 'Too many requests' })
   })
 })
