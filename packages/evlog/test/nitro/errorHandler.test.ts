@@ -9,6 +9,8 @@ declare global {
 
 const mockSetResponseStatus = vi.fn<(event: H3Event, status: number) => void>()
 const mockSetResponseHeader = vi.fn<(event: H3Event, name: string, value: string) => void>()
+const mockAppendResponseHeader = vi.fn<(event: H3Event, name: string, value: string) => void>()
+const mockRemoveResponseHeader = vi.fn<(event: H3Event, name: string) => void>()
 const mockGetRequestURL = vi.fn<(event: H3Event, options?: { xForwardedHost?: boolean }) => { pathname: string }>(() => ({ pathname: '/api/test' }))
 const mockGetRequestHeader = vi.fn<(event: H3Event, name: string) => string | undefined>((event, name) => {
   const headers = (event as typeof mockEvent).node.req.headers as Record<string, string> | undefined
@@ -19,6 +21,8 @@ const mockResponseEnd = vi.fn<(body?: string) => void>()
 vi.mock('h3', () => ({
   setResponseStatus: (event: H3Event, status: number) => mockSetResponseStatus(event, status),
   setResponseHeader: (event: H3Event, name: string, value: string) => mockSetResponseHeader(event, name, value),
+  appendResponseHeader: (event: H3Event, name: string, value: string) => mockAppendResponseHeader(event, name, value),
+  removeResponseHeader: (event: H3Event, name: string) => mockRemoveResponseHeader(event, name),
   getRequestURL: (event: H3Event, options?: { xForwardedHost?: boolean }) => mockGetRequestURL(event, options),
   getRequestHeader: (event: H3Event, name: string) => mockGetRequestHeader(event, name),
 }))
@@ -417,6 +421,52 @@ describe('errorHandler', () => {
       expect(frameworkHandler).toHaveBeenCalledOnce()
       expect(response?.status).toBe(404)
       expect(await response?.text()).toContain('error page')
+    })
+  })
+
+  describe('error response headers', () => {
+    it('copies headers from a handled error and keeps Content-Type as application/json', async () => {
+      const error = Object.assign(new Error('Too many requests'), {
+        statusCode: 429,
+        headers: { 'Retry-After': '60', 'Content-Type': 'text/plain' },
+      })
+
+      await invokeErrorHandler(error)
+
+      expect(mockSetResponseStatus).toHaveBeenCalledWith(mockEvent, 429)
+      expect(mockRemoveResponseHeader).toHaveBeenCalledWith(mockEvent, 'content-length')
+      expect(mockRemoveResponseHeader).toHaveBeenCalledWith(mockEvent, 'content-encoding')
+      expect(mockSetResponseHeader).toHaveBeenCalledWith(mockEvent, 'retry-after', '60')
+      expect(mockSetResponseHeader).toHaveBeenCalledWith(mockEvent, 'Content-Type', 'application/json')
+      expect(mockSetResponseHeader).not.toHaveBeenCalledWith(mockEvent, 'content-type', 'text/plain')
+    })
+
+    it('appends multiple set-cookie headers from a handled error', async () => {
+      const headers = new Headers()
+      headers.append('Set-Cookie', 'a=1; Path=/')
+      headers.append('Set-Cookie', 'b=2; Path=/')
+      const error = Object.assign(new Error('Unauthorized'), {
+        statusCode: 401,
+        headers,
+      })
+
+      await invokeErrorHandler(error)
+
+      expect(mockAppendResponseHeader).toHaveBeenCalledWith(mockEvent, 'set-cookie', 'a=1; Path=/')
+      expect(mockAppendResponseHeader).toHaveBeenCalledWith(mockEvent, 'set-cookie', 'b=2; Path=/')
+    })
+
+    it('withholds error headers on unhandled errors', async () => {
+      const error = Object.assign(new Error('Internal failure'), {
+        statusCode: 500,
+        unhandled: true,
+        headers: { 'X-Internal-Secret': 'leak' },
+      })
+
+      await invokeErrorHandler(error)
+
+      expect(mockSetResponseHeader).not.toHaveBeenCalledWith(mockEvent, 'x-internal-secret', 'leak')
+      expect(mockSetResponseHeader).toHaveBeenCalledWith(mockEvent, 'Content-Type', 'application/json')
     })
   })
 })

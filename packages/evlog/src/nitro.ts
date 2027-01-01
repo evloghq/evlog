@@ -348,6 +348,62 @@ export function buildPlainNitroErrorBody(
   }
 }
 
+/** @internal */
+export interface NitroErrorHeadersOptions {
+  /**
+   * Whether to withhold `error.headers`. Defaults to
+   * {@link isSensitiveNitroError}; pass it explicitly when the flags it reads
+   * have already been cleared (see `suppressNitroDevOverlay`).
+   */
+  sensitive?: boolean
+  /**
+   * Error-scoped response headers set by h3/Nitro middleware (such as CORS or
+   * Server-Timing) on `event.res.errHeaders`. Always copied, even on sensitive
+   * errors.
+   */
+  errHeaders?: Headers
+}
+
+/**
+ * Build response headers for a Nitro JSON error response.
+ *
+ * Mirrors Nitro v3's `createErrorHeaders`: copies `error.headers` only for
+ * non-sensitive errors, layers `errHeaders` on top (appending `set-cookie`),
+ * removes stale `content-length` and `content-encoding` headers that belong
+ * to a different body, and sets `Content-Type: application/json` last.
+ *
+ * @internal
+ * @upstream npm:nitro src/runtime/internal/error/utils.ts#createErrorHeaders
+ */
+export function buildNitroErrorHeaders(
+  error: Error,
+  options: NitroErrorHeadersOptions = {},
+): Headers {
+  const {
+    sensitive = isSensitiveNitroError(error),
+    errHeaders,
+  } = options
+  const errorHeaders = sensitive
+    ? undefined
+    : (error as Error & { headers?: HeadersInit }).headers
+  const headers = new Headers(errorHeaders)
+
+  if (errHeaders) {
+    for (const [name, value] of errHeaders) {
+      if (name === 'set-cookie') {
+        headers.append(name, value)
+      } else {
+        headers.set(name, value)
+      }
+    }
+  }
+
+  headers.delete('content-length')
+  headers.delete('content-encoding')
+  headers.set('Content-Type', 'application/json')
+  return headers
+}
+
 /**
  * Build a standard evlog error JSON response body.
  * Used by both v2 and v3 error handlers to ensure consistent shape.
