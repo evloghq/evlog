@@ -103,7 +103,7 @@ export async function checkConnections(
     }
   }))
   log.set({ connections: { checked: Object.keys(checked).length, missing, unreachable } })
-  log.emit()
+  await log.deliver()
 
   const lines = findings.flat()
   if (lines.length === 0) return

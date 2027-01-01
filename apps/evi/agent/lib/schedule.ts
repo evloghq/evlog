@@ -20,13 +20,13 @@ export function maintainerRun(channel: SlackChannel, label: string, task: string
         .then(
           // A send resolves once the session accepts it, not once the turn
           // runs, so the cron invocation records the handoff either way.
-          (delivery) => {
+          async (delivery) => {
             log.set({ accepted: true, session: delivery.sessionId })
-            log.emit()
+            await log.deliver()
           },
-          (error) => {
+          async (error) => {
             log.error(error as Error, { accepted: false })
-            log.emit()
+            await log.deliver()
             throw error
           },
         ),
