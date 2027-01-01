@@ -1,7 +1,7 @@
 import type { AuditableLogger, AuditInput, AuditMethod, ForkableLogger } from './audit'
 import type { DrainContext, EnvironmentContext, FieldContext, Log, LogLevel, LoggerConfig, LoggerInstanceOptions, RedactConfig, RequestLogEntry, RequestLogger, RequestLoggerOptions, SamplingConfig, TaggedLog, TailSamplingContext, WideEvent } from './types'
 import { buildAuditFields, consumeAuditForceKeep, finalizeAudit } from './audit'
-import { markGloballyRedacted, redactEvent, resolveRedactConfig } from './redact'
+import { markGloballyRedacted, normalizeRedactConfig, redactEvent, resolveRedactConfig } from './redact'
 import type { PluginRunner } from './shared/plugin'
 import { createPluginRunner, getEmptyPluginRunner } from './shared/plugin'
 import { buildErrorEntries, compactStackForStorage, PRETTY_ERROR_TREE_SPACER } from './shared/pretty-error'
@@ -619,8 +619,13 @@ function buildAIEntries(ai: Record<string, unknown>): TreeEntry[] {
     entries.push({ key: 'ai.streaming', value: streamLine })
   }
 
+  const cost = asNumber(ai.costUsd)
   const estimatedCost = asNumber(ai.estimatedCost)
-  if (estimatedCost !== undefined) {
+  if (cost !== undefined && estimatedCost !== undefined) {
+    entries.push({ key: 'ai.cost', value: `${formatCost(cost)} charged · ~${formatCost(estimatedCost)} estimated` })
+  } else if (cost !== undefined) {
+    entries.push({ key: 'ai.cost', value: formatCost(cost) })
+  } else if (estimatedCost !== undefined) {
     entries.push({ key: 'ai.cost', value: formatCost(estimatedCost) })
   }
 
@@ -977,6 +982,21 @@ export const noopLogger: ForkableLogger = {
   audit: noopAudit,
 }
 
+/** @internal What a logger knows beyond its context, as JSON-safe values. */
+export interface LoggerState {
+  startTime: number
+  hasError: boolean
+  hasFatal: boolean
+  hasWarn: boolean
+  manualLevel?: LogLevel
+  discarded: boolean
+}
+
+/** @internal */
+export function freshLoggerState(startTime = Date.now()): LoggerState {
+  return { startTime, hasError: false, hasFatal: false, hasWarn: false, discarded: false }
+}
+
 /**
  * @internal Options for createLogger that are not part of the public API.
  */
@@ -988,6 +1008,8 @@ interface CreateLoggerInternalOptions {
   _deferDrain?: boolean
   /** Shared with the integration that drains the event; only read when `_deferDrain` is set. */
   _drainWindow?: DrainWindow
+  /** Owned by an integration that saves the logger and continues it in another process. */
+  _state?: LoggerState
   /**
    * @see {@link RequestLoggerOptions.waitUntil}
    */
@@ -1045,16 +1067,11 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
   const instanceEnv = resolveInstanceEnv(internalOptions)
   const instanceClock = internalOptions?.clock
   const instanceSilent = internalOptions?.silent
-  const startTime = instanceClock ? instanceClock() : Date.now()
+  const own = internalOptions?._state ?? freshLoggerState(instanceClock?.())
   const context: Record<string, unknown> = { ...(serializeErrorsIn(initialContext) as Record<string, unknown>) }
   if (internalOptions?.idGenerator && context.requestId === undefined) {
     context.requestId = internalOptions.idGenerator()
   }
-  let hasError = false
-  let hasFatal = false
-  let hasWarn = false
-  let manualLevel: LogLevel | undefined
-  let discarded = false
   let emitted = false
   let pendingWideEvent: WideEvent | null = null
 
@@ -1113,7 +1130,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.setLevel()', `Level dropped: ${level}.`)
         return
       }
-      manualLevel = level
+      own.manualLevel = level
     },
 
     discard(): void {
@@ -1121,7 +1138,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.discard()', 'Ignoring discard.')
         return
       }
-      discarded = true
+      own.discarded = true
     },
 
     error(error: Error | string, errorContext?: FieldContext<T>): void {
@@ -1132,7 +1149,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.error()', `Keys dropped: ${keys.join(', ')}.`)
         return
       }
-      hasError = true
+      own.hasError = true
       const err = typeof error === 'string' ? new Error(error) : error
 
       if (errorContext) {
@@ -1156,7 +1173,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.fatal()', `Keys dropped: ${keys.join(', ')}.`)
         return
       }
-      hasFatal = true
+      own.hasFatal = true
       addLog('fatal', message)
       if (fatalContext) {
         const { requestLogs: _, ...rest } = fatalContext as Record<string, unknown>
@@ -1187,7 +1204,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         warnPostEmit('log.warn()', `Keys dropped: ${keys.join(', ')}.`)
         return
       }
-      hasWarn = true
+      own.hasWarn = true
       addLog('warn', message)
       if (warnContext) {
         const { requestLogs: _, ...rest } = warnContext as Record<string, unknown>
@@ -1231,13 +1248,13 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         return null
       }
 
-      const durationMs = overrides?._durationMs ?? (instanceClock ? Math.max(0, instanceClock() - startTime) : elapsedMs(startTime))
-      const level: LogLevel = manualLevel ?? (hasFatal ? 'fatal' : hasError ? 'error' : overrides?._defaultLevel ?? (hasWarn ? 'warn' : 'info'))
+      const durationMs = overrides?._durationMs ?? (instanceClock ? Math.max(0, instanceClock() - own.startTime) : elapsedMs(own.startTime))
+      const level: LogLevel = own.manualLevel ?? (own.hasFatal ? 'fatal' : own.hasError ? 'error' : overrides?._defaultLevel ?? (own.hasWarn ? 'warn' : 'info'))
 
       // Audit records are compliance evidence and stay force-kept, so read the
       // flag before discard decides whether the event is dropped.
       const auditForceKeep = consumeAuditForceKeep(context)
-      if (discarded && !auditForceKeep && !hasError && !hasFatal && level !== 'error' && level !== 'fatal') {
+      if (own.discarded && !auditForceKeep && !own.hasError && !own.hasFatal && level !== 'error' && level !== 'fatal') {
         emitted = true
         pendingWideEvent = null
         return null
@@ -1253,7 +1270,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       }
 
       let forceKeep = false
-      if (discarded || overrides?._forceKeep) {
+      if (own.discarded || overrides?._forceKeep) {
         forceKeep = true
       } else if (auditForceKeep) {
         forceKeep = true
@@ -1375,4 +1392,12 @@ export function getEnvironment(): EnvironmentContext {
 // eslint-disable-next-line @typescript-eslint/naming-convention
 declare const __EVLOG_CONFIG__: import('./types').LoggerConfig | undefined
 
-if (typeof __EVLOG_CONFIG__ !== 'undefined') initLogger(__EVLOG_CONFIG__)
+// The literal is JSON, so its redact patterns arrive as `{ source, flags }`. A copy of
+// evlog loaded after the shared state was initialized, by a Nitro plugin or another
+// copy, must not reset its drain, plugins and redaction to the literal.
+if (typeof __EVLOG_CONFIG__ !== 'undefined' && !isLoggerInitialized()) {
+  const { redact } = __EVLOG_CONFIG__
+  initLogger(redact && typeof redact === 'object'
+    ? { ...__EVLOG_CONFIG__, redact: normalizeRedactConfig(redact as Record<string, unknown>) }
+    : __EVLOG_CONFIG__)
+}

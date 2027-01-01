@@ -111,6 +111,7 @@ export default defineConfig({
       '@orpc/server',
       '@orpc/server/fetch',
       'eve',
+      'eve/context',
       'eve/hooks',
       'effect',
       'effect/http',

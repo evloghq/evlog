@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { defineState } from 'eve/context'
 import { defineHook, type HookContext, type HookDefinition } from 'eve/hooks'
 import {
   defineInstrumentation,
@@ -8,7 +9,9 @@ import {
 } from 'eve/instrumentation'
 import type { AuditableLogger } from '../audit'
 import type { AIToolExecution, AIEventData, ModelCost } from '../ai/index'
-import { initLogger, isLoggerInitialized, isLoggerLocked, noopLogger } from '../logger'
+import { estimateCallCost } from '../ai/cost'
+import { freshLoggerState, initLogger, isLoggerInitialized, isLoggerLocked, noopLogger } from '../logger'
+import type { LoggerState } from '../logger'
 import type { LoggerConfig } from '../types'
 import type { EvlogConfig } from '../shared/define'
 import { toLoggerConfig } from '../shared/define'
@@ -217,6 +220,7 @@ interface TurnAccumulator {
   cacheReadTokens: number
   cacheWriteTokens: number
   costUsd: number
+  estimatedCost: number
   finishReason?: string
   toolExecutions: AIToolExecution[]
   subagents: EveSubagentRecord[]
@@ -252,6 +256,7 @@ interface TurnAccumulator {
 
 interface TurnState {
   logger: AuditableLogger
+  loggerState: LoggerState
   finish: (opts?: { status?: number; error?: Error }) => Promise<unknown>
   middlewareOptions: MiddlewareLoggerOptions
   accumulator: TurnAccumulator
@@ -260,6 +265,37 @@ interface TurnState {
   /** Top-level keys enrichTurn wrote, kept out of the session snapshot. */
   enrichTurnKeys: Set<string>
 }
+
+interface SavedTurn {
+  turnId: string
+  context: Record<string, unknown>
+  loggerState: LoggerState
+  enrichTurnKeys: string[]
+  accumulator: Omit<TurnAccumulator, 'costMap' | 'pendingToolAttribution'> & {
+    /** Positions in `toolExecutions`: attribution writes to those same objects. */
+    pendingToolAttribution: number[]
+  }
+}
+
+/** One session's part of {@link EveGlobalState}, as JSON. */
+interface SavedSession {
+  turns: SavedTurn[]
+  activeTurnId?: string
+  snapshot?: Record<string, unknown>
+  pendingActions: Array<[string, PendingAction]>
+  approvals?: EveApprovalPending[]
+  rollup?: Omit<SessionRollup, 'tools'> & { tools: string[] }
+  runtime?: EveRuntimeInfo
+  authorizationStarts: Array<[string, number]>
+  interactions: Array<[string, OpenInteraction]>
+}
+
+/**
+ * eve can run each step of a turn in a different process and saves this with
+ * the session between them. `revision` names one save, so a process knows
+ * whether its own maps are still the latest.
+ */
+const savedSession = defineState<{ revision?: string, session?: string }>('evlog.session', () => ({}))
 
 /** Top-level wide-event keys that stay turn-scoped and are not carried across turns. */
 const TURN_ONLY_KEYS = new Set([
@@ -302,6 +338,7 @@ function freshAccumulator(options: EvlogEveOptions): TurnAccumulator {
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
     costUsd: 0,
+    estimatedCost: 0,
     toolExecutions: [],
     subagents: [],
     authorizations: [],
@@ -331,13 +368,7 @@ function roundCost(value: number): number {
 }
 
 function computeEstimatedCost(state: TurnAccumulator): number | undefined {
-  if (!state.costMap || !state.costModel) return undefined
-  const pricing = state.costMap[state.costModel]
-  if (!pricing) return undefined
-  const inputCost = (state.inputTokens / 1_000_000) * pricing.input
-  const outputCost = (state.outputTokens / 1_000_000) * pricing.output
-  const total = inputCost + outputCost
-  return total > 0 ? roundCost(total) : undefined
+  return state.estimatedCost > 0 ? roundCost(state.estimatedCost) : undefined
 }
 
 /**
@@ -471,11 +502,10 @@ function unbindTurnLogger(logger: AuditableLogger): void {
 }
 
 /**
- * Turn state is process-local, an eve turn is durable: one resumed in another
- * process after a step boundary can no longer reach the logger it opened with.
- * Instrumentation must never fail the work it instruments, so every miss
- * degrades to a logger that accepts each call and emits nothing. Warned once
- * per scope, because a resumed turn calls this on every tool it runs.
+ * Instrumentation must never fail the work it instruments, so a turn this
+ * process cannot reach degrades to a logger that accepts each call and emits
+ * nothing. Warned once per scope, because a turn can call this on every tool it
+ * runs.
  */
 function detachedTurnLogger(scope: string, hint: string): AuditableLogger {
   const warned = detachedWarned()
@@ -501,7 +531,7 @@ function resolveTurnLogger(ctx: EveTurnSessionContext): AuditableLogger {
   if (!state) {
     return detachedTurnLogger(
       turnKey(sessionId, turnId),
-      'The turn already ended, or it resumed in another process and cannot carry its logger.',
+      'The turn already ended, or it resumed in another process that could not restore it.',
     )
   }
 
@@ -567,6 +597,7 @@ interface EveGlobalState {
   sessionRuntimes: Map<string, EveRuntimeInfo>
   sessionAuthorizationStarts: Map<string, Map<string, number>>
   sessionInteractions: Map<string, Map<string, OpenInteraction>>
+  sessionRevisions: Map<string, string>
   detachedWarned: Set<string>
   maxSessions: number
   initialized: boolean
@@ -590,6 +621,7 @@ function getEveGlobalState(): EveGlobalState {
       sessionRuntimes: new Map(),
       sessionAuthorizationStarts: new Map(),
       sessionInteractions: new Map(),
+      sessionRevisions: new Map(),
       detachedWarned: new Set(),
       maxSessions: DEFAULT_MAX_SESSIONS,
       initialized: false,
@@ -647,6 +679,10 @@ function sessionInteractions(): Map<string, Map<string, OpenInteraction>> {
   return getEveGlobalState().sessionInteractions
 }
 
+function sessionRevisions(): Map<string, string> {
+  return getEveGlobalState().sessionRevisions
+}
+
 function openInteraction(sessionId: string, interactionId: string, interaction: OpenInteraction): void {
   touchSession(sessionId)
   const open = sessionInteractions().get(sessionId) ?? new Map<string, OpenInteraction>()
@@ -696,6 +732,7 @@ function clearSessionState(sessionId: string): void {
   sessionRuntimes().delete(sessionId)
   sessionAuthorizationStarts().delete(sessionId)
   sessionInteractions().delete(sessionId)
+  sessionRevisions().delete(sessionId)
 }
 
 function evictStaleSessions(): void {
@@ -938,6 +975,142 @@ function buildLineage(sessionId: string, ctx: HookContext): Record<string, unkno
   return eve
 }
 
+/** Registers a turn's logger and accumulator: new ones, or those `saved` by another process. */
+function openTurn(sessionId: string, turnId: string, options: EvlogEveOptions, saved?: SavedTurn): TurnState | null {
+  const key = turnKey(sessionId, turnId)
+  const middlewareOptions: MiddlewareLoggerOptions = {
+    method: 'EVE',
+    path: `/sessions/${sessionId}/turns/${turnId}`,
+    requestId: key,
+    ...pickBaseEvlogOptions(options),
+  }
+  const loggerState = saved?.loggerState ?? freshLoggerState()
+  const { logger, finish, skipped } = createMiddlewareLogger(middlewareOptions, { state: loggerState, context: saved?.context })
+  if (skipped) return null
+
+  const accumulator = freshAccumulator(options)
+  if (saved) {
+    const { toolExecutions } = saved.accumulator
+    Object.assign(accumulator, saved.accumulator, {
+      pendingToolAttribution: saved.accumulator.pendingToolAttribution.map(index => toolExecutions[index]!),
+    })
+  }
+  const state: TurnState = {
+    logger,
+    loggerState,
+    finish,
+    middlewareOptions,
+    accumulator,
+    sessionId,
+    turnId,
+    enrichTurnKeys: new Set(saved?.enrichTurnKeys),
+  }
+  turnStates().set(key, state)
+  const open = sessionTurnIds().get(sessionId) ?? new Set<string>()
+  open.add(turnId)
+  sessionTurnIds().set(sessionId, open)
+  return state
+}
+
+/** The state eve saves with the session, or `undefined` in code eve does not run. */
+function readSavedSession(): ReturnType<typeof savedSession.get> | undefined {
+  try {
+    return savedSession.get()
+  } catch {
+    return undefined
+  }
+}
+
+/** Replaces this process's copy of a session when another process saved it since. */
+function restoreSession(sessionId: string, options: EvlogEveOptions): void {
+  const saved = readSavedSession()
+  if (!saved?.session || !saved.revision || saved.revision === sessionRevisions().get(sessionId)) return
+  const session = JSON.parse(saved.session) as SavedSession
+
+  ensureInit(options)
+  for (const turnId of openTurnIds(sessionId)) {
+    const key = turnKey(sessionId, turnId)
+    const stale = turnStates().get(key)
+    if (stale) unbindTurnLogger(stale.logger)
+    turnStates().delete(key)
+  }
+  activeTurnBySession().delete(sessionId)
+  clearSessionState(sessionId)
+
+  if (session.snapshot) sessionSnapshots().set(sessionId, session.snapshot)
+  if (session.approvals) sessionApprovals().set(sessionId, session.approvals)
+  if (session.rollup) sessionRollups().set(sessionId, { ...session.rollup, tools: new Set(session.rollup.tools) })
+  if (session.runtime) sessionRuntimes().set(sessionId, session.runtime)
+  if (session.pendingActions.length > 0) sessionPendingActions().set(sessionId, new Map(session.pendingActions))
+  if (session.authorizationStarts.length > 0) sessionAuthorizationStarts().set(sessionId, new Map(session.authorizationStarts))
+  if (session.interactions.length > 0) sessionInteractions().set(sessionId, new Map(session.interactions))
+  touchSession(sessionId)
+  for (const turn of session.turns) openTurn(sessionId, turn.turnId, options, turn)
+  if (session.activeTurnId !== undefined) {
+    activeTurnBySession().set(sessionId, session.activeTurnId)
+    const active = getTurnState(sessionId, session.activeTurnId)
+    if (active) bindTurnLogger(active.logger)
+  }
+  sessionRevisions().set(sessionId, saved.revision)
+}
+
+function saveTurn({ turnId, logger, loggerState, enrichTurnKeys, accumulator }: TurnState): SavedTurn {
+  const { costMap: _costMap, pendingToolAttribution, ...rest } = accumulator
+  return {
+    turnId,
+    context: logger.getContext(),
+    loggerState,
+    enrichTurnKeys: [...enrichTurnKeys],
+    accumulator: { ...rest, pendingToolAttribution: pendingToolAttribution.map(tool => rest.toolExecutions.indexOf(tool)) },
+  }
+}
+
+function saveSession(sessionId: string): void {
+  if (!readSavedSession()) return
+  const rollup = sessionRollups().get(sessionId)
+  const session: SavedSession = {
+    turns: openTurnIds(sessionId).flatMap(turnId => getTurnState(sessionId, turnId) ?? []).map(saveTurn),
+    activeTurnId: activeTurnBySession().get(sessionId),
+    snapshot: sessionSnapshots().get(sessionId),
+    pendingActions: [...sessionPendingActions().get(sessionId) ?? []],
+    approvals: sessionApprovals().get(sessionId),
+    ...(rollup ? { rollup: { ...rollup, tools: [...rollup.tools] } } : {}),
+    runtime: sessionRuntimes().get(sessionId),
+    authorizationStarts: [...sessionAuthorizationStarts().get(sessionId) ?? []],
+    interactions: [...sessionInteractions().get(sessionId) ?? []],
+  }
+  const saved = { revision: crypto.randomUUID(), session: JSON.stringify(session) }
+  savedSession.update(() => saved)
+  sessionRevisions().set(sessionId, saved.revision)
+}
+
+type SessionHandler = (event: never, ctx: HookContext) => void | Promise<void>
+
+/** Runs each handler on the latest copy of its session, and saves what it changed. */
+function withSavedSession<THandlers extends object>(handlers: THandlers, options: EvlogEveOptions): THandlers {
+  const save = (ctx: HookContext) => {
+    try {
+      saveSession(ctx.session.id)
+    } catch (err) {
+      console.error('[evlog] could not save the eve turn; a step that runs in another process will miss it:', err)
+    }
+  }
+  const wrapped = Object.entries(handlers as Record<string, SessionHandler>).map(([type, handler]) => [
+    type,
+    ((event, ctx) => {
+      try {
+        restoreSession(ctx.session.id, options)
+      } catch (err) {
+        console.error('[evlog] could not restore the eve turn another process saved:', err)
+      }
+      const result = handler(event, ctx)
+      if (result) return result.then(() => save(ctx))
+      save(ctx)
+    }) satisfies SessionHandler,
+  ])
+  return Object.fromEntries(wrapped) as THandlers
+}
+
 function getOrCreateTurnState(
   sessionId: string,
   turnId: string,
@@ -950,26 +1123,9 @@ function getOrCreateTurnState(
 
   touchSession(sessionId)
 
-  const path = `/sessions/${sessionId}/turns/${turnId}`
-  const middlewareOptions: MiddlewareLoggerOptions = {
-    method: 'EVE',
-    path,
-    requestId: key,
-    ...pickBaseEvlogOptions(options),
-  }
-
-  const { logger, finish, skipped } = createMiddlewareLogger(middlewareOptions)
-  if (skipped) return null
-
-  const state: TurnState = {
-    logger,
-    finish,
-    middlewareOptions,
-    accumulator: freshAccumulator(options),
-    sessionId,
-    turnId,
-    enrichTurnKeys: new Set(),
-  }
+  const state = openTurn(sessionId, turnId, options)
+  if (!state) return null
+  const { logger } = state
 
   applySessionContext(sessionId, logger)
 
@@ -1007,11 +1163,7 @@ function getOrCreateTurnState(
     }
   }
 
-  turnStates().set(key, state)
   activeTurnBySession().set(sessionId, turnId)
-  const open = sessionTurnIds().get(sessionId) ?? new Set<string>()
-  open.add(turnId)
-  sessionTurnIds().set(sessionId, open)
   return state
 }
 
@@ -1228,6 +1380,15 @@ function addUsage(acc: TurnAccumulator, usage: EveUsage): void {
   acc.cacheReadTokens += usage.cacheReadTokens ?? 0
   acc.cacheWriteTokens += usage.cacheWriteTokens ?? 0
   acc.costUsd += usage.costUsd ?? 0
+  const pricing = acc.costMap && acc.costModel ? acc.costMap[acc.costModel] : undefined
+  if (pricing) {
+    acc.estimatedCost += estimateCallCost(pricing, {
+      inputTokens: usage.inputTokens ?? 0,
+      outputTokens: usage.outputTokens ?? 0,
+      cacheReadTokens: usage.cacheReadTokens ?? 0,
+      cacheWriteTokens: usage.cacheWriteTokens ?? 0,
+    })
+  }
   if (usage.inputTokens !== undefined) attributeToolInputTokens(acc, usage.inputTokens)
 }
 
@@ -1426,7 +1587,7 @@ export function defineEvlogHook(options: EvlogEveOptions = {}): HookDefinition {
   }
 
   const hook = defineHook({
-    events: {
+    events: withSavedSession<NonNullable<HookDefinition['events']>>({
       'session.started'(event, ctx) {
         runSafe(() => {
           ensureInit(options)
@@ -1695,7 +1856,7 @@ export function defineEvlogHook(options: EvlogEveOptions = {}): HookDefinition {
       async 'session.ended'(event, ctx) {
         await endSession(ctx, options, event.data.outcome === 'failed', event.data.error)
       },
-    },
+    }, options),
   })
 
   const v26Events: V26Events = {
@@ -2034,8 +2195,8 @@ export function defineEvlogHook(options: EvlogEveOptions = {}): HookDefinition {
   if (!acceptsV26Events()) return hook
   const events = {
     ...hook.events,
-    ...v26Events,
-    ...(options.subagentEvents === false ? {} : v26SubagentEvents),
+    ...withSavedSession(v26Events, options),
+    ...(options.subagentEvents === false ? {} : withSavedSession(v26SubagentEvents, options)),
   }
   return { ...hook, events }
 }
@@ -2213,6 +2374,7 @@ export function resetEvlogEveForTests(): void {
   sessionRuntimes().clear()
   sessionAuthorizationStarts().clear()
   sessionInteractions().clear()
+  sessionRevisions().clear()
   setEveInitialized(false)
   delete (globalThis as typeof globalThis & { [EVE_GLOBAL_STATE]?: EveGlobalState })[EVE_GLOBAL_STATE]
 }

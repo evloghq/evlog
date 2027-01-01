@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Hono } from 'hono'
+import { requestId } from 'hono/request-id'
 import { initLogger } from '../../src/logger'
 import { createError } from '../../src/error'
 import { parseError } from '../../src/runtime/utils/parseError'
@@ -640,6 +641,60 @@ describe('evlog/hono', () => {
       const child = defined(findEventViaDrain(drain, e => e.operation === 'cleanup'), 'forked event')
       expect(child.cleaned).toBe(true)
       expect(child._parentRequestId).toBeDefined()
+    })
+  })
+
+  describe('request ID', () => {
+    it.each([
+      { incoming: 'missing', headers: {}, expected: 'from-hono' },
+      { incoming: 'rejected by Hono', headers: { 'x-request-id': 'bad id' }, expected: 'from-hono' },
+      { incoming: 'accepted by Hono', headers: { 'x-request-id': 'abc' }, expected: 'abc' },
+    ])('logs the ID hono/request-id responds with when the header is $incoming', async ({ headers, expected }) => {
+      const { drain } = createPipelineSpies()
+      const app = new Hono<EvlogVariables>()
+      app.use(requestId({ generator: () => 'from-hono' }))
+      app.use(evlog({ drain }))
+      app.get('/api/test', (c) => c.json({ ok: true }))
+
+      const res = await app.request('/api/test', { headers })
+      await waitForDrainCalls(drain)
+
+      const { event, request } = getDrainCallArg(defined(drain.mock.calls[0], 'first drain call'))
+      expect(res.headers.get('x-request-id')).toBe(expected)
+      expect(event.requestId).toBe(expected)
+      expect(request?.requestId).toBe(expected)
+    })
+
+    it('uses the incoming header when the context ID is empty', async () => {
+      const { drain } = createPipelineSpies()
+      const app = new Hono<EvlogVariables & { Variables: { requestId: string } }>()
+      app.use(async (c, next) => {
+        c.set('requestId', '')
+        await next()
+      })
+      app.use(evlog({ drain }))
+      app.get('/api/test', (c) => c.json({ ok: true }))
+
+      await app.request('/api/test', { headers: { 'x-request-id': 'abc' } })
+      await waitForDrainCalls(drain)
+
+      const { event, request } = getDrainCallArg(defined(drain.mock.calls[0], 'first drain call'))
+      expect(event.requestId).toBe('abc')
+      expect(request?.requestId).toBe('abc')
+    })
+
+    it('generates a UUID without hono/request-id or an incoming header', async () => {
+      const { drain } = createPipelineSpies()
+      const app = new Hono<EvlogVariables>()
+      app.use(evlog({ drain }))
+      app.get('/api/test', (c) => c.json({ ok: true }))
+
+      await app.request('/api/test')
+      await waitForDrainCalls(drain)
+
+      const { event, request } = getDrainCallArg(defined(drain.mock.calls[0], 'first drain call'))
+      expect(event.requestId).toMatch(/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/)
+      expect(request?.requestId).toBe(event.requestId)
     })
   })
 })

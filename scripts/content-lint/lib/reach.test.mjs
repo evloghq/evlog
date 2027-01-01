@@ -32,6 +32,10 @@ describe('slugOf', () => {
   it('keeps underscores, as the renderer does', () => {
     expect(slugOf('AI fields under `gen_ai`')).toBe('ai-fields-under-gen_ai')
   })
+
+  it('prefixes a slug that starts with a digit, as the renderer does', () => {
+    expect(slugOf('3. A cache answered')).toBe('_3-a-cache-answered')
+  })
 })
 
 describe('corpusFindings', () => {

@@ -3,6 +3,10 @@ import { gateway, wrapLanguageModel } from 'ai'
 import type { LanguageModel, LanguageModelMiddleware } from 'ai'
 import type { LanguageModelV4Prompt, LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import type { RequestLogger } from '../types'
+import { estimateCallCost, findModelCost, readReportedCost } from './cost'
+import type { CallTokens, ModelCost, ProviderMetadata } from './cost'
+
+export type { ModelCost } from './cost'
 
 const { bindTelemetryIntegration } = aiModule as {
   bindTelemetryIntegration?: (integration: EvlogTelemetryIntegration) => EvlogTelemetry
@@ -29,6 +33,13 @@ interface V7EmbedEndEvent {
   usage: { tokens: number }
   embeddings: Array<{ length?: number }>
   values: string[]
+}
+
+/** @internal v7 end event, shared by text generation and embeddings. */
+interface V7EndEvent {
+  operationId?: string
+  response?: unknown
+  providerMetadata?: ProviderMetadata
 }
 
 /**
@@ -82,14 +93,6 @@ export interface CaptureOptions {
   transform?: (content: string) => string
 }
 
-/**
- * Pricing entry for a single model: cost per 1 million tokens in dollars.
- */
-export interface ModelCost {
-  input: number
-  output: number
-}
-
 export interface AILoggerOptions {
   /**
    * When enabled, `toolCalls` contains `{ name, input }` objects instead of plain tool name strings.
@@ -123,16 +126,23 @@ export interface AILoggerOptions {
   output?: boolean | CaptureOptions
   /**
    * Pricing map for estimating request cost.
-   * Keys are model IDs (e.g. `'claude-sonnet-4.6'`, `'gpt-4o'`), values are
-   * `{ input, output }` in dollars per 1M tokens.
+   * Keys are model IDs (e.g. `'claude-haiku-5.5'`, `'gpt-4o'`), values are
+   * {@link ModelCost} rates in dollars per 1M tokens. A key matches the model
+   * whatever its provider prefix, its version spelling (`5.5` or `5-5`) and its
+   * snapshot date.
    *
-   * When provided, the wide event includes `ai.estimatedCost` (in dollars).
+   * When provided, the wide event includes `ai.estimatedCost` (in dollars). Each
+   * call is priced at the rate of its own model, embeddings included. A call
+   * whose model has no key is left out of the total.
+   *
+   * `ai.costUsd` needs no map: it is the charge reported by AI Gateway,
+   * OpenRouter or xAI.
    *
    * @example
    * ```ts
    * const ai = createAILogger(log, {
    *   cost: {
-   *     'claude-sonnet-4.6': { input: 3, output: 15 },
+   *     'claude-haiku-5.5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
    *     'gpt-4o': { input: 2.5, output: 10 },
    *   },
    * })
@@ -146,6 +156,8 @@ export interface AIStepUsage {
   inputTokens: number
   outputTokens: number
   toolCalls?: string[]
+  /** Dollars charged for this call, when its provider reports it. */
+  costUsd?: number
 }
 
 /**
@@ -221,6 +233,7 @@ export interface AIEventData {
   /**
    * Cost in dollars as reported by the runtime or provider, as opposed to
    * {@link AIEventData.estimatedCost}, which is derived from a pricing map.
+   * Covers only the calls whose provider reports a cost.
    */
   costUsd?: number
 }
@@ -255,7 +268,7 @@ export interface AILogger {
    * are captured automatically into the wide event.
    *
    * Accepts a language model object (`LanguageModelV3` or `LanguageModelV4`)
-   * or a model string (e.g. `'anthropic/claude-sonnet-4.6'`).
+   * or a model string (e.g. `'anthropic/claude-haiku-5.5'`).
    * Strings are resolved via the AI SDK gateway.
    *
    * On AI SDK v7, the wrapped model is a `LanguageModelV4`. On v6 it remains
@@ -267,13 +280,13 @@ export interface AILogger {
    * @example Gateway model string
    * ```ts
    * const ai = createAILogger(log)
-   * const model = ai.wrap('anthropic/claude-sonnet-4.6')
+   * const model = ai.wrap('anthropic/claude-haiku-5.5')
    * ```
    *
    * @example Provider model object (V3 or V4)
    * ```ts
    * const ai = createAILogger(log)
-   * const model = ai.wrap(anthropic('claude-sonnet-4.6'))
+   * const model = ai.wrap(anthropic('claude-haiku-5-5'))
    * ```
    */
   wrap: (model: LanguageModel) => LanguageModel
@@ -317,7 +330,7 @@ export interface AILogger {
    * ```ts
    * const ai = createAILogger(log, { cost: { ... } })
    *
-   * await generateText({ model: ai.wrap('anthropic/claude-sonnet-4.6'), prompt })
+   * await generateText({ model: ai.wrap('anthropic/claude-haiku-5.5'), prompt })
    *
    * const metadata = ai.getMetadata()
    * await db.insert('ai_runs', metadata)
@@ -326,7 +339,7 @@ export interface AILogger {
    * @example Surface usage to end-users in a streaming response
    * ```ts
    * const result = streamText({
-   *   model: ai.wrap('anthropic/claude-sonnet-4.6'),
+   *   model: ai.wrap('anthropic/claude-haiku-5.5'),
    *   messages,
    *   onFinish: () => {
    *     const { totalTokens, estimatedCost } = ai.getMetadata()
@@ -341,17 +354,17 @@ export interface AILogger {
    * Get the current estimated cost in dollars.
    *
    * Returns `undefined` if no `cost` map was provided to `createAILogger`,
-   * or if the model is not in the pricing map.
+   * or if none of the models called is in the pricing map.
    *
    * Convenience for `getMetadata().estimatedCost`.
    *
    * @example
    * ```ts
    * const ai = createAILogger(log, {
-   *   cost: { 'claude-sonnet-4.6': { input: 3, output: 15 } },
+   *   cost: { 'claude-haiku-5.5': { input: 0.1, output: 0.5 } },
    * })
    *
-   * await generateText({ model: ai.wrap('anthropic/claude-sonnet-4.6'), prompt })
+   * await generateText({ model: ai.wrap('anthropic/claude-haiku-5.5'), prompt })
    *
    * console.log(`Cost: $${ai.getEstimatedCost()?.toFixed(4)}`)
    * ```
@@ -412,18 +425,25 @@ interface UsageAccumulator {
   reasoningTokens: number
 }
 
-function addUsage(
-  acc: UsageAccumulator,
-  usage: {
-    inputTokens: { total: number | undefined, cacheRead?: number | undefined, cacheWrite?: number | undefined }
-    outputTokens: { total: number | undefined, reasoning?: number | undefined }
-  },
-): void {
-  acc.inputTokens += usage.inputTokens.total ?? 0
-  acc.outputTokens += usage.outputTokens.total ?? 0
-  acc.cacheReadTokens += usage.inputTokens.cacheRead ?? 0
-  acc.cacheWriteTokens += usage.inputTokens.cacheWrite ?? 0
-  acc.reasoningTokens += usage.outputTokens.reasoning ?? 0
+function readUsage(usage: {
+  inputTokens: { total: number | undefined, cacheRead?: number | undefined, cacheWrite?: number | undefined }
+  outputTokens: { total: number | undefined, reasoning?: number | undefined }
+}): UsageAccumulator {
+  return {
+    inputTokens: usage.inputTokens.total ?? 0,
+    outputTokens: usage.outputTokens.total ?? 0,
+    cacheReadTokens: usage.inputTokens.cacheRead ?? 0,
+    cacheWriteTokens: usage.inputTokens.cacheWrite ?? 0,
+    reasoningTokens: usage.outputTokens.reasoning ?? 0,
+  }
+}
+
+function addUsage(acc: UsageAccumulator, usage: UsageAccumulator): void {
+  acc.inputTokens += usage.inputTokens
+  acc.outputTokens += usage.outputTokens
+  acc.cacheReadTokens += usage.cacheReadTokens
+  acc.cacheWriteTokens += usage.cacheWriteTokens
+  acc.reasoningTokens += usage.reasoningTokens
 }
 
 /**
@@ -564,7 +584,7 @@ export function createAIMiddleware(log: AILoggerSource, options?: AILoggerOption
  *
  * const log = useLogger(event)
  * const ai = createAILogger(log)
- * const model = ai.wrap('anthropic/claude-sonnet-4.6')
+ * const model = ai.wrap('anthropic/claude-haiku-5.5')
  *
  * const result = streamText({
  *   model,
@@ -579,7 +599,7 @@ export function createAIMiddleware(log: AILoggerSource, options?: AILoggerOption
  * import { useLogger } from '@/lib/evlog'
  *
  * const ai = createAILogger(() => useLogger())
- * export const model = ai.wrap('anthropic/claude-sonnet-4.6')
+ * export const model = ai.wrap('anthropic/claude-haiku-5.5')
  * ```
  */
 export function createAILogger(log: AILoggerSource, options?: AILoggerOptions): AILogger {
@@ -610,6 +630,7 @@ export function createAILogger(log: AILoggerSource, options?: AILoggerOptions): 
         ...(result.dimensions ? { dimensions: result.dimensions } : state.embedding?.dimensions ? { dimensions: state.embedding.dimensions } : {}),
         ...(result.count ? { count: (state.embedding?.count ?? 0) + result.count } : state.embedding?.count ? { count: state.embedding.count } : {}),
       }
+      addEstimatedCost(state, state.embedding.model, embeddingTokens(result.usage.tokens))
       flushState(activeLog, state)
     },
 
@@ -681,6 +702,8 @@ interface AccumulatorState {
   totalDurationMs: number | undefined
   embedding: AIEmbeddingData | undefined
   costMap: Record<string, ModelCost> | undefined
+  estimatedCost: number
+  costUsd: number | undefined
   subscribers: Set<AIMetadataListener>
   /** @internal What's already been written to the wide event. */
   _flushed: Watermarks
@@ -778,21 +801,35 @@ function createAccumulatorState(options?: AILoggerOptions): AccumulatorState {
     totalDurationMs: undefined,
     embedding: undefined,
     costMap: options?.cost,
+    estimatedCost: 0,
+    costUsd: undefined,
     subscribers: new Set(),
     _flushed: freshWatermarks(),
   }
 }
 
+function addEstimatedCost(state: AccumulatorState, model: string | undefined, tokens: CallTokens): void {
+  const pricing = model && state.costMap ? findModelCost(state.costMap, model) : undefined
+  if (pricing) state.estimatedCost += estimateCallCost(pricing, tokens)
+}
+
+function addReportedCost(state: AccumulatorState, metadata: ProviderMetadata | undefined): number | undefined {
+  const cost = readReportedCost(metadata)
+  if (cost !== undefined) state.costUsd = (state.costUsd ?? 0) + cost
+  return cost
+}
+
+function embeddingTokens(inputTokens: number): CallTokens {
+  return { inputTokens, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+}
+
+/** Keeps costs far below a cent, and drops the noise of adding floats. */
+function roundDollars(cost: number): number {
+  return Math.round(cost * 1e10) / 1e10
+}
+
 function computeEstimatedCost(state: AccumulatorState): number | undefined {
-  if (!state.costMap) return undefined
-  const lastModel = state.models[state.models.length - 1]
-  if (!lastModel) return undefined
-  const pricing = state.costMap[lastModel]
-  if (!pricing) return undefined
-  const inputCost = (state.usage.inputTokens / 1_000_000) * pricing.input
-  const outputCost = (state.usage.outputTokens / 1_000_000) * pricing.output
-  const total = inputCost + outputCost
-  return total > 0 ? Math.round(total * 1_000_000) / 1_000_000 : undefined
+  return state.estimatedCost > 0 ? roundDollars(state.estimatedCost) : undefined
 }
 
 /**
@@ -834,6 +871,7 @@ function buildMetadata(state: AccumulatorState, since: Watermarks = freshWaterma
   if (state.embedding) data.embedding = { ...state.embedding }
   const cost = computeEstimatedCost(state)
   if (cost !== undefined) data.estimatedCost = cost
+  if (state.costUsd !== undefined) data.costUsd = roundDollars(state.costUsd)
 
   if (state.toolInputs) {
     if (state.allToolCallInputs.length > since.toolCallInputs) {
@@ -957,8 +995,11 @@ function buildMiddlewareFromResolver(
 
         state.calls++
         state.steps++
-        addUsage(state.usage, result.usage)
-        recordModel(state, model.provider, model.modelId, result.response?.modelId)
+        const usage = readUsage(result.usage)
+        addUsage(state.usage, usage)
+        const resolvedModel = recordModel(state, model.provider, model.modelId, result.response?.modelId)
+        addEstimatedCost(state, resolvedModel.model, usage)
+        const costUsd = addReportedCost(state, result.providerMetadata)
         state.lastFinishReason = result.finishReason.unified
 
         if (result.response?.id) {
@@ -980,12 +1021,12 @@ function buildMiddlewareFromResolver(
           }
         }
 
-        const resolvedModel = resolveProviderAndModel(model.provider, result.response?.modelId ?? model.modelId)
         state.stepsUsage.push({
           model: resolvedModel.model,
-          inputTokens: result.usage.inputTokens.total ?? 0,
-          outputTokens: result.usage.outputTokens.total ?? 0,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
           ...(stepToolCalls.length > 0 ? { toolCalls: stepToolCalls } : {}),
+          ...(costUsd !== undefined ? { costUsd } : {}),
         })
 
         flushState(log, state)
@@ -1010,6 +1051,7 @@ function buildMiddlewareFromResolver(
       const streamOutput: string[] = []
 
       let streamUsage: UsageAccumulator | undefined
+      let streamProviderMetadata: ProviderMetadata | undefined
       let streamFinishReason: string | undefined
       let streamModelId: string | undefined
       let streamResponseId: string | undefined
@@ -1067,13 +1109,8 @@ function buildMiddlewareFromResolver(
           }
 
           if (chunk.type === 'finish') {
-            streamUsage = {
-              inputTokens: chunk.usage.inputTokens.total ?? 0,
-              outputTokens: chunk.usage.outputTokens.total ?? 0,
-              cacheReadTokens: chunk.usage.inputTokens.cacheRead ?? 0,
-              cacheWriteTokens: chunk.usage.inputTokens.cacheWrite ?? 0,
-              reasoningTokens: chunk.usage.outputTokens.reasoning ?? 0,
-            }
+            streamUsage = readUsage(chunk.usage)
+            streamProviderMetadata = chunk.providerMetadata
             streamFinishReason = chunk.finishReason.unified
           }
 
@@ -1097,15 +1134,12 @@ function buildMiddlewareFromResolver(
             state.outputValue = processCapture(streamOutput.join(''), state.outputOptions)
           }
 
+          const resolvedModel = recordModel(state, model.provider, model.modelId, streamModelId)
           if (streamUsage) {
-            state.usage.inputTokens += streamUsage.inputTokens
-            state.usage.outputTokens += streamUsage.outputTokens
-            state.usage.cacheReadTokens += streamUsage.cacheReadTokens
-            state.usage.cacheWriteTokens += streamUsage.cacheWriteTokens
-            state.usage.reasoningTokens += streamUsage.reasoningTokens
+            addUsage(state.usage, streamUsage)
+            addEstimatedCost(state, resolvedModel.model, streamUsage)
           }
-
-          recordModel(state, model.provider, model.modelId, streamModelId)
+          const costUsd = addReportedCost(state, streamProviderMetadata)
           state.lastFinishReason = streamFinishReason
 
           state.allToolCalls.push(...streamToolCalls)
@@ -1121,12 +1155,12 @@ function buildMiddlewareFromResolver(
 
           if (streamError) state.lastError = streamError
 
-          const resolvedModel = resolveProviderAndModel(model.provider, streamModelId ?? model.modelId)
           state.stepsUsage.push({
             model: resolvedModel.model,
             inputTokens: streamUsage?.inputTokens ?? 0,
             outputTokens: streamUsage?.outputTokens ?? 0,
             ...(streamToolCalls.length > 0 ? { toolCalls: [...streamToolCalls] } : {}),
+            ...(costUsd !== undefined ? { costUsd } : {}),
           })
 
           flushState(log, state)
@@ -1202,7 +1236,19 @@ function recordEmbedEnd(state: AccumulatorState, log: RequestLogger, event: V7Em
         : {}),
     count: (state.embedding?.count ?? 0) + event.values.length,
   }
+  addEstimatedCost(state, event.modelId, embeddingTokens(event.usage.tokens))
   flushState(log, state)
+}
+
+/**
+ * `onEmbedEnd` carries no provider metadata, so the charge comes from the end of
+ * the operation. `embedMany` keeps the metadata of its last batch only: with
+ * several batches the total is unknown.
+ */
+function recordEmbedCharge(state: AccumulatorState, event: V7EndEvent | undefined): void {
+  if (!event?.operationId?.startsWith('ai.embed')) return
+  if (Array.isArray(event.response) && event.response.length > 1) return
+  addReportedCost(state, event.providerMetadata)
 }
 
 function finalizeIntegration(integration: EvlogTelemetryIntegration): EvlogTelemetry {
@@ -1235,7 +1281,7 @@ function finalizeIntegration(integration: EvlogTelemetryIntegration): EvlogTelem
  * const ai = createAILogger(log)
  *
  * const result = await generateText({
- *   model: ai.wrap('anthropic/claude-sonnet-4.6'),
+ *   model: ai.wrap('anthropic/claude-haiku-5.5'),
  *   tools: { getWeather },
  *   telemetry: {
  *     integrations: [createEvlogIntegration(ai)],
@@ -1299,9 +1345,10 @@ export function createEvlogIntegration(
       recordGenerationEnd(ctx.state, ctx.log)
     }
 
-    onEnd(_event: unknown) {
+    onEnd(event: unknown) {
       const ctx = resolveContext()
       if (!ctx) return
+      recordEmbedCharge(ctx.state, event as V7EndEvent)
       recordGenerationEnd(ctx.state, ctx.log)
     }
 

@@ -16,7 +16,7 @@ async function admitsMember(request: SlackRequest, userId: string | undefined): 
   } catch (error) {
     const log = jobLogger('slack.member-check')
     log.error((error as Error).message, { admitted: false })
-    log.emit()
+    await log.deliver()
     return false
   }
 }

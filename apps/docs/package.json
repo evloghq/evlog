@@ -13,7 +13,8 @@
     "capture": "node scripts/capture-events.ts",
     "og": "node scripts/og.ts",
     "og:art": "node scripts/og-art.ts",
-    "og:check": "node scripts/og-check.ts"
+    "og:check": "node scripts/og-check.ts",
+    "now:art": "node scripts/now-art.ts"
   },
   "dependencies": {
     "@comark/vue": "^0.9.2",

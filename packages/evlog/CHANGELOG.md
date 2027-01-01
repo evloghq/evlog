@@ -1,5 +1,31 @@
 # evlog
 
+## 2.42.0
+
+### Minor Changes
+
+- [#1481](https://github.com/evloghq/evlog/pull/1481) [`f084eeb`](https://github.com/evloghq/evlog/commit/f084eebb02b2adb4195f7a34fed52dd8c60ceb02) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Record what AI calls really cost. `ai.costUsd` now holds the charge that AI Gateway, OpenRouter or xAI returns with each response, streams included, with nothing to configure for text generation. Embeddings need `createEvlogIntegration` on the `embed` call. On AI Gateway it is the full charge, fees included.
+
+  For providers that report no cost, the `cost` map takes cache and long prompt rates: `'claude-haiku-5.5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125, longPrompt: { above: 100_000, input: 0.5, output: 2.5 } }`. Without `cacheRead` and `cacheWrite`, cached tokens keep the `input` rate. A key now matches a model whatever its provider prefix, its version spelling (`5.5` or `5-5`) and its snapshot date, so some requests that had no `ai.estimatedCost` get one. The same rates apply to the `cost` option of `evlog/eve`.
+
+- [#1422](https://github.com/evloghq/evlog/pull/1422) [`b5fbbfa`](https://github.com/evloghq/evlog/commit/b5fbbfa885ac8882ea37dc2d298edc81deb809bc) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Add `child()` and `withTag()` to the `evlog` entry point, under the names pino and consola use. `child(bindings)` is `createLogger(bindings)`: the bindings start one wide event that accumulates until `emit()`. `withTag(tag)` returns the simple `log` API with the tag bound, so `consola.withTag('checkout')` becomes `withTag('checkout')` and `withTag('checkout').info('cart loaded with %d items', 3)` prints under `[checkout]`.
+
+- [#1440](https://github.com/evloghq/evlog/pull/1440) [`28ce17f`](https://github.com/evloghq/evlog/commit/28ce17fba36f6b4eb8791b0c4a67223ddd45cca2) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Adds the `evlog/loglane` drain adapter (`createLoglaneDrain`, `sendToLoglane`, `sendBatchToLoglane`, `toLoglaneEvent`, `resolveLoglaneUrl`) to send wide events to [Loglane](https://loglane.dev), on Loglane Cloud or your own Cloudflare account. Set `LOGLANE_INGEST_TOKEN`, and `LOGLANE_INGEST_URL=https://events.<domain>` when you self-host. `evlog init` offers it as `--prod-drain loglane`.
+
+  It replaces `evlog/polylane`, which is removed along with `--prod-drain polylane`. To move, import `createLoglaneDrain` from `evlog/loglane` instead of `createPolylaneDrain` from `evlog/polylane`, and replace `POLYLANE_TELEMETRY_TOKEN` with a Loglane ingest token in `LOGLANE_INGEST_TOKEN`.
+
+- [#1457](https://github.com/evloghq/evlog/pull/1457) [`57b16f6`](https://github.com/evloghq/evlog/commit/57b16f636cdfb358b736b8b2f9431ef5ab17eb11) Thanks [@valuin](https://github.com/valuin)! - Add `routeField` to the Sentry drain, so errors without a stack group per route instead of per requested path. Set the route template your framework matched on the wide event and name the field: with `createSentryDrain({ issues: true, routeField: 'route' })`, a 500 on `/users/1` and one on `/users/2` open one `GET /users/:id` issue. Logs, metrics and the issue's `evlog` context keep the requested `path`. Without the option nothing changes.
+
+### Patch Changes
+
+- [#1479](https://github.com/evloghq/evlog/pull/1479) [`792cea7`](https://github.com/evloghq/evlog/commit/792cea7ce95145f2fe6026e7cb5b3c279e4a9f96) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Price each AI call at the rate of its own model in `ai.estimatedCost`. A request that called several models had all its tokens priced at the rate of the last one, and embedding tokens were priced as if the chat model had read them. A call whose model is not in the `cost` map is now left out of the total, so list every model you call, embedding models included.
+
+- [#1477](https://github.com/evloghq/evlog/pull/1477) [`2317369`](https://github.com/evloghq/evlog/commit/23173692a7daf9b473fe1444227c79bd35ad4109) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Stop sending the `cause` of an `EvlogError` to the client. `EvlogError.toJSON()` included the name and message of `cause`, so `withEvlog` in Next.js, `evlogErrorHandler` in Nitro v3 and any handler that answers with the error itself, such as `res.json(error)`, could show a visitor an internal message like a database address. `toJSON()` now leaves `cause` out, as it already did with `internal`. Wide events still record it, and `error.cause` is unchanged on the server.
+
+- [#1461](https://github.com/evloghq/evlog/pull/1461) [`f7b3e04`](https://github.com/evloghq/evlog/commit/f7b3e041f06e9ee1c85192347c792cd059db330f) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Fix `createDrainPipeline` losing events on Cloudflare Workers when requests overlap a send. One request could start sending events that belonged to later requests, and Workers cancelled that send when the first request ended. The pipeline then stopped delivering without reporting a drop. Each request now sends the buffered events itself when it ends, so overlapping requests make one drain call each instead of sharing a batch.
+
+- [`f7d1d4d`](https://github.com/evloghq/evlog/commit/f7d1d4d493d3e1defca157fc76ba15c7bc81d42d) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Speeds up the scan for secret URL parameters on long strings. Custom `redact.patterns` from the Nitro and Nuxt module options apply when the logger starts from the bundled config, and a second copy of evlog no longer replaces the configuration the Nitro plugin applied. `redact: false` in the module options turns redaction off in production, as it does with `initLogger`.
+
 ## 2.41.0
 
 ### Minor Changes

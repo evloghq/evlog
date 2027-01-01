@@ -75,7 +75,7 @@ it('attributes nested link clicks only to known destinations and omits query str
   const landing = page('landing', `
     <header data-section="landing-header">
       <a href="https://v3.evlog.dev/start/introduction"><span>Beta</span></a>
-      <a href="https://github.com/evloghq/evlog/releases"><span>Latest</span></a>
+      <a href="/now/changelog"><span>Latest</span></a>
       <a href="https://other.example/start"><span>Other</span></a>
       <a href="/private"><span>Unknown</span></a>
     </header>

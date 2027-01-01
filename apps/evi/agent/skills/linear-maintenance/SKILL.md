@@ -22,7 +22,7 @@ live (a schedule, a skill, a merged PR), the finding belongs to this skill's
 **Apply** what is mechanically verifiable. These are the unambiguous fixes,
 and they are the point of the run: the sibling set or the issue history is
 evidence enough that a write is correct. Apply them directly via
-`linear__save_issue`.
+`linear__UpdateIssue`.
 
 **Surface** what needs a judgement call about intent. Anything you cannot
 verify, or whose correct value is a matter of taste, stays open and is written
@@ -31,7 +31,7 @@ set or the issue history cannot support.
 
 ## The lenses
 
-Enumerate the open surface first: `linear__list_issues` on the evlog team,
+Enumerate the open surface first: `linear__ListIssues` on the evlog team,
 across states. Then for each item check:
 
 - **Project**: every open issue sits in the project its title and content
@@ -57,7 +57,7 @@ across states. Then for each item check:
 
 - **Absence is proven by listing, never by recall.** Before writing that a
   project, label or priority is missing, enumerate the real surface with
-  `linear__list_issues` and the label list. A value you do not remember seeing
+  `linear__ListIssues` and `linear__ListIssueLabels`. A value you do not remember seeing
   is not a value that is absent.
 - **Run before you assert.** A "this is shipped" close is grounded in the
   issue history, a linked PR, or a live schedule that the issue thread or the
@@ -73,7 +73,7 @@ open decisions each with the evidence and the question to resolve. Post one
 line per artifact to the thread, links inline. Then stop; do not read the
 report back to confirm it.
 
-- **Mechanical fix, unambiguous → apply it** with `linear__save_issue` and
+- **Mechanical fix, unambiguous → apply it** with `linear__UpdateIssue` and
   list it in the report under "applied".
 - **Decision → a finding** in the report under "left open", naming the
   evidence and the exact call to make. A finding that needs a decision the

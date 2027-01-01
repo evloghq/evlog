@@ -49,13 +49,14 @@ export function usePageEngagement(surface: 'landing' | 'docs', root: () => HTMLE
       if (section !== 'landing-header') return
       const version = versions.find(item => versionLink(item) === link.href)
       if (version) trackEvent('landing_docs_clicked', { section, destination: link.pathname, version: version.id })
-      else if (link.href === 'https://github.com/evloghq/evlog/releases') trackEvent('landing_releases_clicked', { section })
       return
     }
     if (surface === 'landing') {
       const target = link.hash && document.getElementById(link.hash.slice(1))
       if (link.pathname === '/' && target) {
         trackEvent('landing_section_clicked', { section, destination: target.id })
+      } else if (link.pathname === '/now/changelog') {
+        if (section === 'landing-header') trackEvent('landing_releases_clicked', { section })
       } else if (pages.value.has(link.pathname) && link.pathname !== '/') {
         trackEvent('landing_docs_clicked', { section, destination: link.pathname, cta: !!link.closest('.actions') })
       }

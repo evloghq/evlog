@@ -50,7 +50,7 @@ const EXCLUDED = /^\.agents\/skills\/write-evlog-content\/references\//
 export function surfaceOf(path) {
   const normalized = path.replaceAll('\\', '/')
   if (normalized.endsWith('0.landing.md')) return 'landing'
-  if (normalized.includes('/blog/')) return 'blog'
+  if (normalized.includes('/blog/') || normalized.includes('content/now/')) return 'blog'
   if (normalized.startsWith('apps/docs/content/')) {
     return /\/(7\.reference|4\.integrate)\//.test(normalized) ? 'reference' : 'docs'
   }
