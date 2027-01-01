@@ -2251,6 +2251,19 @@ describe('per-instance logger configuration', () => {
     expect(idGenerator).not.toHaveBeenCalled()
   })
 
+  it.each(['warn', 'error', 'fatal', 'WARN'])('keeps error and fatal events when the instance minLevel is %s', (floor) => {
+    initLogger({ silent: true })
+    const options = { minLevel: floor as 'warn', drain: () => {} }
+
+    const failed = createLogger({}, options)
+    failed.error(new Error('boom'))
+    expect(defined(failed.emit()).level).toBe('error')
+
+    const crashed = createLogger({}, options)
+    crashed.setLevel('fatal')
+    expect(defined(crashed.emit()).level).toBe('fatal')
+  })
+
   it('stamps every timestamp of the event from the instance clock', () => {
     initLogger({ silent: true })
     let nowMs = 1_700_000_000_000
@@ -2395,22 +2408,5 @@ describe('per-instance logger configuration', () => {
     )
     expect(defined(childLog.emit()).module).toBe('billing')
     expect(childEvents).toHaveLength(1)
-
-    const scopedEvents: WideEvent[] = []
-    initLogger({ silent: true, minLevel: 'debug' })
-    expect(getEnvironment().service).toBeDefined()
-    const errorBlocked = createLogger(
-      {},
-      {
-        drain: ({ event: ev }) => {
-          scopedEvents.push(ev)
-        },
-        minLevel: 'fatal',
-        silent: true,
-      },
-    )
-    errorBlocked.error(new Error('non-fatal'))
-    expect(errorBlocked.emit()).toBeNull()
-    expect(scopedEvents).toHaveLength(0)
   })
 })

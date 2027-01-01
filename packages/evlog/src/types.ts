@@ -1109,9 +1109,9 @@ export interface LoggerInstanceOptions {
   drain?: (ctx: DrainContext) => void | Promise<void>
   /**
    * Severity floor for this instance, in place of `sampling.minLevel`.
-   * Unlike `sampling.minLevel`, `'fatal'` drops error events. Events that carry an audit are always kept.
+   * `error`, `fatal` and audit events always pass it.
    */
-  minLevel?: LogLevel
+  minLevel?: SamplingConfig['minLevel']
   /** Override the `service` name from `initLogger({ env })` for this instance. */
   service?: string
   /** Override the `environment` name from `initLogger({ env })` for this instance. */

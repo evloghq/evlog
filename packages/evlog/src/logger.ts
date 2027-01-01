@@ -1244,9 +1244,9 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       }
 
       const activeSampling = instanceSampling ?? state.sampling
+      // error and fatal are checked by level, not through the floor, so an untyped floor ('WARN', 'fatal') cannot drop them.
       const floor = instanceMinLevel ?? activeSampling.minLevel
-      const respectsErrorBypass = instanceMinLevel === undefined
-      if (!auditForceKeep && (!respectsErrorBypass || (level !== 'error' && level !== 'fatal')) && floor && !isLevelEnabled(level, floor)) {
+      if (!auditForceKeep && level !== 'error' && level !== 'fatal' && floor && !isLevelEnabled(level, floor)) {
         emitted = true
         pendingWideEvent = null
         return null
