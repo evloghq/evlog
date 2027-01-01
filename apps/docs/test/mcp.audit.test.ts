@@ -182,6 +182,14 @@ describe('evlog.dev MCP strict audit gate', () => {
     ])
   })
 
+  it('serves every docs tool Evi allows', async () => {
+    const connection = readFileSync(resolve(import.meta.dirname, '../../evi/agent/connections/docs.ts'), 'utf8')
+    const allowed = /allow: \[([^\]]*)\]/.exec(connection)![1]!.match(/(?<=')[^',\s]+(?=')/g)!
+
+    const { tools } = await rpc<{ tools: Array<{ name: string }> }>(buildTestHandler(), 'tools/list')
+    expect(tools.map(tool => tool.name)).toEqual(expect.arrayContaining(allowed))
+  })
+
   it('serves cached evlog:// resources and SEP-2640 skill:// skills', async () => {
     const handler = buildTestHandler()
 
