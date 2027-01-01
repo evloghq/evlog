@@ -67,13 +67,15 @@ for eve below.
 
 ## Out-of-turn events
 
-Three pieces of work run with no turn to attach to: the silent escalation of a
+Four pieces of work run with no turn to attach to: the silent escalation of a
 failed autonomous triage (`lib/github/escalate.ts`), the cron handoff into
-Slack (`lib/schedule.ts`), and a Slack membership check that Slack could not
-answer (`channels/slack.ts`), which drops the message. Each emits one wide
-event through `jobLogger()` (`agent/lib/job.ts`), which is evlog's global
-logger with a `job` field (`github.escalate`, `schedule.send`,
-`slack.member-check`). `agent/hooks/evlog.ts` gives that global
+Slack (`lib/schedule.ts`), a Slack membership check that Slack could not
+answer (`channels/slack.ts`), which drops the message, and the daily
+comparison of each connection's `tools.allow` with the tools its server lists
+(`lib/connection-check.ts`), which posts any difference to Slack itself. Each
+emits one wide event through `jobLogger()` (`agent/lib/job.ts`), which is
+evlog's global logger with a `job` field (`github.escalate`, `schedule.send`,
+`slack.member-check`, `connections.check`). `agent/hooks/evlog.ts` gives that global
 logger its own drain, the same fs and PostHog destinations as the turns but
 under the `evi_job` event name, so a chart of turns never counts a cron
 handoff. Turn events bypass the global drain (`_deferDrain`), so nothing is
