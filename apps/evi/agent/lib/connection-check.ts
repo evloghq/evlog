@@ -25,15 +25,27 @@ async function bearer({ auth, url }: McpClientConnectionDefinition, caller: Sess
   return (await provider.getToken({ principal: { type: 'app' }, connection: { url } })).token
 }
 
-/** A Streamable HTTP server answers a request with JSON or with an event stream, whichever it prefers. */
+const replySchema = z.object({ id: z.unknown().optional(), result: z.unknown().optional() })
+
+/**
+ * A Streamable HTTP server answers a request with JSON or with an event stream,
+ * whichever it prefers. It may keep the stream open after the reply, so reading
+ * stops there.
+ */
 async function replyTo(id: number, response: Response): Promise<unknown> {
-  const body = await response.text()
-  const messages = response.headers.get('content-type')?.includes('text/event-stream')
-    ? body.split(/\r?\n\r?\n/)
-      .map(event => event.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5)).join('\n'))
-      .filter(data => data.trim() !== '')
-    : [body]
-  return messages.map(message => JSON.parse(message)).find(message => message.id === id)?.result
+  if (!response.headers.get('content-type')?.includes('text/event-stream')) return replySchema.parse(await response.json()).result
+  let buffer = ''
+  for await (const chunk of response.body!.pipeThrough(new TextDecoderStream())) {
+    const events = (buffer + chunk).split(/\r?\n\r?\n/)
+    buffer = events.pop()!
+    for (const event of events) {
+      const data = event.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5)).join('\n')
+      if (data.trim() === '') continue
+      const message = replySchema.parse(JSON.parse(data))
+      if (message.id === id) return message.result
+    }
+  }
+  return undefined
 }
 
 /** The tool names a connection's server lists for Evi's own credential. */
