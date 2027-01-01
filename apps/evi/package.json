@@ -14,7 +14,8 @@
     "eval": "EVE_RUN_MODE=eval eve eval",
     "start": "eve start",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "smoke": "eve build --skip-sandbox-prewarm && node scripts/smoke-build.mjs"
   },
   "dependencies": {
     "@agent-browser/eve": "0.45.1",

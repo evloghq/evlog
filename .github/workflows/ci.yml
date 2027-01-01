@@ -204,6 +204,13 @@ jobs:
       - name: Test workspace
         run: pnpm exec turbo run test $AFFECTED --filter='!evlog' --filter='!@evlog/cli'
 
+      # eve's health route answers without loading the agent, so only a message
+      # shows that the built agent starts.
+      - name: Smoke test the built Evi agent
+        run: |
+          pnpm exec turbo run build --filter=evlog
+          pnpm --filter evi run smoke
+
       # content-lint lives in scripts/, outside the workspace graph, so turbo
       # never sees it. Its fixture test is what keeps the content pass honest.
       - name: Test content-lint

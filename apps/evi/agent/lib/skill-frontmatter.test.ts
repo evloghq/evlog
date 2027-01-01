@@ -22,6 +22,16 @@ describe('authored skill frontmatter', () => {
     }
   })
 
+  it('carries the published skills unchanged', () => {
+    const published = join(import.meta.dirname, '..', '..', '..', '..', 'skills')
+    const carried = join(import.meta.dirname, '..', 'skills')
+    const files = (dir: string, name: string) => Object.fromEntries(globSync('**/*.*', { cwd: join(dir, name) }).map(file => [file, readFileSync(join(dir, name, file), 'utf8')]))
+
+    for (const name of readdirSync(published)) {
+      expect(files(carried, name), `run: rm -r apps/evi/agent/skills/${name}; cp -R skills/${name} apps/evi/agent/skills/`).toEqual(files(published, name))
+    }
+  })
+
   it('names only Linear tools the connection allows', () => {
     const files = globSync(join(import.meta.dirname, '..', 'skills', '*/SKILL.md'))
     const named = files.flatMap(file => readFileSync(file, 'utf8').match(/(?<=linear__)\w+/g) ?? [])
