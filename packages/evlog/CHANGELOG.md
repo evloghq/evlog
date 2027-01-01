@@ -1,5 +1,13 @@
 # evlog
 
+## 3.0.0-beta.8
+
+### Patch Changes
+
+- [#1501](https://github.com/evloghq/evlog/pull/1501) [`74b5e89`](https://github.com/evloghq/evlog/commit/74b5e897fbc10b068456820ba1e9c35471d745d5) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Preserves headers from thrown `HTTPError` instances (such as `Retry-After`) and `event.res.errHeaders` (such as CORS and `Server-Timing`) in the Nitro v3 error handler, and copies headers attached directly to a handled `H3Error` in the Nitro v2 error handler. Both handlers strip stale `Content-Length` and `Content-Encoding` headers and keep `Content-Type: application/json`.
+
+- [#1498](https://github.com/evloghq/evlog/pull/1498) [`166e6a6`](https://github.com/evloghq/evlog/commit/166e6a6591530bb850c99115ca7a7430767f8d7b) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The PostHog drain treats a `userId` or `sessionId` that is only spaces as missing. In `mode: 'events'` the event then falls back to the service name and is sent as anonymous. PostHog rejects a whole `/batch/` request when one of its events has a blank `distinct_id`, so a single blank user id could cost every event in that request.
+
 ## 3.0.0-beta.7
 
 ### Major Changes
