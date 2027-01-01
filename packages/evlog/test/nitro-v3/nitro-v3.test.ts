@@ -417,6 +417,21 @@ describe.sequential('Nitro v3 Server with evlog', () => {
     })
   })
 
+  it('preserves headers from a thrown HTTPError and event.res.errHeaders', async () => {
+    const res = await server.fetch(new Request(new URL('/throws-headers', server.url)))
+
+    expect(res.status).toBe(429)
+    expect(res.headers.get('retry-after')).toBe('60')
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://example.com')
+    expect(res.headers.get('content-type')).toBe('application/json')
+    expect(await res.json()).toMatchObject({
+      statusCode: 429,
+      url: '/throws-headers',
+      error: true,
+      message: 'Too many requests',
+    })
+  })
+
   it.each([
     { when: 'an earlier error hook is still running', header: 'x-test-delayed-error', path: '/throws', status: 402, message: 'Payment failed' },
     { when: 'a request hook failed before the handler', header: 'x-test-delayed-error', path: '/throws?earlier-error=1', status: 402, message: 'Payment failed' },

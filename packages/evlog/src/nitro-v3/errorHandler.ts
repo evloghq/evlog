@@ -4,6 +4,7 @@ import {
   resolveEvlogError,
   extractErrorStatus,
   buildPlainNitroErrorBody,
+  buildNitroErrorHeaders,
   isSensitiveNitroError,
   isExpectedEvlogError,
   isRecordedByEvlog,
@@ -66,9 +67,11 @@ export default defineErrorHandler(async (error, event, ctx) => {
     ? serializeEvlogErrorResponse(evlogError, url)
     : buildPlainNitroErrorBody(error, url, { isDev, sensitive })
   const status = extractErrorStatus(evlogError ?? error)
+  const errHeaders = (event as { res?: { errHeaders?: Headers } }).res?.errHeaders
+  const headers = buildNitroErrorHeaders(error, { sensitive, errHeaders })
 
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers,
   })
 })
