@@ -50,13 +50,13 @@ describe('evlog/effect recordCause', () => {
   })
 
   it.each([
-    ['a number', 4242],
-    ['a plain object', { token: 'sk_live_4242' }],
+    ['a number', 42.4242],
+    ['a plain object', { token: 'sk_live_42.4242' }],
   ])('records %s as an UnknownError without its value', async (_, value) => {
     const event = await failedEvent(Cause.fail(value))
 
     expect(event.error).toMatchObject({ name: 'UnknownError' })
-    expect(JSON.stringify(event)).not.toContain('4242')
+    expect(JSON.stringify(event)).not.toContain('42.4242')
   })
 
   it('uses a string failure as the message', async () => {
