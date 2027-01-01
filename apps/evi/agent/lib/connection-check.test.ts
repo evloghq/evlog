@@ -18,6 +18,7 @@ const servers: Server[] = []
 interface ServerOptions {
   /** One array of tool names per page. */
   pages: string[][]
+  /** Answer over an event stream, which stays open after the reply. */
   stream?: boolean
   token?: string
 }
@@ -41,7 +42,8 @@ async function serve({ pages, stream, token }: ServerOptions): Promise<string> {
       : { tools: pages[page]!.map(name => ({ name })), ...(page + 1 < pages.length ? { nextCursor: String(page + 1) } : {}) }
     const message = JSON.stringify({ jsonrpc: '2.0', id, result })
     response.writeHead(200, { 'content-type': stream ? 'text/event-stream' : 'application/json', 'mcp-session-id': 'session-1' })
-    response.end(stream ? `event: message\ndata: {"jsonrpc":"2.0","method":"notifications/message"}\n\nevent: message\ndata: ${message}\n\n` : message)
+    if (!stream) return response.end(message)
+    response.write(`event: message\ndata: {"jsonrpc":"2.0","method":"notifications/message"}\n\nevent: message\ndata: ${message}\n\n`)
   })
   servers.push(server)
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -59,7 +61,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  for (const server of servers.splice(0)) server.close()
+  for (const server of servers.splice(0)) {
+    server.closeAllConnections()
+    server.close()
+  }
 })
 
 describe('checkConnections', () => {
@@ -96,7 +101,7 @@ describe('checkConnections', () => {
 
   it('lists tools with the credential the connection grants a scheduled run', async () => {
     const url = await serve({ pages: [['a']], token: 'granted' })
-    const auth = vi.fn(() => ({ getToken: async () => ({ token: 'granted' }) }))
+    const auth = vi.fn(() => ({ getToken: () => Promise.resolve({ token: 'granted' }) }))
 
     await checkConnections(appAuth, { linear: connection(url, ['a'], auth) })
 
@@ -110,7 +115,7 @@ describe('checkConnections', () => {
       linear: connection(await serve({ pages: [['CreateIssue']] }), ['save_issue']),
     })
 
-    const { text } = post.mock.calls[0]![1]
+    const [[, { text }]] = post.mock.calls as [[string, { text: string }]]
     expect(text).toContain('*board* could not list its tools: MCP initialize failed (HTTP 401)')
     expect(text).toContain('*linear* no longer serves `save_issue`')
     expect(drain.mock.calls[0]![0].event).toMatchObject({ connections: { missing: { linear: ['save_issue'] }, unreachable: ['board'] } })
