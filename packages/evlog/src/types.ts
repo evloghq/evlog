@@ -1132,7 +1132,10 @@ export interface LoggerInstanceOptions {
   env?: Partial<EnvironmentContext>
   /** Per-instance sampling configuration overrides for `emit()`. */
   sampling?: SamplingConfig
-  /** Custom epoch-millisecond clock used for `timestamp`, `durationMs`, the `requestLogs` timestamps and audit records. */
+  /**
+   * Custom epoch-millisecond clock used for `timestamp`, `durationMs` and the `requestLogs` timestamps.
+   * Audit records use it only when `drain` is set too, and the real time otherwise.
+   */
   clock?: () => number
   /** Custom generator for `requestId`, called when the context has none. */
   idGenerator?: () => string

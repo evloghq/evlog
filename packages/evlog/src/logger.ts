@@ -527,7 +527,8 @@ export function recordAudit(
     ? { ...shared, enrich: undefined, drain: (ctx: DrainContext) => drainWithPlugins(drain, getEmptyPluginRunner(), ctx) }
     : shared
   const record = buildAuditFields(input)
-  if (clock) record.timestamp = new Date(clock()).toISOString()
+  // A shared audit log expires records by timestamp, so those keep the real time.
+  if (clock && drain) record.timestamp = new Date(clock()).toISOString()
   record.context = auditContext(scope, resolved, input.context)
   const event: Record<string, unknown> = {
     timestamp: record.timestamp,

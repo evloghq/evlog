@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createError as h3CreateError } from 'h3'
 import { audit } from '../../src/audit'
+import { createAuditLog, memoryAuditStore } from '../../src/audit-log'
 import { EvlogError, createError } from '../../src/error'
 import { child, createLogger, createRequestLogger, getEnvironment, initLogger, isEnabled, log } from '../../src/logger'
 import { withFakeTimers } from '../helpers/timers'
@@ -2369,6 +2370,17 @@ describe('per-instance logger configuration', () => {
     expect(ownEvents[0]?.timestamp).toBe('2023-11-14T22:13:20.000Z')
     expect(globalEvents).toHaveLength(0)
     expect(info).not.toHaveBeenCalled()
+  })
+
+  it('keeps an audit in the global audit log when the logger clock is older than its retention', async () => {
+    const auditLog = createAuditLog({ store: memoryAuditStore(), retention: '30d' })
+    initLogger({ silent: true, drain: auditLog.drain })
+    const log = createLogger({}, { clock: () => 1_700_000_000_000 })
+
+    await log.audit({ action: 'invoice.refund', actor: { type: 'user', id: 'u1' }, tenantId: 't1' })
+    await auditLog.prune()
+
+    expect((await auditLog.list({ tenantId: 't1' })).records).toHaveLength(1)
   })
 
   it('does not generate a request id when logging is disabled', () => {
