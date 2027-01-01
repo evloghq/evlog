@@ -119,13 +119,13 @@ The failure mode of this run is a confident output that is wrong, and the expens
 
 ## Dedupe
 
-Before filing anything: `linear__list_issues` on the evlog team, and `github__searchIssues` for an open issue or PR on the same ground, including your own pull requests from earlier runs. An existing pull request that still applies gets an update, not a replacement. A finding or proposal a maintainer closed once does not come back: the decision was made.
+Before filing anything: `linear__SearchEntities` on the evlog team, and `github__searchIssues` for an open issue or PR on the same ground, including your own pull requests from earlier runs. An existing pull request that still applies gets an update, not a replacement. A finding or proposal a maintainer closed once does not come back: the decision was made.
 
 ## Deliver
 
 **Mechanical fix, readiness gate complete, no judgement needed → ready PR.** One per finding, never bundled. Follow `contributing`: branch off `main` in `/workspace/repo`, run `pnpm run lint`, `pnpm run typecheck` and `pnpm run test`, add a changeset when the change touches a published package (an `apps/evi` change never needs one), read CI, then request the code owners as reviewers. If the gate cannot be completed, report the blocker instead of opening a draft. The PR body shows the change (a snippet, captured output, or capture, not prose alone) and names the guide or declared capability the code contradicted.
 
-**Everything else → Linear issue** via `linear__save_issue` on the evlog team. A finding states the problem, what it contradicts, where it is, and the decision to make. A proposal states the observation that triggered it, what the capability would do, the rung of `capability-placement.md` it lands on, and what it costs. Label the two apart so the backlog stays readable.
+**Everything else → Linear issue** via `linear__CreateIssue` on the evlog team. A finding states the problem, what it contradicts, where it is, and the decision to make. A proposal states the observation that triggered it, what the capability would do, the rung of `capability-placement.md` it lands on, and what it costs. Label the two apart so the backlog stays readable.
 
 **A proposal never ships as code on your own initiative.** The repo forbids speculative code, and an unrequested capability is exactly that. The issue is the deliverable; building it is the maintainers' call.
 
