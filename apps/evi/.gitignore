@@ -9,3 +9,8 @@ node_modules
 dist
 .DS_Store
 *.tsbuildinfo
+
+# Copied from `skills/` at the repository root by scripts/copy-skills.mjs
+agent/skills/analyze-logs
+agent/skills/build-audit-logs
+agent/skills/review-logging-patterns

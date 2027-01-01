@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,6 +7,11 @@ import { join } from 'node:path'
 const token = 'smoke-token'
 const home = mkdtempSync(join(tmpdir(), 'evi-smoke-'))
 cpSync(join(import.meta.dirname, '..', '.output'), join(home, '.output'), { recursive: true, dereference: true })
+
+const skills = join(home, '.output', '.eve', 'compile', 'workspace-resources', '__root__', 'skills')
+const missing = readdirSync(join(import.meta.dirname, '..', '..', '..', 'skills')).filter(name => !existsSync(join(skills, name, 'SKILL.md')))
+console.log(`Published skills missing from the build: ${missing.join(', ') || 'none'}`)
+if (missing.length) process.exitCode = 1
 
 const probe = createServer()
 const port = await new Promise(resolve => probe.listen(0, '127.0.0.1', () => resolve(probe.address().port)))

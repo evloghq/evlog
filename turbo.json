@@ -96,11 +96,6 @@
       "dependsOn": ["dev:prepare"],
       "outputs": ["coverage/**"]
     },
-    "evi#test": {
-      "dependsOn": ["dev:prepare"],
-      "outputs": ["coverage/**"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/skills/**"]
-    },
     "evlog-telemetry#test": {
       "dependsOn": ["dev:prepare", "@evlog/signals#build"],
       "outputs": ["coverage/**"]

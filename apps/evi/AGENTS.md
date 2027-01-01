@@ -32,7 +32,7 @@ pnpm --filter evi dev                    # local agent (eve dev)
 pnpm --filter evi test                   # unit tests for agent/lib
 pnpm --filter evi typecheck
 pnpm --filter evi smoke                  # build, then message the built agent outside the repo
-pnpm --filter evi exec eve eval --exclude-tag needs-connect   # live-model evals, see below
+pnpm --filter evi run eval --exclude-tag needs-connect   # live-model evals, see below
 ```
 
 `eve dev` never fires crons: `POST /eve/v1/dev/schedules/<name>` on the dev
@@ -48,7 +48,7 @@ several runs per side, not one.
 `pnpm eval` runs the agent against a live model, so nothing runs
 automatically: the GitHub Actions workflow (`.github/workflows/evi-evals.yml`)
 is dispatch-only, and everything else runs from a checkout with
-`pnpm --filter evi exec eve eval`. A full run without `needs-connect` costs
+`pnpm --filter evi run eval`. A full run without `needs-connect` costs
 cents, not dollars.
 
 The judge in `evals/evals.config.ts` must be a gateway decision model (such as
