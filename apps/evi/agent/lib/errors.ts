@@ -65,6 +65,11 @@ export const eviErrors = defineErrorCatalog('evi', {
     message: ({ responseStatus }: { responseStatus: number }) => `PostHog did not return the requested docs counts (HTTP ${responseStatus}).`,
   },
 
+  MCP_REQUEST_FAILED: {
+    status: 502,
+    message: ({ method, responseStatus }: { method: string, responseStatus: number }) => `MCP ${method} failed (HTTP ${responseStatus})`,
+  },
+
   OSS_BOARD_NOT_CONFIGURED: {
     message: 'OSS_BOARD_TOKEN is not set.',
     fix: 'Set OSS_BOARD_TOKEN on the deployment.',

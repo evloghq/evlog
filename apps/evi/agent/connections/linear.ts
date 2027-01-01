@@ -12,6 +12,7 @@ import { adminOnlyAppConnection } from '../lib/connect'
  *
  * Linear renames these without notice, and a name it no longer serves is
  * dropped silently: when none match, the connection reports "has no tools".
+ * `agent/schedules/connection-check.ts` posts the missing names daily.
  */
 const ALLOWED_TOOLS: string[] = [
   // Reads
