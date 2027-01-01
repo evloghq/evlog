@@ -19,7 +19,7 @@ When the request names a different window ("this week", "since Monday"), keep th
 ## Sections, in order
 
 1. **GitHub (last 24h).** New and updated issues, merged and open pull requests, CI state on `main` (`getCiFailureContext` when red). Lead with whatever needs attention: a red build, a stalled community PR, an issue with activity. Skip empty categories with one word, never with an apology.
-2. **Deploys (last 24h).** `list_deployments` for the touched projects, then `get_deployment_build_logs` with `errorsOnly: true` when a deploy failed. Name the failing step and the first error line, not just "red"; read the logs before proposing a fix.
+2. **Deploys (last 24h).** `list_deployments` for the touched projects, then `list_deployment_events` with `builds: 1`, `direction: 'backward'` and `limit: 100` when a deploy failed. Name the failing step and the line that gives the cause, not just "red" or "exited with 1"; read the logs before proposing a fix.
 3. **AI Gateway spend (last 24h).** `ai_gateway__report` totals, with a one-line callout only when spend is unusual against recent days.
 4. **Traffic (last 24h).** Browser pageviews: `vercel__count_pageviews`, one call per project (`projectId`, `teamId`, `since`, `until`), labeled as browser traffic. Agent-facing requests (MCP transport, `.md`, negotiated Markdown): the ecosystem-usage skill, reported in its own line, never mixed with browser counts.
 5. **CLI usage (last 7d).** `telemetry-stats` and `telemetry-adoption`: runs, success rate, top command, and one interesting signal when there is one, such as a CLI version rolling out, a flag gaining traction, an error code creeping up, or a source-mix shift. One or two lines; one word when the numbers are flat.
