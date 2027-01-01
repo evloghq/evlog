@@ -27,10 +27,12 @@ empty. Sandbox file tools reject repo-relative paths.
 
 **Skill discovery skips symlinks.** `discover/project-source` classifies a
 symlink as `other` and treats it as missing, so `agent/skills/<x>` linked to
-`skills/<x>` is never advertised. A static `defineSkill` module is evaluated
-at compile time, so `agent/skills/<x>.ts` reads the published package through
-`agent/lib/published-skill.ts` instead; eve runs from `apps/evi`, which is
-what anchors the path.
+`skills/<x>` is never advertised. Evi carries copies of the published skills
+instead, and `agent/lib/skill-frontmatter.test.ts` fails when one differs from
+`skills/`. A `defineSkill` module that reads the file is no alternative: eve
+evaluates the module again in the deployment, which has no repository on disk,
+and every request fails. `pnpm --filter evi smoke` starts the built agent
+outside the repository to catch that.
 
 **`disableTool()` is static.** There is no per-session way to remove a built-in,
 so a tool that is useless on one channel still occupies context there.

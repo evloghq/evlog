@@ -31,6 +31,7 @@ a deliberate trade.
 pnpm --filter evi dev                    # local agent (eve dev)
 pnpm --filter evi test                   # unit tests for agent/lib
 pnpm --filter evi typecheck
+pnpm --filter evi smoke                  # build, then message the built agent outside the repo
 pnpm --filter evi exec eve eval --exclude-tag needs-connect   # live-model evals, see below
 ```
 
