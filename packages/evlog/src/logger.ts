@@ -1,5 +1,5 @@
 import type { AuditableLogger, AuditInput, AuditMethod, ForkableLogger } from './audit'
-import type { AuditFields, DrainContext, EnrichContext, EnvironmentContext, FieldContext, Log, LogLevel, LoggerConfig, RedactConfig, RequestLogEntry, RequestLogger, RequestLoggerOptions, TaggedLog, TailSamplingContext, WideEvent } from './types'
+import type { AuditFields, DrainContext, EnrichContext, EnvironmentContext, FieldContext, Log, LogLevel, LoggerConfig, LoggerInstanceOptions, RedactConfig, RequestLogEntry, RequestLogger, RequestLoggerOptions, SamplingConfig, TaggedLog, TailSamplingContext, WideEvent } from './types'
 import { buildAuditFields, collectAudit, markAuditEvent } from './shared/audit-fields'
 import { markGloballyRedacted, normalizeRedactConfig, redactEvent, resolveRedactConfig, withoutIdentityMaskers } from './redact'
 import type { PluginRunner } from './shared/plugin'
@@ -246,12 +246,12 @@ export function getGlobalDrain(): ((ctx: DrainContext) => void | Promise<void>) 
  * Trace defaults to 0% (opt-in via `sampling.rates.trace`).
  * Fatal is force-kept regardless of the sampling configuration.
  */
-export function shouldSample(level: LogLevel): boolean {
+export function shouldSample(level: LogLevel, sampling: SamplingConfig = state.sampling): boolean {
   if (level === 'fatal') {
     return true
   }
 
-  const { rates } = state.sampling
+  const { rates } = sampling
   if (!rates) {
     return level !== 'trace' // No sampling configured, log everything except trace
   }
@@ -272,8 +272,8 @@ export function shouldSample(level: LogLevel): boolean {
  * Evaluate tail sampling conditions to determine if a log should be force-kept.
  * Returns true if ANY condition matches (OR logic).
  */
-export function shouldKeep(ctx: Partial<TailSamplingContext>): boolean {
-  const { keep } = state.sampling
+export function shouldKeep(ctx: Partial<TailSamplingContext>, sampling: SamplingConfig = state.sampling): boolean {
+  const { keep } = sampling
   if (!keep?.length) return false
 
   return keep.some((condition) => {
@@ -304,7 +304,9 @@ function warnOnceUninitializedProduction(): void {
   )
 }
 
-interface EmitWideEventOptions {
+type InstanceOutput = Pick<LoggerInstanceOptions, 'drain' | 'env' | 'clock' | 'silent'>
+
+interface EmitWideEventOptions extends InstanceOutput {
   deferDrain?: boolean
   ownsEvent?: boolean
   waitUntil?: (promise: Promise<unknown>) => void
@@ -315,9 +317,9 @@ function emitWideEvent(
   event: Record<string, unknown>,
   options: EmitWideEventOptions = {},
 ): WideEvent | null {
-  const { deferDrain = false, ownsEvent = false, waitUntil } = options
+  const { deferDrain = false, ownsEvent = false, waitUntil, drain: instanceDrain, env: instanceEnv, clock, silent } = options
   if (!state.enabled) return null
-  warnOnceUninitializedProduction()
+  if (!instanceDrain) warnOnceUninitializedProduction()
 
   if (!ownsEvent) {
     if (!isLevelEnabled(level, state.minLevel)) {
@@ -328,21 +330,24 @@ function emitWideEvent(
     }
   }
 
+  const timestamp = clock ? new Date(clock()).toISOString() : isoNow()
+  const resolvedEnv = instanceEnv ? { ...state.env, ...instanceEnv } : state.env
+
   let formatted: WideEvent
   if (ownsEvent) {
-    event.timestamp = isoNow()
+    event.timestamp = timestamp
     event.level = level
-    if (event.service === undefined) event.service = state.env.service
-    if (event.environment === undefined) event.environment = state.env.environment
-    if (state.env.version !== undefined && event.version === undefined) event.version = state.env.version
-    if (state.env.commitHash !== undefined && event.commitHash === undefined) event.commitHash = state.env.commitHash
-    if (state.env.region !== undefined && event.region === undefined) event.region = state.env.region
+    if (event.service === undefined) event.service = resolvedEnv.service
+    if (event.environment === undefined) event.environment = resolvedEnv.environment
+    if (resolvedEnv.version !== undefined && event.version === undefined) event.version = resolvedEnv.version
+    if (resolvedEnv.commitHash !== undefined && event.commitHash === undefined) event.commitHash = resolvedEnv.commitHash
+    if (resolvedEnv.region !== undefined && event.region === undefined) event.region = resolvedEnv.region
     formatted = event as WideEvent
   } else {
     formatted = {
-      timestamp: isoNow(),
+      timestamp,
       level,
-      ...state.env,
+      ...resolvedEnv,
       ...event,
     }
   }
@@ -355,11 +360,13 @@ function emitWideEvent(
   // A runner that defers the drain also owns the console write: it happens
   // after enrichers, so stdout carries the same event drains receive.
   if (!deferDrain) {
-    outputWideEvent(formatted)
+    outputWideEvent(formatted, silent)
     publishWideEvent(formatted)
 
-    if (state.drain || state.pluginRunner.hasDrain) {
-      const drained = drainWithPlugins(state.drain, state.pluginRunner, { event: formatted })
+    const drain = instanceDrain ?? state.drain
+    const runner = instanceDrain ? getEmptyPluginRunner() : state.pluginRunner
+    if (drain || runner.hasDrain) {
+      const drained = drainWithPlugins(drain, runner, { event: formatted })
       waitUntil?.(drained.then(deliverPendingDrains))
     }
   }
@@ -406,8 +413,8 @@ export function redactWithGlobalConfig(event: WideEvent): WideEvent {
  * `stringify`. Runners call it once enrichers have run.
  * @internal
  */
-export function outputWideEvent(event: WideEvent): void {
-  if (state.silent) return
+export function outputWideEvent(event: WideEvent, silent = state.silent): void {
+  if (silent) return
   if (state.pretty) {
     printPretty(event)
   } else if (state.stringify) {
@@ -468,7 +475,7 @@ function auditContext(scope: Record<string, unknown>, pipeline: AuditPipeline, g
   return Object.keys(context).length > 0 ? context : undefined
 }
 
-async function deliverAudit(event: WideEvent, pipeline: AuditPipeline): Promise<void> {
+async function deliverAudit(event: WideEvent, pipeline: AuditPipeline, silent?: boolean): Promise<void> {
   const { request, headers } = pipeline
   try {
     if (pipeline.enrich) {
@@ -488,7 +495,7 @@ async function deliverAudit(event: WideEvent, pipeline: AuditPipeline): Promise<
       stored = (redactEvent(event, withoutIdentityMaskers(redact)) as WideEvent).audit as AuditFields
     }
     markAuditEvent(delivered, stored)
-    outputWideEvent(delivered)
+    outputWideEvent(delivered, silent)
     publishWideEvent(delivered)
     await pipeline.drain({ event: delivered, request, headers })
   } catch (err) {
@@ -496,33 +503,44 @@ async function deliverAudit(event: WideEvent, pipeline: AuditPipeline): Promise<
   }
 }
 
+interface RecordAuditOptions extends InstanceOutput {
+  pipeline?: AuditPipeline
+  waitUntil?: (promise: Promise<unknown>) => void
+}
+
 /**
  * @internal Make one audit record and deliver it as its own event through
  * `pipeline`, or the app-wide one outside an integration. Fields of `scope`
  * (the logger's context) tie it to its request. Resolves once every drain has
  * settled, never rejects, and keeps the runtime alive when nobody awaits it.
+ * A `drain` in `options` replaces the drains and enrichers of the pipeline.
  */
 export function recordAudit(
   input: AuditInput,
   scope: Record<string, unknown>,
-  pipeline?: AuditPipeline,
-  waitUntil?: (promise: Promise<unknown>) => void,
+  options: RecordAuditOptions = {},
 ): Promise<void> {
   if (!state.enabled) return Promise.resolve()
-  const resolved = pipeline ?? getGlobalAuditPipeline() ?? defaultAuditPipeline(waitUntil)
+  const { pipeline, waitUntil, drain, env, clock, silent } = options
+  const shared = pipeline ?? getGlobalAuditPipeline() ?? defaultAuditPipeline(waitUntil)
+  const resolved = drain
+    ? { ...shared, enrich: undefined, drain: (ctx: DrainContext) => drainWithPlugins(drain, getEmptyPluginRunner(), ctx) }
+    : shared
   const record = buildAuditFields(input)
+  if (clock) record.timestamp = new Date(clock()).toISOString()
   record.context = auditContext(scope, resolved, input.context)
   const event: Record<string, unknown> = {
     timestamp: record.timestamp,
     level: record.outcome === 'success' ? 'info' : 'warn',
     ...state.env,
+    ...env,
   }
   for (const key of AUDIT_EVENT_FIELDS) {
     if (scope[key] !== undefined) event[key] = scope[key]
   }
   event.audit = record
   collectAudit(record, event as WideEvent)
-  const delivery = deliverAudit(event as WideEvent, resolved)
+  const delivery = deliverAudit(event as WideEvent, resolved, silent)
   resolved.keepAlive?.(delivery)
   return delivery
 }
@@ -535,8 +553,9 @@ export function createAuditMethod(
   scope: Record<string, unknown>,
   pipeline?: () => AuditPipeline,
   waitUntil?: (promise: Promise<unknown>) => void,
+  instance?: InstanceOutput,
 ): AuditMethod {
-  const audit = ((input: AuditInput) => recordAudit(input, scope, pipeline?.(), waitUntil)) as AuditMethod
+  const audit = ((input: AuditInput) => recordAudit(input, scope, { ...instance, pipeline: pipeline?.(), waitUntil })) as AuditMethod
   audit.deny = (reason, input) => audit({ ...input, outcome: 'denied', reason })
   return audit
 }
@@ -923,6 +942,30 @@ interface CreateLoggerInternalOptions {
   waitUntil?: (promise: Promise<unknown>) => void
 }
 
+type CreateLoggerOptions = LoggerInstanceOptions & CreateLoggerInternalOptions
+
+function resolveInstanceEnv(options?: LoggerInstanceOptions): Partial<EnvironmentContext> | undefined {
+  if (!options) return undefined
+  const { env, service, environment } = options
+  const definedEnv = env
+    ? (Object.fromEntries(
+      Object.entries(env).filter(([, value]) => value !== undefined),
+    ) as Partial<EnvironmentContext>)
+    : undefined
+  if (
+    (!definedEnv || Object.keys(definedEnv).length === 0) &&
+    service === undefined &&
+    environment === undefined
+  ) {
+    return undefined
+  }
+  return {
+    ...definedEnv,
+    ...(service !== undefined ? { service } : {}),
+    ...(environment !== undefined ? { environment } : {}),
+  }
+}
+
 /**
  * Create a scoped logger for building wide events.
  * Use this for any context: workflows, jobs, scripts, queues, etc.
@@ -938,14 +981,23 @@ interface CreateLoggerInternalOptions {
  * log.emit()
  * ```
  */
-export function createLogger<T extends object = Record<string, unknown>>(initialContext: Record<string, unknown> = {}, internalOptions?: CreateLoggerInternalOptions): AuditableLogger<T> {
+export function createLogger<T extends object = Record<string, unknown>>(initialContext: Record<string, unknown> = {}, internalOptions?: CreateLoggerOptions): AuditableLogger<T> {
   if (!state.enabled) return noopLogger as unknown as AuditableLogger<T>
 
   const deferDrain = internalOptions?._deferDrain ?? false
   const drainWindow = deferDrain ? internalOptions?._drainWindow ?? { started: false } : undefined
   const waitUntil = internalOptions?.waitUntil
-  const startTime = Date.now()
+  const instanceDrain = internalOptions?.drain
+  const instanceMinLevel = internalOptions?.minLevel
+  const instanceSampling = internalOptions?.sampling
+  const instanceEnv = resolveInstanceEnv(internalOptions)
+  const instanceClock = internalOptions?.clock
+  const instanceSilent = internalOptions?.silent
+  const startTime = instanceClock ? instanceClock() : Date.now()
   const context: Record<string, unknown> = { ...(serializeErrorsIn(initialContext) as Record<string, unknown>) }
+  if (internalOptions?.idGenerator && context.requestId === undefined) {
+    context.requestId = internalOptions.idGenerator()
+  }
   let hasError = false
   /** The fields the last error() call wrote into `error`, which the next call replaces. */
   let loggedErrorKeys: readonly string[] = []
@@ -963,13 +1015,18 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
     (context.requestLogs as unknown[]).push({
       level,
       message,
-      timestamp: isoNow(),
+      timestamp: instanceClock ? new Date(instanceClock()).toISOString() : isoNow(),
     })
   }
 
   return {
     // An audit is its own event, so it does not depend on this logger having emitted or not.
-    audit: createAuditMethod(context, internalOptions?._audit, waitUntil),
+    audit: createAuditMethod(context, internalOptions?._audit, waitUntil, {
+      drain: instanceDrain,
+      env: instanceEnv,
+      clock: instanceClock,
+      silent: instanceSilent,
+    }),
     set(data: FieldContext<T>): void {
       if (emitted) {
         const record = data as Record<string, unknown>
@@ -1115,7 +1172,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         return null
       }
 
-      const durationMs = overrides?._durationMs ?? elapsedMs(startTime)
+      const durationMs = overrides?._durationMs ?? (instanceClock ? Math.max(0, instanceClock() - startTime) : elapsedMs(startTime))
       const level: LogLevel = manualLevel ?? (hasFatal ? 'fatal' : hasError ? 'error' : overrides?._defaultLevel ?? (hasWarn ? 'warn' : 'info'))
 
       if (discarded && !hasError && !hasFatal && level !== 'error' && level !== 'fatal') {
@@ -1124,8 +1181,9 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
         return null
       }
 
+      const activeSampling = instanceSampling ?? state.sampling
       // error and fatal are checked by level, not through the floor, so an untyped floor ('WARN', 'fatal') cannot drop them.
-      const floor = state.sampling.minLevel
+      const floor = instanceMinLevel ?? activeSampling.minLevel
       if (level !== 'error' && level !== 'fatal' && floor && !isLevelEnabled(level, floor)) {
         emitted = true
         pendingWideEvent = null
@@ -1135,7 +1193,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       let forceKeep = false
       if (discarded || overrides?._forceKeep) {
         forceKeep = true
-      } else if (state.sampling.keep?.length) {
+      } else if (activeSampling.keep?.length) {
         const status = (overrides as Record<string, unknown> | undefined)?.status ?? context.status
         forceKeep = shouldKeep({
           status: status as number | undefined,
@@ -1143,10 +1201,10 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
           path: context.path as string | undefined,
           method: context.method as string | undefined,
           context,
-        })
+        }, activeSampling)
       }
 
-      if (!forceKeep && !shouldSample(level)) {
+      if (!forceKeep && !shouldSample(level, activeSampling)) {
         emitted = true
         pendingWideEvent = null
         return null
@@ -1161,7 +1219,15 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
       context.durationMs = durationMs
       context.duration = formatDuration(durationMs)
 
-      const wide = emitWideEvent(level, context, { deferDrain, ownsEvent: true, waitUntil })
+      const wide = emitWideEvent(level, context, {
+        deferDrain,
+        ownsEvent: true,
+        waitUntil,
+        drain: instanceDrain,
+        env: instanceEnv,
+        clock: instanceClock,
+        silent: instanceSilent,
+      })
       emitted = true
       pendingWideEvent = wide
       return wide
@@ -1201,7 +1267,7 @@ export function createLogger<T extends object = Record<string, unknown>>(initial
  * ```
  */
 export function createRequestLogger<T extends object = Record<string, unknown>>(options: RequestLoggerOptions = {}, internalOptions?: CreateLoggerInternalOptions): AuditableLogger<T> {
-  const { method, path, requestId, operation, waitUntil: optionsWaitUntil } = options
+  const { method, path, requestId, operation, waitUntil: optionsWaitUntil, idGenerator, drain, minLevel, service, environment, env, sampling, clock, silent } = options
   const initial: Record<string, unknown> = {}
   if (method !== undefined) initial.method = method
   if (path !== undefined) initial.path = path
@@ -1209,6 +1275,15 @@ export function createRequestLogger<T extends object = Record<string, unknown>>(
   if (operation !== undefined) initial.operation = operation
   return createLogger<T>(initial, {
     ...internalOptions,
+    idGenerator,
+    drain,
+    minLevel,
+    service,
+    environment,
+    env,
+    sampling,
+    clock,
+    silent,
     waitUntil: internalOptions?.waitUntil ?? optionsWaitUntil,
   })
 }
@@ -1225,8 +1300,8 @@ export function createRequestLogger<T extends object = Record<string, unknown>>(
  * log.emit()
  * ```
  */
-export function child<T extends object = Record<string, unknown>>(bindings: Record<string, unknown>): AuditableLogger<T> {
-  return createLogger<T>(bindings)
+export function child<T extends object = Record<string, unknown>>(bindings: Record<string, unknown>, options?: LoggerInstanceOptions): AuditableLogger<T> {
+  return createLogger<T>(bindings, options)
 }
 
 export function getEnvironment(): EnvironmentContext {
