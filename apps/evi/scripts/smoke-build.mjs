@@ -25,12 +25,11 @@ let status = 'the server never became healthy'
 for (let attempt = 0; attempt < 60 && server.exitCode === null; attempt++) {
   await new Promise(resolve => setTimeout(resolve, 500))
   if (!(await fetch(`${url}/health`).then(response => response.ok, () => false))) continue
-  const response = await fetch(`${url}/session`, {
+  status = await fetch(`${url}/session`, {
     method: 'POST',
     headers: { 'authorization': `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ message: 'hello' }),
-  })
-  status = `HTTP ${response.status}`
+  }).then(response => `HTTP ${response.status}`, error => `${error.cause ?? error}`)
   break
 }
 server.kill()
