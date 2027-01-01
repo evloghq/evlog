@@ -1,5 +1,17 @@
 # evlog
 
+## 2.43.0
+
+### Minor Changes
+
+- [#1491](https://github.com/evloghq/evlog/pull/1491) [`33ae0eb`](https://github.com/evloghq/evlog/commit/33ae0ebe1a74500495829a721ef25e456da1de40) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Reuse the request ID from `hono/request-id` in `evlog/hono`. When `app.use(requestId())` runs before `app.use(evlog())`, `event.requestId` and the drain's `request.requestId` now match the `x-request-id` header sent to the client, including when Hono generates the ID or rejects the incoming one. Any middleware that sets `c.set('requestId', id)` before `evlog()` works the same way. Without one, evlog still uses the incoming `x-request-id` header, then a UUID.
+
+### Patch Changes
+
+- [#1494](https://github.com/evloghq/evlog/pull/1494) [`afc1446`](https://github.com/evloghq/evlog/commit/afc1446a0f1fc578604c6cb511edfd41075556eb) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `evlog/eve` no longer loses part of a turn that runs in several processes. On serverless, eve can run each step of a turn in a different function invocation, and tool calls, token usage and `useLogger()` fields from the other invocations were missing from the wide event, or the turn emitted no event at all. The hook now saves the turn's record with the eve session, so the turn emits one complete event wherever it ends.
+
+- [#1487](https://github.com/evloghq/evlog/pull/1487) [`3d95549`](https://github.com/evloghq/evlog/commit/3d955494356e088a6566d3b0c79a404d066dc19c) Thanks [@evlogai](https://github.com/apps/evlogai)! - The PostHog drain treats a `userId` or `sessionId` that is only spaces as missing. In `mode: 'events'` the event then falls back to the service name and is sent as anonymous. PostHog rejects a whole `/batch/` request when one of its events has a blank `distinct_id`, so a single blank user id could cost every event in that request.
+
 ## 2.42.0
 
 ### Minor Changes
