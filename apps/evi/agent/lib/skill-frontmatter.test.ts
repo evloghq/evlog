@@ -7,8 +7,7 @@ import { MAINTENANCE_PASSES } from './maintenance'
 
 describe('authored skill frontmatter', () => {
   it('parses as YAML in every skill', () => {
-    const skillsDir = join(import.meta.dirname, '..', 'skills')
-    const files = globSync(join(skillsDir, '*/SKILL.md'))
+    const files = ['../skills', '../../../../skills'].flatMap(dir => globSync(join(import.meta.dirname, dir, '*/SKILL.md')))
     expect(files.length).toBeGreaterThan(0)
 
     for (const file of files) {
@@ -19,16 +18,6 @@ describe('authored skill frontmatter', () => {
       const parsed = parse(frontmatter) as Record<string, string>
       expect(parsed.name, file).toBeTruthy()
       expect(parsed.description, file).toBeTruthy()
-    }
-  })
-
-  it('carries the published skills unchanged', () => {
-    const published = join(import.meta.dirname, '..', '..', '..', '..', 'skills')
-    const carried = join(import.meta.dirname, '..', 'skills')
-    const files = (dir: string, name: string) => Object.fromEntries(globSync('**/*.*', { cwd: join(dir, name) }).map(file => [file, readFileSync(join(dir, name, file), 'utf8')]))
-
-    for (const name of readdirSync(published)) {
-      expect(files(carried, name), `run: rm -r apps/evi/agent/skills/${name}; cp -R skills/${name} apps/evi/agent/skills/`).toEqual(files(published, name))
     }
   })
 

@@ -27,9 +27,9 @@ empty. Sandbox file tools reject repo-relative paths.
 
 **Skill discovery skips symlinks.** `discover/project-source` classifies a
 symlink as `other` and treats it as missing, so `agent/skills/<x>` linked to
-`skills/<x>` is never advertised. Evi carries copies of the published skills
-instead, and `agent/lib/skill-frontmatter.test.ts` fails when one differs from
-`skills/`. A `defineSkill` module that reads the file is no alternative: eve
+`skills/<x>` is never advertised. `scripts/copy-skills.mjs` copies the published
+skills there instead, before every package script that runs eve. Git ignores the
+copies, and a bare `eve` command uses whatever the last script left. A `defineSkill` module that reads the file is no alternative: eve
 evaluates the module again in the deployment, which has no repository on disk,
 and every request fails. `pnpm --filter evi smoke` starts the built agent
 outside the repository to catch that.

@@ -6,8 +6,8 @@ name: evi evals
 #
 # Automatic triggers (push to main, PRs, weekly cron) were removed: the
 # results were not being acted on, and the connect-dependent evals cannot run
-# on a runner anyway. Run the suite from a checkout (`pnpm --filter evi exec
-# eve eval`) or from here.
+# on a runner anyway. Run the suite from a checkout (`pnpm --filter evi run
+# eval`) or from here.
 #
 # Results reach PostHog as `evi_eval` / `evi_eval_run`, joined to the agent's
 # LLM traces by the eve session id. Spend is tagged `evi:env:eval` on the
@@ -83,11 +83,10 @@ jobs:
         # GitHub. Without one their tool calls fail and the eval reports a
         # regression that is not one. Run them locally, or from a deployment.
         run: >
-          pnpm --filter evi exec eve eval
+          pnpm --filter evi run eval
           ${{ env.VERCEL_OIDC_TOKEN == '' && '--exclude-tag needs-connect' || '' }}
           --junit evi-evals.xml
         env:
-          EVE_RUN_MODE: eval
           EVI_MODEL: ${{ inputs.model }}
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}

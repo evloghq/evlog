@@ -75,7 +75,9 @@ export function profileOf(surface) {
  * under `apps/evi/agent/skills` as skills. Drift there is prose drift like any
  * other, and a pass reports findings on a skill rather than handing them to a
  * rewrite. One absence is deliberate: the playground READMEs under `apps/` are
- * scaffolding nobody arrives at; only the package READMEs ship to npm.
+ * scaffolding nobody arrives at; only the package READMEs ship to npm. The
+ * copies of `skills/` that Evi's build writes among its own skills are out too:
+ * an edit there is lost on the next build.
  *
  * @param {string} repoRoot
  * @returns {string[]}
@@ -93,9 +95,10 @@ export function corpusFiles(repoRoot) {
   // The root README is a symlink onto the package one. Scanning both would
   // report every finding twice and rank the same page against itself.
   const byIdentity = new Map(found.map(file => [realpath(file), file]))
-  return [...byIdentity.values()]
-    .map(file => relative(repoRoot, file))
-    .filter(file => !EXCLUDED.test(file))
+  const files = [...byIdentity.values()].map(file => relative(repoRoot, file))
+  const isBuildCopy = file => file.startsWith('apps/evi/agent/skills/') && files.includes(file.replace('apps/evi/agent/', ''))
+  return files
+    .filter(file => !EXCLUDED.test(file) && !isBuildCopy(file))
     .sort()
 }
 

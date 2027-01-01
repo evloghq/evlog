@@ -8,14 +8,14 @@
     "#evals/*": "./evals/*"
   },
   "scripts": {
-    "build": "eve build",
-    "vercel-build": "turbo run build --filter=evlog && eve build",
-    "dev": "eve dev",
-    "eval": "EVE_RUN_MODE=eval eve eval",
+    "build": "node scripts/copy-skills.mjs && eve build",
+    "vercel-build": "turbo run build --filter=evlog && node scripts/copy-skills.mjs && eve build",
+    "dev": "node scripts/copy-skills.mjs && eve dev",
+    "eval": "node scripts/copy-skills.mjs && EVE_RUN_MODE=eval eve eval",
     "start": "eve start",
     "typecheck": "tsc",
     "test": "vitest run",
-    "smoke": "eve build --skip-sandbox-prewarm && node scripts/smoke-build.mjs"
+    "smoke": "node scripts/copy-skills.mjs && eve build --skip-sandbox-prewarm && node scripts/smoke-build.mjs"
   },
   "dependencies": {
     "@agent-browser/eve": "0.45.1",
