@@ -1,5 +1,5 @@
 import { initLogger, type WideEvent } from 'evlog'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { jobLogger } from './job'
 
 const drain = vi.fn<(ctx: { event: WideEvent }) => void>()
@@ -42,5 +42,31 @@ describe('jobLogger', () => {
     second.emit()
 
     expect(drain.mock.calls.map(([ctx]) => ctx.event.schedule)).toEqual(['nightly', 'weekly'])
+  })
+})
+
+describe('a job in a process that has run no turn', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('reaches PostHog before the invocation ends', async () => {
+    vi.stubEnv('VERCEL', '1')
+    vi.stubEnv('VERCEL_ENV', 'production')
+    vi.stubEnv('POSTHOG_API_KEY', 'phc_test')
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      sent.push(String(init.body))
+      return new Response('{}')
+    })
+    const { default: instrumentation } = await import('../instrumentation/evlog')
+    await instrumentation.setup!({ agentName: 'evi', environment: 'production', frameworkVersion: '1.33.0' })
+
+    await jobLogger('schedule.send', { schedule: 'nightly' }).deliver()
+
+    expect(sent).toHaveLength(1)
+    expect(JSON.parse(sent[0]!).batch).toMatchObject([{ event: 'evi_job', properties: { job: 'schedule.send', schedule: 'nightly', service: 'evi', environment: 'production' } },])
   })
 })

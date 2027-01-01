@@ -55,7 +55,7 @@ export async function escalateFailedTriageQuietly(repository: Repository, issueN
     const code = EvlogError.isEvlogError(error) ? error.code : undefined
     log.error((error as Error).message, { escalated: false, ...(code ? { reason: code } : {}) })
   }
-  log.emit()
+  await log.deliver()
 }
 
 async function ensureEscalationLabel(token: string, slug: string): Promise<void> {

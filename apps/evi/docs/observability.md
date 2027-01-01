@@ -75,10 +75,13 @@ comparison of each connection's `tools.allow` with the tools its server lists
 (`lib/connection-check.ts`), which posts any difference to Slack itself. Each
 emits one wide event through `jobLogger()` (`agent/lib/job.ts`), which is
 evlog's global logger with a `job` field (`github.escalate`, `schedule.send`,
-`slack.member-check`, `connections.check`). `agent/hooks/evlog.ts` gives that global
-logger its own drain, the same fs and PostHog destinations as the turns but
-under the `evi_job` event name, so a chart of turns never counts a cron
-handoff. Turn events bypass the global drain (`_deferDrain`), so nothing is
+`slack.member-check`, `connections.check`). `agent/instrumentation/evlog.ts` gives
+that global logger its own drain, the same fs and PostHog destinations as the
+turns but under the `evi_job` event name, so a chart of turns never counts a cron
+handoff. It does so in `setup`, which eve runs when a process starts: a cron
+invocation runs no session, so the evlog hook never fires there. Each caller
+awaits `log.deliver()`, because Vercel can stop the invocation as soon as the
+handler ends, before a batch is sent. Turn events bypass the global drain (`_deferDrain`), so nothing is
 delivered twice.
 
 `environment` comes from `agent/lib/environment.ts`, the same function that
