@@ -58,7 +58,7 @@ const integration = defineFrameworkIntegration<Context>({
     method: c.req.method,
     path: c.req.path,
     headers: c.req.raw.headers,
-    requestId: c.req.header('x-request-id'),
+    requestId: c.get('requestId') ?? c.req.header('x-request-id'),
   }),
   attachLogger: (c, logger) => {
     c.set('log', logger)
