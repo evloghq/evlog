@@ -2,7 +2,7 @@ import type { DrainContext, EnrichContext, RedactConfig, RequestLogger, RouteCon
 import type { AuditableLogger, AuditMethod, ForkableLogger } from '../audit'
 import type { AuditInput } from '../audit-action'
 import { createRequestLogger, getGlobalDrain, getGlobalPluginRunner, isEnabled, noopLogger, outputWideEvent, shouldKeep } from '../logger'
-import type { DrainWindow } from '../logger'
+import type { DrainWindow, LoggerState } from '../logger'
 import { isGloballyRedacted, redactEvent, resolveRedactConfig } from '../redact'
 import { elapsedMs } from '../utils'
 import { deliverBeforeFreeze, deliverPendingDrains } from './shutdown'
@@ -77,6 +77,13 @@ export interface MiddlewareLoggerOptions extends BaseEvlogOptions {
   requestId?: string
   /** Pre-filtered safe request headers used for enrich/drain context. */
   headers?: Record<string, string>
+}
+
+/** @internal How an integration continues a logger another process started. */
+export interface ContinuedLogger {
+  state: LoggerState
+  /** The saved context. Absent on a new unit of work. */
+  context?: Record<string, unknown>
 }
 
 export interface MiddlewareLoggerResult {
@@ -307,7 +314,7 @@ export async function runEnrichAndDrain(
  * per request, and call `finish({ status | error })` when the response ends.
  * If `skipped` is `true`, the route was filtered out — bypass logging.
  */
-export function createMiddlewareLogger(options: MiddlewareLoggerOptions): MiddlewareLoggerResult {
+export function createMiddlewareLogger(options: MiddlewareLoggerOptions, continued?: ContinuedLogger): MiddlewareLoggerResult {
   if (!isEnabled()) return skippedResult(options.waitUntil)
 
   const { method, path, requestId, include, exclude, routes, keep } = options
@@ -323,7 +330,7 @@ export function createMiddlewareLogger(options: MiddlewareLoggerOptions): Middle
     method,
     path,
     requestId: resolvedRequestId,
-  }, { _deferDrain: true, _drainWindow: drainWindow })
+  }, { _deferDrain: true, _drainWindow: drainWindow, _state: continued?.state })
 
   const routeService = getServiceForPath(path, routes)
   if (routeService) {
@@ -335,10 +342,12 @@ export function createMiddlewareLogger(options: MiddlewareLoggerOptions): Middle
     pluginRunner.applyExtendLogger(logger)
   }
 
-  const startTime = Date.now()
+  if (continued?.context) logger.set(continued.context)
+
+  const startTime = continued?.state.startTime ?? Date.now()
   const requestInfo = { method, path, requestId: resolvedRequestId }
 
-  if (pluginRunner.hasRequestLifecycle) {
+  if (pluginRunner.hasRequestLifecycle && !continued?.context) {
     pluginRunner.runOnRequestStart({
       logger,
       request: requestInfo,
